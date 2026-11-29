@@ -178,3 +178,28 @@ npx -y github:dalisoft/batch-fast mcp-config --host pi --rules
 | `BATCH_FAST_ALLOW_CUSTOM_REPO=1` | Antigravity updater only: allow update URLs other than `https://github.com/<owner>/<repo>` |
 
 `npx -y github:dalisoft/batch-fast mcp-config --host <host> --rules` prints the routing rules for a host as Markdown, for hosts or setups where you would rather keep them in `AGENTS.md` / `CLAUDE.md`. Add `--tools <list>` to match a tool subset.
+
+## Standalone binary (experimental)
+
+`npm run build:bin` compiles batch-fast into one executable with [Bun](https://bun.com), for machines without Node.js. It is not part of any release yet; build it from a checkout:
+
+```bash
+npm run build:bin
+```
+
+The result is `dist-bin/batch-fast-<platform>-<arch>`. What you get depends on the Bun that builds it:
+
+| Bun | Build | Notes |
+| :--- | :--- | :--- |
+| with the ahead-of-time compiler (`bun build --compile --aot`, canary only at the time of writing) | `--aot --trim --disallow-code-generation-from-strings` | Machine code, no JIT, unused runtime APIs removed, `eval()` / `new Function()` throw. Builds for the current platform only. |
+| any other, or with `--no-aot` / `--target <bun-target>` | `--minify --bytecode` | JIT executable with a bytecode cache. |
+
+Pass `--bun /path/to/bun` to build with a Bun other than the one on `PATH`, and `--outfile <path>` to choose the output path.
+
+The scripts under `dist/` become subcommands: `batch-fast mcp` (the default), `batch-fast session-start --format=claude|codex|text`, `batch-fast cli …`, `batch-fast host-rules <host>`. Wherever this page starts the server with `npx -y github:dalisoft/batch-fast mcp`, use the absolute path of the executable instead:
+
+```bash
+claude mcp add batch-fast -- /path/to/batch-fast mcp
+```
+
+The executable does not read `.env` or `bunfig.toml` from the directory it is started in. It does not contain the installer (`mcp-config`, `install`, `doctor`) or the Antigravity auto-updater: replace the file to update it. The plugins and extensions above still start the server with Node.js.

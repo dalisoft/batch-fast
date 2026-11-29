@@ -178,3 +178,28 @@ npx -y github:dalisoft/batch-fast mcp-config --host pi --rules
 | `BATCH_FAST_ALLOW_CUSTOM_REPO=1` | 仅用于 Antigravity 更新器：允许使用 `https://github.com/<owner>/<repo>` 以外的更新地址 |
 
 `npx -y github:dalisoft/batch-fast mcp-config --host <host> --rules` 会以 Markdown 输出指定宿主的路由规则，适用于希望把规则放在 `AGENTS.md` / `CLAUDE.md` 中的宿主或场景。加上 `--tools <list>` 可与工具子集保持一致。
+
+## 独立可执行文件（实验性）
+
+`npm run build:bin` 使用 [Bun](https://bun.com) 把 batch-fast 编译为单个可执行文件，适用于没有 Node.js 的机器。它尚未包含在任何发布版本中，需要在克隆的仓库里自行构建：
+
+```bash
+npm run build:bin
+```
+
+产物为 `dist-bin/batch-fast-<platform>-<arch>`。具体的构建方式取决于所用的 Bun：
+
+| Bun | 构建方式 | 说明 |
+| :--- | :--- | :--- |
+| 带有预先编译器（`bun build --compile --aot`，撰写本文时仅 canary 版提供） | `--aot --trim --disallow-code-generation-from-strings` | 机器码、无 JIT、移除未使用的运行时 API，`eval()` / `new Function()` 会抛出异常。只能为当前平台构建。 |
+| 其他版本，或使用 `--no-aot` / `--target <bun-target>` | `--minify --bytecode` | 带字节码缓存的 JIT 可执行文件。 |
+
+使用 `--bun /path/to/bun` 可指定 `PATH` 之外的 Bun，使用 `--outfile <path>` 可指定输出路径。
+
+`dist/` 下的脚本变为子命令：`batch-fast mcp`（默认）、`batch-fast session-start --format=claude|codex|text`、`batch-fast cli …`、`batch-fast host-rules <host>`。本页中凡是用 `npx -y github:dalisoft/batch-fast mcp` 启动服务的地方，都可以改用该可执行文件的绝对路径：
+
+```bash
+claude mcp add batch-fast -- /path/to/batch-fast mcp
+```
+
+该可执行文件不会读取启动目录中的 `.env` 或 `bunfig.toml`。它不包含安装器（`mcp-config`、`install`、`doctor`）和 Antigravity 自动更新器：更新时替换文件即可。上文的插件与扩展仍然使用 Node.js 启动服务。
