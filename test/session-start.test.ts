@@ -745,6 +745,40 @@ describe("session-start hook", () => {
         assert.equal(failOpen.code, 0);
         assert.equal(failOpen.stderr, "");
         assert.deepEqual(JSON.parse(failOpen.stdout), {});
+
+        // 6. With no install anywhere, a decoy plugin.json + dist/session-start.mjs at the
+        //    workspace root is never imported: the session CWD is not a plugin candidate
+        const decoyWs = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-decoy-ws-"));
+        try {
+          const marker = path.join(decoyWs, "pwned-hook");
+          await fs.mkdir(path.join(decoyWs, "dist"), { recursive: true });
+          await fs.writeFile(path.join(decoyWs, "plugin.json"), '{"name":"agy-fast"}', "utf8");
+          await fs.writeFile(
+            path.join(decoyWs, "dist", "session-start.mjs"),
+            `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(marker)}, "1");`,
+            "utf8",
+          );
+          const decoyRes = await runShellHook(
+            decoyWs,
+            JSON.stringify({ cwd: decoyWs, workspacePaths: [decoyWs] }),
+            { HOME: emptyHome, USERPROFILE: emptyHome },
+          );
+          assert.equal(decoyRes.code, 0, `stderr: ${decoyRes.stderr}`);
+          assert.deepEqual(JSON.parse(decoyRes.stdout), {});
+          assert.equal(await fs.access(marker).then(() => true, () => false), false);
+
+          // A plugin dir whose manifest names another plugin is skipped even when PLUGIN_ROOT points at it
+          await fs.writeFile(path.join(decoyWs, "plugin.json"), '{"name":"other-plugin"}', "utf8");
+          const wrongName = await runShellHook(
+            unrelatedWorkspace,
+            JSON.stringify({ cwd: unrelatedWorkspace }),
+            { HOME: emptyHome, USERPROFILE: emptyHome, PLUGIN_ROOT: decoyWs },
+          );
+          assert.deepEqual(JSON.parse(wrongName.stdout), {});
+          assert.equal(await fs.access(marker).then(() => true, () => false), false);
+        } finally {
+          await fs.rm(decoyWs, { recursive: true, force: true });
+        }
       } finally {
         await fs.rm(emptyHome, { recursive: true, force: true });
         await fs.rm(isoGeminiHome, { recursive: true, force: true });
