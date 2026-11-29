@@ -155,7 +155,7 @@ Antigravity 在工具执行前会先运行本地规则检查（耗时 10~80 微�
 
 | 发现的问题 | `batch-fast` 对应方案 | 技术实现要点 |
 | :--- | :--- | :--- |
-| 问题 4：46.3% 的 `run_command` 为只读搜索与 git 查询，且连续单命令轮次多 | **`batch_search`（MCP 工具 1）** | 单次调用接收最多 20 条混合查询（`text`、`regex`、`glob`、`fuzzy`、只读 `git`），进程内 `Promise.all` 并发执行；优先调用本地 `rg`（2.1ms 启动），无 `rg` 时自动回退 Node.js 并发遍历；对 `git` 实施严格只读白名单与参数校验；死守 `≤8.8 KB` UTF-8 内联上限。 |
+| 问题 4：46.3% 的 `run_command` 为只读搜索与 git 查询，且连续单命令轮次多 | **`batch_search`（MCP 工具 1）** | 单次调用接收最多 20 条混合查询（`text`、`regex`、`glob`、`fuzzy`、只读 `git`），进程内 `Promise.all` 并发执行；优先调用本地 `rg`（2.1ms 启动），无 `rg` 时自动回退内置的 JavaScript 并发遍历；对 `git` 实施严格只读白名单与参数校验；死守 `≤8.8 KB` UTF-8 内联上限。 |
 | 问题 2、3、4：52.5% 的 `edit_file` 为同轮同文件拆分，触发线性串行审查与流式等待；编辑与校验分离 | **`apply_edits`（MCP 工具 2）** | 单次调用完成单文件多处或最多 50 个文件的跨文件修改，支持指定行号范围、保留 CRLF 换行、保留文件权限与软链接；默认全内存校验后原子落盘，或通过 `bestEffort: true` 按文件原子提交并返回最相近行/漂移行提示；支持可选内联 `verify` 命令，修改完成后立即校验并返回精简结果。 |
 | 问题 5：`read_file` 占工具返回体积 81.9%，引发大上下文与重复分段重读 | **`quick_outline` 与 `read_slices`（MCP 工具 3、4）** | 支持 15 种格式（TS/JS、HTML/Vue/Svelte、CSS/SCSS/Less、Python、Godot GDScript、Go、Rust、C/C++/Java/Kotlin/C#/Swift、Shell、Markdown、JSON/YAML）多语言符号大纲提取，单次最多 40 个文件（`quick_outline` 采用扁平 `paths` 数组；`read_slices` 可在 `≤8.8 KB` 预算内顺带读取少量小切片）。`1–2` 个文件（`<=800` 行）与已知行号区间继续并行调用本地白名单内置 `read_file`（`~7 ms`、单次 `46 KB`）。 |
 | 问题 2、4、6：构建/类型检查/测试多条命令串行运行且输出冗长 | **`run_checks`（MCP 工具 5）** | 在本地并发池中同时执行最多 12 条独立检查命令并控制共享超时预算；自动清理 ANSI 控制符并透明解包 Windows 冗余 PowerShell 包装；默认 `compact` 模式在命令通过时仅输出 1 行摘要，失败时采用头尾折叠保留首条根因与末尾汇总。 |
@@ -164,8 +164,8 @@ Antigravity 在工具执行前会先运行本地规则检查（耗时 10~80 微�
 
 ### 4.3 技术栈选择依据
 
-基于冷启动基准测试（macOS Apple Silicon 实测 `node` 17.7ms、`rg` 2.1ms；Windows 下 `CreateProcess` 加载 PE/DLL 约 80~250ms、`powershell.exe` CLR 冷启动可达 1.5~3s，常驻服务与批处理在 Windows 上收益更显著）与分发易用性对比，选择 **TypeScript（strict 模式）+ `esbuild` 打包为独立零依赖 ESM（`.mjs`）+ Node.js >= 20**：
-- **零 `node_modules` 安装体验**：构建产物直接随仓库分发，用户克隆或一键安装后无需编译、无需执行 `npm install`，跨 macOS / Linux / Windows 通用。
+基于冷启动基准测试（macOS Apple Silicon 实测 `node` 17.7ms、`rg` 2.1ms；Windows 下 `CreateProcess` 加载 PE/DLL 约 80~250ms、`powershell.exe` CLR 冷启动可达 1.5~3s，常驻服务与批处理在 Windows 上收益更显著）与分发易用性对比，选择 **TypeScript（strict 模式）+ `esbuild` 打包为独立零依赖 ESM（`.mjs`）+ Bun >= 1.4.0**（产物同时兼容 Node.js >= 20，供 Claude Desktop 扩展包使用）：
+- **零 `node_modules` 安装体验**：构建产物直接随仓库分发，用户克隆或一键安装后无需编译、无需执行 `bun install`，跨 macOS / Linux / Windows 通用。
 - **常驻低延迟**：MCP Stdio 服务在会话期间常驻运行，进程间通信耗时低于 1 毫秒。
 - **易于审计**：不混淆打包产物，所有源码与打包文件均公开可读。
 
@@ -189,11 +189,11 @@ Antigravity 在工具执行前会先运行本地规则检查（耗时 10~80 微�
 
 ```bash
 # 分析单组轨迹、本机全部历史轨迹或最近 10 个本地会话
-node dist/benchmark.mjs analyze /path/to/transcripts
-node dist/benchmark.mjs analyze --local
-node dist/benchmark.mjs analyze --local --recent 10
-node dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
+bun dist/benchmark.mjs analyze /path/to/transcripts
+bun dist/benchmark.mjs analyze --local
+bun dist/benchmark.mjs analyze --local --recent 10
+bun dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
 
 # 对同一任务在启用插件前后的轨迹做 A/B 指标对比
-node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./after/transcript.jsonl
+bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./after/transcript.jsonl
 ```

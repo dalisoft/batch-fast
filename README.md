@@ -12,7 +12,7 @@
 
 [![Version](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
 [![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)
-[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A)](#quick-start)
+[![Bun >= 1.4](https://img.shields.io/badge/bun-%3E%3D1.4-22C55E?style=flat-square&logo=bun&logoColor=white&labelColor=0F172A)](#quick-start)
 [![Runtime Dependencies: 0](https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A)](#how-it-works)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-64748B?style=flat-square&labelColor=0F172A)](#quick-start)
 [![MIT License](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)
@@ -35,7 +35,7 @@ English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 
 ## Quick Start
 
-**Requirements:** **Node.js >= 20** (no `npm install` needed — pre-built, unminified zero-dependency ESM bundles are included in `dist/`). Optional: [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) for faster code search (automatically falls back to pure Node.js when absent).
+**Requirements:** **[Bun](https://bun.com) >= 1.4.0** on `PATH` (tested with 1.4.5; no `bun install` needed — pre-built, unminified zero-dependency ESM bundles are included in `dist/`). Optional: [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) for faster code search (automatically falls back to a built-in JavaScript search when absent). The one exception is the Claude Desktop bundle (`.mcpb`): Claude Desktop runs it on its own built-in Node.js, so it needs no Bun.
 
 ### Supported Agents
 
@@ -43,11 +43,11 @@ English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 | :--- | :--- |
 | **Google Antigravity** (CLI `agy`, Desktop 2.0, IDE) | [One-command install](#antigravity-one-command-install) below |
 | **Claude Code** (CLI, IDE, Desktop *Code* tab) | `claude plugin marketplace add dalisoft/batch-fast` then `claude plugin install batch-fast@batch-fast` |
-| **Claude Desktop** (Cowork, Chat) | `npx @anthropic-ai/mcpb pack . batch-fast.mcpb`, or `npx -y github:dalisoft/batch-fast mcp-config --host claude-desktop` |
-| **Codex CLI / ChatGPT desktop** | `codex plugin marketplace add dalisoft/batch-fast` then `codex plugin add batch-fast@batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host codex` |
-| **OpenCode V2** | `"plugins": ["/path/to/batch-fast"]` in `opencode.json` (after cloning), or `npx -y github:dalisoft/batch-fast mcp-config --host opencode` |
-| **Pi** | `pi install git:github.com/dalisoft/batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host pi` |
-| Any other MCP host | `npx -y github:dalisoft/batch-fast mcp` (see *More installation options*) |
+| **Claude Desktop** (Cowork, Chat) | `bunx @anthropic-ai/mcpb pack . batch-fast.mcpb`, or `bunx github:dalisoft/batch-fast mcp-config --host claude-desktop` |
+| **Codex CLI / ChatGPT desktop** | `codex plugin marketplace add dalisoft/batch-fast` then `codex plugin add batch-fast@batch-fast`, or `bunx github:dalisoft/batch-fast mcp-config --host codex` |
+| **OpenCode V2** | `"plugins": ["/path/to/batch-fast"]` in `opencode.json` (after cloning), or `bunx github:dalisoft/batch-fast mcp-config --host opencode` |
+| **Pi** | `pi install git:github.com/dalisoft/batch-fast`, or `bunx github:dalisoft/batch-fast mcp-config --host pi` |
+| Any other MCP host | `bunx github:dalisoft/batch-fast mcp` (see *More installation options*) |
 
 Every agent gets routing guidance written for its own tools (single small operations stay on the agent's native read/edit/shell tools), plus the workspace snapshot where the agent has a hook for it. Details and plain-MCP alternatives: **[docs/HOSTS.md](docs/HOSTS.md)**.
 
@@ -65,9 +65,9 @@ curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.sh
 irm https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.ps1 | iex
 ```
 
-**Any OS (via `npx`, straight from GitHub):**
+**Any OS (via `bunx`, straight from GitHub):**
 ```bash
-npx -y github:dalisoft/batch-fast install
+bunx github:dalisoft/batch-fast install
 ```
 
 > [!TIP]
@@ -82,30 +82,32 @@ npx -y github:dalisoft/batch-fast install
 > *(Official `agy` flag that auto-approves all tool permission requests without prompting — use only in trusted repositories, or pair with `--sandbox`.)*
 
 <details>
-<summary>More installation options (standalone MCP via <code>npx</code>, local clone, direct git clone, <code>agy</code> CLI, per-repo team install, or ask Antigravity)</summary>
+<summary>More installation options (standalone MCP via <code>bunx</code>, local clone, direct git clone, <code>agy</code> CLI, per-repo team install, or ask Antigravity)</summary>
 
 #### Standalone Pure MCP Server (Any Standard MCP Host)
-Hosts without a dedicated package in the table above can mount the pure MCP stdio server directly via `npx` (zero host-specific setup):
+Hosts without a dedicated package in the table above can mount the pure MCP stdio server directly via `bunx` (zero host-specific setup):
 
 ```json
 {
   "mcpServers": {
     "batch-fast": {
-      "command": "npx",
-      "args": ["-y", "github:dalisoft/batch-fast", "mcp"]
+      "command": "bunx",
+      "args": ["github:dalisoft/batch-fast", "mcp"]
     }
   }
 }
 ```
 
-Optional flags: pass `"--tools", "batch_search,quick_outline,run_checks"` to expose a subset, `"--schema-compat=minimal"` for strict JSON Schema subset hosts, or run `npx -y github:dalisoft/batch-fast mcp-config --rules` to print host-agnostic routing rules.
+Optional flags: pass `"--tools", "batch_search,quick_outline,run_checks"` to expose a subset, `"--schema-compat=minimal"` for strict JSON Schema subset hosts, or run `bunx github:dalisoft/batch-fast mcp-config --rules` to print host-agnostic routing rules.
+
+> `bunx` runs in the directory the host starts it in, and Bun reads `.env` and `bunfig.toml` there. In repositories you do not trust, use the config printed by `bunx github:dalisoft/batch-fast mcp-config` instead; it starts Bun with `--no-env-file` and batch-fast's own empty `bunfig.toml` (see [docs/HOSTS.md](docs/HOSTS.md)).
 
 
 #### Local Clone (Any OS)
 ```bash
 git clone https://github.com/dalisoft/batch-fast.git
 cd batch-fast
-node scripts/install.mjs install
+bun scripts/install.mjs install
 ```
 
 #### Direct Clone into Antigravity Plugins Directory (No Script Needed)
@@ -130,13 +132,13 @@ agy plugin enable batch-fast
 #### Per-Repository Installation (Team Sharing)
 Install only for a single repository (writes to `<repo>/.agents/plugins/batch-fast`):
 ```bash
-node scripts/install.mjs install --project /path/to/your-repo
+bun scripts/install.mjs install --project /path/to/your-repo
 ```
 
 #### Ask Antigravity Directly
 Paste this prompt into Antigravity:
 ```text
-Clone https://github.com/dalisoft/batch-fast.git to ~/.gemini/config/plugins/batch-fast, run `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor`, and enable the batch-fast plugin.
+Clone https://github.com/dalisoft/batch-fast.git to ~/.gemini/config/plugins/batch-fast, run `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor`, and enable the batch-fast plugin.
 ```
 
 </details>
@@ -235,13 +237,13 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 > [!NOTE]
 > **Antigravity eager loading:** For Antigravity, `batch-fast` ships `hooks.json` hooks, `rules/AGENTS.md` rules, the installer, and a zero-latency auto-updater. Under eager loading, the host injects a required `toolSummary` argument into every `mcp_batch-fast_fast_*` call (see [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)); this injection is an Antigravity eager-loading behavior — it does not apply to lazy `call_mcp_tool` calls or standalone MCP hosts. Include it (a short summary of what the call does) or the first call fails with `missing property 'toolSummary'`.
 >
-> **Other agents (Claude Code, Claude Desktop, Codex CLI / ChatGPT desktop, OpenCode V2, Pi):** each has its own package and receives routing guidance written for its native tools — see [Supported Agents](#supported-agents) and [docs/HOSTS.md](docs/HOSTS.md). Any other standard MCP host can mount the same server via `npx -y github:dalisoft/batch-fast mcp` (or `node <plugin-dir>/scripts/install.mjs mcp`) and print host-agnostic routing rules with `npx -y github:dalisoft/batch-fast mcp-config --rules`, optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
+> **Other agents (Claude Code, Claude Desktop, Codex CLI / ChatGPT desktop, OpenCode V2, Pi):** each has its own package and receives routing guidance written for its native tools — see [Supported Agents](#supported-agents) and [docs/HOSTS.md](docs/HOSTS.md). Any other standard MCP host can mount the same server via `bunx github:dalisoft/batch-fast mcp` (or `bun <plugin-dir>/scripts/install.mjs mcp`) and print host-agnostic routing rules with `bunx github:dalisoft/batch-fast mcp-config --rules`, optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
 
 ### 1. `batch_search` — Concurrent Code, Path & Read-Only Git Search
 - **Up to 20 mixed queries per call:** `text`, `regex`, `glob`, `fuzzy`, and read-only `git` (`status`, `diff`, `log`, `show`, `branch`, `rev-parse`, `ls-files`, `blame`, `shortlog`, `describe`, `tag --list`, `remote -v`), including cross-repo lookups via per-query `path`.
-- **Symbol queries:** `type: "def"` finds where a symbol (`name` or `Type.member`) is declared and inlines bodies of up to 40 lines; `type: "refs"` lists its uses, tagged with the enclosing symbol. Both work with `rg` and with the pure Node.js fallback.
+- **Symbol queries:** `type: "def"` finds where a symbol (`name` or `Type.member`) is declared and inlines bodies of up to 40 lines; `type: "refs"` lists its uses, tagged with the enclosing symbol. Both work with `rg` and with the built-in JavaScript fallback.
 - **Precision controls:** Filter by `fileType` (e.g., `typescript`, `python`, `gdscript`) or `glob`, switch `outputMode` (`content` | `files_with_matches` | `count`), enable cross-line `multiline: true` (where `count` reports occurrences per file), use `type: "fuzzy"` for case-insensitive path matching, or pass `sortBy: "mtime"` on `glob` queries for newest-first results.
-- **Resilient & inline-safe:** Uses `rg` when installed with automatic Node.js fallback, auto-recovers common LLM `glob` mistakes (`|` alternation and bare keywords), and enforces the `≤8.8 KB` UTF-8 cap.
+- **Resilient & inline-safe:** Uses `rg` when installed with an automatic built-in fallback, auto-recovers common LLM `glob` mistakes (`|` alternation and bare keywords), and enforces the `≤8.8 KB` UTF-8 cap.
 
 ### 2. `apply_edits` — Atomic Multi-Hunk & Multi-File Edits + Verify
 - **Up to 50 files per call:** Validates every hunk and overlap in memory before touching disk (`0` files modified on error), or pass `bestEffort: true` on larger batches so valid files commit atomically per file while failed files return closest-line / drifted-line snippets for targeted retry.
@@ -299,16 +301,16 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 
 | Task | Command |
 | :--- | :--- |
-| **Health check** *(Node, `rg`, live MCP handshake, `SessionStart` latency, manifest validation, read-only local storage health)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor` |
-| **Check for updates** *(read-only)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update --check` |
-| **Update now** *(stages & runs MCP smoke test before swapping)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update` |
-| **Interactive update / skip a version** *(`[y]es/[n]o/[s]kip`, or `none` to clear)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update --prompt` *(or `update --skip-version <ver\|none>`)* |
-| **Configure auto-update** *(`auto` \| `notify` \| `off`)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --auto-update notify --interval 24` |
-| **Switch MCP tool loading / edits format** *(`--tool-loading eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --tool-loading lazy` *(or `config --edits-format array`)* |
-| **Direct CLI mode** *(for Swarm workers & non-MCP scripts)* | `node ~/.gemini/config/plugins/batch-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
-| **Standalone MCP stdio server** *(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)* | `npx -y github:dalisoft/batch-fast mcp` *(or `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs mcp`)* |
-| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity\|claude-code\|claude-desktop\|codex\|opencode\|pi`, `--tools`, `--rules`, `--hooks`)* | `npx -y github:dalisoft/batch-fast mcp-config --rules` *(or `node .../scripts/install.mjs mcp-config`)* |
-| **Uninstall cleanly** | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall` |
+| **Health check** *(Bun, `rg`, live MCP handshake, `SessionStart` latency, manifest validation, read-only local storage health)* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor` |
+| **Check for updates** *(read-only)* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update --check` |
+| **Update now** *(stages & runs MCP smoke test before swapping)* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update` |
+| **Interactive update / skip a version** *(`[y]es/[n]o/[s]kip`, or `none` to clear)* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update --prompt` *(or `update --skip-version <ver\|none>`)* |
+| **Configure auto-update** *(`auto` \| `notify` \| `off`)* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --auto-update notify --interval 24` |
+| **Switch MCP tool loading / edits format** *(`--tool-loading eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --tool-loading lazy` *(or `config --edits-format array`)* |
+| **Direct CLI mode** *(for Swarm workers & non-MCP scripts)* | `bun ~/.gemini/config/plugins/batch-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
+| **Standalone MCP stdio server** *(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)* | `bunx github:dalisoft/batch-fast mcp` *(or `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs mcp`)* |
+| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity\|claude-code\|claude-desktop\|codex\|opencode\|pi`, `--tools`, `--rules`, `--hooks`)* | `bunx github:dalisoft/batch-fast mcp-config --rules` *(or `bun .../scripts/install.mjs mcp-config`)* |
+| **Uninstall cleanly** | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall` |
 
 > From a local repository clone, `./install.sh <command>` (macOS/Linux) and `.\install.ps1 <command>` (Windows) accept the same subcommands (`doctor`, `update`, `config`, `uninstall`).
 
@@ -383,13 +385,13 @@ Override Rule 3: Always allow direct image reads in the main session for UI/desi
 ```
 
 ### Which agents and operating systems are supported?
-`batch-fast` supports **Google Antigravity** (CLI `agy`, Desktop 2.0, IDE), **Claude Code**, **Claude Desktop**, **Codex CLI / ChatGPT desktop**, **OpenCode V2** and **Pi** (see [Supported Agents](#supported-agents)) across **macOS, Linux, and Windows**. It requires **Node.js >= 20** with zero runtime dependencies (optional `ripgrep`/`rg` with automatic pure-Node.js fallback).
+`batch-fast` supports **Google Antigravity** (CLI `agy`, Desktop 2.0, IDE), **Claude Code**, **Claude Desktop**, **Codex CLI / ChatGPT desktop**, **OpenCode V2** and **Pi** (see [Supported Agents](#supported-agents)) across **macOS, Linux, and Windows**. It requires **Bun >= 1.4.0** with zero runtime dependencies (optional `ripgrep`/`rg` with an automatic built-in fallback).
 
 ### Does `batch-fast` send any code or transcript data to external servers?
 No. All MCP tools, the `SessionStart` snapshot hook, and the transcript benchmark CLI operate 100% locally. The only optional network request is the background update checker checking public GitHub release tags once every 4 hours, which can be switched to `notify` or disabled completely via `config --auto-update off` or `BATCH_FAST_AUTO_UPDATE=off`.
 
 ### How do I verify the speedup or uninstall `batch-fast` cleanly?
-Run `node dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `batch-fast` at any time, run `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall`.
+Run `bun dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `batch-fast` at any time, run `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall`.
 
 ### Why do long turns (`>60s–120s`) hit `unexpected EOF` / `broken pipe` / `stream interrupted` behind a proxy?
 Long thinking or multi-file coding turns keep a single SSE stream open for 1–5 minutes. Auto-switching proxy groups (`url-test` / `fallback`), UDP/QUIC idle drops, or short proxy read timeouts frequently cut those streams mid-flight (`benchmark.mjs` surfaces these under `Network/SSE disconnect errors`). `batch-fast` never reads or modifies third-party proxy configs; instead, pin the Antigravity API domains to a **static, low-loss TCP node** (not `url-test`) and enable TCP KeepAlive in your proxy client:
@@ -436,13 +438,15 @@ DOMAIN,aicode.googleapis.com,Static-TCP-Node
 ## Development
 
 ```bash
-npm install
-npm run typecheck   # Strict TypeScript check
-npm run build       # Bundle src/*.ts -> dist/*.mjs with esbuild
-npm test            # Run unit, MCP protocol, hook, benchmark, and installer tests
-npm run bench:stress # Run 11-scenario end-to-end stress & performance benchmark (+ optional --real-repo=<path> scenario 12)
-npm run validate    # Run `agy plugin validate --strict .`
+bun install
+bun run typecheck   # Strict TypeScript check
+bun run build       # Bundle src/*.ts -> dist/*.mjs with esbuild
+bun run test        # Run unit, MCP protocol, hook, benchmark, and installer tests
+bun run bench:stress # Run 11-scenario end-to-end stress & performance benchmark (+ optional --real-repo=<path> scenario 12)
+bun run validate    # Run `agy plugin validate --strict .`
 ```
+
+> `bun test` (without `run`) starts Bun's own test runner directly: it skips the build and the longer per-test timeout that `scripts/test.mjs` sets. Use `bun run test`.
 
 ## Star History
 

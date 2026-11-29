@@ -14,7 +14,7 @@ Security fixes are applied to the latest release and the `main` branch:
 `batch-fast` is designed to be auditable and minimally privileged:
 
 - **Zero runtime dependencies** — pre-built, unminified single-file ESM bundles in `dist/`.
-- **100% local execution** — the MCP server runs over local Stdio (`node dist/mcp-server.mjs`) and never sends source code, transcripts, or prompts to any third-party endpoint.
+- **100% local execution** — the MCP server runs over local Stdio (`bun dist/mcp-server.mjs`) and never sends source code, transcripts, or prompts to any third-party endpoint.
 - **Read-only Git allowlist** — `batch_search` strictly restricts `git` queries to an allowlist of read-only subcommands and blocks flag injection (`-c`, `--git-dir`, `--ext-diff`, `--no-index`, etc.).
 - **Policy-compliant** — does not intercept, bypass, or modify the native permissions, checkpoints, or safety gates of any supported agent (Antigravity, Claude Code, Claude Desktop, Codex, OpenCode, Pi).
 - **Optional no-shell edits** — `--disable-verify` / `BATCH_FAST_DISABLE_VERIFY=1` removes `apply_edits` `verify` from the schema and rejects calls that still pass it.

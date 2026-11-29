@@ -12,7 +12,7 @@
 
 [![版本](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
 [![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)
-[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A)](#快速开始)
+[![Bun >= 1.4](https://img.shields.io/badge/bun-%3E%3D1.4-22C55E?style=flat-square&logo=bun&logoColor=white&labelColor=0F172A)](#快速开始)
 [![零运行期依赖](https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A)](#工作原理)
 [![支持平台](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-64748B?style=flat-square&labelColor=0F172A)](#快速开始)
 [![MIT 协议](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)
@@ -35,7 +35,7 @@
 
 ## 快速开始
 
-**环境要求：Node.js >= 20**（无需执行 `npm install`，仓库已附带未混淆的零依赖单文件 ESM 产物 `dist/*.mjs`）。可选安装 [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) 进一步加速代码搜索（未安装时自动回退至纯 Node.js 并发遍历）。
+**环境要求：`PATH` 中有 [Bun](https://bun.com) >= 1.4.0**（已在 1.4.5 上测试；无需执行 `bun install`，仓库已附带未混淆的零依赖单文件 ESM 产物 `dist/*.mjs`）。可选安装 [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) 进一步加速代码搜索（未安装时自动回退至内置的纯 JavaScript 并发遍历）。唯一的例外是 Claude Desktop 扩展包（`.mcpb`）：它由 Claude Desktop 内置的 Node.js 运行，无需安装 Bun。
 
 ### 支持的 AI Agent
 
@@ -43,11 +43,11 @@
 | :--- | :--- |
 | **Google Antigravity**（CLI `agy`、Desktop 2.0、IDE） | 见下方[一行命令安装](#antigravity一行命令安装) |
 | **Claude Code**（CLI、IDE、桌面版 *Code* 标签页） | `claude plugin marketplace add dalisoft/batch-fast`，然后 `claude plugin install batch-fast@batch-fast` |
-| **Claude Desktop**（Cowork、Chat） | `npx @anthropic-ai/mcpb pack . batch-fast.mcpb`，或 `npx -y github:dalisoft/batch-fast mcp-config --host claude-desktop` |
-| **Codex CLI / ChatGPT 桌面版** | `codex plugin marketplace add dalisoft/batch-fast`，然后 `codex plugin add batch-fast@batch-fast`，或 `npx -y github:dalisoft/batch-fast mcp-config --host codex` |
-| **OpenCode V2** | 克隆仓库后在 `opencode.json` 中配置 `"plugins": ["/path/to/batch-fast"]`，或 `npx -y github:dalisoft/batch-fast mcp-config --host opencode` |
-| **Pi** | `pi install git:github.com/dalisoft/batch-fast`，或 `npx -y github:dalisoft/batch-fast mcp-config --host pi` |
-| 其他 MCP 宿主 | `npx -y github:dalisoft/batch-fast mcp`（见「更多安装方式」） |
+| **Claude Desktop**（Cowork、Chat） | `bunx @anthropic-ai/mcpb pack . batch-fast.mcpb`，或 `bunx github:dalisoft/batch-fast mcp-config --host claude-desktop` |
+| **Codex CLI / ChatGPT 桌面版** | `codex plugin marketplace add dalisoft/batch-fast`，然后 `codex plugin add batch-fast@batch-fast`，或 `bunx github:dalisoft/batch-fast mcp-config --host codex` |
+| **OpenCode V2** | 克隆仓库后在 `opencode.json` 中配置 `"plugins": ["/path/to/batch-fast"]`，或 `bunx github:dalisoft/batch-fast mcp-config --host opencode` |
+| **Pi** | `pi install git:github.com/dalisoft/batch-fast`，或 `bunx github:dalisoft/batch-fast mcp-config --host pi` |
+| 其他 MCP 宿主 | `bunx github:dalisoft/batch-fast mcp`（见「更多安装方式」） |
 
 每个 Agent 都会获得针对其原生工具编写的路由指引（单次小操作仍使用 Agent 自带的读取/编辑/Shell 工具），并在支持钩子的宿主中注入工作区快照。详情与纯 MCP 方案见 **[docs/HOSTS.zh-CN.md](docs/HOSTS.zh-CN.md)**。
 
@@ -65,9 +65,9 @@ curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.sh
 irm https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.ps1 | iex
 ```
 
-**全平台通用（通过 npm / `npx`）：**
+**全平台通用（通过 `bunx` 直接从 GitHub 运行）：**
 ```bash
-npx -y github:dalisoft/batch-fast install
+bunx github:dalisoft/batch-fast install
 ```
 
 > [!TIP]
@@ -82,30 +82,32 @@ npx -y github:dalisoft/batch-fast install
 > *（该参数会自动批准所有工具权限请求且不再弹窗询问，建议仅在受信任的代码仓库中使用，或配合 `--sandbox` 一起启用。）*
 
 <details>
-<summary>更多安装方式（<code>npx</code> 独立 MCP 服务、本地克隆、直接克隆至插件目录、<code>agy</code> 官方 CLI、按项目团队共享、让 Antigravity 自动安装）</summary>
+<summary>更多安装方式（<code>bunx</code> 独立 MCP 服务、本地克隆、直接克隆至插件目录、<code>agy</code> 官方 CLI、按项目团队共享、让 Antigravity 自动安装）</summary>
 
 #### 独立纯 MCP 服务（任意标准 MCP 客户端）
-上表未提供专用安装包的宿主，可通过 `npx` 直接挂载纯 MCP Stdio 服务：
+上表未提供专用安装包的宿主，可通过 `bunx` 直接挂载纯 MCP Stdio 服务：
 
 ```json
 {
   "mcpServers": {
     "batch-fast": {
-      "command": "npx",
-      "args": ["-y", "github:dalisoft/batch-fast", "mcp"]
+      "command": "bunx",
+      "args": ["github:dalisoft/batch-fast", "mcp"]
     }
   }
 }
 ```
 
-可选参数：传入 `"--tools", "batch_search,quick_outline,run_checks"` 按需暴露工具子集，传入 `"--schema-compat=minimal"` 适配严格 JSON Schema 子集宿主，或运行 `npx -y github:dalisoft/batch-fast mcp-config --rules` 输出宿主无关的精简路由规则。
+可选参数：传入 `"--tools", "batch_search,quick_outline,run_checks"` 按需暴露工具子集，传入 `"--schema-compat=minimal"` 适配严格 JSON Schema 子集宿主，或运行 `bunx github:dalisoft/batch-fast mcp-config --rules` 输出宿主无关的精简路由规则。
+
+> `bunx` 在宿主启动它的目录中运行，而 Bun 会读取该目录中的 `.env` 与 `bunfig.toml`。在不受信任的仓库中，请改用 `bunx github:dalisoft/batch-fast mcp-config` 输出的配置；它以 `--no-env-file` 和 batch-fast 自带的空 `bunfig.toml` 启动 Bun（详见 [docs/HOSTS.zh-CN.md](docs/HOSTS.zh-CN.md)）。
 
 
 #### 本地克隆安装（全平台通用）
 ```bash
 git clone https://github.com/dalisoft/batch-fast.git
 cd batch-fast
-node scripts/install.mjs install
+bun scripts/install.mjs install
 ```
 
 #### 直接克隆到 Antigravity 插件目录（无需脚本）
@@ -130,13 +132,13 @@ agy plugin enable batch-fast
 #### 按项目安装（适合团队仓库共享）
 仅安装到指定代码仓库的 `.agents/plugins/batch-fast`：
 ```bash
-node scripts/install.mjs install --project /path/to/your-repo
+bun scripts/install.mjs install --project /path/to/your-repo
 ```
 
 #### 直接让 Antigravity 自动安装
 将以下指令直接发送给 Antigravity：
 ```text
-请将 https://github.com/dalisoft/batch-fast.git 克隆到 ~/.gemini/config/plugins/batch-fast，运行 `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor` 验证可用性，并启用 batch-fast 插件。
+请将 https://github.com/dalisoft/batch-fast.git 克隆到 ~/.gemini/config/plugins/batch-fast，运行 `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor` 验证可用性，并启用 batch-fast 插件。
 ```
 
 </details>
@@ -233,13 +235,13 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 > [!NOTE]
 > **Antigravity 急加载：** 在 Antigravity 中，`batch-fast` 提供 `hooks.json` 钩子、`rules/AGENTS.md` 规则、安装脚本与零延迟自动更新器。急加载模式下，宿主会为每次 `mcp_batch-fast_fast_*` 调用注入必填参数 `toolSummary`（详见 [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)）；该注入是 Antigravity 急加载行为——懒加载 `call_mcp_tool` 调用与独立 MCP 宿主不受影响。请附带该参数（一段简短的调用目的说明），否则首轮调用会直接报 `missing property 'toolSummary'`。
 >
-> **其他 Agent（Claude Code、Claude Desktop、Codex CLI / ChatGPT 桌面版、OpenCode V2、Pi）：** 各自提供专用安装包，并获得针对其原生工具编写的路由指引，详见[支持的 AI Agent](#支持的-ai-agent)与 [docs/HOSTS.zh-CN.md](docs/HOSTS.zh-CN.md)。其他标准 MCP 宿主可通过 `npx -y github:dalisoft/batch-fast mcp`（或 `node <插件目录>/scripts/install.mjs mcp`）挂载同一服务，并通过 `npx -y github:dalisoft/batch-fast mcp-config --rules` 输出宿主无关的路由规则，可选传 `--tools`（工具子集）与/或 `--schema-compat=minimal`（适配严格 JSON Schema 子集宿主；运行时校验不受影响）。
+> **其他 Agent（Claude Code、Claude Desktop、Codex CLI / ChatGPT 桌面版、OpenCode V2、Pi）：** 各自提供专用安装包，并获得针对其原生工具编写的路由指引，详见[支持的 AI Agent](#支持的-ai-agent)与 [docs/HOSTS.zh-CN.md](docs/HOSTS.zh-CN.md)。其他标准 MCP 宿主可通过 `bunx github:dalisoft/batch-fast mcp`（或 `bun <插件目录>/scripts/install.mjs mcp`）挂载同一服务，并通过 `bunx github:dalisoft/batch-fast mcp-config --rules` 输出宿主无关的路由规则，可选传 `--tools`（工具子集）与/或 `--schema-compat=minimal`（适配严格 JSON Schema 子集宿主；运行时校验不受影响）。
 
 ### 1. `batch_search` — 并发代码检索、模糊路径与只读 Git 查询
 - **单次最多 20 条混合查询**：支持 `text`、`regex`、`glob`、`fuzzy` 与只读 `git`（`status`、`diff`、`log`、`show`、`branch`、`rev-parse`、`ls-files`、`blame`、`shortlog`、`describe`、`tag --list`、`remote -v`），并支持按条传入 `path` 跨目录/跨仓库查询。
-- **符号查询**：`type: "def"` 定位符号（`name` 或 `Type.member`）的声明位置，并内联不超过 40 行的函数体；`type: "refs"` 列出其引用并标注所在的外层符号。两者在 `rg` 与纯 Node.js 回退路径下均可用。
+- **符号查询**：`type: "def"` 定位符号（`name` 或 `Type.member`）的声明位置，并内联不超过 40 行的函数体；`type: "refs"` 列出其引用并标注所在的外层符号。两者在 `rg` 与内置的纯 JavaScript 回退路径下均可用。
 - **精细控制**：支持 `fileType`（如 `typescript`、`python`、`gdscript`）与 `glob` 过滤、`outputMode`（`content` | `files_with_matches` | `count`）、跨行匹配 `multiline: true`（此时 `count` 统计逐文件匹配次数）、`type: "fuzzy"` 忽略大小写模糊路径查找以及 `glob` 的 `sortBy: "mtime"` 最新修改优先排序。
-- **高容错与内联防溢盘**：优先调用 `rg`（缺失自动回退 Node.js），对常见 `glob` 误传（正则 `|` 与裸关键词）自动容错恢复，默认死守 `≤8.8 KB` UTF-8 内联上限。
+- **高容错与内联防溢盘**：优先调用 `rg`（缺失自动回退内置搜索），对常见 `glob` 误传（正则 `|` 与裸关键词）自动容错恢复，默认死守 `≤8.8 KB` UTF-8 内联上限。
 
 ### 2. `apply_edits` — 原子多处/跨文件编辑 + 内联校验
 - **单次最多 50 个文件**：默认全内存预校验后原子写入（任意失配或重叠均不改动磁盘）；大批量可传 `bestEffort: true` 按文件原子提交成功项，并对失败项自动返回最相近代码行与行号漂移提示，便于精准重试。
@@ -297,16 +299,16 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 
 | 操作 | 命令 |
 | :--- | :--- |
-| **健康检查** *（Node 版本、`rg`、MCP 实时握手、`SessionStart` 延迟、严格清单校验、只读本地存储盘点）* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor` |
-| **仅检查更新** *（不修改文件）* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update --check` |
-| **立即更新并自检** *（先暂存冒烟校验再替换）* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update` |
-| **交互式更新 / 跳过指定版本** *（`[y]es/[n]o/[s]kip`，传 `none` 清除）* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update --prompt` *（或 `update --skip-version <ver\|none>`）* |
-| **配置自动更新策略** *（`auto` \| `notify` \| `off`）* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --auto-update notify --interval 24` |
-| **切换 MCP 加载模式 / 编辑参数格式** *（`--tool-loading eager\|lazy`、`--edits-format auto\|array\|string`，自动更新保留）* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --tool-loading lazy` *（或 `config --edits-format array`）* |
-| **CLI 直调模式** *（供 Swarm Worker 及无 MCP 环境通过 `run_command` 调用）* | `node ~/.gemini/config/plugins/batch-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
-| **独立 MCP Stdio 服务** *（供标准 MCP 客户端挂载；透传 `--tools`、`--schema-compat=minimal`、`--cli`）* | `npx -y github:dalisoft/batch-fast mcp` *（或 `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs mcp`）* |
-| **生成 MCP 配置 / 通用规则** *（`--host mcp-only\|json\|generic\|antigravity\|claude-code\|claude-desktop\|codex\|opencode\|pi`、`--tools`、`--rules`、`--hooks`）* | `npx -y github:dalisoft/batch-fast mcp-config --rules` *（或 `node .../scripts/install.mjs mcp-config`）* |
-| **一键干净卸载** | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall` |
+| **健康检查** *（Bun 版本、`rg`、MCP 实时握手、`SessionStart` 延迟、严格清单校验、只读本地存储盘点）* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor` |
+| **仅检查更新** *（不修改文件）* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update --check` |
+| **立即更新并自检** *（先暂存冒烟校验再替换）* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update` |
+| **交互式更新 / 跳过指定版本** *（`[y]es/[n]o/[s]kip`，传 `none` 清除）* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update --prompt` *（或 `update --skip-version <ver\|none>`）* |
+| **配置自动更新策略** *（`auto` \| `notify` \| `off`）* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --auto-update notify --interval 24` |
+| **切换 MCP 加载模式 / 编辑参数格式** *（`--tool-loading eager\|lazy`、`--edits-format auto\|array\|string`，自动更新保留）* | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --tool-loading lazy` *（或 `config --edits-format array`）* |
+| **CLI 直调模式** *（供 Swarm Worker 及无 MCP 环境通过 `run_command` 调用）* | `bun ~/.gemini/config/plugins/batch-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
+| **独立 MCP Stdio 服务** *（供标准 MCP 客户端挂载；透传 `--tools`、`--schema-compat=minimal`、`--cli`）* | `bunx github:dalisoft/batch-fast mcp` *（或 `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs mcp`）* |
+| **生成 MCP 配置 / 通用规则** *（`--host mcp-only\|json\|generic\|antigravity\|claude-code\|claude-desktop\|codex\|opencode\|pi`、`--tools`、`--rules`、`--hooks`）* | `bunx github:dalisoft/batch-fast mcp-config --rules` *（或 `bun .../scripts/install.mjs mcp-config`）* |
+| **一键干净卸载** | `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall` |
 
 > 在本地克隆目录中，也可直接使用 `./install.sh <子命令>`（macOS/Linux）或 `.\install.ps1 <子命令>`（Windows）执行相同的插件管理子命令（`doctor`、`update`、`config`、`uninstall`）。
 
@@ -381,13 +383,13 @@ Override Rule 3: Always allow direct image reads in the main session for UI/desi
 ```
 
 ### 支持哪些 Agent 与操作系统？
-同时支持 **Google Antigravity**（CLI `agy`、Desktop 2.0、IDE）、**Claude Code**、**Claude Desktop**、**Codex CLI / ChatGPT 桌面版**、**OpenCode V2** 与 **Pi**（见[支持的 AI Agent](#支持的-ai-agent)），兼容 **macOS、Linux 与 Windows**。仅需 **Node.js >= 20** 且零运行期依赖（可选安装 `ripgrep`/`rg`，缺失时自动回退纯 Node.js）。
+同时支持 **Google Antigravity**（CLI `agy`、Desktop 2.0、IDE）、**Claude Code**、**Claude Desktop**、**Codex CLI / ChatGPT 桌面版**、**OpenCode V2** 与 **Pi**（见[支持的 AI Agent](#支持的-ai-agent)），兼容 **macOS、Linux 与 Windows**。仅需 **Bun >= 1.4.0** 且零运行期依赖（可选安装 `ripgrep`/`rg`，缺失时自动回退内置搜索）。
 
 ### `batch-fast` 会向外部上传代码或会话日志吗？
 不会。全部 5 个 MCP 工具、`SessionStart` 快照以及离线基准测试均 100% 在本机运行。唯一的可选外网动作是每 4 小时检查一次 GitHub 公开 Release 标签以支持自动更新，可随时通过 `config --auto-update off` 或 `BATCH_FAST_AUTO_UPDATE=off` 完全关闭。
 
 ### 如何验证本机加速效果或彻底卸载？
-运行 `node dist/benchmark.mjs analyze --local --split-usage` 即可纯离线统计本机日志的前后对比。随时可执行 `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall` 一键干净卸载。
+运行 `bun dist/benchmark.mjs analyze --local --split-usage` 即可纯离线统计本机日志的前后对比。随时可执行 `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall` 一键干净卸载。
 
 ### 为什么长思考或大代码轮次（`>60s–120s`）在代理环境下容易报 `unexpected EOF` / `broken pipe` / `stream interrupted`？
 深度思考或跨文件编码轮次会让单条 SSE 连接持续 1–5 分钟；代理软件的自动测速切节点（`url-test` / `fallback`）、UDP/QUIC 静默丢包或过短的空闲读超时，都会在流式传输中途掐断连接（可通过 `benchmark.mjs` 的 `Network/SSE disconnect errors` 指标直接定位）。为守住隐私与零侵入边界，`batch-fast` **不会**读取或改写第三方代理配置；推荐在你的代理客户端把以下 Antigravity API 域名固定分流到**手动选定的稳定 TCP 节点**并开启 TCP KeepAlive：
@@ -434,13 +436,15 @@ DOMAIN,aicode.googleapis.com,Static-TCP-Node
 ## 本地开发与测试
 
 ```bash
-npm install
-npm run typecheck   # TypeScript 严格类型检查
-npm run build       # 使用 esbuild 打包 src/*.ts -> dist/*.mjs
-npm test            # 运行单元测试、MCP 协议测试、Hook 测试、基准测试与安装器测试
-npm run bench:stress # 运行 11 场景端到端压测与性能基准套件（传 --real-repo=<path> 可启用第 12 实仓场景）
-npm run validate    # 运行 `agy plugin validate --strict .`
+bun install
+bun run typecheck   # TypeScript 严格类型检查
+bun run build       # 使用 esbuild 打包 src/*.ts -> dist/*.mjs
+bun run test        # 运行单元测试、MCP 协议测试、Hook 测试、基准测试与安装器测试
+bun run bench:stress # 运行 11 场景端到端压测与性能基准套件（传 --real-repo=<path> 可启用第 12 实仓场景）
+bun run validate    # 运行 `agy plugin validate --strict .`
 ```
+
+> `bun test`（不带 `run`）会直接启动 Bun 自带的测试运行器：它会跳过构建，也不会应用 `scripts/test.mjs` 设置的更长的单测超时。请使用 `bun run test`。
 
 ## Star History
 

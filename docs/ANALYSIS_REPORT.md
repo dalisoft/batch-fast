@@ -153,7 +153,7 @@ On short turns (<500 output tokens), a cache miss adds **+3.0 s** to median late
 
 | Finding | `batch-fast` Solution | Implementation Summary |
 | :--- | :--- | :--- |
-| Finding 4: 46.3% of shell calls are read-only searches and git checks | **`batch_search` (MCP tool 1)** | Runs up to 20 mixed `text`, `regex`, `glob`, `fuzzy`, and read-only `git` queries concurrently in one call. Uses `rg` (2.1 ms cold start) with automatic pure-Node.js fallback, strict read-only git allowlist/flag validation, and a hard `<=8.8 KB` UTF-8 inline cap. |
+| Finding 4: 46.3% of shell calls are read-only searches and git checks | **`batch_search` (MCP tool 1)** | Runs up to 20 mixed `text`, `regex`, `glob`, `fuzzy`, and read-only `git` queries concurrently in one call. Uses `rg` (2.1 ms cold start) with an automatic built-in JavaScript fallback, strict read-only git allowlist/flag validation, and a hard `<=8.8 KB` UTF-8 inline cap. |
 | Findings 2, 3, 4: 52.5% of `edit_file` calls are same-file splits; edit and verify take separate turns | **`apply_edits` (MCP tool 2)** | Applies multiple non-contiguous edits across up to 50 files atomically (or per-file atomic via `bestEffort: true` with closest-line/drifted-line recovery hints; preserves CRLF, file permissions, and symlinks; supports line-range narrowing and optional inline `verify` command). |
 | Finding 5: `read_file` accounts for 81.9% of returned context bytes | **`quick_outline` & `read_slices` (MCP tools 3 & 4)** | Extracts multi-language symbol outlines across 15 formats (TS/JS, HTML/Vue/Svelte, CSS/SCSS/Less, Python, Godot GDScript, Go, Rust, C/C++/Java/Kotlin/C#/Swift, Shell, Markdown, JSON/YAML) for up to 40 files per call (`quick_outline` uses a flat `paths` array; `read_slices` also piggybacks tiny targeted slices under `<=8.8 KB`). Keeps parallel built-in `read_file` for `1–2` files (`<=800` lines) and known line ranges where the local allowlist is already ~7 ms (`46 KB/call`). |
 | Findings 2, 4, 6: Sequential check commands and verbose pass logs | **`run_checks` (MCP tool 5)** | Executes up to 12 independent build/typecheck/lint/test commands concurrently with bounded concurrency, shared timeout budgets, ANSI stripping, Windows wrapper unwrapping, 1-line pass summaries in `compact` mode, and Head-Tail error folding on failure. |
@@ -162,7 +162,7 @@ On short turns (<500 output tokens), a cache miss adds **+3.0 s** to median late
 
 ### 4.3 Runtime and Distribution Design
 
-Built with **TypeScript (strict mode)** and bundled via **`esbuild`** into standalone, zero-dependency ESM modules targeting **Node.js >= 20**:
+Built with **TypeScript (strict mode)** and bundled via **`esbuild`** into standalone, zero-dependency ESM modules that run on **Bun >= 1.4.0** (and stay valid on Node.js >= 20, which the Claude Desktop bundle uses):
 - **Zero `node_modules` at install time**: Pre-built `dist/*.mjs` bundles work immediately after clone or one-command install across macOS, Linux, and Windows.
 - **Persistent local Stdio server**: Started once per session with sub-millisecond JSON-RPC IPC.
 - **Readable and auditable**: Unminified bundles and full TypeScript source in one repository.
@@ -187,11 +187,11 @@ Relative to the 55-session single-agent baseline (mean 39.4 turns / 79.2 tool ca
 
 ```bash
 # Measure your baseline or post-install transcripts
-node dist/benchmark.mjs analyze /path/to/transcripts
-node dist/benchmark.mjs analyze --local
-node dist/benchmark.mjs analyze --local --recent 10
-node dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
+bun dist/benchmark.mjs analyze /path/to/transcripts
+bun dist/benchmark.mjs analyze --local
+bun dist/benchmark.mjs analyze --local --recent 10
+bun dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
 
 # Compare before vs. after transcripts on the same benchmark tasks
-node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./after/transcript.jsonl
+bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./after/transcript.jsonl
 ```

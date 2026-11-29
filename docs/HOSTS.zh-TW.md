@@ -14,12 +14,15 @@
 
 路由指引依宿主客製：它使用該宿主自己的工具名稱，並讓單次小操作繼續使用原生工具（Claude Code 的 `Read`/`Edit`/`Bash`、Codex 的 `exec_command`/`apply_patch`、OpenCode 的 `read`/`edit`/`shell`、Pi 的 `read`/`edit`/`bash`）。batch-fast 只用於一次呼叫能取代多次呼叫的情境：兩次以上的搜尋、切片讀取、編輯或檢查。
 
-背景自動更新器與 Antigravity 相容性提示僅在 Antigravity 中執行。在其他宿主中，更新由該宿主內建的外掛管理器或 `npx` 完成。
+背景自動更新器與 Antigravity 相容性提示僅在 Antigravity 中執行。在其他宿主中，更新由該宿主內建的外掛管理器或 `bunx` 完成。
 
-**環境要求：** `PATH` 中有 Node.js >= 20。`ripgrep` 為選用項目。
+**環境要求：** `PATH` 中有 [Bun](https://bun.com) >= 1.4.0（已在 1.4.5 上測試）。`ripgrep` 為選用項目。唯一的例外是 Claude Desktop 擴充套件包（`.mcpb`）：它由 Claude Desktop 內建的 Node.js 執行。
 
 > [!NOTE]
-> `batch-fast` 未發佈到 npm。下方指令直接從 GitHub 執行（`npx -y github:dalisoft/batch-fast …`、`pi install git:github.com/dalisoft/batch-fast`），需要 `PATH` 中有 `git`。若已複製儲存庫，請使用「從本機複本」的寫法，或將 `npx -y github:dalisoft/batch-fast` 替換為 `node /path/to/batch-fast/scripts/install.mjs`。
+> `batch-fast` 未發佈到 npm。下方指令直接從 GitHub 執行（`bunx github:dalisoft/batch-fast …`、`pi install git:github.com/dalisoft/batch-fast`），需要 `PATH` 中有 `git`。若已複製儲存庫，請使用「從本機複本」的寫法，或將 `bunx github:dalisoft/batch-fast` 替換為 `bun /path/to/batch-fast/scripts/install.mjs`。
+
+> [!IMPORTANT]
+> Bun 會讀取啟動目錄中的 `.env` 與 `bunfig.toml`，而 `bunfig.toml` 可以預先載入程式碼。外掛、擴充以及 `mcp-config` 輸出的所有設定都以 `bun --no-env-file --config=<外掛目錄>/bunfig.toml <外掛目錄>/dist/mcp-server.mjs` 啟動服務，其中的 `bunfig.toml` 是隨 batch-fast 發佈的空檔案，因此你所在的儲存庫無法改變服務的啟動方式。`bunx github:dalisoft/batch-fast mcp` 沒有這層保護：它在儲存庫目錄中執行。在不受信任的儲存庫中，請改用外掛或 `mcp-config` 的輸出（Codex 外掛透過 `bunx` 啟動服務；Codex 請使用 `mcp-config --host codex` 的輸出）。
 
 ---
 
@@ -44,13 +47,13 @@ claude plugin install batch-fast@batch-fast
 **純 MCP 服務（不裝外掛）：**
 
 ```bash
-claude mcp add batch-fast -- npx -y github:dalisoft/batch-fast mcp
+claude mcp add batch-fast -- bunx github:dalisoft/batch-fast mcp
 ```
 
 路由指引仍透過 MCP `instructions` 下發。如需快照，把以下指令的輸出合併到 `.claude/settings.json`（專案層級）或 `~/.claude/settings.json`（使用者層級）：
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host claude-code --hooks
+bunx github:dalisoft/batch-fast mcp-config --host claude-code --hooks
 ```
 
 ## Claude Desktop
@@ -64,14 +67,16 @@ Claude Desktop 有三個入口，它們並不是同一個用戶端：
 對於 Cowork 與 Chat，可以建置並安裝擴充套件：
 
 ```bash
-npx @anthropic-ai/mcpb pack . batch-fast.mcpb
+bunx @anthropic-ai/mcpb pack . batch-fast.mcpb
 ```
 
-然後開啟 **Settings → Extensions** 安裝 `batch-fast.mcpb`；或者把服務寫入 `claude_desktop_config.json`（**Settings → Developer → Edit Config**）：
+然後開啟 **Settings → Extensions** 安裝 `batch-fast.mcpb`（擴充套件包由 Claude Desktop 內建的 Node.js 執行，無需 Bun）；或者把服務寫入 `claude_desktop_config.json`（**Settings → Developer → Edit Config**）：
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host claude-desktop
+bunx github:dalisoft/batch-fast mcp-config --host claude-desktop
 ```
+
+輸出的設定會啟動 `bun`。如果 Claude Desktop 找不到它，請在 `command` 中填寫 `bun` 可執行檔的絕對路徑。
 
 Desktop 不一定會向服務宣告工作區，因此這些入口的指引會要求模型在每次呼叫時傳入絕對路徑的 `cwd`。這裡沒有鉤子機制，所以沒有快照。
 
@@ -91,12 +96,12 @@ codex plugin add batch-fast@batch-fast
 
 *從本機複本：* `codex plugin marketplace add /path/to/batch-fast`，然後執行同樣的 `plugin add`。
 
-Codex 不會在 MCP 服務參數中展開外掛目錄，因此外掛透過 `npx -y github:dalisoft/batch-fast mcp` 啟動服務。
+Codex 不會在 MCP 服務參數中展開外掛目錄，因此外掛透過 `bunx github:dalisoft/batch-fast mcp` 啟動服務。
 
 **純 MCP 服務：** 把以下指令的輸出附加到 `~/.codex/config.toml`：
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host codex
+bunx github:dalisoft/batch-fast mcp-config --host codex
 ```
 
 它會設定 `tool_timeout_sec = 180`。Codex 的預設值是 60 秒，短於 `run_checks` 一批最多可用的 150 秒，所以單獨使用 `codex mcp add` 會截斷耗時較長的檢查。
@@ -104,7 +109,7 @@ npx -y github:dalisoft/batch-fast mcp-config --host codex
 不裝外掛時如需快照，把以下指令的輸出合併到 `~/.codex/hooks.json`：
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host codex --hooks
+bunx github:dalisoft/batch-fast mcp-config --host codex --hooks
 ```
 
 ## OpenCode V2
@@ -137,7 +142,7 @@ git clone https://github.com/dalisoft/batch-fast.git
 **純 MCP 服務：** 把以下指令的輸出合併到你的設定：
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host opencode
+bunx github:dalisoft/batch-fast mcp-config --host opencode
 ```
 
 ## Pi
@@ -155,13 +160,13 @@ pi install git:github.com/dalisoft/batch-fast
 **純 MCP 服務（僅工具）：**
 
 ```bash
-pi mcp add batch-fast --exposure direct -- npx -y github:dalisoft/batch-fast mcp
+pi mcp add batch-fast --exposure direct -- bunx github:dalisoft/batch-fast mcp
 ```
 
 不使用擴充時，請自行把路由規則加入 `AGENTS.md`：
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host pi --rules
+bunx github:dalisoft/batch-fast mcp-config --host pi --rules
 ```
 
 ---
@@ -178,14 +183,14 @@ npx -y github:dalisoft/batch-fast mcp-config --host pi --rules
 | `BATCH_FAST_INPROCESS_SEARCH=off` | `batch_search` 的文字搜尋全部交給 ripgrep（預設會在服務程序內直接回答小範圍搜尋） |
 | `BATCH_FAST_ALLOW_CUSTOM_REPO=1` | 僅用於 Antigravity 更新器：允許使用 `https://github.com/<owner>/<repo>` 以外的更新位址 |
 
-`npx -y github:dalisoft/batch-fast mcp-config --host <host> --rules` 會以 Markdown 輸出指定宿主的路由規則，適用於希望把規則放在 `AGENTS.md` / `CLAUDE.md` 中的宿主或情境。加上 `--tools <list>` 可與工具子集保持一致。
+`bunx github:dalisoft/batch-fast mcp-config --host <host> --rules` 會以 Markdown 輸出指定宿主的路由規則，適用於希望把規則放在 `AGENTS.md` / `CLAUDE.md` 中的宿主或情境。加上 `--tools <list>` 可與工具子集保持一致。
 
 ## 獨立可執行檔（實驗性）
 
-`npm run build:bin` 使用 [Bun](https://bun.com) 把 batch-fast 編譯為單一可執行檔，適用於沒有 Node.js 的機器。它尚未包含在任何發行版本中，需要在複製的儲存庫裡自行建置：
+`bun run build:bin` 把 batch-fast 編譯為單一可執行檔，適用於沒有 Bun 的機器。它尚未包含在任何發行版本中，需要在複製的儲存庫裡自行建置：
 
 ```bash
-npm run build:bin
+bun run build:bin
 ```
 
 產物為 `dist-bin/batch-fast-<platform>-<arch>`。實際的建置方式取決於所用的 Bun：
@@ -197,10 +202,10 @@ npm run build:bin
 
 使用 `--bun /path/to/bun` 可指定 `PATH` 以外的 Bun，使用 `--outfile <path>` 可指定輸出路徑。
 
-`dist/` 下的腳本變為子指令：`batch-fast mcp`（預設）、`batch-fast session-start --format=claude|codex|text`、`batch-fast cli …`、`batch-fast host-rules <host>`。本頁中凡是以 `npx -y github:dalisoft/batch-fast mcp` 啟動服務的地方，都可以改用該可執行檔的絕對路徑：
+`dist/` 下的腳本變為子指令：`batch-fast mcp`（預設）、`batch-fast session-start --format=claude|codex|text`、`batch-fast cli …`、`batch-fast host-rules <host>`。本頁中凡是以 `bunx github:dalisoft/batch-fast mcp` 啟動服務的地方，都可以改用該可執行檔的絕對路徑：
 
 ```bash
 claude mcp add batch-fast -- /path/to/batch-fast mcp
 ```
 
-該可執行檔不會讀取啟動目錄中的 `.env` 或 `bunfig.toml`。它不包含安裝器（`mcp-config`、`install`、`doctor`）與 Antigravity 自動更新器：更新時替換檔案即可。上文的外掛與擴充仍然使用 Node.js 啟動服務。
+該可執行檔不會讀取啟動目錄中的 `.env` 或 `bunfig.toml`。它不包含安裝器（`mcp-config`、`install`、`doctor`）與 Antigravity 自動更新器：更新時替換檔案即可。上文的外掛與擴充仍然使用 `PATH` 中的 `bun` 啟動服務。

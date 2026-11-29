@@ -14,12 +14,15 @@ English · [简体中文](HOSTS.zh-CN.md) · [繁體中文](HOSTS.zh-TW.md)
 
 The guidance is host-specific: it names that host's own tools and keeps single small operations on them (`Read`/`Edit`/`Bash` in Claude Code, `exec_command`/`apply_patch` in Codex, `read`/`edit`/`shell` in OpenCode, `read`/`edit`/`bash` in Pi). batch-fast is for the cases where one call replaces several: two or more searches, slices, edits or checks.
 
-The background auto-updater and the Antigravity compatibility notice only run inside Antigravity. In the other hosts, updates come from that host's own plugin manager or from `npx`.
+The background auto-updater and the Antigravity compatibility notice only run inside Antigravity. In the other hosts, updates come from that host's own plugin manager or from `bunx`.
 
-**Requirements:** Node.js >= 20 on `PATH`. `ripgrep` is optional.
+**Requirements:** [Bun](https://bun.com) >= 1.4.0 on `PATH` (tested with 1.4.5). `ripgrep` is optional. The Claude Desktop bundle (`.mcpb`) is the one exception: Claude Desktop runs it on its own built-in Node.js.
 
 > [!NOTE]
-> `batch-fast` is not published on npm. The commands below run it straight from GitHub (`npx -y github:dalisoft/batch-fast …`, `pi install git:github.com/dalisoft/batch-fast`), which needs `git` on `PATH`. From a clone, use the *From a checkout* variants, or replace `npx -y github:dalisoft/batch-fast` with `node /path/to/batch-fast/scripts/install.mjs`.
+> `batch-fast` is not published on npm. The commands below run it straight from GitHub (`bunx github:dalisoft/batch-fast …`, `pi install git:github.com/dalisoft/batch-fast`), which needs `git` on `PATH`. From a clone, use the *From a checkout* variants, or replace `bunx github:dalisoft/batch-fast` with `bun /path/to/batch-fast/scripts/install.mjs`.
+
+> [!IMPORTANT]
+> Bun reads `.env` and `bunfig.toml` from the directory it is started in, and a `bunfig.toml` can preload code. The plugins, the extensions and every config printed by `mcp-config` start the server as `bun --no-env-file --config=<plugin>/bunfig.toml <plugin>/dist/mcp-server.mjs`, with an empty `bunfig.toml` that ships with batch-fast, so the repository you work in cannot change how the server starts. `bunx github:dalisoft/batch-fast mcp` has no such protection: it runs in the repository's directory. In repositories you do not trust, use a plugin or the `mcp-config` output instead (the Codex plugin starts its server through `bunx`; for Codex use the `mcp-config --host codex` output).
 
 ---
 
@@ -44,13 +47,13 @@ The plugin sets `alwaysLoad: true` on its MCP server so the five tool schemas ar
 **Plain MCP server (no plugin):**
 
 ```bash
-claude mcp add batch-fast -- npx -y github:dalisoft/batch-fast mcp
+claude mcp add batch-fast -- bunx github:dalisoft/batch-fast mcp
 ```
 
 Routing guidance still arrives through MCP `instructions`. To add the snapshot, merge the output of this command into `.claude/settings.json` (project) or `~/.claude/settings.json` (user):
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host claude-code --hooks
+bunx github:dalisoft/batch-fast mcp-config --host claude-code --hooks
 ```
 
 ## Claude Desktop
@@ -64,14 +67,16 @@ Claude Desktop has three surfaces, and they are not the same client:
 For Cowork and Chat, either build and install the bundle:
 
 ```bash
-npx @anthropic-ai/mcpb pack . batch-fast.mcpb
+bunx @anthropic-ai/mcpb pack . batch-fast.mcpb
 ```
 
-then open **Settings → Extensions** and install `batch-fast.mcpb`, or add the server to `claude_desktop_config.json` (**Settings → Developer → Edit Config**):
+then open **Settings → Extensions** and install `batch-fast.mcpb` (the bundle runs on Claude Desktop's built-in Node.js and needs no Bun), or add the server to `claude_desktop_config.json` (**Settings → Developer → Edit Config**):
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host claude-desktop
+bunx github:dalisoft/batch-fast mcp-config --host claude-desktop
 ```
+
+The printed config starts `bun`. If Claude Desktop cannot find it, put the absolute path of the `bun` executable in `command`.
 
 Desktop may not announce a workspace to the server, so the guidance for these surfaces asks the model to pass an absolute `cwd` on each call. There is no hook mechanism here, so there is no snapshot.
 
@@ -91,12 +96,12 @@ codex plugin add batch-fast@batch-fast
 
 *From a checkout:* `codex plugin marketplace add /path/to/batch-fast`, then the same `plugin add`.
 
-Codex does not expand the plugin directory inside MCP server arguments, so the plugin starts the server with `npx -y github:dalisoft/batch-fast mcp`.
+Codex does not expand the plugin directory inside MCP server arguments, so the plugin starts the server with `bunx github:dalisoft/batch-fast mcp`.
 
 **Plain MCP server:** append the output of this command to `~/.codex/config.toml`:
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host codex
+bunx github:dalisoft/batch-fast mcp-config --host codex
 ```
 
 It sets `tool_timeout_sec = 180`. Codex's default is 60 seconds, shorter than the 150 seconds `run_checks` may use for a batch, so `codex mcp add` alone would cut long checks off.
@@ -104,7 +109,7 @@ It sets `tool_timeout_sec = 180`. Codex's default is 60 seconds, shorter than th
 To add the snapshot without the plugin, merge the output of this command into `~/.codex/hooks.json`:
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host codex --hooks
+bunx github:dalisoft/batch-fast mcp-config --host codex --hooks
 ```
 
 ## OpenCode V2
@@ -137,7 +142,7 @@ Options, as `{ "package": "/path/to/batch-fast", "options": { … } }`:
 **Plain MCP server:** merge the output of this command into your config:
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host opencode
+bunx github:dalisoft/batch-fast mcp-config --host opencode
 ```
 
 ## Pi
@@ -155,13 +160,13 @@ The extension registers the server with `direct` exposure. Pi's default `codemod
 **Plain MCP server (tools only):**
 
 ```bash
-pi mcp add batch-fast --exposure direct -- npx -y github:dalisoft/batch-fast mcp
+pi mcp add batch-fast --exposure direct -- bunx github:dalisoft/batch-fast mcp
 ```
 
 Without the extension, add the routing rules to your `AGENTS.md` yourself:
 
 ```bash
-npx -y github:dalisoft/batch-fast mcp-config --host pi --rules
+bunx github:dalisoft/batch-fast mcp-config --host pi --rules
 ```
 
 ---
@@ -178,14 +183,14 @@ npx -y github:dalisoft/batch-fast mcp-config --host pi --rules
 | `BATCH_FAST_INPROCESS_SEARCH=off` | Keep every `batch_search` text search on ripgrep (small ones are otherwise answered inside the server) |
 | `BATCH_FAST_ALLOW_CUSTOM_REPO=1` | Antigravity updater only: allow update URLs other than `https://github.com/<owner>/<repo>` |
 
-`npx -y github:dalisoft/batch-fast mcp-config --host <host> --rules` prints the routing rules for a host as Markdown, for hosts or setups where you would rather keep them in `AGENTS.md` / `CLAUDE.md`. Add `--tools <list>` to match a tool subset.
+`bunx github:dalisoft/batch-fast mcp-config --host <host> --rules` prints the routing rules for a host as Markdown, for hosts or setups where you would rather keep them in `AGENTS.md` / `CLAUDE.md`. Add `--tools <list>` to match a tool subset.
 
 ## Standalone binary (experimental)
 
-`npm run build:bin` compiles batch-fast into one executable with [Bun](https://bun.com), for machines without Node.js. It is not part of any release yet; build it from a checkout:
+`bun run build:bin` compiles batch-fast into one executable, for machines without Bun. It is not part of any release yet; build it from a checkout:
 
 ```bash
-npm run build:bin
+bun run build:bin
 ```
 
 The result is `dist-bin/batch-fast-<platform>-<arch>`. What you get depends on the Bun that builds it:
@@ -197,10 +202,10 @@ The result is `dist-bin/batch-fast-<platform>-<arch>`. What you get depends on t
 
 Pass `--bun /path/to/bun` to build with a Bun other than the one on `PATH`, and `--outfile <path>` to choose the output path.
 
-The scripts under `dist/` become subcommands: `batch-fast mcp` (the default), `batch-fast session-start --format=claude|codex|text`, `batch-fast cli …`, `batch-fast host-rules <host>`. Wherever this page starts the server with `npx -y github:dalisoft/batch-fast mcp`, use the absolute path of the executable instead:
+The scripts under `dist/` become subcommands: `batch-fast mcp` (the default), `batch-fast session-start --format=claude|codex|text`, `batch-fast cli …`, `batch-fast host-rules <host>`. Wherever this page starts the server with `bunx github:dalisoft/batch-fast mcp`, use the absolute path of the executable instead:
 
 ```bash
 claude mcp add batch-fast -- /path/to/batch-fast mcp
 ```
 
-The executable does not read `.env` or `bunfig.toml` from the directory it is started in. It does not contain the installer (`mcp-config`, `install`, `doctor`) or the Antigravity auto-updater: replace the file to update it. The plugins and extensions above still start the server with Node.js.
+The executable does not read `.env` or `bunfig.toml` from the directory it is started in. It does not contain the installer (`mcp-config`, `install`, `doctor`) or the Antigravity auto-updater: replace the file to update it. The plugins and extensions above still start the server with the `bun` on `PATH`.
