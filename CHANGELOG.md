@@ -27,6 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Removes the `verify` fields from the `apply_edits` schema and rejects calls that still pass `verify` before any write, for setups where edits must not run a shell command. An unparseable value stops startup instead of leaving `verify` on.
 - **Header range in outlines (`src/tools/read-slices.ts`, idea from `@kokoroX`'s fork)**
   - `## Outline: <path> (<n> lines) [header L1-L<end>]` marks the import/header block before the first symbol, so a follow-up read can fetch exactly that range.
+- **Experimental standalone executable (`src/bin.ts`, `scripts/build-bin.mjs`, `npm run build:bin`)**
+  - Builds batch-fast as one Bun executable whose subcommands replace the `dist/*.mjs` scripts (`mcp`, `cli`, `host-rules`, `session-start`, `benchmark`). With a Bun that has the ahead-of-time compiler it is built with `--aot --trim --disallow-code-generation-from-strings`; otherwise as a JIT executable with a bytecode cache. It never loads `.env` or `bunfig.toml` from the working directory and does not include the installer or the Antigravity updater. Not part of a release yet; see `docs/HOSTS.md`.
+  - The sources are now checked to stay free of `eval`, `new Function`, string timers and `node:vm` (`test/bin.test.ts`).
 
 ### Changed
 
