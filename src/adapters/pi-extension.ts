@@ -103,8 +103,8 @@ function buildPiRoutingRules(enabled: ReadonlySet<AgyFastToolName>): string {
     );
   }
   return [
-    "## agy-fast Routing (Pi)",
-    "Prefer Pi's built-in `read`, `write`, `edit`, `bash` for single simple ops; batch >=2 ops into `agy-fast` tools (8.8 KB UTF-8 cap):",
+    "## batch-fast Routing (Pi)",
+    "Prefer Pi's built-in `read`, `write`, `edit`, `bash` for single simple ops; batch >=2 ops into `batch-fast` tools (8.8 KB UTF-8 cap):",
     ...rows,
   ].join("\n");
 }

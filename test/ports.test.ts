@@ -171,7 +171,7 @@ describe("multi-host ports", () => {
       assert.ok(beforeHandler);
       const eventObj = { systemPromptOptions: { appendSystemPrompt: "base" } };
       await beforeHandler(eventObj, { cwd: tmpDir });
-      assert.match(eventObj.systemPromptOptions.appendSystemPrompt, /agy-fast Routing \(Pi\)/);
+      assert.match(eventObj.systemPromptOptions.appendSystemPrompt, /batch-fast Routing \(Pi\)/);
       assert.match(eventObj.systemPromptOptions.appendSystemPrompt, /sample\.ts/);
 
       // session_shutdown clears cache without throwing
@@ -199,7 +199,7 @@ describe("multi-host ports", () => {
       const output = { system: ["existing-prompt"] };
       await transform({ sessionID: "s1" }, output);
       assert.equal(output.system.length, 2);
-      assert.match(output.system[1]!, /agy-fast Routing \(OpenCode\)/);
+      assert.match(output.system[1]!, /batch-fast Routing \(OpenCode\)/);
       assert.match(output.system[1]!, /oc-demo/);
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
@@ -229,9 +229,9 @@ describe("multi-host ports", () => {
     );
 
     const skillMd = await fs.readFile(
-      path.join(claudePluginDir, "skills", "agy-fast", "SKILL.md"),
+      path.join(claudePluginDir, "skills", "batch-fast", "SKILL.md"),
       "utf8",
     );
-    assert.match(skillMd, /^---\nname: agy-fast\n/);
+    assert.match(skillMd, /^---\nname: batch-fast\n/);
   });
 });

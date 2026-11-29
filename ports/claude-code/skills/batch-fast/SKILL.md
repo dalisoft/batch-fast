@@ -1,11 +1,11 @@
 ---
-name: agy-fast
-description: Batch code searches, symbol outlines, multi-file atomic edits, and concurrent build/test checks using the agy-fast MCP server to reduce tool-call latency and token usage.
+name: batch-fast
+description: Batch code searches, symbol outlines, multi-file atomic edits, and concurrent build/test checks using the batch-fast MCP server to reduce tool-call latency and token usage.
 ---
 
-# agy-fast Tool Routing Rules (Claude Code)
+# batch-fast Tool Routing Rules (Claude Code)
 
-Batch `>=2` independent operations into one `agy-fast` MCP call whenever possible (output is hard-capped at `<=8.8 KB` UTF-8). Keep single lightweight reads/edits/commands on Claude Code's native `Read`, `Edit`, `Write`, `Grep`, `Glob`, and `Bash` tools.
+Batch `>=2` independent operations into one `batch-fast` MCP call whenever possible (output is hard-capped at `<=8.8 KB` UTF-8). Keep single lightweight reads/edits/commands on Claude Code's native `Read`, `Edit`, `Write`, `Grep`, `Glob`, and `Bash` tools.
 
 | Task | Preferred Tool | Notes |
 | :--- | :--- | :--- |

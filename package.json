@@ -35,7 +35,7 @@
     "ports/claude-code/.claude-plugin/plugin.json",
     "ports/claude-code/.mcp.json",
     "ports/claude-code/hooks/hooks.json",
-    "ports/claude-code/skills/agy-fast/SKILL.md",
+    "ports/claude-code/skills/batch-fast/SKILL.md",
     "rules/AGENTS.md",
     "assets/*.svg",
     "dist/*.mjs",

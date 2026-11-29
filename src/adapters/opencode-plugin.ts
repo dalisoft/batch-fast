@@ -14,8 +14,8 @@ export interface OpenCodeSystemTransformOutput {
 const MAX_SNAPSHOT_BYTES = 1500;
 
 const OPENCODE_ROUTING_RULES = [
-  "## agy-fast Routing (OpenCode)",
-  "Batch >=2 independent operations into one `agy-fast` MCP call (output capped at <=8.8 KB UTF-8):",
+  "## batch-fast Routing (OpenCode)",
+  "Batch >=2 independent operations into one `batch-fast` MCP call (output capped at <=8.8 KB UTF-8):",
   "- `quick_outline`: map symbol/section line ranges in unknown large files (>800 lines, or >=3 >300-line files; max 40) before targeted `read`.",
   "- `read_slices`: read multiple <=120-line ranges (`lineRanges: ['path:s-e']`, <=150 lines total); use native `read` for single files or >150-line ranges.",
   "- `batch_search`: pack >=2 text/regex/glob/fuzzy/read-only git queries into 1 call (`pattern` required; glob uses `*`/`{a,b}`, no `|`).",
