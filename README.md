@@ -8,7 +8,7 @@
 
 # batch-fast
 
-**Non-invasive MCP accelerator plugin for multiple AI Agents: cuts LLM turns (-34%), token quota (-31%), and upload traffic (-40%) without affecting native UI or diffs.**
+**Fork of [agy-fast](https://github.com/INK-Q/agy-fast) that works across multiple AI agents: batched search, edits and checks over MCP for Antigravity, Claude Code, Claude Desktop, Codex, OpenCode and Pi.**
 
 [![Version](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
 [![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)

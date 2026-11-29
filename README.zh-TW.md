@@ -8,7 +8,7 @@
 
 # batch-fast
 
-**面向多種 AI Agent 的無侵入 MCP 加速外掛：減少 LLM 輪次（-34%）、Token 額度（-31%）與上傳流量（-40%），不影響原生 UI 與 diff。**
+**[agy-fast](https://github.com/INK-Q/agy-fast) 的分支，適用於多種 AI Agent：透過 MCP 為 Antigravity、Claude Code、Claude Desktop、Codex、OpenCode 與 Pi 提供批次搜尋、編輯與檢查。**
 
 [![版本](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
 [![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)
