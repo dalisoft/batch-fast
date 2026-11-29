@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
+  resetRgSinglePassState,
   runBatchSearch,
   tokenizeArgs,
   validateReadonlyGitArgs,
@@ -2135,5 +2136,156 @@ describe("batch_search", () => {
         /Invalid --type: symbol \(expected text, regex, glob, fuzzy, git, def, or refs\)/,
       );
     });
+  });
+});
+
+describe("batch_search ripgrep single pass", () => {
+  // A directory search first tries one ripgrep run and falls back to the count pass + line
+  // pass. Both routes must print the same text for the same query.
+  let cwd = "";
+  let outside = "";
+  let hasRg = false;
+
+  before(async () => {
+    try {
+      execFileSync("rg", ["--version"], { stdio: "ignore" });
+      hasRg = true;
+    } catch {
+      hasRg = false;
+    }
+    cwd = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-single-pass-"));
+    outside = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-single-pass-out-"));
+    const write = async (rel: string, content: string | Buffer, root = cwd): Promise<void> => {
+      const full = path.join(root, rel);
+      await fs.mkdir(path.dirname(full), { recursive: true });
+      await fs.writeFile(full, content);
+    };
+    execFileSync("git", ["init", "-q"], { cwd });
+    await write(".gitignore", "ignored/\n*.gen.ts\n");
+    await write("ignored/skip.ts", "needle in an ignored directory\n");
+    await write("src/skip.gen.ts", "needle in an ignored file\n");
+    await write("node_modules/pkg/index.js", "needle in a dependency\n");
+    await write("src/a.ts", "export const a = 1; // needle\nfunction alpha() {\n  return needle(1);\n}\n");
+    await write("src/b.tsx", "const b = <Needle />;\nconst c = 'needle';\n");
+    await write("src/crlf.ts", "first needle\r\nsecond\r\nthird needle\r\n");
+    await write("src/unicode é.ts", "const naïve = 'needle'; // ünïcödé needle\n日本語 needle\n");
+    await write("src/deep/many.ts", Array.from({ length: 120 }, (_, i) => `line ${i} needle ${i % 7}`).join("\n") + "\n");
+    await write("src/deep/block.py", "def one():\n    needle = 1\n    return needle\n\ndef two():\n    return 2\n");
+    await write("docs/notes.md", "# Notes\n\nA needle here.\n\nNothing.\n\nAnother needle there.\n");
+    await write("-", "needle in a file named dash\n");
+    for (let i = 0; i < 60; i++) {
+      await write(`pkg/m${String(i).padStart(2, "0")}.ts`, `export const v${i} = "needle ${i}";\nexport const w${i} = ${i};\n`);
+    }
+    // ripgrep stops a directory scan of this file at the NUL byte, after the first match
+    await write(
+      "src/blob.dat",
+      Buffer.concat([
+        Buffer.from(`${"x".repeat(200)}\nneedle before nul\n${"y\n".repeat(6000)}`),
+        Buffer.from([0]),
+        Buffer.from("\nneedle after nul\n"),
+      ]),
+    );
+    // About 1 MB of `rg --json` output: more than the single-pass attempt accepts, so
+    // this directory is answered by the count pass + line pass
+    for (let i = 0; i < 40; i++) {
+      await write(
+        `wide/w${String(i).padStart(2, "0")}.txt`,
+        Array.from({ length: 60 }, (_, j) => `needle ${j} ${"z".repeat(300)}`).join("\n") + "\n",
+      );
+    }
+    // The first kept file alone exceeds the attempt's output limit, so its lines come
+    // from the line pass
+    await write(
+      "long/a.txt",
+      Array.from({ length: 30 }, (_, j) => `needle ${j} ${"q".repeat(20_000)}`).join("\n") + "\n",
+    );
+    await write("long/b.txt", "needle in the second file\n");
+    await write("lib/z.ts", "export const z = 'needle outside';\nneedle again\n", outside);
+  });
+
+  after(async () => {
+    for (const dir of [cwd, outside]) {
+      if (dir) await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  type Query = Parameters<typeof runBatchSearch>[0]["queries"][number];
+  const QUERIES: Query[] = [
+    { type: "text", pattern: "needle" },
+    { type: "text", pattern: "needle", path: "src" },
+    { type: "text", pattern: "needle", path: "src/deep" },
+    { type: "text", pattern: "needle", maxResults: 3 },
+    { type: "text", pattern: "needle", maxResults: 200 },
+    { type: "text", pattern: "needle", path: "pkg", maxResults: 45 },
+    { type: "text", pattern: "needle", contextLines: 2 },
+    { type: "text", pattern: "needle", path: "src", contextLines: 1, maxResults: 4 },
+    { type: "text", pattern: "NEEDLE", caseSensitive: false, path: "src" },
+    { type: "text", pattern: "NEEDLE" },
+    { type: "text", pattern: "needle", glob: "*.tsx" },
+    { type: "text", pattern: "needle", glob: "!src/**" },
+    { type: "text", pattern: "needle", glob: "src/deep/**" },
+    { type: "text", pattern: "needle", fileType: "TypeScript" },
+    { type: "text", pattern: "needle", fileType: "python" },
+    { type: "text", pattern: "no-such-text-anywhere" },
+    { type: "text", pattern: "ünïcödé" },
+    { type: "regex", pattern: "needle \\d+$", path: "src/deep" },
+    { type: "regex", pattern: "^export const [vw]\\d+", path: "pkg", maxResults: 30 },
+    { type: "regex", pattern: "needle|Needle", path: "src", contextLines: 1 },
+    { type: "regex", pattern: "def \\w+\\(\\):\\n\\s+needle", multiline: true },
+    { type: "regex", pattern: "needle[\\s\\S]*?needle", multiline: true, path: "src" },
+    { type: "regex", pattern: "needle\\n.*needle", multiline: true, maxResults: 5 },
+    { type: "regex", pattern: "first needle\\r?\\nsecond", multiline: true },
+    { type: "text", pattern: "needle", path: "wide", maxResults: 200 },
+    { type: "text", pattern: "needle 59", path: "wide", maxResults: 12, contextLines: 1 },
+    { type: "text", pattern: "needle", path: "long" },
+    { type: "regex", pattern: "needle \\d", path: "long", maxResults: 5, contextLines: 1 },
+    { type: "text", pattern: "needle", path: "src/blob.dat" },
+    { type: "text", pattern: "needle", path: "src/a.ts" },
+  ];
+
+  it("prints the same result as the count pass + line pass for every query shape", async (t) => {
+    if (!hasRg) {
+      t.skip("ripgrep is not installed");
+      return;
+    }
+    const queries: Query[] = [...QUERIES, { type: "text", pattern: "needle", path: outside }];
+    // The spill file of an over-long result has a random name
+    const withoutSpillPath = (text: string): string =>
+      text.replace(/\[Full output saved: [^\]]*\]/g, "[Full output saved]");
+    resetRgSinglePassState();
+    for (const query of queries) {
+      const input = { cwd, queries: [query] };
+      const single = await runBatchSearch(input);
+      const twoPass = await runBatchSearch(input, { forceTwoPassRg: true });
+      assert.equal(
+        withoutSpillPath(single.text),
+        withoutSpillPath(twoPass.text),
+        `query ${JSON.stringify(query)}`,
+      );
+      assert.equal(single.isError ?? false, twoPass.isError ?? false, `query ${JSON.stringify(query)}`);
+    }
+    // And as one batch, where the queries run concurrently
+    const batch = { cwd, queries: queries.slice(0, 20) };
+    assert.equal(
+      withoutSpillPath((await runBatchSearch(batch)).text),
+      withoutSpillPath((await runBatchSearch(batch, { forceTwoPassRg: true })).text),
+    );
+  });
+
+  it("keeps ignored files out and reports invalid patterns the same way", async (t) => {
+    if (!hasRg) {
+      t.skip("ripgrep is not installed");
+      return;
+    }
+    resetRgSinglePassState();
+    const { text } = await runBatchSearch({ cwd, queries: [{ type: "text", pattern: "needle", maxResults: 200 }] });
+    assert.match(text, /src\/a\.ts/);
+    assert.doesNotMatch(text, /ignored\/skip\.ts|skip\.gen\.ts|node_modules/);
+
+    const bad = { cwd, queries: [{ type: "regex", pattern: "needle(" } as Query] };
+    const single = await runBatchSearch(bad);
+    const twoPass = await runBatchSearch(bad, { forceTwoPassRg: true });
+    assert.equal(single.text, twoPass.text);
+    assert.match(single.text, /regex|parse|unclosed/i);
   });
 });

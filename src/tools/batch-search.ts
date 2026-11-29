@@ -61,6 +61,8 @@ const DEFAULT_WALK_MAX_DIRS = 20_000;
 
 export interface BatchSearchRuntimeOptions {
   forceNodeFallback?: boolean;
+  /** Always use ripgrep's count pass followed by a line pass (disables the single-pass attempt). */
+  forceTwoPassRg?: boolean;
   /** Wall-clock soft budget for the entire batch_search call (default 60_000 ms). */
   callTimeoutMs?: number;
   /** Soft wall-clock budget for each walkFiles scan (default 12_000 ms). */
@@ -73,6 +75,8 @@ interface QueryBudgetContext {
   callDeadline: number;
   walkTimeoutMs: number;
   walkMaxDirs: number;
+  /** False keeps directory searches on the count pass + line pass. */
+  rgSinglePass?: boolean;
   /** Per-call cache of parsed files shared by `def` / `refs` queries. */
   symbolFiles?: Map<string, Promise<SymbolFile | null>>;
 }
@@ -580,6 +584,47 @@ interface FileMatches {
   count?: number;
 }
 
+// A directory search needs the matching files in path order (ripgrep reports them in thread
+// order) and then their lines. Two ripgrep runs give that for any result size: a count pass, then
+// a line pass over the chosen files. On a small tree, launching ripgrep costs more than the
+// search, so one run that prints the lines of every matching file is tried first:
+// - it runs with `--sort path` (one thread, files in path order), which is the faster mode on a
+//   small tree and puts the files the result keeps at the start of the output;
+// - complete output answers the query with that single run;
+// - an attempt that prints more than its limit is stopped at once; the count pass then decides
+//   which files are kept, and the line pass is skipped when their lines had arrived whole;
+// - a tree that one thread scans slowly is remembered and goes straight to the two passes for a
+//   while, so larger trees keep ripgrep's parallel scan.
+// The attempt never changes a result: `forceTwoPassRg` gives the same text (see the tests).
+/** The single-pass attempt is stopped after this long. */
+const RG_SINGLE_PASS_TIMEOUT_MS = 40;
+/** A complete attempt slower than this is used, but marks its search root as slow. */
+const RG_SINGLE_PASS_SLOW_MS = 20;
+/** Output limit of the single-pass attempt. */
+const RG_SINGLE_PASS_MAX_OUTPUT_BYTES = 256 * 1024;
+/** How long a slow search root skips the single-pass attempt. */
+const RG_SLOW_ROOT_TTL_MS = 5 * 60_000;
+const RG_SLOW_ROOTS_MAX = 256;
+const rgSlowRoots = new Map<string, number>();
+
+function isSlowRgRoot(key: string): boolean {
+  const until = rgSlowRoots.get(key);
+  if (until === undefined) return false;
+  if (Date.now() < until) return true;
+  rgSlowRoots.delete(key);
+  return false;
+}
+
+function markSlowRgRoot(key: string): void {
+  if (rgSlowRoots.size >= RG_SLOW_ROOTS_MAX) rgSlowRoots.clear();
+  rgSlowRoots.set(key, Date.now() + RG_SLOW_ROOT_TTL_MS);
+}
+
+/** Test hook: forget which search roots were too slow for the single-pass attempt. */
+export function resetRgSinglePassState(): void {
+  rgSlowRoots.clear();
+}
+
 async function runTextOrRegexWithRg(
   query: SearchQuery,
   searchRoot: string,
@@ -684,11 +729,17 @@ async function runTextOrRegexWithRg(
   let rgTimedOut = false;
   const runRg = async (
     runArgs: string[],
-    opts?: { allowPartialError?: boolean },
+    opts?: {
+      allowPartialError?: boolean;
+      /** Tighter limits for the single-pass attempt. */
+      limits?: { timeoutMs: number; maxOutputBytes: number };
+      /** Leave `rgTimedOut` alone: the caller decides whether this run's timeout counts. */
+      deferTimeoutFlag?: boolean;
+    },
   ): Promise<ExecResult> => {
     const remainingMs = getRemainingMs(budget.callDeadline);
     if (remainingMs <= 0) {
-      rgTimedOut = true;
+      if (!opts?.deferTimeoutFlag) rgTimedOut = true;
       return {
         exitCode: null,
         signal: null,
@@ -701,10 +752,14 @@ async function runTextOrRegexWithRg(
     }
     const res = await execBinaryAsync("rg", runArgs, {
       cwd: baseCwd,
-      timeoutMs: Math.max(250, Math.min(15_000, remainingMs)),
-      maxOutputBytes: 2 * 1024 * 1024,
+      timeoutMs: opts?.limits
+        ? Math.max(1, Math.min(opts.limits.timeoutMs, remainingMs))
+        : Math.max(250, Math.min(15_000, remainingMs)),
+      maxOutputBytes: opts?.limits?.maxOutputBytes ?? 2 * 1024 * 1024,
+      // The attempt is abandoned once it runs or prints more than it may: stop it there
+      ...(opts?.limits ? { killOnTruncate: true, minTimeoutMs: 1 } : {}),
     });
-    if (res.timedOut) {
+    if (res.timedOut && !opts?.deferTimeoutFlag) {
       rgTimedOut = true;
     }
     if (res.error) {
@@ -765,112 +820,28 @@ async function runTextOrRegexWithRg(
   const maxCountArgs = query.multiline ? [] : ["--max-count", String(perFileCap + 1)];
   let chosen: Array<{ rawFile: string; relFile: string; count: number }>;
   let truncated = false;
-
-  if (isFileTarget) {
-    // Single-file searches have no multi-file thread ordering nondeterminism;
-    // skip the counting pass to avoid spawning rg twice.
-    chosen = [
-      {
-        rawFile: searchRoot,
-        relFile: relativeFile(baseCwd, searchRoot),
-        count: Number.POSITIVE_INFINITY,
-      },
-    ];
-  } else {
-    // rg reports files in thread order, so the kept files are chosen from per-file
-    // counts in path order, and only those files are searched for lines.
-    const counts = await runRg([
-      ...args,
-      ...maxCountArgs,
-      "--count",
-      "--with-filename",
-      "--null",
-      "--",
-      query.pattern,
-      rgSearchTarget,
-    ]);
-    const counted: Array<{ rawFile: string; relFile: string; count: number }> = [];
-    // The text after the last newline is empty or a record cut by the output budget.
-    for (const record of counts.stdout.split("\n").slice(0, -1)) {
-      const sep = record.lastIndexOf("\0");
-      const count = Number(record.slice(sep + 1));
-      if (sep <= 0 || !Number.isInteger(count) || count <= 0) continue;
-      const rawFile = record.slice(0, sep);
-      if (!matchesType(rawFile)) continue;
-      counted.push({ rawFile, relFile: relativeFile(baseCwd, rawFile), count });
-    }
-    counted.sort((a, b) => (a.relFile < b.relFile ? -1 : a.relFile > b.relFile ? 1 : 0));
-
-    // A multiline count is a lower bound on the matched lines, so the chosen files
-    // still cover maxResults.
-    chosen = [];
-    let coveredMatches = 0;
-    for (const item of counted) {
-      if (coveredMatches >= maxResults) break;
-      chosen.push(item);
-      coveredMatches += query.multiline ? item.count : Math.min(item.count, perFileCap);
-    }
-    truncated = cutShort(counts) || chosen.length < counted.length;
-    if (chosen.length === 0) {
-      return {
-        files: [],
-        totalMatches: 0,
-        truncated,
-        ...(rgTimedOut ? { budgetExceeded: true } : {}),
-      };
-    }
-  }
-
-  // Pass compact relative paths (when inside baseCwd) and chunk arguments so
-  // large maxResults batches stay well below Windows' 32 KB CreateProcess limit.
-  const toRgArgPath = (rawFile: string): string => {
-    const rel = path.relative(baseCwd, path.resolve(baseCwd, rawFile));
-    const chosenPath =
-      rel && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)
-        ? rel
-        : rawFile;
-    // Never pass bare "-" as a path argument (rg interprets "-" as stdin)
-    return chosenPath === "-" ? `.${path.sep}-` : chosenPath;
-  };
-  const rgChunks: string[][] = [];
-  let currentChunk: string[] = [];
-  let currentChunkChars = 0;
-  const maxArgChars = 20_000;
-  for (const item of chosen) {
-    const argPath = toRgArgPath(item.rawFile);
-    const est = argPath.length + 3;
-    if (currentChunk.length > 0 && currentChunkChars + est > maxArgChars) {
-      rgChunks.push(currentChunk);
-      currentChunk = [];
-      currentChunkChars = 0;
-    }
-    currentChunk.push(argPath);
-    currentChunkChars += est;
-  }
-  if (currentChunk.length > 0) rgChunks.push(currentChunk);
+  /** True once `byFile` holds the lines of every chosen file. */
+  let linesLoaded = false;
+  /** Files whose lines arrived whole in a single-pass attempt that was cut short. */
+  let attemptEndedFiles: Set<string> | null = null;
 
   const byFile = new Map<string, Map<number, SearchLine>>();
-  for (const chunk of rgChunks) {
-    const res = await runRg(
-      [
-        ...args,
-        ...maxCountArgs,
-        "--json",
-        ...(contextLines > 0 ? ["-C", String(contextLines)] : []),
-        "--",
-        query.pattern,
-        ...chunk,
-      ],
-      { allowPartialError: !isFileTarget },
-    );
-    if (cutShort(res)) truncated = true;
-
-    for (const rawLine of res.stdout.split("\n")) {
+  interface JsonPassStats {
+    /** Match events per file as ripgrep printed its path: what `--count` reports for it. */
+    matchEvents: Map<string, { relFile: string; count: number }>;
+    /** Files (relative to cwd) whose closing event arrived. */
+    endedFiles: Set<string>;
+    sawBinaryStop: boolean;
+  }
+  /** Adds the match and context lines of one `rg --json` output to `byFile`. */
+  const ingestJson = (stdout: string, stats?: JsonPassStats): void => {
+    for (const rawLine of stdout.split("\n")) {
       if (!rawLine.trim()) continue;
       let ev: {
         type?: string;
         data?: {
           path?: { text?: string; bytes?: string };
+          binary_offset?: number | null;
           line_number?: number;
           lines?: { text?: string; bytes?: string };
           submatches?: Array<{ start?: number; end?: number }>;
@@ -881,10 +852,18 @@ async function runTextOrRegexWithRg(
       } catch {
         continue;
       }
-      if (ev.type !== "match" && ev.type !== "context") continue;
+      if (ev.type !== "match" && ev.type !== "context" && ev.type !== "end") continue;
       const rawFile =
         ev.data?.path?.text ??
         (ev.data?.path?.bytes ? Buffer.from(ev.data.path.bytes, "base64").toString("utf8") : undefined);
+      if (ev.type === "end") {
+        if (stats && rawFile) {
+          stats.endedFiles.add(relativeFile(baseCwd, rawFile));
+          // ripgrep stopped reading this file at a NUL byte
+          if (typeof ev.data?.binary_offset === "number") stats.sawBinaryStop = true;
+        }
+        continue;
+      }
       const lineNumber = ev.data?.line_number;
       const rawBuf = ev.data?.lines?.bytes ? Buffer.from(ev.data.lines.bytes, "base64") : null;
       const rawText = ev.data?.lines?.text ?? (rawBuf ? rawBuf.toString("utf8") : "");
@@ -897,6 +876,11 @@ async function runTextOrRegexWithRg(
         byFile.set(relFile, lineMap);
       }
       const isMatch = ev.type === "match";
+      if (isMatch && stats) {
+        const seen = stats.matchEvents.get(rawFile);
+        if (seen) seen.count += 1;
+        else stats.matchEvents.set(rawFile, { relFile, count: 1 });
+      }
       const submatchRanges: Array<{ start: number; end: number }> = [];
       if (isMatch && Array.isArray(ev.data?.submatches) && ev.data.submatches.length > 0) {
         let utf8Buf = rawBuf;
@@ -951,6 +935,180 @@ async function runTextOrRegexWithRg(
           segStart += 1;
         }
       }
+    }
+  };
+
+
+  if (isFileTarget) {
+    // Single-file searches have no multi-file thread ordering nondeterminism;
+    // skip the counting pass to avoid spawning rg twice.
+    chosen = [
+      {
+        rawFile: searchRoot,
+        relFile: relativeFile(baseCwd, searchRoot),
+        count: Number.POSITIVE_INFINITY,
+      },
+    ];
+  } else {
+    // rg reports files in thread order, so the kept files are chosen from per-file
+    // counts in path order, and only those files are searched for lines.
+    let counted: Array<{ rawFile: string; relFile: string; count: number }> | null = null;
+    let countsCutShort = false;
+
+    // Single-pass attempt (see RG_SINGLE_PASS_TIMEOUT_MS)
+    const slowRootKey = `${baseCwd}\0${searchRoot}`;
+    if (budget.rgSinglePass !== false && !isSlowRgRoot(slowRootKey)) {
+      const attemptBudgetMs = getRemainingMs(budget.callDeadline);
+      const attempt = await runRg(
+        [
+          ...args,
+          ...maxCountArgs,
+          "--json",
+          "--sort",
+          "path",
+          ...(contextLines > 0 ? ["-C", String(contextLines)] : []),
+          "--",
+          query.pattern,
+          rgSearchTarget,
+        ],
+        {
+          limits: {
+            timeoutMs: RG_SINGLE_PASS_TIMEOUT_MS,
+            maxOutputBytes: RG_SINGLE_PASS_MAX_OUTPUT_BYTES,
+          },
+          deferTimeoutFlag: true,
+        },
+      );
+      if (
+        (attempt.timedOut && attemptBudgetMs > RG_SINGLE_PASS_TIMEOUT_MS) ||
+        (!cutShort(attempt) && attempt.durationMs > RG_SINGLE_PASS_SLOW_MS)
+      ) {
+        // A tree this slow to scan on one thread goes straight to the parallel count pass
+        // for a while (a complete answer is still used)
+        markSlowRgRoot(slowRootKey);
+      }
+      const stats: JsonPassStats = {
+        matchEvents: new Map(),
+        endedFiles: new Set(),
+        sawBinaryStop: false,
+      };
+      ingestJson(attempt.stdout, stats);
+      if (stats.sawBinaryStop) {
+        // The line pass reads an explicitly named binary file past the NUL byte at which
+        // a directory scan stops; leave such results to the two passes.
+      } else if (!cutShort(attempt)) {
+        // Complete output: the match events per file are what `--count` reports
+        counted = [];
+        for (const [rawFile, { relFile, count }] of stats.matchEvents) {
+          if (!matchesType(rawFile)) continue;
+          counted.push({ rawFile, relFile, count });
+        }
+        linesLoaded = true;
+      } else {
+        // Cut short: the count pass decides which files are kept; files whose output
+        // arrived whole need no line pass.
+        attemptEndedFiles = stats.endedFiles;
+      }
+    }
+
+    if (!counted) {
+      const counts = await runRg([
+        ...args,
+        ...maxCountArgs,
+        "--count",
+        "--with-filename",
+        "--null",
+        "--",
+        query.pattern,
+        rgSearchTarget,
+      ]);
+      countsCutShort = cutShort(counts);
+      counted = [];
+      // The text after the last newline is empty or a record cut by the output budget.
+      for (const record of counts.stdout.split("\n").slice(0, -1)) {
+        const sep = record.lastIndexOf("\0");
+        const count = Number(record.slice(sep + 1));
+        if (sep <= 0 || !Number.isInteger(count) || count <= 0) continue;
+        const rawFile = record.slice(0, sep);
+        if (!matchesType(rawFile)) continue;
+        counted.push({ rawFile, relFile: relativeFile(baseCwd, rawFile), count });
+      }
+    }
+    counted.sort((a, b) => (a.relFile < b.relFile ? -1 : a.relFile > b.relFile ? 1 : 0));
+
+    // A multiline count is a lower bound on the matched lines, so the chosen files
+    // still cover maxResults.
+    chosen = [];
+    let coveredMatches = 0;
+    for (const item of counted) {
+      if (coveredMatches >= maxResults) break;
+      chosen.push(item);
+      coveredMatches += query.multiline ? item.count : Math.min(item.count, perFileCap);
+    }
+    truncated = countsCutShort || chosen.length < counted.length;
+    if (chosen.length === 0) {
+      return {
+        files: [],
+        totalMatches: 0,
+        truncated,
+        ...(rgTimedOut ? { budgetExceeded: true } : {}),
+      };
+    }
+    if (!linesLoaded) {
+      const ended = attemptEndedFiles;
+      if (ended && chosen.every((item) => ended.has(item.relFile))) {
+        linesLoaded = true;
+      } else {
+        // Lines of a cut-short attempt that the line pass will read again
+        byFile.clear();
+      }
+    }
+  }
+
+  // Pass compact relative paths (when inside baseCwd) and chunk arguments so
+  // large maxResults batches stay well below Windows' 32 KB CreateProcess limit.
+  const toRgArgPath = (rawFile: string): string => {
+    const rel = path.relative(baseCwd, path.resolve(baseCwd, rawFile));
+    const chosenPath =
+      rel && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)
+        ? rel
+        : rawFile;
+    // Never pass bare "-" as a path argument (rg interprets "-" as stdin)
+    return chosenPath === "-" ? `.${path.sep}-` : chosenPath;
+  };
+  const rgChunks: string[][] = [];
+  let currentChunk: string[] = [];
+  let currentChunkChars = 0;
+  const maxArgChars = 20_000;
+  for (const item of chosen) {
+    const argPath = toRgArgPath(item.rawFile);
+    const est = argPath.length + 3;
+    if (currentChunk.length > 0 && currentChunkChars + est > maxArgChars) {
+      rgChunks.push(currentChunk);
+      currentChunk = [];
+      currentChunkChars = 0;
+    }
+    currentChunk.push(argPath);
+    currentChunkChars += est;
+  }
+  if (currentChunk.length > 0) rgChunks.push(currentChunk);
+
+  if (!linesLoaded) {
+    for (const chunk of rgChunks) {
+      const res = await runRg(
+        [
+          ...args,
+          ...maxCountArgs,
+          "--json",
+          ...(contextLines > 0 ? ["-C", String(contextLines)] : []),
+          "--",
+          query.pattern,
+          ...chunk,
+        ],
+        { allowPartialError: !isFileTarget },
+      );
+      if (cutShort(res)) truncated = true;
+      ingestJson(res.stdout);
     }
   }
 
@@ -3077,6 +3235,7 @@ export async function runBatchSearch(
     callDeadline: Date.now() + callTimeoutMs,
     walkTimeoutMs,
     walkMaxDirs,
+    rgSinglePass: !options.forceTwoPassRg,
   };
 
   const executed = await Promise.all(
