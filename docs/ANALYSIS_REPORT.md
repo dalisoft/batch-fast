@@ -1,5 +1,7 @@
 # Antigravity Task Latency Analysis and Optimization Report (Sanitized)
 
+> **Scope**: This report was produced by the original [agy-fast](https://github.com/INK-Q/agy-fast) project from Google Antigravity sessions, and every figure in it describes Antigravity. `batch-fast` now also runs in Claude Code, Claude Desktop, Codex CLI / ChatGPT desktop, OpenCode V2 and Pi (see [HOSTS.md](HOSTS.md)); those agents have not been measured here.
+
 > **Sanitization Notice**: This report summarizes quantitative measurements from anonymized real-world development sessions. All personal paths, usernames, private repository names, source code snippets, and raw log excerpts have been removed. Only aggregate statistics, latency distributions, and reproducible methodology are included.
 
 ## 1. Objective and Dataset

@@ -1,5 +1,7 @@
 # Antigravity 任务执行延迟分析报告与优化方案（脱敏版）
 
+> **适用范围**：本报告由原项目 [agy-fast](https://github.com/INK-Q/agy-fast) 基于 Google Antigravity 会话编制，其中全部数据均针对 Antigravity。`batch-fast` 现已同时支持 Claude Code、Claude Desktop、Codex CLI / ChatGPT 桌面版、OpenCode V2 与 Pi（见 [HOSTS.zh-CN.md](HOSTS.zh-CN.md)），但这些 Agent 尚未在本报告中实测。
+
 > **数据脱敏说明**：本报告基于真实开发环境中采集的脱敏运行轨迹与汇总统计数据编制。所有个人目录路径、账号信息、私有仓库名称、代码片段与日志明细均已移除，仅保留聚合统计指标、延迟分布与可复现的验证方法。
 
 ## 1. 研究背景与数据样本
