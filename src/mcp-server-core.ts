@@ -32,7 +32,7 @@ import {
 } from "./utils/session-workspace.js";
 import { renderHostInstructions, resolveHostKind } from "./utils/host-profiles.js";
 
-const SERVER_VERSION = "0.3.3";
+export const SERVER_VERSION = "0.3.3";
 const DEFAULT_PLUGIN_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
