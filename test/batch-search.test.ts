@@ -1703,4 +1703,37 @@ describe("batch_search", () => {
       await fs.rm(tipDir, { recursive: true, force: true });
     }
   });
+
+  it("rejects git --no-index and its abbreviations", async () => {
+    for (const flag of ["--no-index", "--no-inde", "--no-ind", "--no-in", "--no-i", "--no-index=1"]) {
+      for (const subcmd of ["diff", "git diff --stat"]) {
+        assert.throws(
+          () => validateReadonlyGitArgs(`${subcmd} ${flag} /etc/hosts /etc/passwd`),
+          (err: Error) =>
+            err.message ===
+            `Flag '${flag}' is not allowed in read-only git query (--no-index compares paths outside the repository)`,
+          `${subcmd} ${flag}`,
+        );
+      }
+    }
+
+    // Flags that only share a prefix with --no-index stay available
+    for (const flag of ["--no-indent-heuristic", "--no-color", "--no-renames", "--no-prefix"]) {
+      assert.ok(validateReadonlyGitArgs(`diff ${flag} HEAD`).includes(flag), flag);
+    }
+
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-no-index-"));
+    try {
+      await fs.writeFile(path.join(cwd, "a.txt"), "left\n");
+      await fs.writeFile(path.join(cwd, "b.txt"), "right\n");
+      const res = await runBatchSearch({
+        cwd,
+        queries: [{ type: "git", pattern: "diff --no-index a.txt b.txt" }],
+      });
+      assert.match(res.text, /ERROR: Flag '--no-index' is not allowed in read-only git query/);
+      assert.doesNotMatch(res.text, /left|right/);
+    } finally {
+      await fs.rm(cwd, { recursive: true, force: true });
+    }
+  });
 });

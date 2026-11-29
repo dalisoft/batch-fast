@@ -111,6 +111,18 @@ const FORBIDDEN_GIT_GLOBAL_FLAGS = new Set([
   "--work-tree",
 ]);
 
+// `--no-index` turns `git diff` into a plain two-path diff that reads files outside the
+// repository. Git may accept unambiguous abbreviations of long options, so reject every
+// prefix down to `--no-i` while keeping unrelated flags such as `--no-indent-heuristic`.
+const GIT_NO_INDEX_FLAG = "--no-index";
+const GIT_NO_INDEX_MIN_PREFIX = "--no-i".length;
+
+function isGitNoIndexFlag(flagName: string): boolean {
+  return (
+    flagName.length >= GIT_NO_INDEX_MIN_PREFIX && GIT_NO_INDEX_FLAG.startsWith(flagName)
+  );
+}
+
 const ALLOWED_BRANCH_BOOL_FLAGS = new Set([
   "--all",
   "--remotes",
@@ -272,6 +284,11 @@ export function validateReadonlyGitArgs(pattern: string): string[] {
       (arg.startsWith("-c") && arg.length > 2)
     ) {
       throw new Error(`Flag '${arg}' is not allowed in read-only git query`);
+    }
+    if (isGitNoIndexFlag(flagName)) {
+      throw new Error(
+        `Flag '${arg}' is not allowed in read-only git query (--no-index compares paths outside the repository)`,
+      );
     }
   }
 
