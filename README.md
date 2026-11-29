@@ -179,18 +179,20 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
 
 ## Real-World Benchmarks
 
-Across **10 days of sanitized real coding transcripts** (**14 baseline main sessions / 5,771 turns** vs. **7 `batch-fast` main sessions / 901 turns**, plus **104 baseline vs. 4 `batch-fast` subagent sessions**; all repository names, paths, and identifiers stripped), each `batch-fast` call batched an average of **4.89 logical operations** (`5.95×` in subagents):
+These numbers were measured by upstream [`agy-fast`](https://github.com/INK-Q/agy-fast) in Google Antigravity, before the fork. Across **10 days of sanitized real coding transcripts** (**14 baseline main sessions / 5,771 turns** vs. **7 `agy-fast` main sessions / 901 turns**, plus **104 baseline vs. 4 `agy-fast` subagent sessions**; all repository names, paths, and identifiers stripped), each `agy-fast` call batched an average of **4.89 logical operations** (`5.95×` in subagents):
 
-| Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`batch-fast`) | Delta | `≥150k` Long Context | Subagents |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| **LLM turns / 10 actions** | 5.23 | **3.47** | **-33.7%** | **-38.2%** | **-58.8%** |
-| **Upstream requests / 10 actions** *(LLM + remote checks)* | 9.82 | **6.05** | **-38.4%** | **-42.6%** | **-62.0%** |
-| **Prompt Cache hit rate** *(miss spikes)* | 89.6% *(7.5%)* | **94.0%** *(4.8%)* | **+4.4 pp** | **95.0%** *(3.3%)* | 92.4% *(2.8%)* |
-| **Uncached fresh input / action** | 10,413 tok | **4,822 tok** | **-53.7%** | **-61.5%** | **-51.3%** |
-| **Est. billable quota / action** *(1 : 0.1 : 5)* | 22,458 eq | **15,387 eq** | **-31.5%** | **-36.5%** | **-54.0%** |
-| **Tool-return upload / action** *(actual local bytes)* | 5.06 KB | **3.05 KB** | **-39.7%** | **-42.6%** | **-13.3%** |
-| **Incremental text upload / action** *(fresh input est.)* | 35.6 KB | **16.5 KB** | **-53.7%** | **-61.6%** | **-51.3%** |
-| **Full-context text upload / action** *(stateless resend est.)* | 342.2 KB | **276.2 KB** | **-19.3%** | **-21.9%** | **-58.9%** |
+| Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`agy-fast`) | Main Sessions (`batch-fast`) ¹ | Delta *(`agy-fast` vs. baseline)* | `≥150k` Long Context | Subagents |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **LLM turns / 10 actions** | 5.23 | **3.47** | — | **-33.7%** | **-38.2%** | **-58.8%** |
+| **Upstream requests / 10 actions** *(LLM + remote checks)* | 9.82 | **6.05** | — | **-38.4%** | **-42.6%** | **-62.0%** |
+| **Prompt Cache hit rate** *(miss spikes)* | 89.6% *(7.5%)* | **94.0%** *(4.8%)* | — | **+4.4 pp** | **95.0%** *(3.3%)* | 92.4% *(2.8%)* |
+| **Uncached fresh input / action** | 10,413 tok | **4,822 tok** | — | **-53.7%** | **-61.5%** | **-51.3%** |
+| **Est. billable quota / action** *(1 : 0.1 : 5)* | 22,458 eq | **15,387 eq** | — | **-31.5%** | **-36.5%** | **-54.0%** |
+| **Tool-return upload / action** *(actual local bytes)* | 5.06 KB | **3.05 KB** | — | **-39.7%** | **-42.6%** | **-13.3%** |
+| **Incremental text upload / action** *(fresh input est.)* | 35.6 KB | **16.5 KB** | — | **-53.7%** | **-61.6%** | **-51.3%** |
+| **Full-context text upload / action** *(stateless resend est.)* | 342.2 KB | **276.2 KB** | — | **-19.3%** | **-21.9%** | **-58.9%** |
+
+¹ **Not measured.** No `batch-fast` coding sessions have been recorded yet, so the column is left empty instead of repeating upstream's numbers. For the same tool calls `batch-fast` returns results of the same size as `agy-fast` 0.3.3 (see [Result size](docs/BENCHMARK.md#result-size)), so these token-side numbers are expected to carry over unchanged, not to improve. What has been measured for `batch-fast` is the server itself: see [Server Benchmark](#server-benchmark-agy-fast-033-vs-batch-fast) below.
 
 **Production hardening highlights (`v0.2.x`):**
 - **0 disk spills** across 134 consecutive `v0.2.x` MCP calls — strict `≤8.8 KB` UTF-8 inline cap prevents Antigravity's `output.txt` spill-to-disk extra turns.
