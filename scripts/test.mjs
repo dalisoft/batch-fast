@@ -61,21 +61,25 @@ try {
     outFiles.push(outFile);
   }
 
-  const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
-  const supportsTestConcurrency = nodeMajor > 20 || (nodeMajor === 20 && nodeMinor >= 10);
-  const envConcurrency = Number.parseInt(process.env.BATCH_FAST_TEST_CONCURRENCY ?? "", 10);
-  const concurrencyArgs = supportsTestConcurrency
-    ? Number.isInteger(envConcurrency) && envConcurrency > 0
-      ? [`--test-concurrency=${envConcurrency}`]
-      : !process.env.CI && process.platform === "win32"
-        ? ["--test-concurrency=2"]
-        : []
-    : [];
-  const testArgs = [
-    "--test",
-    ...concurrencyArgs,
-    ...outFiles,
-  ];
+  // The tests are written against `node:test`. Bun runs them with its own runner (`bun test`),
+  // Node.js with `node --test`; the suite passes on both.
+  let testArgs;
+  if (process.versions.bun) {
+    // Bun stops a test after 5 s by default; the differential search tests run longer
+    testArgs = ["test", "--timeout", "120000", ...outFiles];
+  } else {
+    const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
+    const supportsTestConcurrency = nodeMajor > 20 || (nodeMajor === 20 && nodeMinor >= 10);
+    const envConcurrency = Number.parseInt(process.env.BATCH_FAST_TEST_CONCURRENCY ?? "", 10);
+    const concurrencyArgs = supportsTestConcurrency
+      ? Number.isInteger(envConcurrency) && envConcurrency > 0
+        ? [`--test-concurrency=${envConcurrency}`]
+        : !process.env.CI && process.platform === "win32"
+          ? ["--test-concurrency=2"]
+          : []
+      : [];
+    testArgs = ["--test", ...concurrencyArgs, ...outFiles];
+  }
 
   testHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-test-home-"));
   await fs.writeFile(path.join(testHome, ".gitconfig"), "[safe]\n\tdirectory = *\n", "utf8");
