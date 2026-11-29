@@ -28,6 +28,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Header range in outlines (`src/tools/read-slices.ts`, idea from `@kokoroX`'s fork)**
   - `## Outline: <path> (<n> lines) [header L1-L<end>]` marks the import/header block before the first symbol, so a follow-up read can fetch exactly that range.
 
+### Changed
+
+- **Renamed the project to `batch-fast` (fork of `agy-fast`)**
+  - Package, plugin and MCP server names, the `bin` commands, the install directory and every `AGY_FAST_*` switch (now `BATCH_FAST_*`) use the new name; repository URLs and the updater point at `dalisoft/batch-fast`. The `agy` CLI and Antigravity's own variables are unchanged.
+  - `batch-fast` is not published on npm: commands run the package from GitHub (`npx -y github:dalisoft/batch-fast`, `pi install git:github.com/dalisoft/batch-fast`).
+- **Documentation for multiple agents (`README*.md`, `docs/HOSTS*.md`, `SECURITY.md`, `CONTRIBUTING.md`, `docs/ANALYSIS_REPORT*.md`)**
+  - The three READMEs describe the project as a plugin for multiple AI agents, list every supported agent in Quick Start, and credit the original project and the forks whose ideas were ported. `docs/HOSTS.md` gained Simplified and Traditional Chinese versions. The analysis reports are marked as Antigravity measurements.
+
 ### Security
 
 - **Strict update repository URLs and hardened updater git calls (`src/utils/updater-core.ts`, from `@haukist`'s fork)**
