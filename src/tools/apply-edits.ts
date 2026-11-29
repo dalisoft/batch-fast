@@ -32,11 +32,18 @@ import {
 import { reserveSpill } from "../utils/spill.js";
 
 export interface EditHunk {
-  target: string;
+  /** Exact current text to replace. Omit for a guarded line-range edit (see anchorStart). */
+  target?: string;
   replacement: string;
   startLine?: number;
   endLine?: number;
   replaceAll?: boolean;
+  /**
+   * Guarded line-range edit (no `target`): lines startLine..endLine are replaced only when the
+   * trimmed first line starts with `anchorStart` and the trimmed last line starts with `anchorEnd`.
+   */
+  anchorStart?: string;
+  anchorEnd?: string;
 }
 
 export interface FileEdit {
@@ -401,6 +408,10 @@ function findClosestRegionSnippet(
 // trimmed-line match is trusted, so `}` / `return;` style targets never take the fallback.
 const MIN_INDENT_FALLBACK_CHARS = 8;
 const MAX_INDENT_FALLBACK_CANDIDATES = 10;
+// Guarded range edits: an anchor shorter than this must equal the whole trimmed line.
+const MIN_STRONG_ANCHOR_CHARS = 6;
+const ANCHOR_NEARBY_RADIUS = 15;
+const MAX_ANCHOR_ECHO_CHARS = 120;
 
 function countNonWhitespaceChars(text: string): number {
   let count = 0;
@@ -559,6 +570,177 @@ function findIndentNormalizedMatch(
   };
 }
 
+/**
+ * Guarded range anchor rule: the trimmed line must START WITH the trimmed anchor, and an
+ * anchor with fewer than MIN_STRONG_ANCHOR_CHARS non-whitespace characters must equal the
+ * whole trimmed line (so `}` never passes as a prefix of something longer).
+ */
+function anchorMatchesLine(trimmedAnchor: string, trimmedLine: string): boolean {
+  if (!trimmedAnchor || !trimmedLine.startsWith(trimmedAnchor)) return false;
+  return (
+    countNonWhitespaceChars(trimmedAnchor) >= MIN_STRONG_ANCHOR_CHARS ||
+    trimmedAnchor === trimmedLine
+  );
+}
+
+function findNearbyAnchorLine(
+  trimmedFileLines: string[],
+  trimmedAnchor: string,
+  expectedLine: number,
+): number | null {
+  const from = Math.max(0, expectedLine - 1 - ANCHOR_NEARBY_RADIUS);
+  const to = Math.min(trimmedFileLines.length - 1, expectedLine - 1 + ANCHOR_NEARBY_RADIUS);
+  let best: number | null = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (let i = from; i <= to; i++) {
+    if (!anchorMatchesLine(trimmedAnchor, trimmedFileLines[i]!)) continue;
+    const dist = Math.abs(i + 1 - expectedLine);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = i + 1;
+    }
+  }
+  return best;
+}
+
+function formatAnchorMismatch(
+  anchorKey: "anchorStart" | "anchorEnd",
+  trimmedAnchor: string,
+  lineNumber: number,
+  trimmedFileLines: string[],
+): string {
+  const actual = trimmedFileLines[lineNumber - 1] ?? "";
+  const shown =
+    actual.length > MAX_ANCHOR_ECHO_CHARS
+      ? `${sliceSafeChars(actual, MAX_ANCHOR_ECHO_CHARS)}...`
+      : actual;
+  const nearby = findNearbyAnchorLine(trimmedFileLines, trimmedAnchor, lineNumber);
+  const nearbyHint = nearby !== null && nearby !== lineNumber ? ` Found near L${nearby}.` : "";
+  const weakHint =
+    actual.startsWith(trimmedAnchor) &&
+    countNonWhitespaceChars(trimmedAnchor) < MIN_STRONG_ANCHOR_CHARS
+      ? ` An anchor under ${MIN_STRONG_ANCHOR_CHARS} non-whitespace chars must equal the whole trimmed line.`
+      : "";
+  return `${anchorKey} mismatch at L${lineNumber} (actual: ${JSON.stringify(shown)}).${nearbyHint}${weakHint} Re-read the lines and fix the bounds or the anchor; nothing was changed.`;
+}
+
+function hasGuardedRangeFields(hunk: EditHunk): boolean {
+  return (
+    (hunk.anchorStart !== undefined && hunk.anchorStart !== null) ||
+    (hunk.anchorEnd !== undefined && hunk.anchorEnd !== null)
+  );
+}
+
+type GuardedRangePlan =
+  | { ok: true; start: number; end: number; replacement: string; note: string }
+  | { ok: false; error: string };
+
+/**
+ * Plans a guarded line-range edit: whole lines startLine..endLine are replaced by
+ * `replacement` (one trailing newline in the replacement is ignored; "" deletes the lines).
+ */
+function planGuardedRangeHunk(
+  content: string,
+  lineStarts: number[],
+  trimmedFileLines: string[],
+  hunk: EditHunk,
+  normReplacement: string,
+): GuardedRangePlan {
+  if (hunk.replaceAll) {
+    return {
+      ok: false,
+      error:
+        "'replaceAll' cannot be combined with 'anchorStart'/'anchorEnd' (use 'target' with replaceAll)",
+    };
+  }
+  const { startLine, endLine } = hunk;
+  if (typeof startLine !== "number" || !Number.isInteger(startLine) || startLine < 1) {
+    return {
+      ok: false,
+      error:
+        "a range edit without 'target' needs integer 'startLine' >= 1, 'endLine' and 'anchorStart'",
+    };
+  }
+  if (typeof endLine !== "number" || !Number.isInteger(endLine) || endLine < startLine) {
+    return {
+      ok: false,
+      error: "a range edit without 'target' needs integer 'endLine' >= 'startLine'",
+    };
+  }
+  if (typeof hunk.anchorStart !== "string" || !hunk.anchorStart.trim()) {
+    return {
+      ok: false,
+      error:
+        "a range edit without 'target' needs a non-empty 'anchorStart' (start of line startLine)",
+    };
+  }
+  const hasAnchorEnd = hunk.anchorEnd !== undefined && hunk.anchorEnd !== null;
+  if (hasAnchorEnd && (typeof hunk.anchorEnd !== "string" || !hunk.anchorEnd.trim())) {
+    return {
+      ok: false,
+      error: "'anchorEnd' must be a non-empty string (start of line endLine)",
+    };
+  }
+  if (endLine > startLine && !hasAnchorEnd) {
+    return {
+      ok: false,
+      error: "a multi-line range edit needs 'anchorEnd' (start of line endLine)",
+    };
+  }
+  const totalLines = lineStarts.length;
+  if (endLine > totalLines) {
+    const unit = totalLines === 1 ? "line" : "lines";
+    return {
+      ok: false,
+      error: `range L${startLine}-L${endLine} exceeds file length (${totalLines} ${unit}). Check 'path' and refresh the line bounds.`,
+    };
+  }
+
+  const anchorStart = hunk.anchorStart.trim();
+  const anchorEnd = hasAnchorEnd ? (hunk.anchorEnd as string).trim() : "";
+  const strongStart = countNonWhitespaceChars(anchorStart) >= MIN_STRONG_ANCHOR_CHARS;
+  const strongEnd = hasAnchorEnd && countNonWhitespaceChars(anchorEnd) >= MIN_STRONG_ANCHOR_CHARS;
+  if (!strongStart && !strongEnd) {
+    return {
+      ok: false,
+      error: `range edit anchors are too weak: 'anchorStart' or 'anchorEnd' needs >= ${MIN_STRONG_ANCHOR_CHARS} non-whitespace chars (use 'target' for short lines)`,
+    };
+  }
+  if (!anchorMatchesLine(anchorStart, trimmedFileLines[startLine - 1]!)) {
+    return {
+      ok: false,
+      error: formatAnchorMismatch("anchorStart", anchorStart, startLine, trimmedFileLines),
+    };
+  }
+  if (hasAnchorEnd && !anchorMatchesLine(anchorEnd, trimmedFileLines[endLine - 1]!)) {
+    return {
+      ok: false,
+      error: formatAnchorMismatch("anchorEnd", anchorEnd, endLine, trimmedFileLines),
+    };
+  }
+
+  let start = lineStarts[startLine - 1]!;
+  let end = lineContentEnd(content, lineStarts, endLine - 1);
+  let replacement = normReplacement;
+  if (replacement === "") {
+    // Delete the lines together with one line terminator
+    if (content[end] === "\n") {
+      end += 1;
+    } else if (start > 0) {
+      start -= 1;
+    }
+  } else if (replacement.endsWith("\n")) {
+    replacement = replacement.slice(0, -1);
+  }
+  return {
+    ok: true,
+    start,
+    end,
+    replacement,
+    note: startLine === endLine ? `range L${startLine}` : `range L${startLine}-L${endLine}`,
+  };
+}
+
 function planHunksForContent(
   normalizedContent: string,
   hunks: EditHunk[],
@@ -584,7 +766,7 @@ function planHunksForContent(
   const shiftedHunks: string[] = [];
   const hunkNotes: string[] = [];
   const errors: string[] = [];
-  // Built on first use: only the indent fallback needs per-line text
+  // Built on first use: only the indent fallback and guarded range edits need per-line text
   let trimmedLinesCache: string[] | undefined;
   const getTrimmedFileLines = (): string[] => {
     if (!trimmedLinesCache) {
@@ -600,6 +782,39 @@ function planHunksForContent(
     if (!isPlainObject(hunk)) {
       errors.push(`${displayPath} hunk #${idx + 1}: must be an object with 'target' and 'replacement'`);
       continue;
+    }
+    if (hasGuardedRangeFields(hunk)) {
+      if (typeof hunk.target === "string" && hunk.target.length > 0) {
+        errors.push(
+          `${displayPath} hunk #${idx + 1}: 'target' cannot be combined with 'anchorStart'/'anchorEnd' (send 'target', or startLine + endLine + anchors)`,
+        );
+        continue;
+      }
+      if (hunk.target === undefined || hunk.target === null || hunk.target === "") {
+        if (typeof hunk.replacement !== "string") {
+          errors.push(`${displayPath} hunk #${idx + 1}: 'replacement' must be a string`);
+          continue;
+        }
+        const ranged = planGuardedRangeHunk(
+          normalizedContent,
+          lineStarts,
+          getTrimmedFileLines(),
+          hunk,
+          hunk.replacement.replace(/\r\n/g, "\n"),
+        );
+        if (!ranged.ok) {
+          errors.push(`${displayPath} hunk #${idx + 1}: ${ranged.error}`);
+          continue;
+        }
+        spans.push({
+          start: ranged.start,
+          end: ranged.end,
+          replacement: ranged.replacement,
+          hunkIndex: idx,
+        });
+        hunkNotes.push(ranged.note);
+        continue;
+      }
     }
     if (typeof hunk.target !== "string" || hunk.target.length === 0) {
       errors.push(`${displayPath} hunk #${idx + 1}: 'target' must be a non-empty string`);

@@ -1813,6 +1813,94 @@ describe("MCP Stdio Server end-to-end", () => {
     return out;
   };
 
+  it("advertises guarded range edit fields in both edits formats and applies them over stdio", async () => {
+    const arrayApply = (await listToolsWith({ AGY_FAST_EDITS_FORMAT: "array" })).tools.find(
+      (t) => t.name === "apply_edits",
+    )!;
+    const hunkSchema = (
+      (arrayApply.inputSchema.properties.edits!.items as Record<string, unknown>)
+        .properties as Record<string, Record<string, unknown>>
+    ).hunks!.items as { properties: Record<string, unknown>; required: string[] };
+    assert.deepEqual(hunkSchema.properties.anchorStart, { type: "string" });
+    assert.deepEqual(hunkSchema.properties.anchorEnd, { type: "string" });
+    assert.deepEqual(hunkSchema.properties.target, { type: "string" });
+    assert.deepEqual(hunkSchema.required, ["replacement"]);
+    assert.match(arrayApply.description, /Range edit: no target; anchorStart\/anchorEnd begin lines startLine\/endLine\./);
+
+    const stringApply = (await listToolsWith({ AGY_FAST_EDITS_FORMAT: "string" })).tools.find(
+      (t) => t.name === "apply_edits",
+    )!;
+    const stringEditsDesc = stringApply.inputSchema.properties.edits!.description as string;
+    assert.ok(stringEditsDesc.includes('"target"?,"replacement"'));
+    assert.ok(stringEditsDesc.includes('"anchorStart"?,"anchorEnd"?'));
+    assert.match(stringApply.description, /Range edit: no target/);
+
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-mcp-range-"));
+    try {
+      const okFile = path.join(dir, "ok.ts");
+      const badFile = path.join(dir, "bad.ts");
+      const source = "const first = 1;\nconst second = 2;\nconst third = 3;\n";
+      await fs.writeFile(okFile, source, "utf8");
+      await fs.writeFile(badFile, source, "utf8");
+      const replies = await callTools(
+        [
+          {
+            id: 2,
+            args: {
+              cwd: dir,
+              // JSON-string edits: same fields as the native array
+              edits: JSON.stringify([
+                {
+                  path: "ok.ts",
+                  hunks: [
+                    {
+                      startLine: 2,
+                      endLine: 3,
+                      anchorStart: "const second",
+                      anchorEnd: "const third",
+                      replacement: "const merged = 5;",
+                    },
+                  ],
+                },
+              ]),
+            },
+          },
+          {
+            id: 3,
+            args: {
+              cwd: dir,
+              edits: [
+                {
+                  path: "bad.ts",
+                  hunks: [
+                    {
+                      startLine: 1,
+                      endLine: 1,
+                      anchorStart: "const second",
+                      replacement: "const changed = 0;",
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+        { AGY_FAST_EDITS_FORMAT: "string" },
+      );
+      assert.equal(replies.get(2)?.isError, false, replies.get(2)?.text);
+      assert.match(replies.get(2)?.text ?? "", /ok\.ts: updated \(1 match; range L2-L3\)/);
+      assert.equal(await fs.readFile(okFile, "utf8"), "const first = 1;\nconst merged = 5;\n");
+      assert.equal(replies.get(3)?.isError, true);
+      assert.match(
+        replies.get(3)?.text ?? "",
+        /anchorStart mismatch at L1 \(actual: "const first = 1;"\)\. Found near L2\./,
+      );
+      assert.equal(await fs.readFile(badFile, "utf8"), source);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("supports --disable-verify and AGY_FAST_DISABLE_VERIFY: verify leaves the schema, calls passing it are rejected, default tools/list is unchanged", async () => {
     const VERIFY_FIELDS = ["verify", "verifyTimeoutSec", "maxVerifyChars"];
     const baseline = await listToolsWith();

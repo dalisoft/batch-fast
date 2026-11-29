@@ -3015,6 +3015,263 @@ describe("apply_edits", () => {
     }
   });
 
+  it("applies guarded range edits without target when anchorStart/anchorEnd match the range edges", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-range-ok-"));
+    try {
+      const file = path.join(dir, "calc.ts");
+      await fs.writeFile(
+        file,
+        [
+          "import { a } from './a';",
+          "",
+          "export function compute(x: number) {",
+          "  const doubled = x * 2;",
+          "  return doubled + 1;",
+          "}",
+          "",
+          "export const LIMIT = 10;",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      // 1. Multi-line range: strong anchorStart prefix + short anchorEnd that is the whole line
+      const multi = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "calc.ts",
+            hunks: [
+              {
+                startLine: 3,
+                endLine: 6,
+                anchorStart: "  export function compute",
+                anchorEnd: "}",
+                replacement: "export function compute(x: number) {\n  return x * 2 + 1;\n}",
+              },
+            ],
+          },
+        ],
+      });
+      assert.equal(multi.isError, false, multi.text);
+      assert.match(multi.text, /calc\.ts: updated \(1 match; range L3-L6\)/);
+      assert.equal(
+        await fs.readFile(file, "utf8"),
+        "import { a } from './a';\n\nexport function compute(x: number) {\n  return x * 2 + 1;\n}\n\nexport const LIMIT = 10;\n",
+      );
+
+      // 2. Single line needs only anchorStart; one trailing newline in the replacement is ignored.
+      //    The JSON-string `edits` variant takes the same fields.
+      const single = await runApplyEdits({
+        cwd: dir,
+        edits: JSON.stringify([
+          {
+            path: "calc.ts",
+            hunks: [
+              {
+                startLine: 7,
+                endLine: 7,
+                anchorStart: "export const LIMIT",
+                replacement: "export const LIMIT = 20;\n",
+              },
+            ],
+          },
+        ]) as unknown as FileEdit[],
+      });
+      assert.equal(single.isError, false, single.text);
+      assert.match(single.text, /calc\.ts: updated \(1 match; range L7\)/);
+      assert.equal(
+        await fs.readFile(file, "utf8"),
+        "import { a } from './a';\n\nexport function compute(x: number) {\n  return x * 2 + 1;\n}\n\nexport const LIMIT = 20;\n",
+      );
+
+      // 3. An empty replacement deletes the lines; a guarded hunk combines with a target hunk
+      const mixed = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "calc.ts",
+            hunks: [
+              { startLine: 1, endLine: 1, anchorStart: "import { a } from", replacement: "" },
+              { target: "LIMIT = 20", replacement: "LIMIT = 30" },
+            ],
+          },
+        ],
+      });
+      assert.equal(mixed.isError, false, mixed.text);
+      assert.match(mixed.text, /calc\.ts: updated \(2 matches; range L1\)/);
+      assert.equal(
+        await fs.readFile(file, "utf8"),
+        "\nexport function compute(x: number) {\n  return x * 2 + 1;\n}\n\nexport const LIMIT = 30;\n",
+      );
+
+      // 4. Deleting the last line of a file without a trailing newline leaves no dangling newline
+      const tailFile = path.join(dir, "tail.ts");
+      await fs.writeFile(tailFile, "first_line();\nsecond_line();", "utf8");
+      const tailRes = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "tail.ts",
+            hunks: [{ startLine: 2, endLine: 2, anchorStart: "second_line", replacement: "" }],
+          },
+        ],
+      });
+      assert.equal(tailRes.isError, false, tailRes.text);
+      assert.equal(await fs.readFile(tailFile, "utf8"), "first_line();");
+
+      // 5. CRLF files keep CRLF on the replaced lines
+      const crlfFile = path.join(dir, "win.ts");
+      await fs.writeFile(crlfFile, "alpha_one();\r\nbeta_two();\r\ngamma_three();\r\n", "utf8");
+      const crlfRes = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "win.ts",
+            hunks: [
+              {
+                startLine: 2,
+                endLine: 3,
+                anchorStart: "beta_two",
+                anchorEnd: "gamma_three();",
+                replacement: "beta_2();\ndelta();",
+              },
+            ],
+          },
+        ],
+      });
+      assert.equal(crlfRes.isError, false, crlfRes.text);
+      assert.match(crlfRes.text, /range L2-L3/);
+      assert.equal(
+        await fs.readFile(crlfFile, "utf8"),
+        "alpha_one();\r\nbeta_2();\r\ndelta();\r\n",
+      );
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects guarded range edits on anchor mismatch, weak anchors, and invalid field combinations", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-range-no-"));
+    try {
+      const file = path.join(dir, "calc.ts");
+      const original = [
+        "import { a } from './a';",
+        "",
+        "export function compute(x: number) {",
+        "  const doubled = x * 2;",
+        "  return doubled + 1;",
+        "}",
+        "",
+        "export const LIMIT = 10;",
+        "",
+      ].join("\n");
+      await fs.writeFile(file, original, "utf8");
+      const tryHunk = (hunk: Record<string, unknown>) =>
+        runApplyEdits({
+          cwd: dir,
+          edits: [{ path: "calc.ts", hunks: [hunk] }] as unknown as FileEdit[],
+        });
+      const good = {
+        startLine: 3,
+        endLine: 6,
+        anchorStart: "export function compute",
+        anchorEnd: "}",
+        replacement: "// replaced",
+      };
+
+      // 1. Drifted bounds: the actual line is echoed and the anchor is located nearby
+      const startDrift = await tryHunk({ ...good, startLine: 4 });
+      assert.equal(startDrift.isError, true);
+      assert.match(
+        startDrift.text,
+        /hunk #1: anchorStart mismatch at L4 \(actual: "const doubled = x \* 2;"\)\. Found near L3\./,
+      );
+      const endDrift = await tryHunk({ ...good, endLine: 5 });
+      assert.equal(endDrift.isError, true);
+      assert.match(
+        endDrift.text,
+        /anchorEnd mismatch at L5 \(actual: "return doubled \+ 1;"\)\. Found near L6\./,
+      );
+      const missing = await tryHunk({ ...good, anchorStart: "export class Missing" });
+      assert.equal(missing.isError, true);
+      assert.match(missing.text, /anchorStart mismatch at L3 \(actual: "export function compute\(x: number\) \{"\)/);
+      assert.doesNotMatch(missing.text, /Found near/);
+
+      // 2. Stricter than a substring check: the anchor must be a prefix of the trimmed line
+      const substring = await tryHunk({ ...good, anchorStart: "function compute(x: number)" });
+      assert.equal(substring.isError, true);
+      assert.match(substring.text, /anchorStart mismatch at L3/);
+
+      // 3. Anchors under 6 non-whitespace chars must equal the whole trimmed line...
+      const shortPrefix = await tryHunk({ ...good, endLine: 4, anchorEnd: "const" });
+      assert.equal(shortPrefix.isError, true);
+      assert.match(shortPrefix.text, /anchorEnd mismatch at L4/);
+      assert.match(shortPrefix.text, /under 6 non-whitespace chars must equal the whole trimmed line/);
+      // ...and at least one anchor has to be strong, so `}` alone never guards a range
+      const bothWeak = await tryHunk({
+        startLine: 5,
+        endLine: 6,
+        anchorStart: "retur",
+        anchorEnd: "}",
+        replacement: "x",
+      });
+      assert.equal(bothWeak.isError, true);
+      assert.match(bothWeak.text, /range edit anchors are too weak/);
+      const loneBrace = await tryHunk({ startLine: 6, endLine: 6, anchorStart: "}", replacement: "x" });
+      assert.equal(loneBrace.isError, true);
+      assert.match(loneBrace.text, /range edit anchors are too weak/);
+
+      // 4. Invalid combinations
+      const withReplaceAll = await tryHunk({ ...good, replaceAll: true });
+      assert.equal(withReplaceAll.isError, true);
+      assert.match(withReplaceAll.text, /'replaceAll' cannot be combined with 'anchorStart'\/'anchorEnd'/);
+      const withTarget = await tryHunk({ ...good, target: "export function compute" });
+      assert.equal(withTarget.isError, true);
+      assert.match(withTarget.text, /'target' cannot be combined with 'anchorStart'\/'anchorEnd'/);
+      const noEndLine = await tryHunk({ startLine: 3, anchorStart: "export function compute", replacement: "x" });
+      assert.equal(noEndLine.isError, true);
+      assert.match(noEndLine.text, /needs integer 'endLine' >= 'startLine'/);
+      const noStartLine = await tryHunk({ endLine: 6, anchorStart: "export function compute", anchorEnd: "}", replacement: "x" });
+      assert.equal(noStartLine.isError, true);
+      assert.match(noStartLine.text, /needs integer 'startLine' >= 1/);
+      const noAnchorEnd = await tryHunk({ startLine: 3, endLine: 6, anchorStart: "export function compute", replacement: "x" });
+      assert.equal(noAnchorEnd.isError, true);
+      assert.match(noAnchorEnd.text, /multi-line range edit needs 'anchorEnd'/);
+      const noAnchorStart = await tryHunk({ startLine: 3, endLine: 6, anchorEnd: "}", replacement: "x" });
+      assert.equal(noAnchorStart.isError, true);
+      assert.match(noAnchorStart.text, /needs a non-empty 'anchorStart'/);
+      const pastEof = await tryHunk({ startLine: 8, endLine: 40, anchorStart: "export const LIMIT", anchorEnd: "}", replacement: "x" });
+      assert.equal(pastEof.isError, true);
+      assert.match(pastEof.text, /range L8-L40 exceeds file length \(8 lines\)/);
+      const noReplacement = await tryHunk({ startLine: 3, endLine: 6, anchorStart: "export function compute", anchorEnd: "}" });
+      assert.equal(noReplacement.isError, true);
+      assert.match(noReplacement.text, /'replacement' must be a string/);
+      // Without anchors a missing target is still the plain validation error
+      const noTargetNoAnchors = await tryHunk({ startLine: 3, endLine: 6, replacement: "x" });
+      assert.equal(noTargetNoAnchors.isError, true);
+      assert.match(noTargetNoAnchors.text, /'target' must be a non-empty string/);
+
+      // 5. A guarded range still takes part in overlap validation
+      const overlap = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "calc.ts",
+            hunks: [good, { target: "x * 2", replacement: "x * 3" }],
+          },
+        ] as unknown as FileEdit[],
+      });
+      assert.equal(overlap.isError, true);
+      assert.match(overlap.text, /hunk #1 and hunk #2 overlap near line 4/);
+
+      // Nothing above touched the file
+      assert.equal(await fs.readFile(file, "utf8"), original);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects verify before any write when verify is disabled and parses the switch strictly", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-noverify-"));
     try {

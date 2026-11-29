@@ -552,7 +552,7 @@ function buildApplyEditsToolDefinition(
     ? {
         type: "string",
         description:
-          'JSON array string (1-50 files): [{"path","hunks"?:[{"target","replacement","startLine"?,"endLine"?,"replaceAll"?}],"create"?,"overwrite"?}]. Exact target in 1-based window (all if replaceAll). Nonempty hunks XOR full-file create. overwrite allows replacing via create. Native arrays also work, but call_mcp_tool can turn long ones into [].',
+          'JSON array string (1-50 files): [{"path","hunks"?:[{"target"?,"replacement","startLine"?,"endLine"?,"replaceAll"?,"anchorStart"?,"anchorEnd"?}],"create"?,"overwrite"?}]. Exact target in 1-based window (all if replaceAll). Nonempty hunks XOR full-file create. overwrite allows replacing via create. Native arrays also work, but call_mcp_tool can turn long ones into [].',
       }
     : {
         type: "array",
@@ -569,11 +569,13 @@ function buildApplyEditsToolDefinition(
                 properties: {
                   target: { type: "string" },
                   replacement: { type: "string" },
-                  startLine: { type: "integer", minimum: 1 },
-                  endLine: { type: "integer", minimum: 1 },
+                  startLine: { type: "integer" },
+                  endLine: { type: "integer" },
                   replaceAll: { type: "boolean" },
+                  anchorStart: { type: "string" },
+                  anchorEnd: { type: "string" },
                 },
-                required: ["target", "replacement"],
+                required: ["replacement"],
               },
             },
             create: { type: "string" },
@@ -586,13 +588,16 @@ function buildApplyEditsToolDefinition(
   const verifyDesc = disableVerify
     ? ""
     : ` verify cmd in cwd after writes (60s/4000 chars, ${MCP_CALL_BUDGET_SEC}s max).`;
-  const baseDesc = `Atomic multi-file edits. One edits entry per file; copy exact current target text. Omit line bounds for a unique target; 1-based bounds. bestEffort writes valid files per file. dryRun validates only.${verifyDesc} diff shows +-2 lines. 8800B UTF-8 max. Absolute cwd if no roots/list (Desktop 2.0 Hub).`;
+  // Every tools/list entry must stay <= 1280 UTF-8 bytes (hosts evict larger tools). The guarded
+  // range edit paid for its fields with the numeric range keywords of the line/verify fields
+  // (all still enforced at runtime) and two boilerplate phrases.
+  const baseDesc = `Atomic multi-file edits. One edits entry per file; copy exact current target text. Omit line bounds for a unique target; 1-based bounds. Range edit: no target; anchorStart/anchorEnd begin lines startLine/endLine. bestEffort writes valid files per file. dryRun validates only.${verifyDesc} diff shows +-2 lines. Absolute cwd if no roots/list.`;
 
   return {
     name: "apply_edits",
     description: preferStringEdits
       ? baseDesc
-      : `${baseDesc} Use create XOR hunks; overwrite replaces files; replaceAll covers scope.`,
+      : `${baseDesc} create XOR hunks; overwrite replaces files; replaceAll covers scope.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -605,16 +610,8 @@ function buildApplyEditsToolDefinition(
           ? {}
           : {
               verify: { type: "string" },
-              verifyTimeoutSec: {
-                type: "integer",
-                minimum: 1,
-                maximum: MCP_CALL_BUDGET_SEC,
-              },
-              maxVerifyChars: {
-                type: "integer",
-                minimum: 300,
-                maximum: 7500,
-              },
+              verifyTimeoutSec: { type: "integer" },
+              maxVerifyChars: { type: "integer" },
             }),
       },
       required: ["edits"],
