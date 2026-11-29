@@ -1,0 +1,66 @@
+# Runtime & Single-Binary Benchmark (`agy-fast` vs. Bun Canary `--aot --trim`)
+
+This document compares the original **`agy-fast` / `agy-port`** Node.js runtime bundles (`dist/mcp-server.mjs`, `dist/session-start.mjs`) against **`batch-fast`** compiled as a standalone zero-dependency binary with **Bun `1.4.6` Canary** (`--compile --aot --minify --trim`).
+
+## Environment
+
+- **OS:** macOS (Apple Silicon)
+- **Baseline:** Node.js `v26.13.1` running `dist/mcp-server.mjs` and `dist/session-start.mjs`
+- **Optimized Binary:** Bun `1.4.6` Canary (`--compile --aot --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --trim`) -> `bin-dist/batch-fast-aot` (**41.32 MB**, **15.5 MB trimmed**, zero external runtime dependencies)
+- **Workspace:** `/Users/dalisoft/Desktop/OS-forks/agy-fast`
+- **Sampling:** Cold startup & `session-start` = median of 7 runs (after 1 warmup); warm MCP `tools/call` = median of 9 calls (after 1 warmup); resource usage measured via `/usr/bin/time -l`.
+
+---
+
+## Latency Comparison
+
+| Operation | Original `agy-fast` (Node `v26.13.1`) | Bun `1.4.6` AoT+trim (2-pass `rg`) | Bun `1.4.6` AoT+trim (1-pass `rg`) | Speedup vs. Original |
+| --- | ---: | ---: | ---: | ---: |
+| **Cold MCP startup** (`initialize` + `tools/list`) | 69.1 ms | 11.8 ms | **12.3 ms** | **5.6x faster** |
+| **Cold `session-start` hook** | 87.1 ms | 20.1 ms | **20.1 ms** | **4.3x faster** |
+| **`batch_search`: `text`** (`resolveHostCompat`) | 16.0 ms | 13.4 ms | **7.7 ms** | **2.1x faster** |
+| **`batch_search`: `regex`** (`export function`) | 16.3 ms | 13.4 ms | **7.9 ms** | **2.1x faster** |
+| **`batch_search`: `symbol`** (`extractSymbolsFromLines`) | 15.5 ms | 6.6 ms | **6.6 ms** | **2.3x faster** |
+| **`batch_search`: `refs`** (`extractSymbolsFromLines`) | 14.7 ms | 6.7 ms | **6.8 ms** | **2.2x faster** |
+| **`batch_search`: single-file `text`** (`mcp-server-core.ts`) | 4.3 ms | 0.2 ms | **0.2 ms** | **21.7x faster** |
+| **`batch_search`: mixed 4-query** (`text+regex+symbol+git`) | 37.8 ms | 19.5 ms | **13.3 ms** | **2.8x faster** |
+| **`read_slices`** (2 files x 120 lines) | 1.0 ms | 0.4 ms | **0.4 ms** | **2.5x faster** |
+| **`quick_outline`** (3 files) | 7.8 ms | 4.0 ms | **3.8 ms** | **2.1x faster** |
+
+---
+
+## Memory & CPU Usage (`/usr/bin/time -l`)
+
+- **Idle** measured on `initialize` + `tools/list` + EOF.
+- **Load** measured across **20 consecutive `batch_search` `mixed 4-query` calls** (`text` + `regex` + `symbol` + `git`), including all spawned `rg` and `git` child processes.
+
+| Metric | Original `agy-fast` (Node `v26.13.1`) | Bun `1.4.6` AoT+trim (2-pass `rg`) | Bun `1.4.6` AoT+trim (1-pass `rg`) | Change vs. Original |
+| --- | ---: | ---: | ---: | ---: |
+| **Idle RSS** (`initialize` + `tools/list`) | 47.9 MB | — | **28.8 MB** | **-39.9%** |
+| **Idle Peak Footprint** | 18.8 MB | — | **14.8 MB** | **-21.3%** |
+| **Load Peak RSS** (20x `mixed 4-query`) | 111.5 MB | 75.0 MB | **69.8 MB** | **-37.4%** |
+| **Load Peak Footprint** (20x `mixed 4-query`) | 83.5 MB | 57.6 MB | **52.9 MB** | **-36.6%** |
+| **Total CPU Time (`user + sys`)** (20x `mixed 4-query`) | 1520 ms (`820u + 700s`) | 990 ms (`470u + 520s`) | **680 ms (`330u + 350s`)** | **-55.3%** |
+| **Wall Time** (20x `mixed 4-query`) | 530 ms | 210 ms | **170 ms** | **3.1x faster** |
+
+---
+
+## Key Optimizations
+
+1. **Static unified binary (`src/bin.ts`) + Bun AoT & `--trim`:** Zero `eval`, zero `new Function`, and zero dynamic `import()`, allowing Bun Canary's `--aot --trim` to compile hot paths ahead of time and strip **15.5 MB** of unused runtime APIs.
+2. **Bun-native runtime fast paths (`src/utils/bun-runtime.ts`, `src/utils/exec-utils.ts`, `src/utils/fs-utils.ts`):** Runtime-guarded `Bun.spawn`, `Bun.which`, and `Bun.file` bypass Node compatibility stream/fs wrappers while keeping full Node.js >= 20 compatibility.
+3. **Optimistic single-pass `rg --json` + `abortOnTruncate` 2-pass fallback (`src/tools/batch-search.ts`):** Directory `text`/`regex` queries run 1 `rg --json` pass instead of 2 (`--count` -> `--json`) and pre-filter NDJSON lines before `JSON.parse`. If stdout hits the 2 MiB cap, `abortOnTruncate: true` immediately terminates the `rg` process and falls back to deterministic 2-pass `--count` -> `--json`.
+4. **Single-pass `symbol`/`refs` + in-process single-file search:** Eliminates redundant `rg` spawns for `symbol`/`refs` and short-circuits small single-file `text`/`regex` queries in-process.
+5. **Cached binary paths (`getRipgrepBinary`, `getGitBinary`):** Avoids repeated `PATH` scans across `batch_search` calls.
+
+---
+
+## Reproducing the Binary Build
+
+```bash
+# Standard Bun (bytecode single binary -> bin-dist/batch-fast)
+bun run build:bin
+
+# Bun Canary with --aot --trim (single binary -> bin-dist/batch-fast-aot)
+BUN_BIN=/path/to/bun-canary bun scripts/build-bin.mjs --outfile=batch-fast-aot
+```
