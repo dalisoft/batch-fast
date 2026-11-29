@@ -170,16 +170,18 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
 
 Across **10 days of sanitized real coding transcripts** (**14 baseline main sessions / 5,771 turns** vs. **7 `agy-fast` main sessions / 901 turns**, plus **104 baseline vs. 4 `agy-fast` subagent sessions**; all repository names, paths, and identifiers stripped), each `agy-fast` call batched an average of **4.89 logical operations** (`5.95×` in subagents):
 
-| Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`agy-fast`) | Delta | `≥150k` Long Context | Subagents |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| **LLM turns / 10 actions** | 5.23 | **3.47** | **-33.7%** | **-38.2%** | **-58.8%** |
-| **Upstream requests / 10 actions** *(LLM + remote checks)* | 9.82 | **6.05** | **-38.4%** | **-42.6%** | **-62.0%** |
-| **Prompt Cache hit rate** *(miss spikes)* | 89.6% *(7.5%)* | **94.0%** *(4.8%)* | **+4.4 pp** | **95.0%** *(3.3%)* | 92.4% *(2.8%)* |
-| **Uncached fresh input / action** | 10,413 tok | **4,822 tok** | **-53.7%** | **-61.5%** | **-51.3%** |
-| **Est. billable quota / action** *(1 : 0.1 : 5)* | 22,458 eq | **15,387 eq** | **-31.5%** | **-36.5%** | **-54.0%** |
-| **Tool-return upload / action** *(actual local bytes)* | 5.06 KB | **3.05 KB** | **-39.7%** | **-42.6%** | **-13.3%** |
-| **Incremental text upload / action** *(fresh input est.)* | 35.6 KB | **16.5 KB** | **-53.7%** | **-61.6%** | **-51.3%** |
-| **Full-context text upload / action** *(stateless resend est.)* | 342.2 KB | **276.2 KB** | **-19.3%** | **-21.9%** | **-58.9%** |
+| Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`agy-fast`) | Main Sessions (`batch-fast`) | Delta | `≥150k` Long Context | Subagents |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **LLM turns / 10 actions** | 5.23 | **3.47** | *TBD*\* | **-33.7%** | **-38.2%** | **-58.8%** |
+| **Upstream requests / 10 actions** *(LLM + remote checks)* | 9.82 | **6.05** | *TBD*\* | **-38.4%** | **-42.6%** | **-62.0%** |
+| **Prompt Cache hit rate** *(miss spikes)* | 89.6% *(7.5%)* | **94.0%** *(4.8%)* | *TBD*\* | **+4.4 pp** | **95.0%** *(3.3%)* | 92.4% *(2.8%)* |
+| **Uncached fresh input / action** | 10,413 tok | **4,822 tok** | *TBD*\* | **-53.7%** | **-61.5%** | **-51.3%** |
+| **Est. billable quota / action** *(1 : 0.1 : 5)* | 22,458 eq | **15,387 eq** | *TBD*\* | **-31.5%** | **-36.5%** | **-54.0%** |
+| **Tool-return upload / action** *(actual local bytes)* | 5.06 KB | **3.05 KB** | *TBD*\* | **-39.7%** | **-42.6%** | **-13.3%** |
+| **Incremental text upload / action** *(fresh input est.)* | 35.6 KB | **16.5 KB** | *TBD*\* | **-53.7%** | **-61.6%** | **-51.3%** |
+| **Full-context text upload / action** *(stateless resend est.)* | 342.2 KB | **276.2 KB** | *TBD*\* | **-19.3%** | **-21.9%** | **-58.9%** |
+
+*\* `batch-fast` preserves `agy-fast`'s batching protocol, `≤8.8 KB` inline cap, and `SessionStart` snapshot design; multi-day live transcript metrics for `batch-fast` are pending real-world collection via `bun dist/benchmark.mjs analyze --local`. For measured local latency, RSS memory, and CPU comparisons against `agy-fast`, see the [Runtime & Single-Binary Benchmarks](#runtime--single-binary-benchmarks-bun-canary---aot---trim) below and [docs/BENCHMARK.md](docs/BENCHMARK.md).*
 
 **Production hardening highlights (`v0.2.x`):**
 - **0 disk spills** across 134 consecutive `v0.2.x` MCP calls — strict `≤8.8 KB` UTF-8 inline cap prevents Antigravity's `output.txt` spill-to-disk extra turns.
