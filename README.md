@@ -89,6 +89,17 @@ npx -y agy-fast install
 
 Optional flags: pass `"--tools", "batch_search,quick_outline,run_checks"` to expose a subset, `"--schema-compat=minimal"` for strict JSON Schema subset hosts, or run `npx -y agy-fast mcp-config --rules` to print host-agnostic routing rules.
 
+#### Claude Code, Claude Desktop, Codex CLI / ChatGPT Desktop, OpenCode V2, Pi
+These hosts get a full port, not just the bare server: host-specific routing guidance (it names that host's own tools and keeps single small operations on them), the workspace snapshot where the host has a hook for it, and a native plugin/extension package. See **[docs/HOSTS.md](docs/HOSTS.md)** for details and the plain-MCP alternatives.
+
+| Host | Install |
+| :--- | :--- |
+| **Claude Code** (CLI, IDE, Desktop *Code* tab) | `claude plugin marketplace add INK-Q/agy-fast` then `claude plugin install agy-fast@agy-fast` |
+| **Claude Desktop** (Cowork, Chat) | `npx @anthropic-ai/mcpb pack . agy-fast.mcpb`, or `npx -y agy-fast mcp-config --host claude-desktop` |
+| **Codex CLI / ChatGPT desktop** | `codex plugin marketplace add INK-Q/agy-fast` then `codex plugin add agy-fast@agy-fast`, or `npx -y agy-fast mcp-config --host codex` |
+| **OpenCode V2** | `opencode plugin add agy-fast`, or `npx -y agy-fast mcp-config --host opencode` |
+| **Pi** | `pi install npm:agy-fast`, or `npx -y agy-fast mcp-config --host pi` |
+
 #### Local Clone (Any OS)
 ```bash
 git clone https://github.com/INK-Q/agy-fast.git

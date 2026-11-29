@@ -5,6 +5,39 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Ports for Claude Code, Claude Desktop, Codex CLI / ChatGPT desktop, OpenCode V2 and Pi (`src/utils/host-profiles.ts`, `hosts/*.mjs`, `.claude-plugin/`, `.codex-plugin/`, `manifest.json`, `scripts/install.mjs`, `docs/HOSTS.md`)**
+  - The MCP server now detects the host from the MCP client name (override: `AGY_FAST_HOST`) and returns host-specific routing guidance as MCP `instructions`. The guidance names that host's own tools (`Read`/`Edit`/`Bash`, `exec_command`/`apply_patch`, `read`/`edit`/`shell`, ...) and keeps single small operations on them; the summary line fits Codex's 512-character budget and the whole text stays under 2,000 characters. Antigravity is unchanged: it keeps `rules/AGENTS.md` and receives no `instructions`. Disable with `AGY_FAST_INSTRUCTIONS=off`.
+  - `dist/session-start.mjs --format=claude|codex|text` emits the workspace snapshot as a Claude Code / Codex `SessionStart` hook envelope or as plain text. The updater and the Antigravity compatibility notice run only in the default Antigravity format. Disable with `AGY_FAST_SNAPSHOT=off`.
+  - Native packages: a Claude Code plugin and marketplace (`.claude-plugin/`, MCP server with `alwaysLoad` plus the snapshot hook), a Codex plugin (`.codex-plugin/`, with `tool_timeout_sec = 180` so `run_checks` batches are not cut at Codex's 60-second default), a Claude Desktop MCPB manifest (`manifest.json`), an OpenCode V2 server plugin (`agy-fast/server`: registers the server outside Code Mode and adds a per-session cached snapshot) and a Pi extension (`agy-fast/pi`: `direct` exposure, per-tool prompt guidelines, one snapshot per new session).
+  - `mcp-config --host claude-code|claude-desktop|codex|opencode|pi` prints each host's own config shape (TOML for Codex, `mcp.servers` for OpenCode V2), `--rules` prints that host's routing rules as Markdown, and the new `--hooks` prints the `SessionStart` hook config for Claude Code and Codex. `mcp-server.mjs --host-rules <host> [--json]` exposes the same guidance to adapters.
+- **Folding of dependency stack frames and cascading compiler errors in failing output (`src/utils/output-filter.ts`, idea from `@NyeowsZ`'s fork)**
+  - Failing `run_checks` / `verify` output longer than 25 lines now folds runs of 3 or more `node_modules` / runtime-internal stack frames into one placeholder line, and collapses repeated compiler errors of the same code in the same file (16 or more errors in total, 4 or more repeats) to the first two plus a one-line `(+N more ... at L..)` summary, so the first real failure stays inside the inline budget.
+- **`def` / `refs` symbol queries in `batch_search` (`src/tools/batch-search.ts`, `src/cli-runner.ts`, idea from `@NyeowsZ`'s fork)**
+  - `def` finds where a symbol (`name` or `Type.member`) is declared and inlines bodies of up to 40 lines (longer ones show a preview and the range to read). `refs` lists word-boundary uses without definitions and comment-only lines, tagged with the enclosing symbol. Both run on the ripgrep and the pure Node.js paths; the CLI gains `--def`, `--refs` and `--type def|refs`.
+- **Guarded range edits and an indent-tolerant fallback in `apply_edits` (`src/tools/apply-edits.ts`, ideas from `@NyeowsZ`'s fork)**
+  - A hunk without `target` replaces `startLine..endLine` when the trimmed edge lines start with `anchorStart` / `anchorEnd`. Anchors under 6 non-whitespace characters must equal the whole line, at least one anchor must be longer, and a multi-line range needs `anchorEnd`, so a lone `}` never guards a range.
+  - When a target is missing everywhere, `apply_edits` matches whole lines on trimmed text, applies only a unique match, re-indents the replacement and reports `indent-normalized at Lx-Ly`. Ambiguous matches are listed instead of applied; targets under 8 non-whitespace characters never take the fallback.
+  - To keep the `apply_edits` entry inside the 1,280-byte `tools/list` cap, the numeric range keywords on its line and verify fields left the schema; the limits are still enforced at runtime.
+- **`--disable-verify` / `AGY_FAST_DISABLE_VERIFY` (`src/mcp-server-core.ts`, `src/tools/apply-edits.ts`, idea from `@haukist`'s fork)**
+  - Removes the `verify` fields from the `apply_edits` schema and rejects calls that still pass `verify` before any write, for setups where edits must not run a shell command. An unparseable value stops startup instead of leaving `verify` on.
+- **Header range in outlines (`src/tools/read-slices.ts`, idea from `@kokoroX`'s fork)**
+  - `## Outline: <path> (<n> lines) [header L1-L<end>]` marks the import/header block before the first symbol, so a follow-up read can fetch exactly that range.
+
+### Security
+
+- **Strict update repository URLs and hardened updater git calls (`src/utils/updater-core.ts`, from `@haukist`'s fork)**
+  - The updater accepts only canonical `https://github.com/<owner>/<repo>` URLs unless `AGY_FAST_ALLOW_CUSTOM_REPO=1` is set, passes `-c core.fsmonitor=false -c protocol.ext.allow=never` to its git calls, and runs `git ls-remote` from a fresh empty directory.
+- **`SessionStart` plugin resolution no longer trusts the session directory (`hooks.json`, from `@haukist`'s fork)**
+  - The hook launcher dropped the session-cwd candidate and requires a `plugin.json` whose `name` is `agy-fast`, so a repository cannot plant a look-alike `dist/session-start.mjs`.
+- **Read-only git queries reject `--no-index` (`src/tools/batch-search.ts`, from `@haukist`'s fork)**
+  - `git diff --no-index` reads arbitrary paths outside the repository; the flag and every abbreviation git accepts are now refused, while unrelated flags such as `--no-indent-heuristic` keep working.
+
+---
+
 ## [0.3.3] - 2026-11-29
 
 ### Added

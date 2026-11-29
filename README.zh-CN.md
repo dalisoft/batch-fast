@@ -89,6 +89,9 @@ npx -y agy-fast install
 
 可选参数：传入 `"--tools", "batch_search,quick_outline,run_checks"` 按需暴露工具子集，传入 `"--schema-compat=minimal"` 适配严格 JSON Schema 子集宿主，或运行 `npx -y agy-fast mcp-config --rules` 输出宿主无关的精简路由规则。
 
+#### Claude Code、Claude Desktop、Codex CLI / ChatGPT 桌面版、OpenCode V2、Pi
+以上宿主提供完整移植（宿主专属路由指引、工作区快照钩子、原生插件/扩展包），安装方式见 **[docs/HOSTS.md](docs/HOSTS.md)**；也可运行 `npx -y agy-fast mcp-config --host claude-code|claude-desktop|codex|opencode|pi` 输出对应宿主的配置片段。
+
 #### 本地克隆安装（全平台通用）
 ```bash
 git clone https://github.com/INK-Q/agy-fast.git
