@@ -1,5 +1,5 @@
 import { isUtf8 } from "node:buffer";
-import { promises as fs } from "node:fs";
+import { closeSync, fstatSync, openSync, promises as fs, readSync } from "node:fs";
 import path from "node:path";
 import {
   formatCorruptedArrayError,
@@ -1294,12 +1294,111 @@ function ripgrepCaseFoldRegex(pattern: string): { regex: RegExp; special: boolea
   return { regex: new RegExp(source), special };
 }
 
+interface InProcessFile {
+  buf: Buffer;
+  text?: string;
+  lines?: string[];
+}
+
 /** Files read by the in-process searches of one call, shared by its queries. */
 interface InProcessCallCache {
   listings: Map<string, SearchableFilesResult>;
   /** By absolute path; `null` is a file over the size limit. */
-  files: Map<string, { buf: Buffer; text?: string; lines?: string[] } | null>;
+  files: Map<string, InProcessFile | null>;
+  /** Bytes held outside the arena. */
   bytes: number;
+  /** The shared read buffer while this call holds it, and how much of it is filled. */
+  arena: Buffer | null;
+  arenaUsed: number;
+}
+
+// The in-process search reads files into one buffer that is kept between calls. A fresh
+// buffer per file would leave megabytes for the garbage collector on every call, and the
+// collector does not hurry for memory outside its heap (peak memory doubled). The buffer is
+// lent to one call at a time; pages of it that were never written cost nothing, and it is
+// given back to the system when no search used it for a while.
+const IN_PROCESS_ARENA_BYTES = 9 * 1024 * 1024;
+const IN_PROCESS_ARENA_IDLE_MS = 30_000;
+let inProcessArena: Buffer | null = null;
+let inProcessArenaLent = false;
+let inProcessArenaTimer: ReturnType<typeof setTimeout> | null = null;
+
+function newInProcessCallCache(): InProcessCallCache {
+  let arena: Buffer | null = null;
+  if (!inProcessArenaLent) {
+    inProcessArenaLent = true;
+    if (inProcessArenaTimer) {
+      clearTimeout(inProcessArenaTimer);
+      inProcessArenaTimer = null;
+    }
+    arena = inProcessArena ??= Buffer.allocUnsafeSlow(IN_PROCESS_ARENA_BYTES);
+  }
+  return { listings: new Map(), files: new Map(), bytes: 0, arena, arenaUsed: 0 };
+}
+
+/** Ends a call's use of the files it read (their buffers are reused by the next call). */
+function releaseInProcessCallCache(cache: InProcessCallCache | undefined): void {
+  if (!cache) return;
+  cache.files.clear();
+  if (!cache.arena) return;
+  cache.arena = null;
+  inProcessArenaLent = false;
+  inProcessArenaTimer = setTimeout(() => {
+    inProcessArenaTimer = null;
+    if (!inProcessArenaLent) inProcessArena = null;
+  }, IN_PROCESS_ARENA_IDLE_MS);
+  inProcessArenaTimer.unref();
+}
+
+/** ripgrep is run with --max-filesize 2M: larger files are not searched. */
+const SEARCH_MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+/** Reads a file for the in-process search (into the arena while there is room). */
+function readInProcessFile(cache: InProcessCallCache, absFile: string): InProcessFile | null {
+  const fd = openSync(absFile, "r");
+  try {
+    const arena = cache.arena;
+    // One read past the size limit tells a file apart that is too large: no stat call needed
+    const want = SEARCH_MAX_FILE_BYTES + 1;
+    if (arena !== null && cache.arenaUsed + want <= arena.length) {
+      const start = cache.arenaUsed;
+      let got = 0;
+      while (got < want) {
+        const n = readSync(fd, arena, start + got, want - got, null);
+        if (n === 0) break;
+        got += n;
+      }
+      if (got >= want) {
+        cache.files.set(absFile, null);
+        return null;
+      }
+      cache.arenaUsed += got;
+      const file: InProcessFile = { buf: arena.subarray(start, start + got) };
+      cache.files.set(absFile, file);
+      return file;
+    }
+    const size = fstatSync(fd).size;
+    if (size > SEARCH_MAX_FILE_BYTES) {
+      cache.files.set(absFile, null);
+      return null;
+    }
+    let buf = Buffer.allocUnsafeSlow(size);
+    let got = 0;
+    while (got < size) {
+      const n = readSync(fd, buf, got, size - got, null);
+      if (n === 0) break;
+      got += n;
+    }
+    if (got < size) buf = buf.subarray(0, got);
+    const file: InProcessFile = { buf };
+    if (cache.bytes < IN_PROCESS_CACHE_MAX_BYTES) {
+      cache.bytes += got;
+      cache.files.set(absFile, file);
+    }
+    return file;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /** A file list from `listSearchableFiles`, searched under ripgrep's rules or not at all. */
@@ -1516,7 +1615,9 @@ async function runTextOrRegexWithNode(
     };
   };
 
-  const batchSize = 16;
+  // In-process files are read without waiting, one at a time: a search that has its results
+  // stops before reading, decoding and splitting the files that follow
+  const batchSize = inProcess ? 1 : 16;
   let anyFileTruncated = false;
   let scanTimedOut = false;
   let inProcessBytes = 0;
@@ -1553,14 +1654,13 @@ async function runTextOrRegexWithNode(
     const results = await Promise.all(
       batch.map(async ({ abs: absFile, rel: relFile }): Promise<{ relFile: string; lines: string[]; matchedLines: MatchedLineInfo[]; count: number; fileTruncated: boolean } | null> => {
         try {
-          let cached = inProcess?.cache.files.get(absFile);
-          if (cached === undefined) {
+          let cached: InProcessFile | null | undefined;
+          if (inProcess) {
+            cached = inProcess.cache.files.get(absFile);
+            if (cached === undefined) cached = readInProcessFile(inProcess.cache, absFile);
+          } else {
             const st = await fs.stat(absFile);
             cached = st.size > 2 * 1024 * 1024 ? null : { buf: await fs.readFile(absFile) };
-            if (inProcess && inProcess.cache.bytes < IN_PROCESS_CACHE_MAX_BYTES) {
-              inProcess.cache.bytes += cached?.buf.length ?? 0;
-              inProcess.cache.files.set(absFile, cached);
-            }
           }
           if (!cached) return null;
           const buf = cached.buf;
@@ -2705,8 +2805,8 @@ type TextSearchResult = Awaited<ReturnType<typeof runTextOrRegexWithRg>>;
 const IN_PROCESS_MAX_FILES = 400;
 const IN_PROCESS_MAX_DIRS = 200;
 const IN_PROCESS_MAX_BYTES = 6 * 1024 * 1024;
-/** Files read in-process are kept for the other queries of the call up to this size. */
-const IN_PROCESS_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+/** Files that did not fit the shared read buffer are kept for the call up to this size. */
+const IN_PROCESS_CACHE_MAX_BYTES = 8 * 1024 * 1024;
 /** The in-process search is abandoned after this long. */
 const IN_PROCESS_TIMEOUT_MS = 15;
 /** A complete in-process search slower than this is used, but its root goes back to ripgrep. */
@@ -2855,7 +2955,7 @@ async function tryInProcessTextSearch(
     const startedAt = performance.now();
     const timeoutMs = budget.inProcessTimeoutMs ?? IN_PROCESS_TIMEOUT_MS;
     const deadline = Date.now() + timeoutMs;
-    const cache = (budget.inProcessCache ??= { listings: new Map(), files: new Map(), bytes: 0 });
+    const cache = (budget.inProcessCache ??= newInProcessCallCache());
 
     const listingKey = `${searchRoot}\0${typeGlobs ? (query.fileType ?? "") : ""}`;
     let listed = cache.listings.get(listingKey);
@@ -3638,9 +3738,14 @@ export async function runBatchSearch(
         : undefined,
   };
 
-  const executed = await Promise.all(
-    queries.map((q, idx) => executeSingleQuery(q, idx, baseCwd, useRg, budget)),
-  );
+  let executed: ExecutedQuerySection[];
+  try {
+    executed = await Promise.all(
+      queries.map((q, idx) => executeSingleQuery(q, idx, baseCwd, useRg, budget)),
+    );
+  } finally {
+    releaseInProcessCallCache(budget.inProcessCache);
+  }
 
   const separator = "\n\n";
   const rawSections = executed.map((e) => e.text);
