@@ -23,7 +23,7 @@
 
 <br />
 
-**`batch-fast`** 是一款面向 **Google Antigravity**（CLI `agy`、Desktop 2.0 與 IDE）的零依賴、合規本機 [MCP](https://modelcontextprotocol.io/) 加速外掛。它透過單次本機呼叫合併高頻程式碼搜尋、多語言符號大綱擷取、跨檔案原子編輯與並行建置／測試，並在工作階段啟動時注入 `<50 ms` 的工作區快照，顯著降低任務耗時、Token 折算額度與上傳流量——同時**完全無侵入**，不影響 Antigravity 原生介面、Diff 差異比較視窗、檔案修改列表、檢查點或安全驗證。
+**`batch-fast`** 是一款面向**多種 AI Agent**（Google Antigravity、Claude Code、Claude Desktop、Codex CLI / ChatGPT 桌面版、OpenCode V2 與 Pi）的零依賴、合規本機 [MCP](https://modelcontextprotocol.io/) 加速外掛。它透過單次本機呼叫合併高頻程式碼搜尋、多語言符號大綱擷取、跨檔案原子編輯與並行建置／測試，並在工作階段啟動時注入 `<50 ms` 的工作區快照，顯著降低任務耗時、Token 折算額度與上傳流量——同時**完全無侵入**，不影響 Agent 原生介面、Diff 差異比較視窗、檔案修改列表、檢查點或安全驗證。下方數據均在 Antigravity 工作階段中實測。
 
 | 每 10 次操作所需的模型回合數 | 綜合折算 Token 額度 | 工具回傳的上傳位元組 | 磁碟寫入溢出與原生 UI 影響 |
 | :---: | :---: | :---: | :---: |
@@ -37,7 +37,21 @@
 
 **環境要求：Node.js >= 20**（無需執行 `npm install`，儲存庫已附帶未混淆的零依賴單一檔案 ESM 產物 `dist/*.mjs`）。可選安裝 [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) 進一步加速程式碼搜尋（未安裝時自動回退至純 Node.js 並行遍歷）。
 
-### 一行指令安裝（推薦）
+### 支援的 AI Agent
+
+| Agent | 安裝方式 |
+| :--- | :--- |
+| **Google Antigravity**（CLI `agy`、Desktop 2.0、IDE） | 見下方[一行指令安裝](#antigravity一行指令安裝) |
+| **Claude Code**（CLI、IDE、桌面版 *Code* 分頁） | `claude plugin marketplace add dalisoft/batch-fast`，然後 `claude plugin install batch-fast@batch-fast` |
+| **Claude Desktop**（Cowork、Chat） | `npx @anthropic-ai/mcpb pack . batch-fast.mcpb`，或 `npx -y github:dalisoft/batch-fast mcp-config --host claude-desktop` |
+| **Codex CLI / ChatGPT 桌面版** | `codex plugin marketplace add dalisoft/batch-fast`，然後 `codex plugin add batch-fast@batch-fast`，或 `npx -y github:dalisoft/batch-fast mcp-config --host codex` |
+| **OpenCode V2** | 複製儲存庫後在 `opencode.json` 中設定 `"plugins": ["/path/to/batch-fast"]`，或 `npx -y github:dalisoft/batch-fast mcp-config --host opencode` |
+| **Pi** | `pi install git:github.com/dalisoft/batch-fast`，或 `npx -y github:dalisoft/batch-fast mcp-config --host pi` |
+| 其他 MCP 宿主 | `npx -y github:dalisoft/batch-fast mcp`（見「更多安裝方式」） |
+
+每個 Agent 都會取得針對其原生工具撰寫的路由指引（單次小操作仍使用 Agent 內建的讀取／編輯／Shell 工具），並在支援鉤子的宿主中注入工作區快照。詳情與純 MCP 方案見 **[docs/HOSTS.md](docs/HOSTS.md)**。
+
+### Antigravity：一行指令安裝
 
 自動將必要執行檔案安裝至 `~/.gemini/config/plugins/batch-fast`，若本機存在 `agy` CLI 則自動執行嚴格驗證與啟用，並完成 MCP 與 `SessionStart` 即時自檢：
 
@@ -71,7 +85,7 @@ npx -y github:dalisoft/batch-fast install
 <summary>更多安裝方式（<code>npx</code> 獨立 MCP 服務、本機複製、直接複製至外掛目錄、<code>agy</code> 官方 CLI、按專案團隊共享、讓 Antigravity 自動安裝）</summary>
 
 #### 獨立純 MCP 服務（任意標準 MCP 用戶端）
-`batch-fast` 以 Antigravity 為一等公民（完整外掛含 `SessionStart` 鉤子、`rules/AGENTS.md` 與自動更新）；其他標準 MCP 用戶端也可透過 `npx` 直接掛載純 MCP Stdio 服務：
+上表未提供專用安裝套件的宿主，可透過 `npx` 直接掛載純 MCP Stdio 服務：
 
 ```json
 {
@@ -86,8 +100,6 @@ npx -y github:dalisoft/batch-fast install
 
 可選參數：傳入 `"--tools", "batch_search,quick_outline,run_checks"` 按需暴露工具子集，傳入 `"--schema-compat=minimal"` 配合嚴格 JSON Schema 子集宿主，或執行 `npx -y github:dalisoft/batch-fast mcp-config --rules` 輸出宿主無關的精簡路由規則。
 
-#### Claude Code、Claude Desktop、Codex CLI / ChatGPT 桌面版、OpenCode V2、Pi
-以上宿主提供完整移植（宿主專屬路由指引、工作區快照鉤子、原生外掛/擴充套件），安裝方式見 **[docs/HOSTS.md](docs/HOSTS.md)**；也可執行 `npx -y github:dalisoft/batch-fast mcp-config --host claude-code|claude-desktop|codex|opencode|pi` 輸出對應宿主的設定片段。
 
 #### 本機複製安裝（跨平台通用）
 ```bash

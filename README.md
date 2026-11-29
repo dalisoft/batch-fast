@@ -23,7 +23,7 @@ English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 
 <br />
 
-**`batch-fast`** is a zero-dependency, policy-compliant local [MCP](https://modelcontextprotocol.io/) plugin for **Google Antigravity** (CLI `agy`, Desktop 2.0, and IDE). It cuts agent wall-clock latency, billable token quota, and upload traffic by consolidating high-frequency searches, multi-language symbol outlines, atomic multi-file edits, and build/test checks into batched local calls—and injecting a sub-50 ms workspace snapshot once per session—without altering Antigravity's native UI, diff viewer, modified-files list, checkpoints, or safety checks.
+**`batch-fast`** is a zero-dependency, policy-compliant local [MCP](https://modelcontextprotocol.io/) plugin for **multiple AI agents**: Google Antigravity, Claude Code, Claude Desktop, Codex CLI / ChatGPT desktop, OpenCode V2 and Pi. It cuts agent wall-clock latency, billable token quota, and upload traffic by consolidating high-frequency searches, multi-language symbol outlines, atomic multi-file edits, and build/test checks into batched local calls—and injecting a sub-50 ms workspace snapshot once per session—without altering the agent's native UI, diff viewer, modified-files list, checkpoints, or safety checks. The figures below were measured in Antigravity sessions.
 
 | LLM Turns / 10 Actions | Est. Billable Quota | Tool-Return Upload | Spills & Native UI Impact |
 | :---: | :---: | :---: | :---: |
@@ -37,7 +37,21 @@ English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 
 **Requirements:** **Node.js >= 20** (no `npm install` needed — pre-built, unminified zero-dependency ESM bundles are included in `dist/`). Optional: [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) for faster code search (automatically falls back to pure Node.js when absent).
 
-### One-Command Install (Recommended)
+### Supported Agents
+
+| Agent | Install |
+| :--- | :--- |
+| **Google Antigravity** (CLI `agy`, Desktop 2.0, IDE) | [One-command install](#antigravity-one-command-install) below |
+| **Claude Code** (CLI, IDE, Desktop *Code* tab) | `claude plugin marketplace add dalisoft/batch-fast` then `claude plugin install batch-fast@batch-fast` |
+| **Claude Desktop** (Cowork, Chat) | `npx @anthropic-ai/mcpb pack . batch-fast.mcpb`, or `npx -y github:dalisoft/batch-fast mcp-config --host claude-desktop` |
+| **Codex CLI / ChatGPT desktop** | `codex plugin marketplace add dalisoft/batch-fast` then `codex plugin add batch-fast@batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host codex` |
+| **OpenCode V2** | `"plugins": ["/path/to/batch-fast"]` in `opencode.json` (after cloning), or `npx -y github:dalisoft/batch-fast mcp-config --host opencode` |
+| **Pi** | `pi install git:github.com/dalisoft/batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host pi` |
+| Any other MCP host | `npx -y github:dalisoft/batch-fast mcp` (see *More installation options*) |
+
+Every agent gets routing guidance written for its own tools (single small operations stay on the agent's native read/edit/shell tools), plus the workspace snapshot where the agent has a hook for it. Details and plain-MCP alternatives: **[docs/HOSTS.md](docs/HOSTS.md)**.
+
+### Antigravity: One-Command Install
 
 Installs runtime files to `~/.gemini/config/plugins/batch-fast`, runs `agy plugin validate --strict` and `agy plugin enable batch-fast` when `agy` is installed, and verifies both the MCP server and `SessionStart` hook live:
 
@@ -71,7 +85,7 @@ npx -y github:dalisoft/batch-fast install
 <summary>More installation options (standalone MCP via <code>npx</code>, local clone, direct git clone, <code>agy</code> CLI, per-repo team install, or ask Antigravity)</summary>
 
 #### Standalone Pure MCP Server (Any Standard MCP Host)
-`batch-fast` is built Antigravity-first (full plugin with `SessionStart` hook, `rules/AGENTS.md`, and auto-updater). Standard third-party MCP hosts can also mount the pure MCP stdio server directly via `npx` (zero host-specific setup):
+Hosts without a dedicated package in the table above can mount the pure MCP stdio server directly via `npx` (zero host-specific setup):
 
 ```json
 {
@@ -86,16 +100,6 @@ npx -y github:dalisoft/batch-fast install
 
 Optional flags: pass `"--tools", "batch_search,quick_outline,run_checks"` to expose a subset, `"--schema-compat=minimal"` for strict JSON Schema subset hosts, or run `npx -y github:dalisoft/batch-fast mcp-config --rules` to print host-agnostic routing rules.
 
-#### Claude Code, Claude Desktop, Codex CLI / ChatGPT Desktop, OpenCode V2, Pi
-These hosts get a full port, not just the bare server: host-specific routing guidance (it names that host's own tools and keeps single small operations on them), the workspace snapshot where the host has a hook for it, and a native plugin/extension package. See **[docs/HOSTS.md](docs/HOSTS.md)** for details and the plain-MCP alternatives.
-
-| Host | Install |
-| :--- | :--- |
-| **Claude Code** (CLI, IDE, Desktop *Code* tab) | `claude plugin marketplace add dalisoft/batch-fast` then `claude plugin install batch-fast@batch-fast` |
-| **Claude Desktop** (Cowork, Chat) | `npx @anthropic-ai/mcpb pack . batch-fast.mcpb`, or `npx -y github:dalisoft/batch-fast mcp-config --host claude-desktop` |
-| **Codex CLI / ChatGPT desktop** | `codex plugin marketplace add dalisoft/batch-fast` then `codex plugin add batch-fast@batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host codex` |
-| **OpenCode V2** | `"plugins": ["/path/to/batch-fast"]` in `opencode.json` (after cloning), or `npx -y github:dalisoft/batch-fast mcp-config --host opencode` |
-| **Pi** | `pi install git:github.com/dalisoft/batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host pi` |
 
 #### Local Clone (Any OS)
 ```bash
