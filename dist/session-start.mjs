@@ -1,7 +1,7 @@
 // agy-fast SessionStart Hook (bundled zero-dependency ESM)
 
 
-// src/session-start.ts
+// src/session-start-core.ts
 import { promises as fs4 } from "node:fs";
 import path6 from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,6 +76,14 @@ import path2 from "node:path";
 // src/utils/exec-utils.ts
 import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
+
+// src/utils/bun-runtime.ts
+var isBunRuntime = typeof Bun === "object" && Bun !== null;
+function bunSpawn(cmd, opts) {
+  return Bun.spawn(cmd, opts);
+}
+
+// src/utils/exec-utils.ts
 var DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024;
 var WINDOWS_CODEPAGE_LABELS = {
   866: "ibm866",
@@ -244,7 +252,210 @@ function killChildTree(pid, detached) {
   sigkillTimer.unref();
   return sigkillTimer;
 }
+async function readBoundedStream(stream, maxOutputBytes, opts) {
+  if (!stream) {
+    return { buf: Buffer.alloc(0), truncated: false };
+  }
+  const reader = stream.getReader();
+  let cancelled = false;
+  opts?.registerCancel?.(() => {
+    if (cancelled) return;
+    cancelled = true;
+    void reader.cancel().catch(() => {
+    });
+  });
+  const chunks = [];
+  let totalBytes = 0;
+  let truncated = false;
+  try {
+    while (!cancelled) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      if (totalBytes >= maxOutputBytes) {
+        truncated = true;
+        if (opts?.abortOnTruncate) {
+          opts.onTruncate?.();
+          break;
+        }
+        continue;
+      }
+      const remaining = maxOutputBytes - totalBytes;
+      if (value.byteLength > remaining) {
+        chunks.push(value.subarray(0, remaining));
+        totalBytes += remaining;
+        truncated = true;
+        if (opts?.abortOnTruncate) {
+          opts.onTruncate?.();
+          break;
+        }
+      } else {
+        chunks.push(value);
+        totalBytes += value.byteLength;
+      }
+    }
+  } catch {
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+    }
+  }
+  if (chunks.length === 0) {
+    return { buf: Buffer.alloc(0), truncated };
+  }
+  if (chunks.length === 1) {
+    const first = chunks[0];
+    return {
+      buf: Buffer.from(first.buffer, first.byteOffset, first.byteLength),
+      truncated
+    };
+  }
+  return { buf: Buffer.concat(chunks), truncated };
+}
+function bunSpawnAndCollect(bin, args, options) {
+  const startMs = Date.now();
+  const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
+  const abortOnTruncate = options.abortOnTruncate === true;
+  return new Promise((resolve) => {
+    let timedOut = false;
+    let abortedForTruncation = false;
+    let settled = false;
+    let proc;
+    try {
+      proc = bunSpawn([bin, ...args], {
+        cwd: options.cwd,
+        env: options.env ?? process.env,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true
+      });
+    } catch (err) {
+      resolve({
+        exitCode: null,
+        signal: null,
+        timedOut: false,
+        durationMs: Date.now() - startMs,
+        stdout: "",
+        stderr: "",
+        truncated: false,
+        error: err instanceof Error ? err.message : String(err)
+      });
+      return;
+    }
+    let sigkillTimer = null;
+    let settleFallbackTimer = null;
+    const streamCancels = [];
+    const clearTimers = () => {
+      clearTimeout(timer);
+      if (sigkillTimer) clearTimeout(sigkillTimer);
+      if (settleFallbackTimer) clearTimeout(settleFallbackTimer);
+    };
+    const killAndEscalate = (onStall) => {
+      try {
+        proc.kill("SIGTERM");
+      } catch {
+      }
+      if (!sigkillTimer) {
+        sigkillTimer = setTimeout(() => {
+          try {
+            proc.kill("SIGKILL");
+          } catch {
+          }
+        }, 400);
+        sigkillTimer.unref();
+      }
+      if (!settleFallbackTimer) {
+        settleFallbackTimer = setTimeout(onStall, 1500);
+        settleFallbackTimer.unref();
+      }
+    };
+    const abortForTruncation = () => {
+      if (abortedForTruncation || settled) return;
+      abortedForTruncation = true;
+      for (const cancel of streamCancels) cancel();
+      killAndEscalate(() => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        resolve({
+          exitCode: null,
+          signal: "SIGKILL",
+          timedOut: false,
+          durationMs: Date.now() - startMs,
+          stdout: "",
+          stderr: "",
+          truncated: true
+        });
+      });
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killAndEscalate(() => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        resolve({
+          exitCode: null,
+          signal: "SIGKILL",
+          timedOut: true,
+          durationMs: Date.now() - startMs,
+          stdout: "",
+          stderr: "",
+          truncated: abortedForTruncation
+        });
+      });
+    }, Math.max(100, options.timeoutMs));
+    timer.unref();
+    const streamOpts = abortOnTruncate ? {
+      abortOnTruncate: true,
+      onTruncate: abortForTruncation,
+      registerCancel: (cancel) => streamCancels.push(cancel)
+    } : void 0;
+    void Promise.all([
+      proc.exited,
+      readBoundedStream(proc.stdout, maxOutputBytes, streamOpts),
+      readBoundedStream(proc.stderr, maxOutputBytes, streamOpts)
+    ]).then(
+      ([exitedCode, outRes, errRes]) => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        const signal = proc.signalCode ? proc.signalCode : null;
+        const exitCode = signal ? null : proc.exitCode ?? exitedCode;
+        resolve({
+          exitCode,
+          signal,
+          timedOut,
+          durationMs: Date.now() - startMs,
+          stdout: decodeProcessOutput(outRes.buf, outRes.truncated),
+          stderr: decodeProcessOutput(errRes.buf, errRes.truncated),
+          truncated: abortedForTruncation || outRes.truncated || errRes.truncated
+        });
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        resolve({
+          exitCode: null,
+          signal: null,
+          timedOut,
+          durationMs: Date.now() - startMs,
+          stdout: "",
+          stderr: "",
+          truncated: abortedForTruncation,
+          error: err instanceof Error ? err.message : String(err)
+        });
+      }
+    );
+  });
+}
 function execBinaryAsync(bin, args, options) {
+  if (isBunRuntime) {
+    return bunSpawnAndCollect(bin, args, options);
+  }
   return spawnAndCollect(bin, args, false, options);
 }
 function hasDefinedEnvKey(env, key, platform) {
@@ -306,6 +517,8 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     }
     let settleFallbackTimer = null;
     let sigkillTimer = null;
+    let abortedForTruncation = false;
+    const abortOnTruncate = options.abortOnTruncate === true;
     const timer = setTimeout(() => {
       timedOut = true;
       sigkillTimer = killChildTree(child.pid, detached);
@@ -330,13 +543,29 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
         durationMs: Date.now() - startMs,
         stdout: decodeProcessOutput(Buffer.concat(stdoutChunks), stdoutTruncated),
         stderr: decodeProcessOutput(Buffer.concat(stderrChunks), stderrTruncated),
-        truncated: stdoutTruncated || stderrTruncated,
+        truncated: abortedForTruncation || stdoutTruncated || stderrTruncated,
         error
       });
+    };
+    const abortForTruncation = () => {
+      if (abortedForTruncation || settled) return;
+      abortedForTruncation = true;
+      if (!sigkillTimer) {
+        sigkillTimer = killChildTree(child.pid, detached);
+      }
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      if (!settleFallbackTimer) {
+        settleFallbackTimer = setTimeout(() => {
+          finish(null, "SIGKILL");
+        }, 1500);
+        settleFallbackTimer.unref();
+      }
     };
     child.stdout?.on("data", (chunk) => {
       if (stdoutBytes >= maxOutputBytes) {
         stdoutTruncated = true;
+        if (abortOnTruncate) abortForTruncation();
         return;
       }
       const remaining = maxOutputBytes - stdoutBytes;
@@ -344,6 +573,7 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
         stdoutChunks.push(chunk.subarray(0, remaining));
         stdoutBytes += remaining;
         stdoutTruncated = true;
+        if (abortOnTruncate) abortForTruncation();
       } else {
         stdoutChunks.push(chunk);
         stdoutBytes += chunk.length;
@@ -352,6 +582,7 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     child.stderr?.on("data", (chunk) => {
       if (stderrBytes >= maxOutputBytes) {
         stderrTruncated = true;
+        if (abortOnTruncate) abortForTruncation();
         return;
       }
       const remaining = maxOutputBytes - stderrBytes;
@@ -359,6 +590,7 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
         stderrChunks.push(chunk.subarray(0, remaining));
         stderrBytes += remaining;
         stderrTruncated = true;
+        if (abortOnTruncate) abortForTruncation();
       } else {
         stderrChunks.push(chunk);
         stderrBytes += chunk.length;
@@ -2023,7 +2255,7 @@ function spawnBackgroundUpdateCheck(pluginDir, env = process.env) {
   }
 }
 
-// src/session-start.ts
+// src/session-start-core.ts
 var MAX_STDIN_BYTES = 256 * 1024;
 var MAX_SNAPSHOT_BYTES = 1500;
 function parseHookFormat(argv, env) {
@@ -2157,8 +2389,15 @@ function writeAndExit(payload) {
     done();
   }
 }
-async function main() {
-  const format = parseHookFormat(process.argv.slice(2), process.env);
+function resolveScriptPluginDir() {
+  try {
+    return path6.resolve(path6.dirname(fileURLToPath(import.meta.url)), "..");
+  } catch {
+    return path6.dirname(process.execPath);
+  }
+}
+async function runSessionStart(argv = process.argv.slice(2)) {
+  const format = parseHookFormat(argv, process.env);
   try {
     const raw = (await readStdin()).trim();
     const envProjectDir = process.env.CLAUDE_PROJECT_DIR?.trim() || process.env.CODEX_PROJECT_DIR?.trim() || "";
@@ -2180,10 +2419,7 @@ async function main() {
         payload = { ...payload, cwd: envProjectDir };
       }
     }
-    const pluginDir = path6.resolve(
-      path6.dirname(fileURLToPath(import.meta.url)),
-      ".."
-    );
+    const pluginDir = resolveScriptPluginDir();
     const workspaceDir = await resolveSessionWorkspaceDir(
       payload,
       pluginDir,
@@ -2270,4 +2506,6 @@ ${suffix}` : truncateWithByteNotice(combined, MAX_SNAPSHOT_BYTES);
     writeAndExit(emptyHookOutput(format));
   }
 }
-void main();
+
+// src/session-start.ts
+void runSessionStart();
