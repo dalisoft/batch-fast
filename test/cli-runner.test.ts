@@ -5,7 +5,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
-import { runAgyFastCli, shouldCliExitNonZero } from "../src/cli-runner.js";
+import { runBatchFastCli, shouldCliExitNonZero } from "../src/cli-runner.js";
 
 const MCP_SERVER_SCRIPT = path.resolve(process.cwd(), "dist", "mcp-server.mjs");
 
@@ -34,11 +34,11 @@ function runCliSubprocess(
   });
 }
 
-describe("agy-fast --cli direct runner", () => {
+describe("batch-fast --cli direct runner", () => {
   let tmpDir: string;
 
   before(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-cli-test-"));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-cli-test-"));
     await fs.mkdir(path.join(tmpDir, "src"), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, "src", "math.ts"),
@@ -72,7 +72,7 @@ describe("agy-fast --cli direct runner", () => {
     // 1. Help
     const helpRes = await runCliSubprocess(["--help"], { cwd: tmpDir });
     assert.equal(helpRes.code, 0);
-    assert.match(helpRes.stdout, /agy-fast direct CLI mode/);
+    assert.match(helpRes.stdout, /batch-fast direct CLI mode/);
 
     // 2. Positional outline (even when stdin is left open, must NOT hang!)
     const outlineRes = await runCliSubprocess(["outline", "src/math.ts", "src/greet.ts"], {
@@ -162,7 +162,7 @@ describe("agy-fast --cli direct runner", () => {
     err.on("data", (d) => stderrBuf.push(d.toString("utf8")));
 
     const startedAt = Date.now();
-    const code = await runAgyFastCli(["search"], {
+    const code = await runBatchFastCli(["search"], {
       stdin: openStdin,
       stdout: out,
       stderr: err,
@@ -202,7 +202,7 @@ describe("agy-fast --cli direct runner", () => {
       { cwd: tmpDir },
     );
     assert.equal(literalHelp.code, 0, literalHelp.stderr);
-    assert.doesNotMatch(literalHelp.stdout, /agy-fast direct CLI mode/);
+    assert.doesNotMatch(literalHelp.stdout, /batch-fast direct CLI mode/);
     assert.match(literalHelp.stdout, /flag = '--help'/);
 
     const dashDashHelp = await runCliSubprocess(
@@ -215,7 +215,7 @@ describe("agy-fast --cli direct runner", () => {
     // Subcommand --help (not consumed by a value flag) still shows usage and exits 0
     const subHelp = await runCliSubprocess(["search", "--help"], { cwd: tmpDir });
     assert.equal(subHelp.code, 0);
-    assert.match(subHelp.stdout, /agy-fast direct CLI mode/);
+    assert.match(subHelp.stdout, /batch-fast direct CLI mode/);
 
     // 2. Per-query --path scoping must not overwrite earlier queries
     const multiScoped = await runCliSubprocess(
@@ -369,7 +369,7 @@ describe("agy-fast --cli direct runner", () => {
       { cwd: tmpDir },
     );
     assert.equal(litHelpPat.code, 0, litHelpPat.stderr);
-    assert.doesNotMatch(litHelpPat.stdout, /agy-fast direct CLI mode/);
+    assert.doesNotMatch(litHelpPat.stdout, /batch-fast direct CLI mode/);
     assert.match(litHelpPat.stdout, /flag = '--help'/);
 
     // 5. '--type' before '--' scopes only to the post-'--' query without retroactively retyping earlier '--pattern' queries
@@ -517,7 +517,7 @@ describe("agy-fast --cli direct runner", () => {
     const stdinStream = Object.assign(new PassThrough(), { isTTY: true });
     let errText = "";
     errStream.on("data", (d) => (errText += d.toString("utf8")));
-    const code = await runAgyFastCli(
+    const code = await runBatchFastCli(
       ["edit", "--cwd", "inproc-sub", "--from-file", "root-rel-edit.json"],
       { cwd: tmpDir, stdin: stdinStream, stdout: outStream, stderr: errStream },
     );

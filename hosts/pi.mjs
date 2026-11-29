@@ -1,30 +1,30 @@
-// agy-fast extension for Pi (https://pi.dev), zero dependencies.
+// batch-fast extension for Pi (https://pi.dev), zero dependencies.
 //
-// Install:  pi install npm:agy-fast          (or `pi install git:github.com/INK-Q/agy-fast`)
+// Install:  pi install git:github.com/dalisoft/batch-fast          (or `pi install git:github.com/dalisoft/batch-fast`)
 // Try once: pi -e ./hosts/pi.mjs
 //
 // What it does:
 // - Registers the bundled MCP stdio server with `direct` exposure, so the five batch tools are
-//   declared to the model as `mcp__agy_fast__<tool>` (Pi's default `codemode` exposure hides them).
-// - Adds one routing guideline per active agy-fast tool to the system prompt rules. Pi does not
+//   declared to the model as `mcp__batch_fast__<tool>` (Pi's default `codemode` exposure hides them).
+// - Adds one routing guideline per active batch-fast tool to the system prompt rules. Pi does not
 //   show MCP server instructions for directly exposed tools, so the guidance is added here.
 // - Injects the <=1.5 KB workspace snapshot once, before the first prompt of a new session.
 //
-// Switches: AGY_FAST_SNAPSHOT=off (no snapshot), AGY_FAST_INSTRUCTIONS=off (no guidelines),
-// AGY_FAST_TOOLS=<list> (tool subset, read by the server).
+// Switches: BATCH_FAST_SNAPSHOT=off (no snapshot), BATCH_FAST_INSTRUCTIONS=off (no guidelines),
+// BATCH_FAST_TOOLS=<list> (tool subset, read by the server).
 import { MCP_SERVER_PATH, buildSnapshot, loadHostRules, nodeCommand } from "./shared.mjs";
 
-export const SERVER_NAME = "agy-fast";
-export const SNAPSHOT_MESSAGE_TYPE = "agy-fast-snapshot";
+export const SERVER_NAME = "batch-fast";
+export const SNAPSHOT_MESSAGE_TYPE = "batch-fast-snapshot";
 // Pi names MCP tools `mcp__<server>__<tool>` with non-alphanumerics replaced by `_`
-export const TOOL_PREFIX = "mcp__agy_fast__";
+export const TOOL_PREFIX = "mcp__batch_fast__";
 
 function isOff(value) {
   const raw = typeof value === "string" ? value.trim().toLowerCase() : "";
   return raw === "off" || raw === "0" || raw === "false" || raw === "no";
 }
 
-/** Guideline bullets for the agy-fast tools that are active in this run. */
+/** Guideline bullets for the batch-fast tools that are active in this run. */
 export function selectGuidelines(rules, selectedTools) {
   if (!rules || !Array.isArray(rules.guidelines)) return [];
   const active = new Set(Array.isArray(selectedTools) ? selectedTools : []);
@@ -39,7 +39,7 @@ export function selectGuidelines(rules, selectedTools) {
   return out;
 }
 
-export default function agyFastPiExtension(pi) {
+export default function batchFastPiExtension(pi) {
   const env = process.env;
 
   try {
@@ -52,7 +52,7 @@ export default function agyFastPiExtension(pi) {
     });
   } catch {
     // Another extension owns the name or replaced the built-in MCP support. A server named
-    // "agy-fast" in mcp.json takes precedence without throwing; either way keep the rest working.
+    // "batch-fast" in mcp.json takes precedence without throwing; either way keep the rest working.
   }
 
   let snapshotPending = false;
@@ -62,9 +62,9 @@ export default function agyFastPiExtension(pi) {
     const reason = event?.reason;
     // Resumed, forked and reloaded sessions already carry their snapshot in the transcript
     snapshotPending =
-      !isOff(env.AGY_FAST_SNAPSHOT) &&
+      !isOff(env.BATCH_FAST_SNAPSHOT) &&
       (reason === undefined || reason === "startup" || reason === "new");
-    if (!rulesPromise && !isOff(env.AGY_FAST_INSTRUCTIONS)) {
+    if (!rulesPromise && !isOff(env.BATCH_FAST_INSTRUCTIONS)) {
       rulesPromise = loadHostRules("pi").catch(() => null);
     }
   });

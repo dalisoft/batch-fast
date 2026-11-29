@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { execBinaryAsync, withNonInteractiveGitEnv } from "./exec-utils.js";
 
-export const DEFAULT_REPO_URL = "https://github.com/INK-Q/agy-fast.git";
-export const DEFAULT_GITHUB_SLUG = "INK-Q/agy-fast";
+export const DEFAULT_REPO_URL = "https://github.com/dalisoft/batch-fast.git";
+export const DEFAULT_GITHUB_SLUG = "dalisoft/batch-fast";
 export const DEFAULT_AUTO_UPDATE_MODE: AutoUpdateMode = "auto";
 export const DEFAULT_CHECK_INTERVAL_HOURS = 4;
 export const LOCK_STALE_MS = 10 * 60 * 1000;
@@ -200,10 +200,10 @@ export function getUpdaterPaths(
   env: NodeJS.ProcessEnv = process.env,
   pluginDir?: string,
 ): UpdaterPaths {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = env.BATCH_FAST_CACHE_DIR?.trim();
   const cacheDir = custom
     ? path.resolve(custom)
-    : path.join(getHomeDir(env), ".gemini", "cache", "agy-fast");
+    : path.join(getHomeDir(env), ".gemini", "cache", "batch-fast");
   let stateDir = cacheDir;
   if (!custom && pluginDir && pluginDir.trim()) {
     const defaultGlobalPluginDir = path.join(
@@ -211,7 +211,7 @@ export function getUpdaterPaths(
       ".gemini",
       "config",
       "plugins",
-      "agy-fast",
+      "batch-fast",
     );
     const canonPlugin = canonicalizePathForStateKey(pluginDir);
     const canonDefault = canonicalizePathForStateKey(defaultGlobalPluginDir);
@@ -444,11 +444,11 @@ export async function resolveUpdaterSettings(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ResolvedUpdaterSettings> {
   const cfg = await readUpdaterConfig(env);
-  const envMode = parseAutoUpdateMode(env.AGY_FAST_AUTO_UPDATE);
+  const envMode = parseAutoUpdateMode(env.BATCH_FAST_AUTO_UPDATE);
   const cfgMode = parseAutoUpdateMode(cfg.autoUpdate);
   const mode: AutoUpdateMode = envMode ?? cfgMode ?? DEFAULT_AUTO_UPDATE_MODE;
 
-  const envHours = Number.parseFloat(env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? "");
+  const envHours = Number.parseFloat(env.BATCH_FAST_UPDATE_INTERVAL_HOURS ?? "");
   const rawHours =
     Number.isFinite(envHours) && envHours >= 0.01
       ? envHours
@@ -457,16 +457,16 @@ export async function resolveUpdaterSettings(
         : DEFAULT_CHECK_INTERVAL_HOURS;
   const checkIntervalHours = Math.max(0.01, Math.min(24 * 30, rawHours));
 
-  const envChan = parseUpdateChannel(env.AGY_FAST_UPDATE_CHANNEL);
+  const envChan = parseUpdateChannel(env.BATCH_FAST_UPDATE_CHANNEL);
   const cfgChan = parseUpdateChannel(cfg.channel);
   const channel: UpdateChannel = envChan ?? cfgChan ?? "release";
 
-  const envToolLoading = parseToolLoadingMode(env.AGY_FAST_TOOL_LOADING);
+  const envToolLoading = parseToolLoadingMode(env.BATCH_FAST_TOOL_LOADING);
   const cfgToolLoading = parseToolLoadingMode(cfg.toolLoading);
   const toolLoading: ToolLoadingMode = envToolLoading ?? cfgToolLoading ?? "eager";
 
   const repoUrl =
-    env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
+    env.BATCH_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
 
   return {
     mode,
@@ -525,7 +525,7 @@ export async function consumeSnapshotUpdateNotice(
     await writeUpdateState({ notifiedAppliedVersion: currentVersion }, env, pluginDir).catch(
       () => {},
     );
-    return `[agy-fast] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
+    return `[batch-fast] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
   }
 
   const installerPath = path.join(pluginDir, "scripts", "install.mjs");
@@ -554,9 +554,9 @@ export async function consumeSnapshotUpdateNotice(
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[agy-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
+      return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
     }
-    return `[agy-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
+    return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
   }
 
   // 3. Main-channel commit update available -> announce once per commit
@@ -576,9 +576,9 @@ export async function consumeSnapshotUpdateNotice(
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[agy-fast] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
+      return `[batch-fast] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
     }
-    return `[agy-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
+    return `[batch-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
   }
 
   return null;
@@ -604,7 +604,7 @@ export async function detectInstallKind(pluginDir: string): Promise<InstallKind>
 
   const norm = resolved.split(path.sep).join("/").toLowerCase();
   const isPluginInstallDir =
-    norm.endsWith("/plugins/agy-fast") || norm.includes("/plugins/agy-fast/");
+    norm.endsWith("/plugins/batch-fast") || norm.includes("/plugins/batch-fast/");
 
   const hasGit = await pathExists(path.join(resolved, ".git"));
   if (hasGit) {
@@ -616,7 +616,7 @@ export async function detectInstallKind(pluginDir: string): Promise<InstallKind>
     if (statusRes.error || statusRes.exitCode !== 0 || statusRes.stdout.trim() !== "") {
       return "git-dirty";
     }
-    // Only auto-update git clones inside a plugins/agy-fast directory unless forced manually;
+    // Only auto-update git clones inside a plugins/batch-fast directory unless forced manually;
     // a standalone source repo outside plugins/ is treated as a developer workspace.
     if (!isPluginInstallDir) {
       return "dev-source";
@@ -675,7 +675,7 @@ export interface ValidateRepoUrlOptions {
 }
 
 export function isCustomRepoAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.AGY_FAST_ALLOW_CUSTOM_REPO?.trim() === "1";
+  return env.BATCH_FAST_ALLOW_CUSTOM_REPO?.trim() === "1";
 }
 
 const HARDENED_UPDATER_GIT_ARGS = [
@@ -696,7 +696,7 @@ export function validateRepoUrl(
   if (!options.allowCustomRepo) {
     if (trimmed.includes("\\")) {
       throw new Error(
-        `Invalid update repository URL (only https://github.com/<owner>/<repo> is allowed unless AGY_FAST_ALLOW_CUSTOM_REPO=1): ${rawUrl}`,
+        `Invalid update repository URL (only https://github.com/<owner>/<repo> is allowed unless BATCH_FAST_ALLOW_CUSTOM_REPO=1): ${rawUrl}`,
       );
     }
     let parsed: URL;
@@ -704,7 +704,7 @@ export function validateRepoUrl(
       parsed = new URL(trimmed);
     } catch {
       throw new Error(
-        `Invalid update repository URL (only https://github.com/<owner>/<repo> is allowed unless AGY_FAST_ALLOW_CUSTOM_REPO=1): ${rawUrl}`,
+        `Invalid update repository URL (only https://github.com/<owner>/<repo> is allowed unless BATCH_FAST_ALLOW_CUSTOM_REPO=1): ${rawUrl}`,
       );
     }
     const slug = extractGithubSlug(trimmed);
@@ -719,7 +719,7 @@ export function validateRepoUrl(
       !slug
     ) {
       throw new Error(
-        `Invalid update repository URL (only https://github.com/<owner>/<repo> is allowed unless AGY_FAST_ALLOW_CUSTOM_REPO=1): ${rawUrl}`,
+        `Invalid update repository URL (only https://github.com/<owner>/<repo> is allowed unless BATCH_FAST_ALLOW_CUSTOM_REPO=1): ${rawUrl}`,
       );
     }
     // Reconstruct canonical HTTPS GitHub URL to prevent parser differentials between WHATWG URL and git/curl
@@ -746,11 +746,11 @@ export async function fetchLatestRemoteVersion(opts: {
   const slug = extractGithubSlug(safeRepoUrl);
   const ghHeaders = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "agy-fast-updater",
+    "User-Agent": "batch-fast-updater",
   };
   let gitUnavailableOrFailed = false;
   // Isolate git ls-remote inside a fresh empty directory so a rogue .git/config in shared /tmp cannot be loaded.
-  const isolatedGitCwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-ls-remote-"));
+  const isolatedGitCwd = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-ls-remote-"));
 
   try {
   if (opts.channel === "release") {
@@ -977,7 +977,7 @@ export async function verifyStagedPlugin(stagingDir: string): Promise<{
   );
   if (
     !manifest ||
-    manifest.name !== "agy-fast" ||
+    manifest.name !== "batch-fast" ||
     typeof manifest.version !== "string" ||
     !parseSemver(manifest.version)
   ) {
@@ -987,7 +987,7 @@ export async function verifyStagedPlugin(stagingDir: string): Promise<{
   // Live MCP handshake smoke test on staged bundle before replacing live files
   const mcpPath = path.join(stagingDir, "dist", "mcp-server.mjs");
   const cleanMcpEnv = { ...process.env };
-  delete cleanMcpEnv.AGY_FAST_TOOLS;
+  delete cleanMcpEnv.BATCH_FAST_TOOLS;
   const smokeOk = await new Promise<boolean>((resolve) => {
     const child = spawn(process.execPath, [mcpPath], {
       stdio: ["pipe", "pipe", "ignore"],
@@ -1257,7 +1257,7 @@ export async function runPluginUpdate(
         releaseUrl: remote.releaseUrl,
         publishedAt: remote.publishedAt,
         installKind,
-        message: `agy-fast v${currentVersion} is already up to date.`,
+        message: `batch-fast v${currentVersion} is already up to date.`,
       };
     }
 
@@ -1394,13 +1394,13 @@ export async function runPluginUpdate(
         releaseUrl: remote.releaseUrl,
         publishedAt: remote.publishedAt,
         installKind,
-        message: `agy-fast v${currentVersion} is already up to date.`,
+        message: `batch-fast v${currentVersion} is already up to date.`,
       };
     }
 
     if (installKind === "git-clone") {
       // Fetch directly from the already smoke-tested local stagingDir so we honor
-      // --repo/AGY_FAST_REPO overrides and avoid TOCTOU mismatch with a second network fetch.
+      // --repo/BATCH_FAST_REPO overrides and avoid TOCTOU mismatch with a second network fetch.
       const fetchRes = await execBinaryAsync(
         "git",
         [...HARDENED_UPDATER_GIT_ARGS, "fetch", "--depth", "1", stagingDir, "HEAD"],
@@ -1462,7 +1462,7 @@ export async function runPluginUpdate(
       releaseUrl: remote.releaseUrl,
       publishedAt: remote.publishedAt,
       installKind,
-      message: `Updated agy-fast v${currentVersion} -> v${stagedCheck.version} (${installKind}).`,
+      message: `Updated batch-fast v${currentVersion} -> v${stagedCheck.version} (${installKind}).`,
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);

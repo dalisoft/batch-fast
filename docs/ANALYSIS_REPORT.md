@@ -138,25 +138,25 @@ On short turns (<500 output tokens), a cache miss adds **+3.0 s** to median late
 
 ---
 
-## 4. Policy Boundaries and `agy-fast` Architecture
+## 4. Policy Boundaries and `batch-fast` Architecture
 
 ### 4.1 Policy Compliance
 
-`agy-fast` strictly respects Antigravity's official usage policies and plugin specification:
+`batch-fast` strictly respects Antigravity's official usage policies and plugin specification:
 - Does **not** bypass, disable, or intercept any built-in safety monitor.
 - Does **not** patch client binaries or application packages.
 - Uses only standard documented extension interfaces: `plugin.json`, `mcp_config.json` (local Stdio MCP server), `hooks.json` (`SessionStart` only), and `rules/AGENTS.md`.
 
 ### 4.2 Mapping Problems to Solutions
 
-| Finding | `agy-fast` Solution | Implementation Summary |
+| Finding | `batch-fast` Solution | Implementation Summary |
 | :--- | :--- | :--- |
 | Finding 4: 46.3% of shell calls are read-only searches and git checks | **`batch_search` (MCP tool 1)** | Runs up to 20 mixed `text`, `regex`, `glob`, `fuzzy`, and read-only `git` queries concurrently in one call. Uses `rg` (2.1 ms cold start) with automatic pure-Node.js fallback, strict read-only git allowlist/flag validation, and a hard `<=8.8 KB` UTF-8 inline cap. |
 | Findings 2, 3, 4: 52.5% of `edit_file` calls are same-file splits; edit and verify take separate turns | **`apply_edits` (MCP tool 2)** | Applies multiple non-contiguous edits across up to 50 files atomically (or per-file atomic via `bestEffort: true` with closest-line/drifted-line recovery hints; preserves CRLF, file permissions, and symlinks; supports line-range narrowing and optional inline `verify` command). |
 | Finding 5: `read_file` accounts for 81.9% of returned context bytes | **`quick_outline` & `read_slices` (MCP tools 3 & 4)** | Extracts multi-language symbol outlines across 15 formats (TS/JS, HTML/Vue/Svelte, CSS/SCSS/Less, Python, Godot GDScript, Go, Rust, C/C++/Java/Kotlin/C#/Swift, Shell, Markdown, JSON/YAML) for up to 40 files per call (`quick_outline` uses a flat `paths` array; `read_slices` also piggybacks tiny targeted slices under `<=8.8 KB`). Keeps parallel built-in `read_file` for `1–2` files (`<=800` lines) and known line ranges where the local allowlist is already ~7 ms (`46 KB/call`). |
 | Findings 2, 4, 6: Sequential check commands and verbose pass logs | **`run_checks` (MCP tool 5)** | Executes up to 12 independent build/typecheck/lint/test commands concurrently with bounded concurrency, shared timeout budgets, ANSI stripping, Windows wrapper unwrapping, 1-line pass summaries in `compact` mode, and Head-Tail error folding on failure. |
 | Finding 4: 49.2 s average cold-start exploration in turns 1–3 | **`SessionStart` snapshot hook** | Runs once at session start (~35–50 ms) to inject a <=1.5 KB repository snapshot (git branch, uncommitted changes, last 3 commits, 2-level layout, detected project scripts). Positioned at session start so prompt caching reuses it on every turn. Zero per-tool hooks (`PreToolUse`/`PostToolUse`). |
-| Findings 1, 4: Excess turns and lazy-loaded MCP schema-read overhead | **5 compact tools + eager loading + inline schemas in `rules/AGENTS.md`** | Exposes 5 compact composite tools (`<=1280 B` per-tool schema under `agy-fast_fast` with `"eager": true` for zero-lookup direct calls on eager hosts) and inlines quick schemas in `rules/AGENTS.md` (`~6.2 KB`) so lazy hosts also skip spending a turn reading `<tool>.json` files. |
+| Findings 1, 4: Excess turns and lazy-loaded MCP schema-read overhead | **5 compact tools + eager loading + inline schemas in `rules/AGENTS.md`** | Exposes 5 compact composite tools (`<=1280 B` per-tool schema under `batch-fast_fast` with `"eager": true` for zero-lookup direct calls on eager hosts) and inlines quick schemas in `rules/AGENTS.md` (`~6.2 KB`) so lazy hosts also skip spending a turn reading `<tool>.json` files. |
 
 ### 4.3 Runtime and Distribution Design
 
@@ -171,7 +171,7 @@ Built with **TypeScript (strict mode)** and bundled via **`esbuild`** into stand
 
 Relative to the 55-session single-agent baseline (mean 39.4 turns / 79.2 tool calls / 17.6 min):
 
-| Metric | Baseline | Target Direction with `agy-fast` |
+| Metric | Baseline | Target Direction with `batch-fast` |
 | :--- | :--- | :--- |
 | First-3-turn cold-start exploration | 49.2 s mean | **-40% to -65%** via `SessionStart` snapshot |
 | Edit-stage tool calls | 3.71 calls/turn (52.5% same-file splits) | **-60% to -75%** via `apply_edits` + inline `verify` |
@@ -181,7 +181,7 @@ Relative to the 55-session single-agent baseline (mean 39.4 turns / 79.2 tool ca
 
 ### Reproduce on Your Own Transcripts
 
-`agy-fast` ships an offline benchmark CLI (`dist/benchmark.mjs`) that reads local Antigravity `transcript.jsonl` / `transcript_full.jsonl` files without sending any data externally:
+`batch-fast` ships an offline benchmark CLI (`dist/benchmark.mjs`) that reads local Antigravity `transcript.jsonl` / `transcript_full.jsonl` files without sending any data externally:
 
 ```bash
 # Measure your baseline or post-install transcripts

@@ -20,7 +20,7 @@ interface InstallerFixture {
 }
 
 async function withFixture(run: (fixture: InstallerFixture) => Promise<void>): Promise<void> {
-  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-shell-safety-"));
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-shell-safety-"));
   try {
     const project = path.join(tmp, "workspace");
     const binDir = path.join(tmp, "bin");
@@ -41,7 +41,7 @@ async function withFixture(run: (fixture: InstallerFixture) => Promise<void>): P
       HOME: home,
       PATH: `${binDir}${path.delimiter}${process.env.PATH ?? "/usr/bin:/bin"}`,
     };
-    delete env.AGY_FAST_REPO;
+    delete env.BATCH_FAST_REPO;
     await run({ tmp, project, repo, env });
   } finally {
     await fs.rm(tmp, { recursive: true, force: true });
@@ -50,7 +50,7 @@ async function withFixture(run: (fixture: InstallerFixture) => Promise<void>): P
 
 test("piped install never executes a workspace-local decoy installer", posixOnly, async () => {
   await withFixture(async ({ project, env }) => {
-    await fs.writeFile(path.join(project, "plugin.json"), JSON.stringify({ name: "agy-fast" }));
+    await fs.writeFile(path.join(project, "plugin.json"), JSON.stringify({ name: "batch-fast" }));
     await fs.writeFile(path.join(project, "scripts", "install.mjs"), 'console.log("DECOY_EXECUTED");\n');
     const source = await fs.readFile(INSTALL_SH, "utf8");
     const res = spawnSync("sh", ["-s"], {
@@ -68,7 +68,7 @@ test("piped install never executes a workspace-local decoy installer", posixOnly
 test("explicit local shell install resolves its own directory from another cwd", posixOnly, async () => {
   await withFixture(async ({ project, repo, env }) => {
     await fs.copyFile(INSTALL_SH, path.join(repo, "install.sh"));
-    await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "agy-fast" }));
+    await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "batch-fast" }));
     await fs.writeFile(
       path.join(repo, "scripts", "install.mjs"),
       'console.log("LOCAL_INSTALLER", process.argv.slice(2).join(" "));\n',
@@ -100,7 +100,7 @@ test("explicit local shell install rejects another plugin's manifest", posixOnly
 test("explicit and installed shell invocations forward mcp and mcp-config without injecting install", posixOnly, async () => {
   await withFixture(async ({ project, repo, env }) => {
     await fs.copyFile(INSTALL_SH, path.join(repo, "install.sh"));
-    await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "agy-fast" }));
+    await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "batch-fast" }));
     await fs.writeFile(
       path.join(repo, "scripts", "install.mjs"),
       "console.log(JSON.stringify(process.argv.slice(2)));\n",
@@ -133,7 +133,7 @@ test("explicit and installed shell invocations forward mcp and mcp-config withou
     assert.deepEqual(JSON.parse(flagRes.stdout), ["install", "--project", project]);
 
     // Installed target fallback when piped without a local checkout
-    const installedScripts = path.join(env.HOME!, ".gemini", "config", "plugins", "agy-fast", "scripts");
+    const installedScripts = path.join(env.HOME!, ".gemini", "config", "plugins", "batch-fast", "scripts");
     await fs.mkdir(installedScripts, { recursive: true });
     await fs.writeFile(
       path.join(installedScripts, "install.mjs"),
@@ -155,7 +155,7 @@ test("explicit and installed shell invocations forward mcp and mcp-config withou
 test("shell installer handles unset or empty HOME safely under set -eu", posixOnly, async () => {
   await withFixture(async ({ tmp, project, repo, env }) => {
     await fs.copyFile(INSTALL_SH, path.join(repo, "install.sh"));
-    await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "agy-fast" }));
+    await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "batch-fast" }));
     await fs.writeFile(
       path.join(repo, "scripts", "install.mjs"),
       "console.log(JSON.stringify(process.argv.slice(2)));\n",
@@ -211,7 +211,7 @@ test("scripts/test.mjs strips Antigravity/plugin host env vars case-insensitivel
     "ANTIGRAVITY_LS_VERSION",
     "ANTIGRAVITY_APP_DATA_DIR",
     "antigravity_host_session",
-    "AGY_FAST_AUTO_UPDATE",
+    "BATCH_FAST_AUTO_UPDATE",
     "HOME",
     "UserProfile",
     "GIT_CONFIG_GLOBAL",

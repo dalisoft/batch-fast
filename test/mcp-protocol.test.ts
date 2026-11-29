@@ -7,7 +7,7 @@ import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { after, before, describe, it } from "node:test";
 import { MAX_FRAME_BYTES, McpStdioServer } from "../src/protocol/mcp.js";
-import { createAgyFastServer, parseMcpServerCliArgs } from "../src/mcp-server-core.js";
+import { createBatchFastServer, parseMcpServerCliArgs } from "../src/mcp-server-core.js";
 
 const MCP_SERVER_SCRIPT = path.resolve(process.cwd(), "dist", "mcp-server.mjs");
 
@@ -17,12 +17,12 @@ function buildCleanServerEnv(
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.ANTIGRAVITY_LS_VERSION;
   delete env.ANTIGRAVITY_APP_DATA_DIR;
-  delete env.AGY_FAST_HOST;
-  delete env.AGY_FAST_EDITS_FORMAT;
-  delete env.AGY_FAST_SCHEMA_COMPAT;
-  delete env.AGY_FAST_TOOLS;
-  delete env.AGY_FAST_DISABLE_VERIFY;
-  delete env.AGY_FAST_CACHE_DIR;
+  delete env.BATCH_FAST_HOST;
+  delete env.BATCH_FAST_EDITS_FORMAT;
+  delete env.BATCH_FAST_SCHEMA_COMPAT;
+  delete env.BATCH_FAST_TOOLS;
+  delete env.BATCH_FAST_DISABLE_VERIFY;
+  delete env.BATCH_FAST_CACHE_DIR;
   delete env.PLUGIN_ROOT;
   delete env.AGY_PLUGIN_ROOT;
   delete env.NODE_USE_ENV_PROXY;
@@ -87,7 +87,7 @@ describe("MCP Stdio Server end-to-end", () => {
   let tmpDir: string;
 
   before(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-mcp-"));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-mcp-"));
     await fs.writeFile(
       path.join(tmpDir, "demo.ts"),
       "export function greet(name: string) {\n  return `hi ${name}`;\n}\n",
@@ -210,7 +210,7 @@ describe("MCP Stdio Server end-to-end", () => {
       serverInfo: { name: string };
     };
     assert.equal(init.protocolVersion, "2025-03-26");
-    assert.equal(init.serverInfo.name, "agy-fast");
+    assert.equal(init.serverInfo.name, "batch-fast");
 
     assert.deepEqual(byId.get(2)?.result, {});
 
@@ -326,25 +326,25 @@ describe("MCP Stdio Server end-to-end", () => {
       "array",
     );
 
-    // Explicit AGY_FAST_EDITS_FORMAT override works in both directions
+    // Explicit BATCH_FAST_EDITS_FORMAT override works in both directions
     assert.equal(
       await probeSchema(
         { name: "antigravity-cli", version: "1.5.7" },
-        { AGY_FAST_EDITS_FORMAT: "array" },
+        { BATCH_FAST_EDITS_FORMAT: "array" },
       ),
       "array",
     );
     assert.equal(
       await probeSchema(
         { name: "antigravity-cli", version: "1.5.13" },
-        { AGY_FAST_EDITS_FORMAT: "string" },
+        { BATCH_FAST_EDITS_FORMAT: "string" },
       ),
       "string",
     );
     assert.equal(
       await probeSchema(
         { name: "antigravity-ide", version: "2.7.0" },
-        { AGY_FAST_EDITS_FORMAT: "string" },
+        { BATCH_FAST_EDITS_FORMAT: "string" },
       ),
       "string",
     );
@@ -367,7 +367,7 @@ describe("MCP Stdio Server end-to-end", () => {
           }) + "\n",
           JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) + "\n",
         ],
-        { AGY_FAST_EDITS_FORMAT: mode },
+        { BATCH_FAST_EDITS_FORMAT: mode },
       );
       assert.equal(res.code, 0);
       assert.equal(res.stderr, "");
@@ -425,7 +425,7 @@ describe("MCP Stdio Server end-to-end", () => {
       },
       {
         jsonrpc: "2.0",
-        id: "agy-fast-roots-1",
+        id: "batch-fast-roots-1",
         result: { roots: [{ uri: pathToFileURL(tmpDir).href }] },
       },
     ];
@@ -436,7 +436,7 @@ describe("MCP Stdio Server end-to-end", () => {
     const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
     assert.deepEqual(
       lines.find((l) => l.method === "roots/list"),
-      { jsonrpc: "2.0", id: "agy-fast-roots-1", method: "roots/list" },
+      { jsonrpc: "2.0", id: "batch-fast-roots-1", method: "roots/list" },
     );
     const call = lines.find((l) => l.id === 2);
     assert.equal(call.result.isError, false);
@@ -506,8 +506,8 @@ describe("MCP Stdio Server end-to-end", () => {
         },
         {
           jsonrpc: "2.0",
-          id: "agy-fast-roots-1",
-          result: { roots: [{ uri: "file:///nonexistent-agy-fast-root-xyz" }, { uri: pathToFileURL(tmpDir).href }] },
+          id: "batch-fast-roots-1",
+          result: { roots: [{ uri: "file:///nonexistent-batch-fast-root-xyz" }, { uri: pathToFileURL(tmpDir).href }] },
         },
         {
           jsonrpc: "2.0",
@@ -529,7 +529,7 @@ describe("MCP Stdio Server end-to-end", () => {
     assert.match(relQuickCall.result.content[0].text, /nestedFn/);
 
     // Overlapped list_changed + out-of-order replies + malformed roots + unanswered roots must never deadlock or crash
-    const otherRoot = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-root2-"));
+    const otherRoot = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-root2-"));
     try {
       await fs.writeFile(path.join(otherRoot, "root2.ts"), "export function fromRoot2() { return 2; }\n", "utf8");
       const overlapRes = await sendMessagesToServer(
@@ -557,12 +557,12 @@ describe("MCP Stdio Server end-to-end", () => {
           // Newer roots-2 arrives first, stale roots-1 arrives later (must not revert root or emit -32600)
           {
             jsonrpc: "2.0",
-            id: "agy-fast-roots-2",
+            id: "batch-fast-roots-2",
             result: { roots: [{ uri: pathToFileURL(otherRoot).href }] },
           },
           {
             jsonrpc: "2.0",
-            id: "agy-fast-roots-1",
+            id: "batch-fast-roots-1",
             result: { roots: [{ uri: pathToFileURL(tmpDir).href }] },
           },
         ].map((m) => `${JSON.stringify(m)}\n`),
@@ -593,8 +593,8 @@ describe("MCP Stdio Server end-to-end", () => {
           },
           {
             jsonrpc: "2.0",
-            id: "agy-fast-roots-1",
-            result: { roots: [null, { uri: "file:not a valid url" }, { uri: "file:///nonexistent-agy-fast-99999" }] },
+            id: "batch-fast-roots-1",
+            result: { roots: [null, { uri: "file:not a valid url" }, { uri: "file:///nonexistent-batch-fast-99999" }] },
           },
           { jsonrpc: "2.0", method: "notifications/roots/list_changed" },
           // Deliberately leave lazy roots-2 unanswered before EOF on next call
@@ -634,7 +634,7 @@ describe("MCP Stdio Server end-to-end", () => {
         }) + "\n",
         JSON.stringify({
           jsonrpc: "2.0",
-          id: "agy-fast-roots-1",
+          id: "batch-fast-roots-1",
           error: null,
           result: { roots: [{ uri: pathToFileURL(tmpDir).href.replace(/^file:/, "FILE:") }] },
         }) + "\n",
@@ -940,8 +940,8 @@ describe("MCP Stdio Server end-to-end", () => {
   });
 
   it("refuses to silently fall back to PLUGIN_ROOT when cwd is omitted or relative without MCP roots/list (Issue #22)", async () => {
-    const fakeRoot = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-hub-cwd-"));
-    const fakePluginDir = path.join(fakeRoot, ".gemini", "config", "plugins", "agy-fast");
+    const fakeRoot = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-hub-cwd-"));
+    const fakePluginDir = path.join(fakeRoot, ".gemini", "config", "plugins", "batch-fast");
     const realWorkspace = path.join(fakeRoot, "real-workspace");
     try {
       await fs.mkdir(path.join(fakePluginDir, "dist"), { recursive: true });
@@ -1023,7 +1023,7 @@ describe("MCP Stdio Server end-to-end", () => {
           },
           { jsonrpc: "2.0", method: "notifications/initialized" },
           { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["app.ts"] } } },
-          { jsonrpc: "2.0", id: "agy-fast-roots-1", result: { roots: [{ uri: pathToFileURL(realWorkspace).href }] } },
+          { jsonrpc: "2.0", id: "batch-fast-roots-1", result: { roots: [{ uri: pathToFileURL(realWorkspace).href }] } },
         ],
         { PLUGIN_ROOT: fakePluginDir },
       );
@@ -1044,7 +1044,7 @@ describe("MCP Stdio Server end-to-end", () => {
           },
           { jsonrpc: "2.0", method: "notifications/initialized" },
           { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "batch_search", arguments: { queries: [{ type: "glob", pattern: "**/*" }] } } },
-          { jsonrpc: "2.0", id: "agy-fast-roots-1", result: { roots: [] } },
+          { jsonrpc: "2.0", id: "batch-fast-roots-1", result: { roots: [] } },
         ],
         { PLUGIN_ROOT: fakePluginDir },
       );
@@ -1059,7 +1059,7 @@ describe("MCP Stdio Server end-to-end", () => {
       //    roots/list — both when spawned from the symlink AND when `process.cwd()` resolves
       //    to the physical `<dev-checkout>` path (POSIX getcwd behavior).
       const fakeDevCheckout = path.join(fakeRoot, "dev-checkout");
-      const linkedPluginDir = path.join(fakeRoot, ".gemini", "config", "plugins", "agy-fast-linked");
+      const linkedPluginDir = path.join(fakeRoot, ".gemini", "config", "plugins", "batch-fast-linked");
       await fs.mkdir(path.join(fakeDevCheckout, "src"), { recursive: true });
       await fs.mkdir(path.join(fakeDevCheckout, "dist"), { recursive: true });
       await fs.copyFile(path.resolve(process.cwd(), "plugin.json"), path.join(fakeDevCheckout, "plugin.json"));
@@ -1155,7 +1155,7 @@ describe("MCP Stdio Server end-to-end", () => {
   });
 
   it("refuses to fall back to the home directory or the filesystem root when cwd is omitted or relative without MCP roots/list", async () => {
-    const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-home-cwd-"));
+    const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-home-cwd-"));
     const project = path.join(fakeHome, "project");
     try {
       await fs.mkdir(project, { recursive: true });
@@ -1257,7 +1257,7 @@ describe("MCP Stdio Server end-to-end", () => {
         },
         { jsonrpc: "2.0", method: "notifications/initialized" },
         { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["app.ts"] } } },
-        { jsonrpc: "2.0", id: "agy-fast-roots-1", result: { roots: [{ uri: pathToFileURL(project).href }] } },
+        { jsonrpc: "2.0", id: "batch-fast-roots-1", result: { roots: [{ uri: pathToFileURL(project).href }] } },
       ]);
       assert.equal(rootsRes.code, 0);
       assert.equal(rootsRes.stderr, "");
@@ -1269,9 +1269,9 @@ describe("MCP Stdio Server end-to-end", () => {
       const fsRoot = path.parse(fakeHome).root;
       const rootRes = await runIn(fsRoot, [
         ...init("no-roots-host"),
-        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["agy-fast-missing.ts"] } } },
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["batch-fast-missing.ts"] } } },
         { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "run_checks", arguments: { commands: [{ command: "echo hi" }] } } },
-        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "quick_outline", arguments: { cwd: "agy-fast-missing-dir", paths: ["a.ts"] } } },
+        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "quick_outline", arguments: { cwd: "batch-fast-missing-dir", paths: ["a.ts"] } } },
       ]);
       assert.equal(rootRes.code, 0);
       assert.equal(rootRes.stderr, "");
@@ -1377,7 +1377,7 @@ describe("MCP Stdio Server end-to-end", () => {
     );
   });
 
-  it("supports --schema-compat=minimal and AGY_FAST_SCHEMA_COMPAT=minimal while preserving property names and runtime validation", async () => {
+  it("supports --schema-compat=minimal and BATCH_FAST_SCHEMA_COMPAT=minimal while preserving property names and runtime validation", async () => {
     const ALLOWED_MINIMAL_KEYWORDS = new Set([
       "type",
       "properties",
@@ -1443,14 +1443,14 @@ describe("MCP Stdio Server end-to-end", () => {
 
     const standardTools = await listTools();
     const minimalCliTools = await listTools({}, ["--schema-compat=minimal"]);
-    const minimalEnvTools = await listTools({ AGY_FAST_SCHEMA_COMPAT: "minimal" });
+    const minimalEnvTools = await listTools({ BATCH_FAST_SCHEMA_COMPAT: "minimal" });
     // CLI flag overrides env var in both directions
     const cliOverrideStandard = await listTools(
-      { AGY_FAST_SCHEMA_COMPAT: "minimal" },
+      { BATCH_FAST_SCHEMA_COMPAT: "minimal" },
       ["--schema-compat", "standard"],
     );
     // Unrecognized env var falls back safely to standard
-    const invalidEnvFallback = await listTools({ AGY_FAST_SCHEMA_COMPAT: "bogus" });
+    const invalidEnvFallback = await listTools({ BATCH_FAST_SCHEMA_COMPAT: "bogus" });
 
     assert.deepEqual(minimalCliTools, minimalEnvTools);
     assert.deepEqual(cliOverrideStandard, standardTools);
@@ -1542,10 +1542,10 @@ describe("MCP Stdio Server end-to-end", () => {
     assert.equal(
       Object.keys(pkg.dependencies ?? {}).length,
       0,
-      "agy-fast must keep zero runtime dependencies",
+      "batch-fast must keep zero runtime dependencies",
     );
-    assert.equal(pkg.bin?.["agy-fast"], "./scripts/install.mjs");
-    assert.equal(pkg.bin?.["agy-fast-mcp"], "./dist/mcp-server.mjs");
+    assert.equal(pkg.bin?.["batch-fast"], "./scripts/install.mjs");
+    assert.equal(pkg.bin?.["batch-fast-mcp"], "./dist/mcp-server.mjs");
     assert.ok(Array.isArray(pkg.files) && pkg.files.includes("dist/*.mjs"));
     assert.ok(Array.isArray(pkg.files) && pkg.files.includes("scripts/install.mjs"));
 
@@ -1561,7 +1561,7 @@ describe("MCP Stdio Server end-to-end", () => {
     );
   });
 
-  it("filters registered MCP tools via --tools and AGY_FAST_TOOLS and rejects invalid tool names", async () => {
+  it("filters registered MCP tools via --tools and BATCH_FAST_TOOLS and rejects invalid tool names", async () => {
     const runWithArgs = (
       cliArgs: string[],
       rawChunks: string[],
@@ -1620,8 +1620,8 @@ describe("MCP Stdio Server end-to-end", () => {
     assert.equal(excludedCallErr.code, -32602);
     assert.match(excludedCallErr.message, /Unknown tool/i);
 
-    // 2. AGY_FAST_TOOLS env var fallback works and --tools=... overrides it
-    const envRes = await runWithArgs([], listReq.slice(0, 3), { AGY_FAST_TOOLS: "quick_outline,run_checks" });
+    // 2. BATCH_FAST_TOOLS env var fallback works and --tools=... overrides it
+    const envRes = await runWithArgs([], listReq.slice(0, 3), { BATCH_FAST_TOOLS: "quick_outline,run_checks" });
     assert.equal(envRes.code, 0, envRes.stderr);
     const envLines = envRes.stdout.trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
     assert.deepEqual(
@@ -1629,7 +1629,7 @@ describe("MCP Stdio Server end-to-end", () => {
       ["quick_outline", "run_checks"],
     );
 
-    const overrideRes = await runWithArgs(["--tools=batch_search"], listReq.slice(0, 3), { AGY_FAST_TOOLS: "run_checks" });
+    const overrideRes = await runWithArgs(["--tools=batch_search"], listReq.slice(0, 3), { BATCH_FAST_TOOLS: "run_checks" });
     assert.equal(overrideRes.code, 0, overrideRes.stderr);
     const overrideLines = overrideRes.stdout.trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
     assert.deepEqual(
@@ -1652,18 +1652,18 @@ describe("MCP Stdio Server end-to-end", () => {
       assert.ok(badRes.stderr.length > 0);
     }
 
-    // 4. --help succeeds even when AGY_FAST_TOOLS is invalid
-    const helpRes = await runWithArgs(["--help"], [], { AGY_FAST_TOOLS: "bogus" });
+    // 4. --help succeeds even when BATCH_FAST_TOOLS is invalid
+    const helpRes = await runWithArgs(["--help"], [], { BATCH_FAST_TOOLS: "bogus" });
     assert.equal(helpRes.code, 0, helpRes.stderr);
     assert.match(helpRes.stdout, /--tools/);
 
-    // 5. Programmatic createAgyFastServer({ tools }) validates empty/unknown entries
-    assert.throws(() => createAgyFastServer({ tools: [] }), /empty/i);
-    assert.throws(() => createAgyFastServer({ tools: ["bogus" as never] }), /Unknown tool/i);
+    // 5. Programmatic createBatchFastServer({ tools }) validates empty/unknown entries
+    assert.throws(() => createBatchFastServer({ tools: [] }), /empty/i);
+    assert.throws(() => createBatchFastServer({ tools: ["bogus" as never] }), /Unknown tool/i);
   });
 
   it("allows omitted cwd without roots/list when every target path is explicitly absolute, while still blocking relative paths and global scans", async () => {
-    const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-abs-target-"));
+    const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-abs-target-"));
     const proj = path.join(fakeHome, "proj");
     try {
       await fs.mkdir(proj, { recursive: true });
@@ -1814,7 +1814,7 @@ describe("MCP Stdio Server end-to-end", () => {
   };
 
   it("advertises guarded range edit fields in both edits formats and applies them over stdio", async () => {
-    const arrayApply = (await listToolsWith({ AGY_FAST_EDITS_FORMAT: "array" })).tools.find(
+    const arrayApply = (await listToolsWith({ BATCH_FAST_EDITS_FORMAT: "array" })).tools.find(
       (t) => t.name === "apply_edits",
     )!;
     const hunkSchema = (
@@ -1827,7 +1827,7 @@ describe("MCP Stdio Server end-to-end", () => {
     assert.deepEqual(hunkSchema.required, ["replacement"]);
     assert.match(arrayApply.description, /Range edit: no target; anchorStart\/anchorEnd begin lines startLine\/endLine\./);
 
-    const stringApply = (await listToolsWith({ AGY_FAST_EDITS_FORMAT: "string" })).tools.find(
+    const stringApply = (await listToolsWith({ BATCH_FAST_EDITS_FORMAT: "string" })).tools.find(
       (t) => t.name === "apply_edits",
     )!;
     const stringEditsDesc = stringApply.inputSchema.properties.edits!.description as string;
@@ -1835,7 +1835,7 @@ describe("MCP Stdio Server end-to-end", () => {
     assert.ok(stringEditsDesc.includes('"anchorStart"?,"anchorEnd"?'));
     assert.match(stringApply.description, /Range edit: no target/);
 
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-mcp-range-"));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-mcp-range-"));
     try {
       const okFile = path.join(dir, "ok.ts");
       const badFile = path.join(dir, "bad.ts");
@@ -1885,7 +1885,7 @@ describe("MCP Stdio Server end-to-end", () => {
             },
           },
         ],
-        { AGY_FAST_EDITS_FORMAT: "string" },
+        { BATCH_FAST_EDITS_FORMAT: "string" },
       );
       assert.equal(replies.get(2)?.isError, false, replies.get(2)?.text);
       assert.match(replies.get(2)?.text ?? "", /ok\.ts: updated \(1 match; range L2-L3\)/);
@@ -1901,7 +1901,7 @@ describe("MCP Stdio Server end-to-end", () => {
     }
   });
 
-  it("supports --disable-verify and AGY_FAST_DISABLE_VERIFY: verify leaves the schema, calls passing it are rejected, default tools/list is unchanged", async () => {
+  it("supports --disable-verify and BATCH_FAST_DISABLE_VERIFY: verify leaves the schema, calls passing it are rejected, default tools/list is unchanged", async () => {
     const VERIFY_FIELDS = ["verify", "verifyTimeoutSec", "maxVerifyChars"];
     const baseline = await listToolsWith();
     const baselineApply = baseline.tools.find((t) => t.name === "apply_edits")!;
@@ -1912,21 +1912,21 @@ describe("MCP Stdio Server end-to-end", () => {
 
     // Switch off (unset, empty or an explicit "off" value): tools/list is byte-identical
     for (const off of ["", "0", "false", "off", "no", "OFF"]) {
-      const listed = await listToolsWith({ AGY_FAST_DISABLE_VERIFY: off });
-      assert.equal(listed.rawLine, baseline.rawLine, `AGY_FAST_DISABLE_VERIFY=${JSON.stringify(off)}`);
+      const listed = await listToolsWith({ BATCH_FAST_DISABLE_VERIFY: off });
+      assert.equal(listed.rawLine, baseline.rawLine, `BATCH_FAST_DISABLE_VERIFY=${JSON.stringify(off)}`);
     }
 
     // Switch on by flag or env, in every schema/edits profile
     const onVariants: Array<{ env: Record<string, string | undefined>; args: string[] }> = [
       { env: {}, args: ["--disable-verify"] },
-      { env: { AGY_FAST_DISABLE_VERIFY: "1" }, args: [] },
-      { env: { AGY_FAST_DISABLE_VERIFY: "true" }, args: [] },
-      { env: { AGY_FAST_DISABLE_VERIFY: "on" }, args: [] },
-      { env: { AGY_FAST_DISABLE_VERIFY: "YES" }, args: [] },
+      { env: { BATCH_FAST_DISABLE_VERIFY: "1" }, args: [] },
+      { env: { BATCH_FAST_DISABLE_VERIFY: "true" }, args: [] },
+      { env: { BATCH_FAST_DISABLE_VERIFY: "on" }, args: [] },
+      { env: { BATCH_FAST_DISABLE_VERIFY: "YES" }, args: [] },
       // The flag wins over an env "off"
-      { env: { AGY_FAST_DISABLE_VERIFY: "0" }, args: ["--disable-verify"] },
-      { env: { AGY_FAST_EDITS_FORMAT: "string" }, args: ["--disable-verify"] },
-      { env: { AGY_FAST_DISABLE_VERIFY: "1" }, args: ["--schema-compat=minimal"] },
+      { env: { BATCH_FAST_DISABLE_VERIFY: "0" }, args: ["--disable-verify"] },
+      { env: { BATCH_FAST_EDITS_FORMAT: "string" }, args: ["--disable-verify"] },
+      { env: { BATCH_FAST_DISABLE_VERIFY: "1" }, args: ["--schema-compat=minimal"] },
     ];
     let flagOnlyLine = "";
     for (const variant of onVariants) {
@@ -1942,7 +1942,7 @@ describe("MCP Stdio Server end-to-end", () => {
       assert.doesNotMatch(JSON.stringify(apply), /verify/i, label);
       assert.match(apply.description, /dryRun validates only\. diff shows \+-2 lines\./, label);
       assert.equal(listed.tools.length, 5);
-      if (variant.args.length === 1 && variant.args[0] === "--disable-verify" && !("AGY_FAST_EDITS_FORMAT" in variant.env)) {
+      if (variant.args.length === 1 && variant.args[0] === "--disable-verify" && !("BATCH_FAST_EDITS_FORMAT" in variant.env)) {
         if (!flagOnlyLine) flagOnlyLine = listed.rawLine;
         assert.equal(listed.rawLine, flagOnlyLine);
         // Only apply_edits changes
@@ -1952,16 +1952,16 @@ describe("MCP Stdio Server end-to-end", () => {
         );
       }
     }
-    assert.equal((await listToolsWith({ AGY_FAST_DISABLE_VERIFY: "1" })).rawLine, flagOnlyLine);
+    assert.equal((await listToolsWith({ BATCH_FAST_DISABLE_VERIFY: "1" })).rawLine, flagOnlyLine);
 
     // Anything else is a startup error that names the variable (never a silent "off")
     for (const bad of ["maybe", "2", "enable"]) {
-      const badEnv = await sendMessagesToServer([initializeFrame], { AGY_FAST_DISABLE_VERIFY: bad });
+      const badEnv = await sendMessagesToServer([initializeFrame], { BATCH_FAST_DISABLE_VERIFY: bad });
       assert.equal(badEnv.code, 1);
       assert.equal(badEnv.stdout, "");
       assert.match(
         badEnv.stderr,
-        new RegExp(`Error: Invalid AGY_FAST_DISABLE_VERIFY value "${bad}" \\(expected: 1 \\| true \\| on \\| yes \\| 0 \\| false \\| off \\| no\\)`),
+        new RegExp(`Error: Invalid BATCH_FAST_DISABLE_VERIFY value "${bad}" \\(expected: 1 \\| true \\| on \\| yes \\| 0 \\| false \\| off \\| no\\)`),
       );
     }
     const valueOnFlag = await sendMessagesToServer([], {}, ["--disable-verify=1"]);
@@ -1972,10 +1972,10 @@ describe("MCP Stdio Server end-to-end", () => {
     assert.equal(helpRes.code, 0);
     assert.match(helpRes.stdout, /\[--disable-verify\]/);
     assert.match(helpRes.stdout, /^ {2}--disable-verify$/m);
-    assert.match(helpRes.stdout, /env: AGY_FAST_DISABLE_VERIFY=1\|true\|on\|yes/);
+    assert.match(helpRes.stdout, /env: BATCH_FAST_DISABLE_VERIFY=1\|true\|on\|yes/);
 
     // Calls: verify is rejected before any write; the same edit without verify goes through
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-mcp-noverify-"));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-mcp-noverify-"));
     try {
       const blockedFile = path.join(dir, "blocked.ts");
       const plainFile = path.join(dir, "plain.ts");
@@ -1985,7 +1985,7 @@ describe("MCP Stdio Server end-to-end", () => {
       const hunks = [{ target: "value = 1", replacement: "value = 2" }];
       for (const variant of [
         { env: {}, args: ["--disable-verify"] },
-        { env: { AGY_FAST_DISABLE_VERIFY: "yes" }, args: [] as string[] },
+        { env: { BATCH_FAST_DISABLE_VERIFY: "yes" }, args: [] as string[] },
       ]) {
         await fs.writeFile(plainFile, "export const value = 1;\n", "utf8");
         const replies = await callTools(
@@ -2026,14 +2026,14 @@ describe("MCP Stdio Server end-to-end", () => {
         "--verify",
         verifyCommand,
       ];
-      const cliBlocked = await sendMessagesToServer([], { AGY_FAST_DISABLE_VERIFY: "on" }, cliArgs);
+      const cliBlocked = await sendMessagesToServer([], { BATCH_FAST_DISABLE_VERIFY: "on" }, cliArgs);
       assert.notEqual(cliBlocked.code, 0);
       assert.match(`${cliBlocked.stdout}${cliBlocked.stderr}`, /'verify' is disabled on this server/);
       assert.equal(await fs.readFile(cliFile, "utf8"), "export const value = 1;\n");
       await assert.rejects(fs.access(path.join(dir, "verify-ran.txt")));
-      const cliBadEnv = await sendMessagesToServer([], { AGY_FAST_DISABLE_VERIFY: "maybe" }, cliArgs);
+      const cliBadEnv = await sendMessagesToServer([], { BATCH_FAST_DISABLE_VERIFY: "maybe" }, cliArgs);
       assert.equal(cliBadEnv.code, 1);
-      assert.match(cliBadEnv.stderr, /Invalid AGY_FAST_DISABLE_VERIFY value "maybe"/);
+      assert.match(cliBadEnv.stderr, /Invalid BATCH_FAST_DISABLE_VERIFY value "maybe"/);
       assert.equal(await fs.readFile(cliFile, "utf8"), "export const value = 1;\n");
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
@@ -2053,23 +2053,23 @@ describe("MCP Stdio Server end-to-end", () => {
       tools: undefined,
       disableVerify: true,
     });
-    assert.deepEqual(parseMcpServerCliArgs([], { AGY_FAST_DISABLE_VERIFY: "on" }), {
+    assert.deepEqual(parseMcpServerCliArgs([], { BATCH_FAST_DISABLE_VERIFY: "on" }), {
       ok: true,
       help: false,
       schemaCompat: undefined,
       tools: undefined,
       disableVerify: true,
     });
-    const badParsed = parseMcpServerCliArgs([], { AGY_FAST_DISABLE_VERIFY: "nope" });
+    const badParsed = parseMcpServerCliArgs([], { BATCH_FAST_DISABLE_VERIFY: "nope" });
     assert.equal(badParsed.ok, false);
-    assert.match((badParsed as { error: string }).error, /Invalid AGY_FAST_DISABLE_VERIFY value "nope"/);
-    assert.deepEqual(parseMcpServerCliArgs(["--help"], { AGY_FAST_DISABLE_VERIFY: "nope" }), {
+    assert.match((badParsed as { error: string }).error, /Invalid BATCH_FAST_DISABLE_VERIFY value "nope"/);
+    assert.deepEqual(parseMcpServerCliArgs(["--help"], { BATCH_FAST_DISABLE_VERIFY: "nope" }), {
       ok: true,
       help: true,
     });
     assert.throws(
-      () => createAgyFastServer({ env: { ...buildCleanServerEnv(), AGY_FAST_DISABLE_VERIFY: "nope" } }),
-      /Invalid AGY_FAST_DISABLE_VERIFY value "nope"/,
+      () => createBatchFastServer({ env: { ...buildCleanServerEnv(), BATCH_FAST_DISABLE_VERIFY: "nope" } }),
+      /Invalid BATCH_FAST_DISABLE_VERIFY value "nope"/,
     );
   });
 });

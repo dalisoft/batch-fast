@@ -49,11 +49,11 @@ async function withIsolatedSpillEnv<T>(
   fn: (ctx: { rootDir: string; cacheDir: string }) => Promise<T>,
   extraEnv: Record<string, string | undefined> = {},
 ): Promise<T> {
-  const rootDir = await fsp.mkdtemp(path.join(os.tmpdir(), "agy-fast-spill-test-"));
+  const rootDir = await fsp.mkdtemp(path.join(os.tmpdir(), "batch-fast-spill-test-"));
   const cacheDir = path.join(rootDir, "cache");
   const savedKeys = new Set([
-    "AGY_FAST_CACHE_DIR",
-    "AGY_FAST_SPILL",
+    "BATCH_FAST_CACHE_DIR",
+    "BATCH_FAST_SPILL",
     "GEMINI_HOME",
     ...Object.keys(extraEnv),
   ]);
@@ -61,8 +61,8 @@ async function withIsolatedSpillEnv<T>(
   for (const key of savedKeys) {
     prev.set(key, process.env[key]);
   }
-  process.env.AGY_FAST_CACHE_DIR = cacheDir;
-  delete process.env.AGY_FAST_SPILL;
+  process.env.BATCH_FAST_CACHE_DIR = cacheDir;
+  delete process.env.BATCH_FAST_SPILL;
   delete process.env.GEMINI_HOME;
   for (const [key, val] of Object.entries(extraEnv)) {
     if (val === undefined) delete process.env[key];
@@ -397,28 +397,28 @@ describe("spill-on-overflow (Issue #80)", () => {
   it("enforces security & privacy guardrails (private cache dir, kill switch, anti-symlink, POSIX 0o700/0o600, fail-open)", async () => {
     // 1. Private cache dir resolution precedence (NEVER /tmp)
     assert.equal(
-      resolveSpillDir({ AGY_FAST_CACHE_DIR: "/custom/cache", GEMINI_HOME: "/gem", HOME: "/home/u" }, "linux"),
+      resolveSpillDir({ BATCH_FAST_CACHE_DIR: "/custom/cache", GEMINI_HOME: "/gem", HOME: "/home/u" }, "linux"),
       path.join(path.resolve("/custom/cache"), "spills"),
     );
     assert.equal(
-      resolveSpillDir({ AGY_FAST_CACHE_DIR: "   ", GEMINI_HOME: "/gem-home", HOME: "/home/u" }, "linux"),
-      path.join(path.resolve("/gem-home"), "cache", "agy-fast", "spills"),
+      resolveSpillDir({ BATCH_FAST_CACHE_DIR: "   ", GEMINI_HOME: "/gem-home", HOME: "/home/u" }, "linux"),
+      path.join(path.resolve("/gem-home"), "cache", "batch-fast", "spills"),
     );
     assert.equal(
       resolveSpillDir({ HOME: "/home/alice" }, "linux"),
-      path.join(path.resolve("/home/alice"), ".gemini", "cache", "agy-fast", "spills"),
+      path.join(path.resolve("/home/alice"), ".gemini", "cache", "batch-fast", "spills"),
     );
     assert.equal(
       resolveSpillDir({ USERPROFILE: "C:\\Users\\Alice" }, "win32"),
-      path.join(path.resolve("C:\\Users\\Alice"), ".gemini", "cache", "agy-fast", "spills"),
+      path.join(path.resolve("C:\\Users\\Alice"), ".gemini", "cache", "batch-fast", "spills"),
     );
 
-    // 2. Kill switch AGY_FAST_SPILL
+    // 2. Kill switch BATCH_FAST_SPILL
     for (const offVal of ["0", "off", "OFF", "false", "False", "no", " NO "]) {
-      assert.equal(isSpillEnabled({ AGY_FAST_SPILL: offVal }), false, `expected disabled for ${offVal}`);
+      assert.equal(isSpillEnabled({ BATCH_FAST_SPILL: offVal }), false, `expected disabled for ${offVal}`);
     }
     for (const onVal of [undefined, "", "1", "on", "true", "yes"]) {
-      assert.equal(isSpillEnabled({ AGY_FAST_SPILL: onVal }), true, `expected enabled for ${String(onVal)}`);
+      assert.equal(isSpillEnabled({ BATCH_FAST_SPILL: onVal }), true, `expected enabled for ${String(onVal)}`);
     }
 
     await withIsolatedSpillEnv(
@@ -434,7 +434,7 @@ describe("spill-on-overflow (Issue #80)", () => {
         assert.deepEqual(await listSpillFiles(cacheDir), []);
         assert.equal(fs.existsSync(path.join(cacheDir, "spills")), false);
       },
-      { AGY_FAST_SPILL: "0" },
+      { BATCH_FAST_SPILL: "0" },
     );
 
     // 3. POSIX permissions (0o700 dir, 0o600 file), anti-symlink checks, and fail-open behavior
@@ -469,13 +469,13 @@ describe("spill-on-overflow (Issue #80)", () => {
         const blocked = writeSpillFile({
           tool: "run_checks",
           rawContent: "must not reach victim",
-          env: { AGY_FAST_CACHE_DIR: symCache },
+          env: { BATCH_FAST_CACHE_DIR: symCache },
         });
         assert.equal(blocked, null);
         assert.deepEqual(await fsp.readdir(victimDir), []);
 
         // End-to-end tool call fails open with normal truncated output
-        process.env.AGY_FAST_CACHE_DIR = symCache;
+        process.env.BATCH_FAST_CACHE_DIR = symCache;
         const failOpenRes = await runChecks({
           outputMode: "full",
           commands: [{ name: "sym-test", command: `${nodeBin} -e "console.log('S'.repeat(12000))"` }],
@@ -491,7 +491,7 @@ describe("spill-on-overflow (Issue #80)", () => {
         const blockedParent = writeSpillFile({
           tool: "batch_search",
           rawContent: "must not reach victim via parent",
-          env: { AGY_FAST_CACHE_DIR: symParent },
+          env: { BATCH_FAST_CACHE_DIR: symParent },
         });
         assert.equal(blockedParent, null);
         assert.deepEqual(await fsp.readdir(victimDir), []);
@@ -505,12 +505,12 @@ describe("spill-on-overflow (Issue #80)", () => {
         writeSpillFile({
           tool: "apply_edits",
           rawContent: "blocked by regular file",
-          env: { AGY_FAST_CACHE_DIR: fileBlockerCache },
+          env: { BATCH_FAST_CACHE_DIR: fileBlockerCache },
         }),
         null,
       );
 
-      // GEMINI_HOME precedence when AGY_FAST_CACHE_DIR is unset
+      // GEMINI_HOME precedence when BATCH_FAST_CACHE_DIR is unset
       const customGemHome = path.join(rootDir, "gem-home");
       await fsp.mkdir(customGemHome, { recursive: true });
       const gemWritten = writeSpillFile({
@@ -521,7 +521,7 @@ describe("spill-on-overflow (Issue #80)", () => {
       assert.ok(gemWritten);
       assert.equal(
         path.dirname(gemWritten.filePath),
-        path.join(customGemHome, "cache", "agy-fast", "spills"),
+        path.join(customGemHome, "cache", "batch-fast", "spills"),
       );
 
       // Symlink planted at GEMINI_HOME itself -> refuses & fails open without touching victimDir
@@ -543,7 +543,7 @@ describe("spill-on-overflow (Issue #80)", () => {
         await fsp.mkdir(roCache, { recursive: true, mode: 0o500 });
         try {
           fs.chmodSync(roCache, 0o500);
-          process.env.AGY_FAST_CACHE_DIR = roCache;
+          process.env.BATCH_FAST_CACHE_DIR = roCache;
           const roRes = await runChecks({
             outputMode: "full",
             commands: [{ name: "ro-failopen", command: `${nodeBin} -e "console.log('R'.repeat(12000))"` }],
@@ -616,7 +616,7 @@ describe("spill-on-overflow (Issue #80)", () => {
       const fresh = writeSpillFile({
         tool: "run_checks",
         rawContent: "just-written-payload\n",
-        env: { AGY_FAST_CACHE_DIR: rotCache },
+        env: { BATCH_FAST_CACHE_DIR: rotCache },
         nowMs: fixedNow,
       });
       assert.ok(fresh);
@@ -663,7 +663,7 @@ describe("spill-on-overflow (Issue #80)", () => {
       const ttlNew = writeSpillFile({
         tool: "batch_search",
         rawContent: "fresh-ttl\n",
-        env: { AGY_FAST_CACHE_DIR: ttlCache },
+        env: { BATCH_FAST_CACHE_DIR: ttlCache },
         nowMs: fixedNow,
       });
       assert.ok(ttlNew);
@@ -694,8 +694,8 @@ describe("spill-on-overflow (Issue #80)", () => {
         encoding: "utf8",
         env: {
           ...process.env,
-          AGY_FAST_CACHE_DIR: cacheDir,
-          AGY_FAST_AUTO_UPDATE: "off",
+          BATCH_FAST_CACHE_DIR: cacheDir,
+          BATCH_FAST_AUTO_UPDATE: "off",
         },
         timeout: 10_000,
       });

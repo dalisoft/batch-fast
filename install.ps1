@@ -1,29 +1,29 @@
-# agy-fast one-command installer for Windows PowerShell
+# batch-fast one-command installer for Windows PowerShell
 # Local usage:
 #   .\install.ps1
 #   .\install.ps1 --project C:\path\to\repo
 #   .\install.ps1 doctor
 #   .\install.ps1 uninstall
 # Remote usage:
-#   irm https://raw.githubusercontent.com/INK-Q/agy-fast/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.ps1 | iex
 
-$__agyFastScriptPath = ""
+$__batchFastScriptPath = ""
 if ($null -ne $MyInvocation.MyCommand -and $null -ne $MyInvocation.MyCommand.PSObject.Properties["Path"]) {
-  $__agyFastScriptPath = [string]$MyInvocation.MyCommand.Path
+  $__batchFastScriptPath = [string]$MyInvocation.MyCommand.Path
 }
-$__agyFastScriptRoot = if ($null -ne $PSScriptRoot) { [string]$PSScriptRoot } else { "" }
-$__agyFastIsFile = -not [string]::IsNullOrEmpty($__agyFastScriptPath)
-$__agyFastAcceptArgs = $__agyFastIsFile -or ($MyInvocation.InvocationName -eq "&")
-$__agyFastArgList = New-Object 'System.Collections.Generic.List[string]'
-if ($__agyFastAcceptArgs -and $null -ne $args) {
-  foreach ($__agyFastItem in $args) {
-    if ($null -ne $__agyFastItem) {
-      $__agyFastArgList.Add([string]$__agyFastItem)
+$__batchFastScriptRoot = if ($null -ne $PSScriptRoot) { [string]$PSScriptRoot } else { "" }
+$__batchFastIsFile = -not [string]::IsNullOrEmpty($__batchFastScriptPath)
+$__batchFastAcceptArgs = $__batchFastIsFile -or ($MyInvocation.InvocationName -eq "&")
+$__batchFastArgList = New-Object 'System.Collections.Generic.List[string]'
+if ($__batchFastAcceptArgs -and $null -ne $args) {
+  foreach ($__batchFastItem in $args) {
+    if ($null -ne $__batchFastItem) {
+      $__batchFastArgList.Add([string]$__batchFastItem)
     }
   }
 }
-[string[]]$__agyFastRawArgs = $__agyFastArgList.ToArray()
-$__agyFastState = @{ ExitCode = 0 }
+[string[]]$__batchFastRawArgs = $__batchFastArgList.ToArray()
+$__batchFastState = @{ ExitCode = 0 }
 
 & {
   param(
@@ -33,7 +33,7 @@ $__agyFastState = @{ ExitCode = 0 }
   )
 
   $ErrorActionPreference = "Stop"
-  $defaultRepo = "https://github.com/INK-Q/agy-fast.git"
+  $defaultRepo = "https://github.com/dalisoft/batch-fast.git"
 
   if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     Write-Error "Node.js >= 20 is required. Install Node.js first: https://nodejs.org/"
@@ -101,16 +101,16 @@ $__agyFastState = @{ ExitCode = 0 }
     $localManifest = Join-Path $ScriptRoot "plugin.json"
     $localInstaller = Join-Path $ScriptRoot "scripts\install.mjs"
     if ((Test-Path -LiteralPath $localManifest) -and (Test-Path -LiteralPath $localInstaller)) {
-      $isAgyFast = $false
+      $isBatchFast = $false
       try {
         $manifestObj = Get-Content -LiteralPath $localManifest -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($null -ne $manifestObj -and [string]$manifestObj.name -eq "agy-fast") {
-          $isAgyFast = $true
+        if ($null -ne $manifestObj -and [string]$manifestObj.name -eq "batch-fast") {
+          $isBatchFast = $true
         }
       } catch {
-        $isAgyFast = $false
+        $isBatchFast = $false
       }
-      if ($isAgyFast) {
+      if ($isBatchFast) {
         Invoke-NodeInstaller -InstallerPath $localInstaller -ForwardArgs $forwardArgs -RunState $State
         return
       }
@@ -125,7 +125,7 @@ $__agyFastState = @{ ExitCode = 0 }
     ""
   }
   if ($hasSubcmd -and ($InputArgs[0] -ne "install") -and (-not [string]::IsNullOrWhiteSpace($homeDir))) {
-    $defaultTarget = Join-Path $homeDir ".gemini\config\plugins\agy-fast"
+    $defaultTarget = Join-Path $homeDir ".gemini\config\plugins\batch-fast"
     $installedInstaller = Join-Path $defaultTarget "scripts\install.mjs"
     if (Test-Path -LiteralPath $installedInstaller) {
       Invoke-NodeInstaller -InstallerPath $installedInstaller -ForwardArgs $forwardArgs -RunState $State
@@ -133,7 +133,7 @@ $__agyFastState = @{ ExitCode = 0 }
     }
   }
 
-  $repoUrl = if ($env:AGY_FAST_REPO) { $env:AGY_FAST_REPO } else { $defaultRepo }
+  $repoUrl = if ($env:BATCH_FAST_REPO) { $env:BATCH_FAST_REPO } else { $defaultRepo }
 
   if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Write-Error "git is required for remote installation."
@@ -141,9 +141,9 @@ $__agyFastState = @{ ExitCode = 0 }
     return
   }
 
-  $tmpClone = Join-Path ([System.IO.Path]::GetTempPath()) ("agy-fast-install-" + [System.Guid]::NewGuid().ToString("N"))
+  $tmpClone = Join-Path ([System.IO.Path]::GetTempPath()) ("batch-fast-install-" + [System.Guid]::NewGuid().ToString("N"))
   try {
-    Write-Host "Cloning agy-fast from $repoUrl..."
+    Write-Host "Cloning batch-fast from $repoUrl..."
     $savedEap = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
@@ -165,14 +165,14 @@ $__agyFastState = @{ ExitCode = 0 }
       Remove-Item -Path $tmpClone -Recurse -Force -ErrorAction SilentlyContinue
     }
   }
-} -InputArgs $__agyFastRawArgs -ScriptRoot $__agyFastScriptRoot -State $__agyFastState
+} -InputArgs $__batchFastRawArgs -ScriptRoot $__batchFastScriptRoot -State $__batchFastState
 
-$__agyFastFinalExit = $__agyFastState.ExitCode
-$__agyFastWasFile = $__agyFastIsFile
-Remove-Variable -Name __agyFastScriptPath, __agyFastScriptRoot, __agyFastIsFile, __agyFastAcceptArgs, __agyFastArgList, __agyFastItem, __agyFastRawArgs, __agyFastState -ErrorAction SilentlyContinue
-if ($__agyFastWasFile) {
-  Remove-Variable -Name __agyFastWasFile -ErrorAction SilentlyContinue
-  exit $__agyFastFinalExit
+$__batchFastFinalExit = $__batchFastState.ExitCode
+$__batchFastWasFile = $__batchFastIsFile
+Remove-Variable -Name __batchFastScriptPath, __batchFastScriptRoot, __batchFastIsFile, __batchFastAcceptArgs, __batchFastArgList, __batchFastItem, __batchFastRawArgs, __batchFastState -ErrorAction SilentlyContinue
+if ($__batchFastWasFile) {
+  Remove-Variable -Name __batchFastWasFile -ErrorAction SilentlyContinue
+  exit $__batchFastFinalExit
 }
-Remove-Variable -Name __agyFastFinalExit, __agyFastWasFile -ErrorAction SilentlyContinue
+Remove-Variable -Name __batchFastFinalExit, __batchFastWasFile -ErrorAction SilentlyContinue
 

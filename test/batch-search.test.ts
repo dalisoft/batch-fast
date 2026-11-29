@@ -16,7 +16,7 @@ describe("batch_search", () => {
 
   for (const forceNodeFallback of [false, true]) {
     it(`supports file-only output, line counts and language filtering (forceNodeFallback=${forceNodeFallback})`, async () => {
-      const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-search-modes-"));
+      const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-search-modes-"));
       try {
         await fs.writeFile(path.join(cwd, "a.ts"), "needle needle\r\n".repeat(75));
         await fs.writeFile(path.join(cwd, "b.tsx"), "needle\n");
@@ -45,7 +45,7 @@ describe("batch_search", () => {
 
   for (const forceNodeFallback of [false, true]) {
     it(`supports multiline content, file lists and counts (forceNodeFallback=${forceNodeFallback})`, async () => {
-      const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-multiline-"));
+      const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-multiline-"));
       try {
         await fs.writeFile(path.join(cwd, "a.ts"), "before\r\nstart one\r\nend\r\nafter\r\n");
         await fs.writeFile(path.join(cwd, "b.ts"), "begin end begin end\n");
@@ -87,7 +87,7 @@ describe("batch_search", () => {
   }
 
   it("ranks fuzzy paths and optionally sorts glob results by newest mtime", async () => {
-    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-search-paths-"));
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-search-paths-"));
     try {
       for (const [file, seconds] of [["mcp-server.ts", 1000], ["mcpserv.ts", 2000], ["mcpserv.py", 3000]] as const) {
         const target = path.join(cwd, file);
@@ -115,7 +115,7 @@ describe("batch_search", () => {
   });
 
   it("handles multiline identity escapes in Node fallback, Windows backslash fuzzy queries, and contiguous fuzzy ranking", async () => {
-    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-search-polish-"));
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-search-polish-"));
     try {
       await fs.mkdir(path.join(cwd, "src", "tools"), { recursive: true });
       await fs.writeFile(path.join(cwd, "src", "tools", "batch-search.ts"), "key:val\n#tag\n");
@@ -157,7 +157,7 @@ describe("batch_search", () => {
 
 
   before(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-search-"));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-search-"));
     await fs.mkdir(path.join(tmpDir, "src", "api"), { recursive: true });
     await fs.mkdir(path.join(tmpDir, "node_modules", "ignored-pkg"), {
       recursive: true,
@@ -579,7 +579,7 @@ describe("batch_search", () => {
 
     // Truncated adjacent matches with contextLines>0 must NOT leave line-number gaps,
     // and single-file search / dash filename / RIPGREP_CONFIG_PATH must match Node parity.
-    const parityDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-rg-parity-"));
+    const parityDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-rg-parity-"));
     const prevRgrc = process.env.RIPGREP_CONFIG_PATH;
     try {
       await fs.writeFile(path.join(parityDir, "adj.txt"), "foo 1\nfoo 2\nbar 3\n", "utf8");
@@ -813,7 +813,7 @@ describe("batch_search", () => {
     }
 
     // 2. Untrusted .git/config diff.external, textconv, and core.fsmonitor must NOT execute
-    const untrustedRepo = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-git-hardening-"));
+    const untrustedRepo = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-git-hardening-"));
     try {
       execFileSync("git", ["init", "-q"], { cwd: untrustedRepo });
       execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: untrustedRepo });
@@ -909,7 +909,7 @@ describe("batch_search", () => {
     }
 
     // 3. Single-file search accurately reports truncation, preserves contextLines across files after perFileCap, avoids phantom EOF ^$ match, and avoids lone surrogates
-    const edgeDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-search-edge-"));
+    const edgeDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-search-edge-"));
     try {
       await fs.writeFile(
         path.join(edgeDir, "a-many.txt"),
@@ -955,7 +955,7 @@ describe("batch_search", () => {
   });
 
   it("windows long-line matches past col 240 with accurate CJK/emoji offsets and surrogate safety (rg and Node fallback parity)", async () => {
-    const longDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-longline-"));
+    const longDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-longline-"));
     try {
       const longLines = [
         `# Doc ${"alpha ".repeat(110)}EXACT_COL650_PHRASE${" tail".repeat(40)}`,
@@ -1038,7 +1038,7 @@ describe("batch_search", () => {
   });
 
   it("prevents multi-file starvation under tight budgets, avoids orphan context, and reports omitted files cleanly", async () => {
-    const budgetDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-budget-fair-"));
+    const budgetDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-budget-fair-"));
     try {
       // Helper to verify every rendered file block has >=1 real match and zero orphan context lines
       const assertNoOrphanContext = (sectionText: string, ctxRadius: number) => {
@@ -1292,7 +1292,7 @@ describe("batch_search", () => {
     }
 
     // 3. walkFiles returns deterministic order and does not report truncated when file count === maxFiles
-    const walkDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-walk-exact-"));
+    const walkDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-walk-exact-"));
     try {
       await fs.mkdir(path.join(walkDir, "b"), { recursive: true });
       await fs.mkdir(path.join(walkDir, "a"), { recursive: true });
@@ -1336,7 +1336,7 @@ describe("batch_search", () => {
   });
 
   it("keeps default excluded dirs ahead of positive user globs, honors explicit excluded-dir globs & external paths, preserves lookaround regexes, and bounds walkFiles on truncation", async () => {
-    const outerDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-glob-prec-"));
+    const outerDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-glob-prec-"));
     const wsDir = path.join(outerDir, "ws");
     const externalDistDir = path.join(outerDir, "shared", "dist");
     try {
@@ -1453,7 +1453,7 @@ describe("batch_search", () => {
   });
 
   it("handles anchored globs under symlinked workspaces in content and summary modes and preserves inline-modifier regexes", async () => {
-    const outerDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-symlink-glob-"));
+    const outerDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-symlink-glob-"));
     const realWs = path.join(outerDir, "real-ws");
     const linkWs = path.join(outerDir, "link-ws");
     try {
@@ -1532,7 +1532,7 @@ describe("batch_search", () => {
   });
 
   it("renders CJK filenames verbatim without octal escaping in git queries", async () => {
-    const cjkDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-cjk-git-"));
+    const cjkDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-cjk-git-"));
     try {
       execFileSync("git", ["init", "-q"], { cwd: cjkDir });
       execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: cjkDir });
@@ -1555,7 +1555,7 @@ describe("batch_search", () => {
     }
   });
   it("enforces walkFiles maxDirs/timeoutMs budgets and supports contextLines up to 10", async () => {
-    const budgetDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-walk-budget-"));
+    const budgetDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-walk-budget-"));
     try {
       // Create 12 sibling subdirectories + a 25-line file for contextLines: 10 verification
       for (let i = 0; i < 12; i++) {
@@ -1650,7 +1650,7 @@ describe("batch_search", () => {
   });
 
   it("appends a compact files_with_matches/count tip on broad truncated content scans within budget", async () => {
-    const tipDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-broad-tip-"));
+    const tipDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-broad-tip-"));
     try {
       const manyLines = Array.from({ length: 60 }, (_, i) => `export const BROAD_TOKEN_${i} = ${i};`).join("\n") + "\n";
       await fs.writeFile(path.join(tipDir, "many.ts"), manyLines, "utf8");
@@ -1722,7 +1722,7 @@ describe("batch_search", () => {
       assert.ok(validateReadonlyGitArgs(`diff ${flag} HEAD`).includes(flag), flag);
     }
 
-    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-no-index-"));
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-no-index-"));
     try {
       await fs.writeFile(path.join(cwd, "a.txt"), "left\n");
       await fs.writeFile(path.join(cwd, "b.txt"), "right\n");
@@ -1818,7 +1818,7 @@ describe("batch_search", () => {
     ].join("\n");
 
     before(async () => {
-      symDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-symbols-"));
+      symDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-symbols-"));
       const files: Record<string, string> = {
         "src/server.ts": SERVER_TS,
         "src/util.ts": UTIL_TS,
@@ -2052,7 +2052,7 @@ describe("batch_search", () => {
     }
 
     it("def skips oversized files and keeps large results inside the shared byte budget", async () => {
-      const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-symbols-budget-"));
+      const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-symbols-budget-"));
       try {
         const filler = `// ${"x".repeat(98)}\n`.repeat(2600);
         await fs.writeFile(path.join(cwd, "huge.ts"), `export function onlyInHuge() {}\n${filler}`);
@@ -2094,7 +2094,7 @@ describe("batch_search", () => {
     });
 
     it("refs tags enclosing symbols for the first 15 files and lists plain matches beyond", async () => {
-      const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-symbols-refs-cap-"));
+      const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-symbols-refs-cap-"));
       try {
         for (let i = 0; i < 17; i++) {
           await fs.writeFile(

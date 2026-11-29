@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
-const PLUGIN_NAME = "agy-fast";
+const PLUGIN_NAME = "batch-fast";
 const EXPECTED_MCP_TOOLS = [
   "batch_search",
   "apply_edits",
@@ -39,7 +39,7 @@ const MCP_CONFIG_HOST_ALIASES = {
 };
 // Hosts whose SessionStart command hooks accept { hookSpecificOutput: { additionalContext } }
 const SESSION_HOOK_HOSTS = ["claude-code", "codex"];
-// Codex stops MCP tool calls after 60s by default; agy-fast calls may use their full 150s budget
+// Codex stops MCP tool calls after 60s by default; batch-fast calls may use their full 150s budget
 const CODEX_TOOL_TIMEOUT_SEC = 180;
 const CODEX_STARTUP_TIMEOUT_SEC = 30;
 const MAX_LOCAL_RULE_BYTES = 256 * 1024;
@@ -101,14 +101,14 @@ function getGlobalPluginDir() {
 }
 
 function getUpdaterCacheDir() {
-  const custom = process.env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = process.env.BATCH_FAST_CACHE_DIR?.trim();
   return custom
     ? path.resolve(custom)
     : path.join(getHomeDir(), ".gemini", "cache", PLUGIN_NAME);
 }
 
 async function getUpdaterStatePath(targetDir) {
-  const custom = process.env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = process.env.BATCH_FAST_CACHE_DIR?.trim();
   const cacheDir = getUpdaterCacheDir();
   if (custom || !targetDir || !String(targetDir).trim()) {
     return path.join(cacheDir, "update-state.json");
@@ -364,26 +364,26 @@ function parseArgs(argv) {
 }
 
 function printHelp() {
-  console.log(`agy-fast installer
+  console.log(`batch-fast installer
 
 Usage:
   node scripts/install.mjs [command] [options]
 
 Commands:
-  install      Install agy-fast plugin (default)
+  install      Install batch-fast plugin (default)
   update       Check for and apply plugin updates from GitHub releases
   config       View or persist auto-update preferences
   mcp-config   Print standard MCP JSON config snippet (or generic rules via --rules)
-  uninstall    Remove installed agy-fast plugin
+  uninstall    Remove installed batch-fast plugin
   status       Check installation and run live health checks
   doctor       Alias for status
   mcp          Start standalone MCP stdio server (forwards extra args)
 
 Options:
-  --project [dir]               Install/update <dir>/.agents/plugins/agy-fast
+  --project [dir]               Install/update <dir>/.agents/plugins/batch-fast
   --target <dir>                Use a custom plugin directory
   --link                        Create a symlink to this repository (dev mode)
-  --no-enable                   Skip running 'agy plugin enable agy-fast'
+  --no-enable                   Skip running 'agy plugin enable batch-fast'
   --no-acp                      Skip syncing isolated T3 Code ACP / GEMINI_HOME profiles
   --check                       (update) Check for newer versions without applying
   --prompt, --interactive, -i   (update) Check GitHub and ask before updating ([y]es/[n]o/[s]kip)
@@ -585,7 +585,7 @@ async function removeTargetPath(targetPath, stat, { quiet = false } = {}) {
 
 async function verifyMcpServerLive(mcpScriptPath) {
   const cleanMcpEnv = { ...process.env };
-  delete cleanMcpEnv.AGY_FAST_TOOLS;
+  delete cleanMcpEnv.BATCH_FAST_TOOLS;
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [mcpScriptPath], {
       stdio: ["pipe", "pipe", "pipe"],
@@ -654,7 +654,7 @@ async function verifyMcpServerLive(mcpScriptPath) {
         params: {
           protocolVersion: "2025-03-26",
           capabilities: {},
-          clientInfo: { name: "agy-fast-doctor", version: "1.0" },
+          clientInfo: { name: "batch-fast-doctor", version: "1.0" },
         },
       }) + "\n",
     );
@@ -674,7 +674,7 @@ async function verifySessionStartLive(hookScriptPath, sampleWorkspace) {
     const child = spawn(process.execPath, [hookScriptPath], {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
-      env: { ...process.env, AGY_FAST_AUTO_UPDATE: "off" },
+      env: { ...process.env, BATCH_FAST_AUTO_UPDATE: "off" },
     });
     let stdout = "";
     const timer = setTimeout(() => {
@@ -805,7 +805,7 @@ function parseToolLoadingValue(raw) {
 async function resolveEffectiveToolLoading(explicitOverride = "") {
   const explicit = parseToolLoadingValue(explicitOverride);
   if (explicit) return explicit;
-  const fromEnv = parseToolLoadingValue(process.env.AGY_FAST_TOOL_LOADING || "");
+  const fromEnv = parseToolLoadingValue(process.env.BATCH_FAST_TOOL_LOADING || "");
   if (fromEnv) return fromEnv;
   const cfgPath = path.join(getUpdaterCacheDir(), "config.json");
   const cfg = (await readJsonSafe(cfgPath)) || {};
@@ -1105,7 +1105,7 @@ async function syncIsolatedPluginDir(resolvedSrc, primaryGlobalDir, isolated, op
   }
 
   // Link directly to resolvedSrc in --link dev mode (avoids chained NTFS junctions on Windows),
-  // otherwise link to primaryRealPath so auto-updates to ~/.gemini/config/plugins/agy-fast
+  // otherwise link to primaryRealPath so auto-updates to ~/.gemini/config/plugins/batch-fast
   // propagate immediately to every isolated ACP profile.
   const linkSource = opts.useLink ? resolvedSrc : primaryRealPath;
   if (mode !== "copied-in-place") {
@@ -1407,7 +1407,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
 
   if (!exists) {
     if (!quiet) {
-      console.log(`agy-fast is not installed at: ${targetDir}`);
+      console.log(`batch-fast is not installed at: ${targetDir}`);
     }
     return { ok: false, report };
   }
@@ -1441,18 +1441,18 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   const updaterCfg = (await readJsonSafe(path.join(cacheDir, "config.json"))) || {};
   const updaterState = (await readJsonSafe(statePath)) || {};
   const effectiveAutoMode =
-    process.env.AGY_FAST_AUTO_UPDATE?.trim().toLowerCase() ||
+    process.env.BATCH_FAST_AUTO_UPDATE?.trim().toLowerCase() ||
     updaterCfg.autoUpdate ||
     "auto";
   const effectiveInterval =
-    process.env.AGY_FAST_UPDATE_INTERVAL_HOURS?.trim() ||
+    process.env.BATCH_FAST_UPDATE_INTERVAL_HOURS?.trim() ||
     updaterCfg.checkIntervalHours ||
     4;
   const effectiveChannel =
-    process.env.AGY_FAST_UPDATE_CHANNEL?.trim().toLowerCase() ||
+    process.env.BATCH_FAST_UPDATE_CHANNEL?.trim().toLowerCase() ||
     updaterCfg.channel ||
     "release";
-  const rawEnvEditsFormat = process.env.AGY_FAST_EDITS_FORMAT?.trim().toLowerCase() || "";
+  const rawEnvEditsFormat = process.env.BATCH_FAST_EDITS_FORMAT?.trim().toLowerCase() || "";
   const validEnvEditsFormat = ["auto", "array", "string"].includes(rawEnvEditsFormat)
     ? rawEnvEditsFormat
     : "";
@@ -1463,7 +1463,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
       : "";
   const effectiveEditsFormat = validEnvEditsFormat || validCfgEditsFormat || "auto";
   const effectiveToolLoading =
-    parseToolLoadingValue(process.env.AGY_FAST_TOOL_LOADING || "") ||
+    parseToolLoadingValue(process.env.BATCH_FAST_TOOL_LOADING || "") ||
     parseToolLoadingValue(updaterCfg.toolLoading) ||
     "eager";
   const installedMcpCfg = await readJsonSafe(path.join(targetDir, "mcp_config.json"));
@@ -1475,7 +1475,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   const eagerToolCount = EXPECTED_MCP_TOOLS.filter(
     (t) => installedToolsMap?.[t]?.eager === true,
   ).length;
-  const rawHostOverride = process.env.AGY_FAST_HOST?.trim() || "";
+  const rawHostOverride = process.env.BATCH_FAST_HOST?.trim() || "";
   const validHostOverride =
     /^(?:cli|desktop|app|antigravity|ide|unknown)(?:[@\-/\s]v?\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)?$/i.test(
       rawHostOverride,
@@ -1503,7 +1503,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     report.agyValidated === false ? await hasLocalRuleFiles(targetDir) : false;
 
   if (!quiet) {
-    console.log("agy-fast health check:");
+    console.log("batch-fast health check:");
     console.log(`  - Plugin path : ${targetDir}`);
     console.log(`  - Version     : v${installedVersion}`);
     console.log(`  - Node.js     : v${nodeVer} (OK)`);
@@ -1613,7 +1613,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
       );
       if (stg.totalTrackedBytes >= STORAGE_WARN_BYTES || stg.staleSessions60d >= 50) {
         console.log(
-          "      Tip: archive or prune old local Antigravity conversations/brain sessions (e.g. ~/.gemini/antigravity* or custom GEMINI_HOME) periodically to keep disk & benchmark scans lean (read-only notice; agy-fast never deletes your history).",
+          "      Tip: archive or prune old local Antigravity conversations/brain sessions (e.g. ~/.gemini/antigravity* or custom GEMINI_HOME) periodically to keep disk & benchmark scans lean (read-only notice; batch-fast never deletes your history).",
         );
       }
     }
@@ -1710,7 +1710,7 @@ async function runInstall(opts) {
     await applyToolLoadingToCopiedPluginDir(resolvedDst, effectiveToolLoading);
     const { restored } = await restoreLocalRuleFiles(resolvedDst, preservedLocalRules);
     if (!opts.quiet) {
-      console.log(`Installed agy-fast to ${resolvedDst}`);
+      console.log(`Installed batch-fast to ${resolvedDst}`);
       if (inPlaceSynced) {
         console.log(
           `Note: ${resolvedDst} was locked by a running process; updated files atomically in-place. Reload your host window to load the new MCP server.`,
@@ -1782,11 +1782,11 @@ async function runInstall(opts) {
   if (!opts.quiet) {
     console.log("");
     console.log("Installation complete. Next steps:");
-    console.log("  - Antigravity CLI (agy)    : Start a new session to activate agy-fast.");
-    console.log("  - Antigravity Desktop / IDE: Open Customizations -> Installed and ensure 'agy-fast' is enabled.");
+    console.log("  - Antigravity CLI (agy)    : Start a new session to activate batch-fast.");
+    console.log("  - Antigravity Desktop / IDE: Open Customizations -> Installed and ensure 'batch-fast' is enabled.");
     if (isolatedTargets.length > 0) {
       console.log(
-        `  - T3 Code / ACP (${isolatedTargets.length})        : Start a new thread (or reload provider) to activate agy-fast.`,
+        `  - T3 Code / ACP (${isolatedTargets.length})        : Start a new thread (or reload provider) to activate batch-fast.`,
       );
     }
   }
@@ -1830,11 +1830,11 @@ async function runConfig(opts) {
   }
 
   if (!opts.quiet) {
-    console.log(`agy-fast updater config (${cfgPath}):`);
+    console.log(`batch-fast updater config (${cfgPath}):`);
     console.log(`  - autoUpdate        : ${cfg.autoUpdate || "auto"}`);
     console.log(`  - checkIntervalHours: ${cfg.checkIntervalHours || 4}`);
     console.log(`  - channel           : ${cfg.channel || "release"}`);
-    console.log(`  - repoUrl           : ${cfg.repoUrl || "https://github.com/INK-Q/agy-fast.git"}`);
+    console.log(`  - repoUrl           : ${cfg.repoUrl || "https://github.com/dalisoft/batch-fast.git"}`);
     console.log(`  - editsFormat       : ${cfg.editsFormat || "auto"}`);
     console.log(`  - toolLoading       : ${cfg.toolLoading || "eager"}`);
     if (appliedToolLoadingNote) {
@@ -1885,7 +1885,7 @@ async function runUpdate(opts) {
   const resolvedDst = path.resolve(opts.targetDir);
   if (!(await pathExists(resolvedDst))) {
     throw new Error(
-      `agy-fast is not installed at ${resolvedDst}. Run 'install' first.`,
+      `batch-fast is not installed at ${resolvedDst}. Run 'install' first.`,
     );
   }
 
@@ -1906,7 +1906,7 @@ async function runUpdate(opts) {
     ? repoUpdater
     : installedUpdater;
   if (!(await pathExists(updaterPath))) {
-    throw new Error("Missing dist/updater.mjs. Run 'npm run build' or reinstall agy-fast.");
+    throw new Error("Missing dist/updater.mjs. Run 'npm run build' or reinstall batch-fast.");
   }
 
   const runSkipCommand = (rawVer) => {
@@ -1970,7 +1970,7 @@ async function runUpdate(opts) {
       const isManagedUpdate =
         checkParsed.installKind === "copied" || checkParsed.installKind === "git-clone";
       const question = isManagedUpdate
-        ? `Update agy-fast ${targetLabel} now? [y]es / [n]o / [s]kip this version (default: n): `
+        ? `Update batch-fast ${targetLabel} now? [y]es / [n]o / [s]kip this version (default: n): `
         : `This install (${checkParsed.installKind}) requires manual git pull/build. Skip notifications for ${targetLabel}? [s]kip / [n]o (default: n): `;
 
       const decision = await promptUpdateDecision(question);
@@ -2145,7 +2145,7 @@ async function runUninstall(opts) {
       throw err;
     }
     if (!opts.quiet) {
-      console.log(`Removed agy-fast from ${isolated.pluginDir} (${isolated.label})`);
+      console.log(`Removed batch-fast from ${isolated.pluginDir} (${isolated.label})`);
     }
   }
 
@@ -2159,7 +2159,7 @@ async function runUninstall(opts) {
       throw err;
     }
     if (!opts.quiet) {
-      console.log(`Removed agy-fast from ${resolvedDst}`);
+      console.log(`Removed batch-fast from ${resolvedDst}`);
     }
   }
 }
@@ -2233,7 +2233,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
     // ~/.codex/config.toml is shared by Codex CLI, the IDE extension and the ChatGPT desktop app.
     // JSON string escapes are valid TOML basic-string escapes.
     return [
-      "[mcp_servers.agy-fast]",
+      "[mcp_servers.batch-fast]",
       'command = "node"',
       `args = [${args.map((arg) => JSON.stringify(arg)).join(", ")}]`,
       `startup_timeout_sec = ${CODEX_STARTUP_TIMEOUT_SEC}`,
@@ -2248,7 +2248,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
         $schema: "https://opencode.ai/config.json",
         mcp: {
           servers: {
-            "agy-fast": {
+            "batch-fast": {
               type: "local",
               command: ["node", ...args],
               codemode: false,
@@ -2273,7 +2273,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
   return `${JSON.stringify(
     {
       mcpServers: {
-        "agy-fast": serverCfg,
+        "batch-fast": serverCfg,
       },
     },
     null,
@@ -2287,8 +2287,8 @@ function renderMcpConfigHint(host, mcpEntryPosix) {
     case "claude-code":
       return [
         "Claude Code: save as .mcp.json in a project, or register for every project with:",
-        `  claude mcp add -s user agy-fast -- node ${entry}`,
-        "Plugin install (adds the SessionStart snapshot): /plugin marketplace add INK-Q/agy-fast, then /plugin install agy-fast@agy-fast",
+        `  claude mcp add -s user batch-fast -- node ${entry}`,
+        "Plugin install (adds the SessionStart snapshot): /plugin marketplace add dalisoft/batch-fast, then /plugin install batch-fast@batch-fast",
       ];
     case "claude-desktop":
       return [
@@ -2303,13 +2303,13 @@ function renderMcpConfigHint(host, mcpEntryPosix) {
     case "opencode":
       return [
         "OpenCode V2: merge into opencode.json(c) (project, .opencode/, or ~/.config/opencode/).",
-        'Plugin install (registers the server and adds the snapshot): { "plugins": ["agy-fast"] }',
+        'Plugin install (registers the server and adds the snapshot): { "plugins": ["batch-fast"] }',
       ];
     case "pi":
       return [
         "Pi: merge into ~/.pi/agent/mcp.json or a trusted project's .pi/mcp.json, or run:",
-        `  pi mcp add agy-fast --exposure direct -- node ${entry}`,
-        "Extension install (adds routing guidelines and the snapshot): pi install npm:agy-fast",
+        `  pi mcp add batch-fast --exposure direct -- node ${entry}`,
+        "Extension install (adds routing guidelines and the snapshot): pi install git:github.com/dalisoft/batch-fast",
       ];
     default:
       return [];
@@ -2445,9 +2445,9 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
   }
 
   return [
-    "# agy-fast Tool Routing Rules",
+    "# batch-fast Tool Routing Rules",
     "",
-    "Batch independent operations into one `agy-fast` MCP call whenever possible (output hard-capped at <=8.8 KB UTF-8):",
+    "Batch independent operations into one `batch-fast` MCP call whenever possible (output hard-capped at <=8.8 KB UTF-8):",
     "",
     "| Task | Preferred Tool | Notes |",
     "| :--- | :--- | :--- |",

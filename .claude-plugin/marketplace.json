@@ -1,13 +1,13 @@
 {
-  "name": "agy-fast",
-  "description": "agy-fast: batched search, symbol outlines, atomic multi-file edits and concurrent checks for coding agents",
+  "name": "batch-fast",
+  "description": "batch-fast: batched search, symbol outlines, atomic multi-file edits and concurrent checks for coding agents",
   "owner": {
     "name": "inkwhite",
     "url": "https://github.com/INK-Q"
   },
   "plugins": [
     {
-      "name": "agy-fast",
+      "name": "batch-fast",
       "source": "./",
       "description": "Cut agent turns and tokens with batched search, symbol outlines, atomic multi-file edits, concurrent checks, and a fast session snapshot."
     }

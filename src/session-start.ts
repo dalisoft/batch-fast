@@ -205,8 +205,8 @@ async function main(): Promise<void> {
   // other hosts update through their own package manager (plugin marketplace, npm, pi install).
   const isAntigravity = format === "antigravity";
   try {
-    // AGY_FAST_SNAPSHOT=off|0|false turns the snapshot off on every host
-    const snapshotSwitch = process.env.AGY_FAST_SNAPSHOT?.trim().toLowerCase();
+    // BATCH_FAST_SNAPSHOT=off|0|false turns the snapshot off on every host
+    const snapshotSwitch = process.env.BATCH_FAST_SNAPSHOT?.trim().toLowerCase();
     if (
       snapshotSwitch === "off" ||
       snapshotSwitch === "0" ||

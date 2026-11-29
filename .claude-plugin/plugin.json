@@ -1,14 +1,14 @@
 {
-  "name": "agy-fast",
-  "displayName": "agy-fast",
+  "name": "batch-fast",
+  "displayName": "batch-fast",
   "version": "0.3.3",
   "description": "Cut agent turns and tokens with batched search, symbol outlines, atomic multi-file edits, concurrent checks, and a fast session snapshot over one local MCP server.",
   "author": {
     "name": "inkwhite",
     "url": "https://github.com/INK-Q"
   },
-  "homepage": "https://github.com/INK-Q/agy-fast",
-  "repository": "https://github.com/INK-Q/agy-fast",
+  "homepage": "https://github.com/dalisoft/batch-fast",
+  "repository": "https://github.com/dalisoft/batch-fast",
   "license": "MIT",
   "keywords": [
     "performance",

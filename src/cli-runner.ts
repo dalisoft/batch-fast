@@ -57,7 +57,7 @@ export function resolveCliToolAlias(name: string | undefined): CliCanonicalTool 
 
 export function formatCliUsage(): string {
   return [
-    "agy-fast direct CLI mode (for Swarm workers, scripts, and non-MCP environments)",
+    "batch-fast direct CLI mode (for Swarm workers, scripts, and non-MCP environments)",
     "",
     "Usage:",
     "  node <plugin>/dist/mcp-server.mjs --cli <command> [options] [args...]",
@@ -602,7 +602,7 @@ function parseToolFlags(tool: CliCanonicalTool, rawArgs: string[]): ParsedCliOpt
   return opts;
 }
 
-export async function runAgyFastCli(
+export async function runBatchFastCli(
   argv: string[],
   io: CliIo = {},
 ): Promise<number> {

@@ -23,7 +23,7 @@ export interface HostSignals {
   modelName?: string;
   /** Process environment (defaults to process.env) */
   env?: NodeJS.ProcessEnv;
-  /** Optional persisted editsFormat preference from ~/.gemini/cache/agy-fast/config.json */
+  /** Optional persisted editsFormat preference from ~/.gemini/cache/batch-fast/config.json */
   configEditsFormat?: EditsFormatMode | string | null;
 }
 
@@ -83,10 +83,10 @@ export const HOST_COMPAT_RULES: readonly HostCompatRule[] = [
     surface: "cli",
     minVersion: "1.5.0",
     // Antigravity CLI >= 1.5.8 supports `"eager": true` in mcp_config.json,
-    // which registers typed native mcp_agy-fast_fast_* tools and bypasses
+    // which registers typed native mcp_batch-fast_fast_* tools and bypasses
     // lazy call_mcp_tool altogether (keeping token-saving native array edits).
     // Pre-eager CLI 1.5.0-1.5.7 keeps the JSON-string workaround automatically;
-    // any lazy/custom setup can still opt in via AGY_FAST_EDITS_FORMAT=string.
+    // any lazy/custom setup can still opt in via BATCH_FAST_EDITS_FORMAT=string.
     maxVersionExclusive: "1.5.8",
     editsFormat: "string",
     reason:
@@ -210,7 +210,7 @@ function isExplicitThirdPartyClient(rawName: unknown): boolean {
 function parseSurfaceFromClientName(rawName: unknown): HostSurface | null {
   if (typeof rawName !== "string") return null;
   const s = rawName.trim().toLowerCase();
-  if (!s || s.startsWith("agy-fast")) return null;
+  if (!s || s.startsWith("batch-fast")) return null;
   if (
     /^(?:google[-_\s]?)?antigravity[-_\s]?cli$/.test(s) ||
     /^agy(?:[-_\s]?cli)?$/.test(s)
@@ -297,7 +297,7 @@ export function detectHostIdentity(signals: HostSignals = {}): HostIdentity {
       ? signals.modelName.trim()
       : undefined;
 
-  const override = parseHostOverride(env.AGY_FAST_HOST);
+  const override = parseHostOverride(env.BATCH_FAST_HOST);
   if (override) {
     return {
       surface: override.surface,
@@ -414,7 +414,7 @@ export function resolveHostCompat(
     if (rule.reason) reasons.push(rule.reason);
   }
 
-  const envMode = parseEditsFormatMode(env.AGY_FAST_EDITS_FORMAT);
+  const envMode = parseEditsFormatMode(env.BATCH_FAST_EDITS_FORMAT);
   const cfgMode = parseEditsFormatMode(signals.configEditsFormat);
 
   let editsFormat: ResolvedEditsFormat = "array";
@@ -426,11 +426,11 @@ export function resolveHostCompat(
   if (envMode === "array" || envMode === "string") {
     editsFormat = envMode;
     editsFormatSource = "env-override";
-    reason = `Forced by AGY_FAST_EDITS_FORMAT=${envMode}`;
+    reason = `Forced by BATCH_FAST_EDITS_FORMAT=${envMode}`;
   } else if (envMode !== "auto" && (cfgMode === "array" || cfgMode === "string")) {
     editsFormat = cfgMode;
     editsFormatSource = "config-override";
-    reason = `Configured in agy-fast config.json (editsFormat=${cfgMode})`;
+    reason = `Configured in batch-fast config.json (editsFormat=${cfgMode})`;
   } else if (ruleEditsFormat !== undefined) {
     editsFormat = ruleEditsFormat;
     editsFormatSource = "compat-rule";
@@ -460,7 +460,7 @@ export function formatSessionStartCompatNotice(
 ): string | null {
   if (compat.editsFormat !== "string") return null;
   const hostLabel = formatHostLabel(compat.identity);
-  return `[agy-fast compat] host=${hostLabel} | apply_edits.edits (lazy call_mcp_tool mode): pass as JSON array string (not native array) to avoid call_mcp_tool [] drops.`;
+  return `[batch-fast compat] host=${hostLabel} | apply_edits.edits (lazy call_mcp_tool mode): pass as JSON array string (not native array) to avoid call_mcp_tool [] drops.`;
 }
 
 export function formatHostSummary(compat: ResolvedHostCompat): string {
@@ -473,12 +473,12 @@ export function formatHostSummary(compat: ResolvedHostCompat): string {
 }
 
 function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = env.BATCH_FAST_CACHE_DIR?.trim();
   const home =
     process.platform === "win32"
       ? env.USERPROFILE || env.HOME || os.homedir()
       : env.HOME || env.USERPROFILE || os.homedir();
-  const cacheDir = custom ? path.resolve(custom) : path.join(home, ".gemini", "cache", "agy-fast");
+  const cacheDir = custom ? path.resolve(custom) : path.join(home, ".gemini", "cache", "batch-fast");
   return path.join(cacheDir, "config.json");
 }
 

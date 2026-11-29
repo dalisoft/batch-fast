@@ -1,4 +1,4 @@
-// agy-fast host adapters: shared zero-dependency helpers (Pi extension, OpenCode plugin).
+// batch-fast host adapters: shared zero-dependency helpers (Pi extension, OpenCode plugin).
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

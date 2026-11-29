@@ -1083,7 +1083,7 @@ export async function buildWorkspaceSnapshot(
     getProjectManifestSummary(workspaceDir, topRes, isHomeRoot, scanDeadline),
   ]);
 
-  const header = `[agy-fast startup snapshot] Workspace: ${workspaceDir}`;
+  const header = `[batch-fast startup snapshot] Workspace: ${workspaceDir}`;
   const sections = [header, gitSummary, projectSummary, treeSummary].filter(
     (s): s is string => Boolean(s),
   );

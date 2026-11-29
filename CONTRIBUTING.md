@@ -1,6 +1,6 @@
-# Contributing to `agy-fast`
+# Contributing to `batch-fast`
 
-Thanks for contributing! `agy-fast` uses a protected **`main` + `dev`** branching model so `main` stays releasable and safe for one-command installers (`install.sh` / `install.ps1`) and direct `git clone` users.
+Thanks for contributing! `batch-fast` uses a protected **`main` + `dev`** branching model so `main` stays releasable and safe for one-command installers (`install.sh` / `install.ps1`) and direct `git clone` users.
 
 ## Branching Model
 

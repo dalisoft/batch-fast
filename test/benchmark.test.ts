@@ -27,7 +27,7 @@ describe("benchmark analyzer & CLI", () => {
   let tmpDir: string;
 
   before(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-bench-"));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-bench-"));
   });
 
   after(async () => {
@@ -110,7 +110,7 @@ describe("benchmark analyzer & CLI", () => {
         type: "GENERIC",
         created_at: "2026-10-01T10:05:40Z",
       }),
-      // Turn 5: agy-fast batch_search after >60s gap
+      // Turn 5: batch-fast batch_search after >60s gap
       JSON.stringify({
         step_index: 10,
         type: "PLANNER_RESPONSE",
@@ -118,7 +118,7 @@ describe("benchmark analyzer & CLI", () => {
         input_tokens: 10_000,
         cache_read_tokens: 160_000,
         output_tokens: 300,
-        tool_calls: [{ name: "mcp_agy-fast_fast_batch_search", args: {} }],
+        tool_calls: [{ name: "mcp_batch-fast_fast_batch_search", args: {} }],
       }),
       "not valid json line to ignore",
     ].join("\n");
@@ -134,7 +134,7 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(metrics.redundantSameTurnEditFileCalls, 2);
     assert.equal(metrics.runCommandCalls, 2);
     assert.equal(metrics.readonlySearchRunCommandCalls, 2);
-    assert.equal(metrics.agyFastToolCalls.batch_search, 1);
+    assert.equal(metrics.batchFastToolCalls.batch_search, 1);
     // Turn 1: llm 8 + exec 2 = 10
     // Turn 2: llm 7 + exec 2 = 9
     // Turn 3: llm 6 + spread 10 + exec 5 = 21
@@ -213,7 +213,7 @@ describe("benchmark analyzer & CLI", () => {
       [BENCHMARK_CLI, "compare", "--before", beforeFile, "--after", afterFile],
       { encoding: "utf8" },
     );
-    assert.match(compareMd, /# agy-fast A\/B Comparison/);
+    assert.match(compareMd, /# batch-fast A\/B Comparison/);
     assert.match(compareMd, /Active time \(s\) \| 15\.0 \| 8\.0 \| -46\.7%/);
   });
 
@@ -248,8 +248,8 @@ describe("benchmark analyzer & CLI", () => {
     );
     const parsed = JSON.parse(outJson);
     assert.equal(parsed.sessions, 2);
-    assert.equal(parsed.agyFastToolCalls.apply_edits, 1);
-    assert.equal(parsed.agyFastToolCalls.run_checks, 1);
+    assert.equal(parsed.batchFastToolCalls.apply_edits, 1);
+    assert.equal(parsed.batchFastToolCalls.run_checks, 1);
 
     // Also recognize Antigravity lazy-loaded call_mcp_tool entries (including JSON-encoded ServerName/ToolName)
     const lazyMetrics = analyzeTranscriptSessions([
@@ -262,7 +262,7 @@ describe("benchmark analyzer & CLI", () => {
             {
               name: "call_mcp_tool",
               args: {
-                ServerName: '"agy-fast_fast"',
+                ServerName: '"batch-fast_fast"',
                 ToolName: '"batch_search"',
                 Arguments: "{}",
               },
@@ -270,7 +270,7 @@ describe("benchmark analyzer & CLI", () => {
             {
               name: "call_mcp_tool",
               args: {
-                ServerName: '"agy-fast_fast"',
+                ServerName: '"batch-fast_fast"',
                 ToolName: '"read_slices"',
                 Arguments: "{}",
               },
@@ -287,8 +287,8 @@ describe("benchmark analyzer & CLI", () => {
         },
       ],
     ]);
-    assert.equal(lazyMetrics.agyFastToolCalls.batch_search, 1);
-    assert.equal(lazyMetrics.agyFastToolCalls.read_slices, 1);
+    assert.equal(lazyMetrics.batchFastToolCalls.batch_search, 1);
+    assert.equal(lazyMetrics.batchFastToolCalls.read_slices, 1);
 
     assert.throws(() => {
       execFileSync(
@@ -652,8 +652,8 @@ describe("benchmark analyzer & CLI", () => {
     const splitDir = path.join(tmpDir, "split-usage-sessions");
     await fs.mkdir(splitDir, { recursive: true });
 
-    // Resumed session: old pre-plugin steps (Oct 26) + post-plugin steps (Nov 19) using agy-fast
-    // Also includes a GENERIC read_file output containing the literal string "[agy-fast startup snapshot]"
+    // Resumed session: old pre-plugin steps (Oct 26) + post-plugin steps (Nov 19) using batch-fast
+    // Also includes a GENERIC read_file output containing the literal string "[batch-fast startup snapshot]"
     // which must NOT be miscounted as a SessionStart hook injection.
     const resumedFile = path.join(splitDir, "resumed-fast.jsonl");
     await fs.writeFile(
@@ -678,7 +678,7 @@ describe("benchmark analyzer & CLI", () => {
             {
               name: "call_mcp_tool",
               args: {
-                ServerName: '"agy-fast_fast"',
+                ServerName: '"batch-fast_fast"',
                 ToolName: '"apply_edits"',
                 Arguments: "{}",
               },
@@ -688,7 +688,7 @@ describe("benchmark analyzer & CLI", () => {
         JSON.stringify({
           type: "GENERIC",
           created_at: "2026-11-19T05:30:06Z",
-          content: "source code reading `[agy-fast startup snapshot]` literal",
+          content: "source code reading `[batch-fast startup snapshot]` literal",
         }),
         JSON.stringify({
           type: "PLANNER_RESPONSE",
@@ -700,7 +700,7 @@ describe("benchmark analyzer & CLI", () => {
       "utf8",
     );
 
-    // Post-plugin session that got SessionStart snapshot but made 0 agy-fast calls (e.g. /boost subagent)
+    // Post-plugin session that got SessionStart snapshot but made 0 batch-fast calls (e.g. /boost subagent)
     const snapOnlyFile = path.join(splitDir, "snapshot-no-fast.jsonl");
     await fs.writeFile(
       snapOnlyFile,
@@ -708,7 +708,7 @@ describe("benchmark analyzer & CLI", () => {
         JSON.stringify({
           type: "SYSTEM_MESSAGE",
           created_at: "2026-11-19T05:05:00Z",
-          content: "The following system message was injected by a SessionStart hook:\n[agy-fast startup snapshot] Workspace: /repo",
+          content: "The following system message was injected by a SessionStart hook:\n[batch-fast startup snapshot] Workspace: /repo",
         }),
         JSON.stringify({
           type: "PLANNER_RESPONSE",
@@ -766,20 +766,20 @@ describe("benchmark analyzer & CLI", () => {
 
     // old-only excluded, Oct 26 turn in resumed-fast excluded
     assert.equal(splitJson.overall.sessions, 2);
-    assert.equal(splitJson.overall.sessionsWithAgyFast, 1);
+    assert.equal(splitJson.overall.sessionsWithBatchFast, 1);
     assert.equal(splitJson.overall.sessionsWithSnapshot, 1); // only snapOnlyFile, NOT GENERIC read_file
     assert.equal(splitJson.overall.totalOutputTokens, 1000); // 400+200 + 300+100
     assert.equal(splitJson.overall.readonlySearchRunCommandCalls, 0); // Oct 26 rg excluded
 
-    assert.equal(splitJson.withAgyFast.sessions, 1);
-    assert.equal(splitJson.withAgyFast.agyFastToolCalls.apply_edits, 1);
-    assert.equal(splitJson.withAgyFast.sessionsWithSnapshot, 0);
-    assert.equal(splitJson.withAgyFast.totalOutputTokens, 600);
+    assert.equal(splitJson.withBatchFast.sessions, 1);
+    assert.equal(splitJson.withBatchFast.batchFastToolCalls.apply_edits, 1);
+    assert.equal(splitJson.withBatchFast.sessionsWithSnapshot, 0);
+    assert.equal(splitJson.withBatchFast.totalOutputTokens, 600);
 
-    assert.equal(splitJson.withoutAgyFast.sessions, 1);
-    assert.equal(splitJson.withoutAgyFast.sessionsWithSnapshot, 1);
-    assert.equal(splitJson.withoutAgyFast.redundantSameTurnEditFileCalls, 1);
-    assert.equal(splitJson.withoutAgyFast.totalOutputTokens, 400);
+    assert.equal(splitJson.withoutBatchFast.sessions, 1);
+    assert.equal(splitJson.withoutBatchFast.sessionsWithSnapshot, 1);
+    assert.equal(splitJson.withoutBatchFast.redundantSameTurnEditFileCalls, 1);
+    assert.equal(splitJson.withoutBatchFast.totalOutputTokens, 400);
 
     const splitMd = execFileSync(
       process.execPath,
@@ -792,15 +792,15 @@ describe("benchmark analyzer & CLI", () => {
       ],
       { encoding: "utf8" },
     );
-    assert.match(splitMd, /# agy-fast Usage Split Benchmark/);
+    assert.match(splitMd, /# batch-fast Usage Split Benchmark/);
     assert.match(splitMd, /\| Sessions \| 2 \| 1 \| 1 \| - \|/);
 
     const directSplit = await analyzePathsByUsage([splitDir], {
       sinceMs: Date.parse("2026-11-19T05:00:00Z"),
       untilMs: Date.parse("2026-11-19T23:59:59Z"),
     });
-    assert.equal(directSplit.withAgyFast.sessions, 1);
-    assert.equal(directSplit.withoutAgyFast.sessions, 1);
+    assert.equal(directSplit.withBatchFast.sessions, 1);
+    assert.equal(directSplit.withoutBatchFast.sessions, 1);
 
     // Async idle wait (calls=0 followed by delayed SYSTEM_MESSAGE callback) must NOT be counted as llmTimeSec or >60s gap
     const asyncWaitSteps = parseTranscriptJsonl(
@@ -856,8 +856,8 @@ describe("benchmark analyzer & CLI", () => {
           cache_read_tokens: 185_000,
           output_tokens: 400,
           tool_calls: [
-            { name: "call_mcp_tool", arguments: { ServerName: "agy-fast_fast", ToolName: "read_slices", Arguments: {} } },
-            { name: "call_mcp_tool", arguments: { ServerName: "agy-fast_fast", ToolName: "batch_search", Arguments: {} } },
+            { name: "call_mcp_tool", arguments: { ServerName: "batch-fast_fast", ToolName: "read_slices", Arguments: {} } },
+            { name: "call_mcp_tool", arguments: { ServerName: "batch-fast_fast", ToolName: "batch_search", Arguments: {} } },
           ],
         }),
         JSON.stringify({
@@ -879,7 +879,7 @@ describe("benchmark analyzer & CLI", () => {
           tool_calls: [
             { name: "run_command", arguments: { CommandLine: "echo a" } },
             { name: "run_command", arguments: { CommandLine: "echo b" } },
-            { name: "call_mcp_tool", arguments: { ServerName: "agy-fast_fast", ToolName: "apply_edits", Arguments: {} } },
+            { name: "call_mcp_tool", arguments: { ServerName: "batch-fast_fast", ToolName: "apply_edits", Arguments: {} } },
           ],
         }),
         JSON.stringify({ type: "GENERIC", created_at: "2026-11-19T12:00:11Z", content: "a" }),
@@ -916,7 +916,7 @@ describe("benchmark analyzer & CLI", () => {
             {
               name: "call_mcp_tool",
               args: {
-                ServerName: "agy-fast_fast",
+                ServerName: "batch-fast_fast",
                 ToolName: "apply_edits",
                 Arguments: { cwd: "/repo", edits: [false, true] },
               },
@@ -968,7 +968,7 @@ describe("benchmark analyzer & CLI", () => {
           tool_calls: [
             {
               name: "call_mcp_tool",
-              args: { ServerName: "agy-fast_fast", ToolName: "apply_edits", Arguments: { edits: [] } },
+              args: { ServerName: "batch-fast_fast", ToolName: "apply_edits", Arguments: { edits: [] } },
             },
           ],
         }),
@@ -978,7 +978,7 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(cm.agyCorruptedArgWastedSec, 72);
     assert.equal(cm.agyCorruptedArgWastedOutTokens, 9000);
     assert.equal(cm.swarmWorkerSessions, 1);
-    assert.equal(cm.swarmWorkerSessionsWithAgyFast, 0);
+    assert.equal(cm.swarmWorkerSessionsWithBatchFast, 0);
   });
 
   it("discovers IDE/ACP --local brains, handles middle-truncated cmds, direct MCP arg corruption, git tag parity, and --since coordinator identity", async () => {
@@ -1051,7 +1051,7 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-20T10:00:05Z",
           output_tokens: 100,
           tool_calls: [
-            { name: "call_mcp_tool", args: { ServerName: '"agy-fast_fast"', ToolName: '"read_slices"', Arguments: '{"slices":[{"path":"a.ts","ranges":true}]}' } },
+            { name: "call_mcp_tool", args: { ServerName: '"batch-fast_fast"', ToolName: '"read_slices"', Arguments: '{"slices":[{"path":"a.ts","ranges":true}]}' } },
           ],
         }),
         JSON.stringify({
@@ -1064,7 +1064,7 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-20T10:00:08Z",
           output_tokens: 100,
           tool_calls: [
-            { name: "call_mcp_tool", args: { ServerName: '"agy-fast_fast"', ToolName: '"apply_edits"', Arguments: "{}" } },
+            { name: "call_mcp_tool", args: { ServerName: '"batch-fast_fast"', ToolName: '"apply_edits"', Arguments: "{}" } },
           ],
         }),
         JSON.stringify({
@@ -1072,7 +1072,7 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-20T10:00:10Z",
           output_tokens: 100,
           tool_calls: [
-            { name: "mcp_agy-fast_fast_apply_edits", args: { edits: "[false, true]" } },
+            { name: "mcp_batch-fast_fast_apply_edits", args: { edits: "[false, true]" } },
             { name: "read_board", args: {} },
           ],
         }),
@@ -1099,7 +1099,7 @@ describe("benchmark analyzer & CLI", () => {
         JSON.stringify({
           type: "SYSTEM_MESSAGE",
           created_at: "2026-11-20T09:00:00Z",
-          content: "[agy-fast startup snapshot] Workspace: /tmp/repo",
+          content: "[batch-fast startup snapshot] Workspace: /tmp/repo",
         }),
         JSON.stringify({
           type: "PLANNER_RESPONSE",
@@ -1129,8 +1129,8 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-20T11:00:00Z",
           output_tokens: 120,
           tool_calls: [
-            { name: "mcp_agy-fast_fast_quick_outline", args: { paths: ["src/a.ts", "src/b.ts"] } },
-            { name: "call_mcp_tool", args: { ServerName: '"agy-fast_fast"', ToolName: '"quick_outline"', Arguments: '{"paths":false}' } },
+            { name: "mcp_batch-fast_fast_quick_outline", args: { paths: ["src/a.ts", "src/b.ts"] } },
+            { name: "call_mcp_tool", args: { ServerName: '"batch-fast_fast"', ToolName: '"quick_outline"', Arguments: '{"paths":false}' } },
           ],
         }),
         JSON.stringify({
@@ -1147,7 +1147,7 @@ describe("benchmark analyzer & CLI", () => {
       ].join("\n"),
     );
     const outlineMetrics = analyzeTranscriptSessions([outlineSteps]);
-    assert.equal(outlineMetrics.agyFastToolCalls.quick_outline, 2);
+    assert.equal(outlineMetrics.batchFastToolCalls.quick_outline, 2);
     assert.equal(outlineMetrics.agyEagerCalls, 1);
     assert.equal(outlineMetrics.agyLazyCalls, 1);
     assert.equal(outlineMetrics.agyCorruptedArgCalls, 1);
@@ -1174,7 +1174,7 @@ describe("benchmark analyzer & CLI", () => {
             { name: "read_file", args: { Path: "/repo/c.ts" } },
             {
               name: "call_mcp_tool",
-              args: { ServerName: '"agy-fast_fast"', ToolName: '"batch_search"', Arguments: "{}" },
+              args: { ServerName: '"batch-fast_fast"', ToolName: '"batch_search"', Arguments: "{}" },
             },
           ],
         }),
@@ -1239,7 +1239,7 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 100,
           tool_calls: [
             { name: "read_file", args: { Path: "/repo/a.ts" } },
-            { name: "mcp_agy-fast_fast_batch_search", args: { queries: [] } },
+            { name: "mcp_batch-fast_fast_batch_search", args: { queries: [] } },
           ],
         }),
         // Only step_index 51 (read_file) exists; step_index 52 (batch_search) is missing!
@@ -1267,7 +1267,7 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 100,
           tool_calls: [
             { id: "call-read", name: "read_file", args: { Path: "/repo/a.ts" } },
-            { id: "call-fast", name: "mcp_agy-fast_fast_batch_search", args: { queries: [] } },
+            { id: "call-fast", name: "mcp_batch-fast_fast_batch_search", args: { queries: [] } },
           ],
         }),
         JSON.stringify({
@@ -1301,8 +1301,8 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-22T04:10:00Z",
           output_tokens: 150,
           tool_calls: [
-            { name: "mcp_agy-fast_fast_batch_search", args: { queries: [{ type: "regex", pattern: "truncated" }] } },
-            { name: "mcp_agy-fast_fast_run_checks", args: { commands: [{ name: "test", command: "npm test" }] } },
+            { name: "mcp_batch-fast_fast_batch_search", args: { queries: [{ type: "regex", pattern: "truncated" }] } },
+            { name: "mcp_batch-fast_fast_run_checks", args: { commands: [{ name: "test", command: "npm test" }] } },
           ],
         }),
         JSON.stringify({
@@ -1364,8 +1364,8 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-22T05:00:00Z",
           output_tokens: 200,
           tool_calls: [
-            { name: "mcp_agy-fast_fast_batch_search", args: { queries: [{ type: "text", pattern: "a" }] } },
-            { name: "mcp_agy-fast_fast_batch_search", args: { queries: [{ type: "text", pattern: "b" }] } },
+            { name: "mcp_batch-fast_fast_batch_search", args: { queries: [{ type: "text", pattern: "a" }] } },
+            { name: "mcp_batch-fast_fast_batch_search", args: { queries: [{ type: "text", pattern: "b" }] } },
           ],
         }),
         JSON.stringify({
@@ -1389,8 +1389,8 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-22T05:00:05Z",
           output_tokens: 200,
           tool_calls: [
-            { name: "call_mcp_tool", args: { ServerName: '"agy-fast_fast"', ToolName: '"batch_search"', Arguments: "{}" } },
-            { name: "mcp_agy-fast_fast_apply_edits", args: { edits: [{ path: "a.ts", hunks: [{ target: "a", replacement: "b" }] }] } },
+            { name: "call_mcp_tool", args: { ServerName: '"batch-fast_fast"', ToolName: '"batch_search"', Arguments: "{}" } },
+            { name: "mcp_batch-fast_fast_apply_edits", args: { edits: [{ path: "a.ts", hunks: [{ target: "a", replacement: "b" }] }] } },
           ],
         }),
         JSON.stringify({
@@ -1415,7 +1415,7 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-22T05:00:10Z",
           output_tokens: 150,
           tool_calls: [
-            { name: "call_mcp_tool", args: { ServerName: '"agy-fast_fast"', ToolName: '"apply_edits"', Arguments: "{}" } },
+            { name: "call_mcp_tool", args: { ServerName: '"batch-fast_fast"', ToolName: '"apply_edits"', Arguments: "{}" } },
           ],
         }),
         JSON.stringify({
@@ -1433,7 +1433,7 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-22T05:00:15Z",
           output_tokens: 100,
           tool_calls: [
-            { name: "mcp_agy-fast_fast_apply_edits", args: { edits: [{ path: "a.ts", hunks: [{ target: "b", replacement: "c" }] }] } },
+            { name: "mcp_batch-fast_fast_apply_edits", args: { edits: [{ path: "a.ts", hunks: [{ target: "b", replacement: "c" }] }] } },
           ],
         }),
         JSON.stringify({
@@ -1464,7 +1464,7 @@ describe("benchmark analyzer & CLI", () => {
     assert.match(md, /eager:4, lazy:2/);
     assert.match(
       md,
-      /agy-fast health \(spills \/ budget-truncs \/ max-results \/ errs \/ verify-fails\) \| 0 \/ 1 \/ 2 \/ 0 \/ 2 \|/,
+      /batch-fast health \(spills \/ budget-truncs \/ max-results \/ errs \/ verify-fails\) \| 0 \/ 1 \/ 2 \/ 0 \/ 2 \|/,
     );
     assert.match(
       md,
@@ -1472,20 +1472,20 @@ describe("benchmark analyzer & CLI", () => {
     );
 
     const cmpMd = formatCompareMarkdown(cleanMetrics, sm);
-    assert.match(cmpMd, /agy-fast budget truncations \| 0 \| 1 \|/);
-    assert.match(cmpMd, /agy-fast maxResults caps \| 0 \| 2 \|/);
-    assert.match(cmpMd, /agy-fast verify failures \| 0 \| 2 \|/);
-    assert.match(cmpMd, /agy-fast dispatch \(eager \/ lazy\) \| 2 \/ 0 \| 4 \/ 2 \|/);
+    assert.match(cmpMd, /batch-fast budget truncations \| 0 \| 1 \|/);
+    assert.match(cmpMd, /batch-fast maxResults caps \| 0 \| 2 \|/);
+    assert.match(cmpMd, /batch-fast verify failures \| 0 \| 2 \|/);
+    assert.match(cmpMd, /batch-fast dispatch \(eager \/ lazy\) \| 2 \/ 0 \| 4 \/ 2 \|/);
     assert.match(cmpMd, /Parallel leaks \(same-MCP \(diff-MCP\) \/ multi-run_command\) \| 0 \(1\) \/ 0 \| 1 \(1\) \/ 0 \|/);
 
     const splitUsageMd = formatUsageSplitMarkdown({
       overall: sm,
-      withAgyFast: sm,
-      withoutAgyFast: analyzeTranscriptSessions([]),
+      withBatchFast: sm,
+      withoutBatchFast: analyzeTranscriptSessions([]),
     });
     assert.match(
       splitUsageMd,
-      /agy-fast health \(spills \/ budget-truncs \/ max-results \/ errs \/ verify-fails\) \| 0 \/ 1 \/ 2 \/ 0 \/ 2 \| 0 \/ 0 \/ 0 \/ 0 \/ 0 \| 0 \/ 1 \/ 2 \/ 0 \/ 2 \|/,
+      /batch-fast health \(spills \/ budget-truncs \/ max-results \/ errs \/ verify-fails\) \| 0 \/ 1 \/ 2 \/ 0 \/ 2 \| 0 \/ 0 \/ 0 \/ 0 \/ 0 \| 0 \/ 1 \/ 2 \/ 0 \/ 2 \|/,
     );
     assert.match(
       splitUsageMd,
@@ -1513,7 +1513,7 @@ describe("benchmark analyzer & CLI", () => {
               name: "run_command",
               args: {
                 CommandLine:
-                  "node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli outline src/a.ts src/b.ts",
+                  "node ~/.gemini/config/plugins/batch-fast/dist/mcp-server.mjs --cli outline src/a.ts src/b.ts",
               },
             },
           ],
@@ -1542,7 +1542,7 @@ describe("benchmark analyzer & CLI", () => {
               name: "run_command",
               args: {
                 CommandLine:
-                  "node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli search --text alpha",
+                  "node ~/.gemini/config/plugins/batch-fast/dist/mcp-server.mjs --cli search --text alpha",
               },
             },
           ],
@@ -1558,16 +1558,16 @@ describe("benchmark analyzer & CLI", () => {
     );
 
     const m = analyzeTranscriptSessions([swarmCliSteps]);
-    assert.equal(m.sessionsWithAgyFast, 1);
+    assert.equal(m.sessionsWithBatchFast, 1);
     assert.equal(m.swarmWorkerSessions, 1);
-    assert.equal(m.swarmWorkerSessionsWithAgyFast, 1);
+    assert.equal(m.swarmWorkerSessionsWithBatchFast, 1);
     assert.equal(m.agyCliCalls, 2);
-    assert.equal(m.agyFastToolCalls.quick_outline, 1);
-    assert.equal(m.agyFastToolCalls.batch_search, 1);
+    assert.equal(m.batchFastToolCalls.quick_outline, 1);
+    assert.equal(m.batchFastToolCalls.batch_search, 1);
     assert.equal(m.readonlySearchRunCommandCalls, 0);
     assert.equal(m.runCommandCalls, 0);
     assert.match(formatMetricsMarkdown(m), /cli:2/);
-    assert.match(formatMetricsMarkdown(m), /Swarm worker coverage \| 1\/1 using agy-fast/);
+    assert.match(formatMetricsMarkdown(m), /Swarm worker coverage \| 1\/1 using batch-fast/);
 
     // Verify --cli false-positives (rg/echo), wrapped --cli error/verify-fail detection,
     // read_slices string-shorthand non-corruption, and Windows 2>NUL / PowerShell readonly detection
@@ -1580,7 +1580,7 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 200,
           tool_calls: [
             {
-              name: "mcp_agy-fast_fast_read_slices",
+              name: "mcp_batch-fast_fast_read_slices",
               args: { slices: ["src/a.ts:1-20"] },
             },
             {
@@ -1638,7 +1638,7 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(em.multiSameMcpTurns, 1); // 2 --cli edit calls in same turn tracked as duplicate batching leak!
     assert.match(
       formatCompareMarkdown(m, em),
-      /agy-fast dispatch \(eager \/ lazy \/ cli\) \| 0 \/ 0 \/ 2 \| 1 \/ 0 \/ 2 \|/,
+      /batch-fast dispatch \(eager \/ lazy \/ cli\) \| 0 \/ 0 \/ 2 \| 1 \/ 0 \/ 2 \|/,
     );
 
     // Verify Error: inside Verify [FAIL] or Checks failure body does NOT misclassify as agyErrorCalls,
@@ -1655,7 +1655,7 @@ describe("benchmark analyzer & CLI", () => {
               name: "run_command",
               args: {
                 CommandLine:
-                  'node "C:\\Users\\John Doe\\.gemini\\config\\plugins\\agy-fast\\dist\\mcp-server.mjs" --cli outline src/a.ts',
+                  'node "C:\\Users\\John Doe\\.gemini\\config\\plugins\\batch-fast\\dist\\mcp-server.mjs" --cli outline src/a.ts',
               },
             },
             {
@@ -1700,7 +1700,7 @@ describe("benchmark analyzer & CLI", () => {
     );
     const qm = analyzeTranscriptSessions([quotedAndBodyErrorSteps]);
     assert.equal(qm.agyCliCalls, 3);
-    assert.equal(qm.agyFastToolCalls.quick_outline, 1);
+    assert.equal(qm.batchFastToolCalls.quick_outline, 1);
     assert.equal(qm.agyVerifyFailedCalls, 1);
     assert.equal(qm.agyErrorCalls, 0);
 
@@ -1713,7 +1713,7 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-23T09:15:00Z",
           output_tokens: 90,
           tool_calls: [
-            { name: "mcp_agy-fast_fast_apply_edits", args: { edits: [{ path: "a.ts", hunks: [{ target: "x", replacement: "y" }] }] } },
+            { name: "mcp_batch-fast_fast_apply_edits", args: { edits: [{ path: "a.ts", hunks: [{ target: "x", replacement: "y" }] }] } },
           ],
         }),
         JSON.stringify({
@@ -1923,8 +1923,8 @@ describe("benchmark analyzer & CLI", () => {
 
     const splitMd = formatUsageSplitMarkdown({
       overall: m,
-      withoutAgyFast: m,
-      withAgyFast: clean,
+      withoutBatchFast: m,
+      withBatchFast: clean,
     });
     assert.match(splitMd, /Prompt Cache misses \(non-compact\) \| 7 \| 7 \| 0 \| -100\.0% \|/);
     assert.match(splitMd, /Sustained cache collapse \(>=3 misses\) \| 1 runs \(4t\) \| 1 runs \(4t\) \| 0 runs \(0t\) \|/);
@@ -1955,7 +1955,7 @@ describe("benchmark analyzer & CLI", () => {
         created_at: "2026-11-23T10:00:02Z",
         input_tokens: 1200,
         output_tokens: 80,
-        tool_calls: [{ name: "mcp_agy-fast_fast_batch_search", args: { queries: [] } }],
+        tool_calls: [{ name: "mcp_batch-fast_fast_batch_search", args: { queries: [] } }],
       }),
       ...Array.from({ length: 120 }, (_, i) =>
         JSON.stringify({
@@ -2100,7 +2100,7 @@ describe("benchmark analyzer & CLI", () => {
           tool_calls: [
             // 1. Eager MCP: full + 1 command (stringified host args)
             {
-              name: "mcp_agy-fast_fast_run_checks",
+              name: "mcp_batch-fast_fast_run_checks",
               args: {
                 commands: '[{"command":"npm test"}]',
                 outputMode: '"full"',
@@ -2110,7 +2110,7 @@ describe("benchmark analyzer & CLI", () => {
             {
               name: "call_mcp_tool",
               args: {
-                ServerName: '"agy-fast_fast"',
+                ServerName: '"batch-fast_fast"',
                 ToolName: '"run_checks"',
                 Arguments: JSON.stringify({
                   commands: JSON.stringify([{ command: "npm run typecheck" }, { command: "npm test" }]),
@@ -2119,7 +2119,7 @@ describe("benchmark analyzer & CLI", () => {
             },
             // 3. Eager MCP: corrupted commands + outputMode full (full counted, single-cmd NOT counted)
             {
-              name: "mcp_agy-fast_fast_run_checks",
+              name: "mcp_batch-fast_fast_run_checks",
               args: {
                 commands: [false],
                 outputMode: "full",
@@ -2132,20 +2132,20 @@ describe("benchmark analyzer & CLI", () => {
                 CommandLine: 'node dist/mcp-server.mjs --cli check --full "npm test" 2>&1',
               },
             },
-            // 5. --cli via portable agy-fast-mcp bin: --output-mode=compact overrides --json outputMode:full, 2 cmds
+            // 5. --cli via portable batch-fast-mcp bin: --output-mode=compact overrides --json outputMode:full, 2 cmds
             {
               name: "run_command",
               args: {
                 CommandLine:
-                  'agy-fast-mcp --cli check --output-mode=compact --json \'{"commands":["npm run typecheck","npm test"],"outputMode":"full"}\'',
+                  'batch-fast-mcp --cli check --output-mode=compact --json \'{"commands":["npm run typecheck","npm test"],"outputMode":"full"}\'',
               },
             },
-            // 6. --cli via agy-fast mcp bin: --json shorthand array (1 cmd) + --output-mode full
+            // 6. --cli via batch-fast mcp bin: --json shorthand array (1 cmd) + --output-mode full
             {
               name: "run_command",
               args: {
                 CommandLine:
-                  'agy-fast mcp --cli check --output-mode full --json \'["npm test"]\'',
+                  'batch-fast mcp --cli check --output-mode full --json \'["npm test"]\'',
               },
             },
             // 7. --cli via node scripts/install.mjs mcp: --stdin (unknown cmd count -> not single-cmd)
@@ -2159,7 +2159,7 @@ describe("benchmark analyzer & CLI", () => {
             {
               name: "run_command",
               args: {
-                CommandLine: 'npx --yes agy-fast-mcp --cli check --full --compact "npm run lint" "npm test"',
+                CommandLine: 'npx --yes batch-fast-mcp --cli check --full --compact "npm run lint" "npm test"',
               },
             },
             // 9. env -u VAR + corrupted --json commands array must not count as single-cmd
@@ -2167,17 +2167,17 @@ describe("benchmark analyzer & CLI", () => {
               name: "run_command",
               args: {
                 CommandLine:
-                  'env -u AGY_FAST_TOOLS node dist/mcp-server.mjs --cli check --json \'{"commands":[false]}\'',
+                  'env -u BATCH_FAST_TOOLS node dist/mcp-server.mjs --cli check --json \'{"commands":[false]}\'',
               },
             },
             // Non-cli commands must NOT match as --cli
             {
               name: "run_command",
-              args: { CommandLine: 'echo "agy-fast-mcp --cli check --full npm test"' },
+              args: { CommandLine: 'echo "batch-fast-mcp --cli check --full npm test"' },
             },
             {
               name: "run_command",
-              args: { CommandLine: "agy-fast doctor" },
+              args: { CommandLine: "batch-fast doctor" },
             },
           ],
         }),
@@ -2185,7 +2185,7 @@ describe("benchmark analyzer & CLI", () => {
     );
 
     const m = analyzeTranscriptSessions([steps]);
-    assert.equal(m.agyFastToolCalls.run_checks, 9);
+    assert.equal(m.batchFastToolCalls.run_checks, 9);
     assert.equal(m.agyEagerCalls, 2);
     assert.equal(m.agyLazyCalls, 1);
     assert.equal(m.agyCliCalls, 6);
@@ -2196,7 +2196,7 @@ describe("benchmark analyzer & CLI", () => {
     // Single-cmd calls: #1 (1), #4 (1 after 2>&1 strip), #6 (1 via json) = 3 (#9 corrupted [false] excluded)
     assert.equal(m.runChecksSingleCommandCalls, 3);
     // Logical ops for 9 run_checks: 1 + 2 + 1(corrupted) + 1 + 2 + 1 + 1(stdin) + 2 + 1(corrupted cli) = 12; plus 2 raw run_command = 14
-    assert.equal(m.agyFastLogicalOps, 12);
+    assert.equal(m.batchFastLogicalOps, 12);
     assert.equal(m.totalLogicalOps, 14);
 
     const md = formatMetricsMarkdown(m);
@@ -2205,8 +2205,8 @@ describe("benchmark analyzer & CLI", () => {
     assert.match(cmpMd, /run_checks hygiene \(full-mode \/ single-cmd\) \| - \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \| - \|/);
     const splitMd = formatUsageSplitMarkdown({
       overall: m,
-      withAgyFast: m,
-      withoutAgyFast: analyzeTranscriptSessions([]),
+      withBatchFast: m,
+      withoutBatchFast: analyzeTranscriptSessions([]),
     });
     assert.match(splitMd, /run_checks hygiene \(full-mode \/ single-cmd\) \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \| - \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \| - \|/);
   });
@@ -2310,7 +2310,7 @@ describe("benchmark analyzer & CLI", () => {
     const stratifyDir = path.join(tmpDir, "issue59-stratify");
     await fs.mkdir(stratifyDir, { recursive: true });
 
-    // 1. Main session WITH agy-fast: packs multiple ops per call
+    // 1. Main session WITH batch-fast: packs multiple ops per call
     const mainWithFast = [
       JSON.stringify({
         type: "USER_INPUT",
@@ -2326,7 +2326,7 @@ describe("benchmark analyzer & CLI", () => {
         tool_calls: [
           // batch_search: 3 queries -> 3 ops
           {
-            name: "mcp_agy-fast_fast_batch_search",
+            name: "mcp_batch-fast_fast_batch_search",
             args: {
               queries: JSON.stringify([
                 { type: "text", pattern: "alpha" },
@@ -2337,7 +2337,7 @@ describe("benchmark analyzer & CLI", () => {
           },
           // quick_outline: 2 paths -> 2 ops
           {
-            name: "mcp_agy-fast_fast_quick_outline",
+            name: "mcp_batch-fast_fast_quick_outline",
             args: { paths: ["src/a.ts", "src/b.ts"] },
           },
         ],
@@ -2353,7 +2353,7 @@ describe("benchmark analyzer & CLI", () => {
         tool_calls: [
           // read_slices: 1 outline + 2 slice ranges + 2 lineRanges (Windows path) -> 5 ops
           {
-            name: "mcp_agy-fast_fast_read_slices",
+            name: "mcp_batch-fast_fast_read_slices",
             args: {
               outlines: "src/c.ts",
               slices: [{ path: "src/a.ts", ranges: [[1, 20], [50, 70]] }],
@@ -2362,7 +2362,7 @@ describe("benchmark analyzer & CLI", () => {
           },
           // apply_edits: 3 hunks + 1 create + 1 verify -> 5 ops
           {
-            name: "mcp_agy-fast_fast_apply_edits",
+            name: "mcp_batch-fast_fast_apply_edits",
             args: {
               edits: [
                 {
@@ -2380,7 +2380,7 @@ describe("benchmark analyzer & CLI", () => {
           },
           // apply_edits dryRun: true -> verify does NOT add +1 -> 1 op
           {
-            name: "mcp_agy-fast_fast_apply_edits",
+            name: "mcp_batch-fast_fast_apply_edits",
             args: {
               edits: [{ path: "src/b.ts", hunks: [{ target: "x", replacement: "y" }] }],
               dryRun: true,
@@ -2402,7 +2402,7 @@ describe("benchmark analyzer & CLI", () => {
       }),
     ];
 
-    // 2. Main session WITHOUT agy-fast: 4 turns for 4 single built-in ops
+    // 2. Main session WITHOUT batch-fast: 4 turns for 4 single built-in ops
     const mainWithoutFast = [
       JSON.stringify({
         type: "USER_INPUT",
@@ -2426,7 +2426,7 @@ describe("benchmark analyzer & CLI", () => {
       ]).flat(),
     ];
 
-    // 3. Research subagent WITHOUT agy-fast (short, low context, no USER_INPUT, SYSTEM_MESSAGE sender=parent + send_message)
+    // 3. Research subagent WITHOUT batch-fast (short, low context, no USER_INPUT, SYSTEM_MESSAGE sender=parent + send_message)
     const researchSubagent = [
       JSON.stringify({
         type: "SYSTEM_MESSAGE",
@@ -2476,7 +2476,7 @@ describe("benchmark analyzer & CLI", () => {
           {
             name: "run_command",
             args: {
-              CommandLine: "agy-fast-mcp --cli slice --outline src/a.ts src/b.ts:1-20,30-50",
+              CommandLine: "batch-fast-mcp --cli slice --outline src/a.ts src/b.ts:1-20,30-50",
             },
           },
           // --cli edit: --stdin + --verify -> 2 ops
@@ -2484,7 +2484,7 @@ describe("benchmark analyzer & CLI", () => {
             name: "run_command",
             args: {
               CommandLine:
-                'agy-fast mcp --cli edit --best-effort --verify "npm run typecheck" --stdin',
+                'batch-fast mcp --cli edit --best-effort --verify "npm run typecheck" --stdin',
             },
           },
         ],
@@ -2506,34 +2506,34 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(split.overall.subagentSessions, 1);
     assert.equal(split.overall.swarmWorkerSessions, 1);
 
-    // Main WITH agy-fast: 5 agy-fast calls packing 3 + 2 + 5 + 5 + 1 = 16 ops (3.20x avg) in 3 turns -> 1.88 turns/10 ops
+    // Main WITH batch-fast: 5 batch-fast calls packing 3 + 2 + 5 + 5 + 1 = 16 ops (3.20x avg) in 3 turns -> 1.88 turns/10 ops
     assert.ok(split.bySessionKind);
     assert.equal(split.bySessionKind.main.overall.sessions, 2);
-    assert.equal(split.bySessionKind.main.withAgyFast.sessions, 1);
-    assert.equal(split.bySessionKind.main.withoutAgyFast.sessions, 1);
-    assert.equal(split.bySessionKind.main.withAgyFast.agyFastLogicalOps, 16);
-    assert.equal(split.bySessionKind.main.withAgyFast.totalLogicalOps, 16);
-    assert.equal(split.bySessionKind.main.withAgyFast.avgAgyFastPacking, 3.2);
-    assert.equal(split.bySessionKind.main.withAgyFast.turnsPer10LogicalOps, 1.88);
-    // Main WITHOUT agy-fast: 4 built-in calls (4 ops) in 4 turns -> 10.00 turns/10 ops
-    assert.equal(split.bySessionKind.main.withoutAgyFast.totalLogicalOps, 4);
-    assert.equal(split.bySessionKind.main.withoutAgyFast.turnsPer10LogicalOps, 10);
+    assert.equal(split.bySessionKind.main.withBatchFast.sessions, 1);
+    assert.equal(split.bySessionKind.main.withoutBatchFast.sessions, 1);
+    assert.equal(split.bySessionKind.main.withBatchFast.batchFastLogicalOps, 16);
+    assert.equal(split.bySessionKind.main.withBatchFast.totalLogicalOps, 16);
+    assert.equal(split.bySessionKind.main.withBatchFast.avgBatchFastPacking, 3.2);
+    assert.equal(split.bySessionKind.main.withBatchFast.turnsPer10LogicalOps, 1.88);
+    // Main WITHOUT batch-fast: 4 built-in calls (4 ops) in 4 turns -> 10.00 turns/10 ops
+    assert.equal(split.bySessionKind.main.withoutBatchFast.totalLogicalOps, 4);
+    assert.equal(split.bySessionKind.main.withoutBatchFast.turnsPer10LogicalOps, 10);
 
-    // Subagent bucket: 1 session without agy-fast
+    // Subagent bucket: 1 session without batch-fast
     assert.equal(split.bySessionKind.subagent.overall.sessions, 1);
-    assert.equal(split.bySessionKind.subagent.withoutAgyFast.sessions, 1);
-    assert.equal(split.bySessionKind.subagent.withAgyFast.sessions, 0);
+    assert.equal(split.bySessionKind.subagent.withoutBatchFast.sessions, 1);
+    assert.equal(split.bySessionKind.subagent.withBatchFast.sessions, 0);
 
     // Swarm bucket: 1 session with 3 --cli calls (2 + 3 + 2 = 7 ops) + 1 read_board = 8 total ops
     assert.equal(split.bySessionKind.swarm.overall.sessions, 1);
-    assert.equal(split.bySessionKind.swarm.withAgyFast.agyCliCalls, 3);
-    assert.equal(split.bySessionKind.swarm.withAgyFast.agyFastLogicalOps, 7);
-    assert.equal(split.bySessionKind.swarm.withAgyFast.totalLogicalOps, 8);
+    assert.equal(split.bySessionKind.swarm.withBatchFast.agyCliCalls, 3);
+    assert.equal(split.bySessionKind.swarm.withBatchFast.batchFastLogicalOps, 7);
+    assert.equal(split.bySessionKind.swarm.withBatchFast.totalLogicalOps, 8);
 
     // Verify markdown renders session types, logical ops, turns/10 ops, and Main Sessions Only apples-to-apples table
     const md = formatUsageSplitMarkdown(split);
     assert.match(md, /\| Session types \(main \/ subagent \/ swarm\) \| 2 \/ 1 \/ 1 \| 1 \/ 1 \/ 0 \| 1 \/ 0 \/ 1 \| - \|/);
-    assert.match(md, /\| Logical ops \(agy-fast avg packing\) \| 30 \(agy-fast: 23, 2\.88x avg\) \| 6 \| 24 \(agy-fast: 23, 2\.88x avg\) \| - \|/);
+    assert.match(md, /\| Logical ops \(batch-fast avg packing\) \| 30 \(batch-fast: 23, 2\.88x avg\) \| 6 \| 24 \(batch-fast: 23, 2\.88x avg\) \| - \|/);
     assert.match(md, /## Main Sessions Only \(Apples-to-Apples\)/);
     assert.match(md, /\| LLM turns \/ 10 logical ops \| 3\.50 \| 10\.00 \| 1\.88 \| -81\.2% \|/);
 
@@ -2544,9 +2544,9 @@ describe("benchmark analyzer & CLI", () => {
       }),
     );
     assert.equal(splitCliJson.overall.totalLogicalOps, 30);
-    assert.equal(splitCliJson.bySessionKind.main.withAgyFast.avgAgyFastPacking, 3.2);
-    assert.equal(splitCliJson.bySessionKind.subagent.withoutAgyFast.sessions, 1);
-    assert.equal(splitCliJson.bySessionKind.swarm.withAgyFast.agyCliCalls, 3);
+    assert.equal(splitCliJson.bySessionKind.main.withBatchFast.avgBatchFastPacking, 3.2);
+    assert.equal(splitCliJson.bySessionKind.subagent.withoutBatchFast.sessions, 1);
+    assert.equal(splitCliJson.bySessionKind.swarm.withBatchFast.agyCliCalls, 3);
 
     // Verify --since slicing preserves main vs subagent classification
     const slicedSubagent = filterStepsByTime(
@@ -2651,7 +2651,7 @@ describe("benchmark analyzer & CLI", () => {
           { id: "c1", name: "update_focus", args: { focus: "Editing" } },
           {
             id: "c2",
-            name: "mcp_agy-fast_fast_apply_edits",
+            name: "mcp_batch-fast_fast_apply_edits",
             args: { edits: [{ path: "a.ts", hunks: [{ target: "a", replacement: "b" }] }] },
           },
         ],
@@ -2730,7 +2730,7 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(m.networkErrorCount, 2);
     assert.equal(m.agyCliCalls, 2);
     assert.equal(m.runChecksSingleCommandCalls, 0);
-    assert.equal(m.agyFastLogicalOps, 4); // 1 apply_edits hunk + 2 --cli search queries + 1 --cli check fallback
+    assert.equal(m.batchFastLogicalOps, 4); // 1 apply_edits hunk + 2 --cli search queries + 1 --cli check fallback
 
     const md = formatMetricsMarkdown(m);
     assert.match(md, /\| Turns >= 300k context \| 25\.0% \|/);
@@ -2782,8 +2782,8 @@ describe("benchmark analyzer & CLI", () => {
     assert.match(cmpMd, /\| Long SSE turns \(>=60s \/ >=120s\) \| 2 \/ 1 \| 0 \/ 0 \| -100\.0% \/ -100\.0% \|/);
     const splitMd = formatUsageSplitMarkdown({
       overall: m,
-      withoutAgyFast: edgeMetrics,
-      withAgyFast: m,
+      withoutBatchFast: edgeMetrics,
+      withBatchFast: m,
     });
     assert.match(splitMd, /\| Long SSE turns \(>=60s \/ >=120s\) \| 2 \/ 1 \| 0 \/ 0 \| 2 \/ 1 \| - \|/);
     assert.match(splitMd, /\| Network\/SSE disconnect errors \| 2 \| 2 \| 2 \| - \|/);

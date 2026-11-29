@@ -1,25 +1,25 @@
-// agy-fast server plugin for OpenCode V2 (https://opencode.ai), zero dependencies.
+// batch-fast server plugin for OpenCode V2 (https://opencode.ai), zero dependencies.
 //
-// Install:  opencode plugin add agy-fast
-//      or:  { "plugins": ["agy-fast"] } / { "plugins": ["/path/to/agy-fast"] } in opencode.json(c)
+// Install:  opencode plugin add batch-fast
+//      or:  { "plugins": ["batch-fast"] } / { "plugins": ["/path/to/batch-fast"] } in opencode.json(c)
 //
 // What it does:
-// - Registers the bundled MCP stdio server as `agy-fast` with `codemode: false`, so the five batch
-//   tools are listed to the model directly as `agy-fast_<tool>` (Code Mode, the V2 default, only
-//   reaches MCP tools through `execute`). An `agy-fast` entry in your own config is left alone.
+// - Registers the bundled MCP stdio server as `batch-fast` with `codemode: false`, so the five batch
+//   tools are listed to the model directly as `batch-fast_<tool>` (Code Mode, the V2 default, only
+//   reaches MCP tools through `execute`). An `batch-fast` entry in your own config is left alone.
 // - Adds the <=1.5 KB workspace snapshot to the system prompt of each session. It is built once
 //   per session, so the text stays byte-identical across requests and remains cacheable.
 // Routing guidance needs no plugin code: OpenCode shows the server's MCP `instructions` itself.
 //
-// Options ({ "package": "agy-fast", "options": { ... } }):
+// Options ({ "package": "batch-fast", "options": { ... } }):
 //   mcp: false          do not register the MCP server (you configured it yourself)
 //   snapshot: false     do not add the workspace snapshot
 //   tools: ["batch_search", ...]   expose a subset of the tools
 //   codemode: true      keep the server in Code Mode instead of listing its tools directly
 import { MCP_SERVER_PATH, buildSnapshot, nodeCommand } from "./shared.mjs";
 
-export const PLUGIN_ID = "agy-fast";
-export const SERVER_NAME = "agy-fast";
+export const PLUGIN_ID = "batch-fast";
+export const SERVER_NAME = "batch-fast";
 const MAX_CACHED_SESSIONS = 64;
 const VALID_TOOLS = new Set([
   "batch_search",
@@ -64,7 +64,7 @@ async function setup(ctx) {
 
   if (
     options.snapshot !== false &&
-    !isOff(process.env.AGY_FAST_SNAPSHOT) &&
+    !isOff(process.env.BATCH_FAST_SNAPSHOT) &&
     typeof ctx?.session?.hook === "function"
   ) {
     const directory = ctx?.location?.directory;

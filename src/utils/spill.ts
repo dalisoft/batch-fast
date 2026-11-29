@@ -39,7 +39,7 @@ export function isSpillEnabled(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const raw = getEnvValue(env, "AGY_FAST_SPILL", platform)?.trim().toLowerCase();
+  const raw = getEnvValue(env, "BATCH_FAST_SPILL", platform)?.trim().toLowerCase();
   if (!raw) return true;
   return !DISABLED_VALUES.has(raw);
 }
@@ -84,7 +84,7 @@ function resolveSpillPaths(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): ResolvedSpillPaths | null {
-  const customCache = getEnvValue(env, "AGY_FAST_CACHE_DIR", platform)?.trim();
+  const customCache = getEnvValue(env, "BATCH_FAST_CACHE_DIR", platform)?.trim();
   if (customCache) {
     if (hasUnsafeControlChars(customCache)) return null;
     const cacheDir = path.resolve(customCache);
@@ -97,7 +97,7 @@ function resolveSpillPaths(
     if (hasUnsafeControlChars(geminiHome)) return null;
     const base = path.resolve(geminiHome);
     const cacheParent = path.join(base, "cache");
-    const cacheDir = path.join(cacheParent, "agy-fast");
+    const cacheDir = path.join(cacheParent, "batch-fast");
     const spillDir = path.join(cacheDir, "spills");
     return { cacheDir, spillDir, strictDirs: [base, cacheParent, cacheDir, spillDir] };
   }
@@ -106,7 +106,7 @@ function resolveSpillPaths(
   if (!home || hasUnsafeControlChars(home)) return null;
   const base = path.join(path.resolve(home), ".gemini");
   const cacheParent = path.join(base, "cache");
-  const cacheDir = path.join(cacheParent, "agy-fast");
+  const cacheDir = path.join(cacheParent, "batch-fast");
   const spillDir = path.join(cacheDir, "spills");
   return { cacheDir, spillDir, strictDirs: [cacheParent, cacheDir, spillDir] };
 }

@@ -1,21 +1,21 @@
 {
   "manifest_version": "0.3",
-  "name": "agy-fast",
-  "display_name": "agy-fast",
+  "name": "batch-fast",
+  "display_name": "batch-fast",
   "version": "0.3.3",
   "description": "Batched search, symbol outlines, atomic multi-file edits and concurrent checks in single local MCP calls.",
-  "long_description": "agy-fast cuts agent turns and tokens by batching local work: up to 20 searches and read-only git queries, symbol outlines for up to 40 files, multi-hunk and multi-file edits with an inline verify command, and up to 12 concurrent build/test commands per call. Everything runs locally with zero runtime dependencies; results are capped at 8.8 KB.",
+  "long_description": "batch-fast cuts agent turns and tokens by batching local work: up to 20 searches and read-only git queries, symbol outlines for up to 40 files, multi-hunk and multi-file edits with an inline verify command, and up to 12 concurrent build/test commands per call. Everything runs locally with zero runtime dependencies; results are capped at 8.8 KB.",
   "author": {
     "name": "inkwhite",
     "url": "https://github.com/INK-Q"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/INK-Q/agy-fast.git"
+    "url": "https://github.com/dalisoft/batch-fast.git"
   },
-  "homepage": "https://github.com/INK-Q/agy-fast",
-  "documentation": "https://github.com/INK-Q/agy-fast/blob/main/docs/HOSTS.md",
-  "support": "https://github.com/INK-Q/agy-fast/issues",
+  "homepage": "https://github.com/dalisoft/batch-fast",
+  "documentation": "https://github.com/dalisoft/batch-fast/blob/main/docs/HOSTS.md",
+  "support": "https://github.com/dalisoft/batch-fast/issues",
   "license": "MIT",
   "keywords": ["performance", "batch", "search", "edit", "mcp", "developer-tools"],
   "server": {

@@ -100,13 +100,13 @@ describe("host-compat version & surface controller", () => {
       assert.equal(id.version, null);
     }
     const doctorId = detectHostIdentity({
-      clientInfo: { name: "agy-fast-doctor", version: "1.5.13" },
+      clientInfo: { name: "batch-fast-doctor", version: "1.5.13" },
       env: {},
     });
     assert.equal(doctorId.surface, "unknown");
     assert.equal(doctorId.version, null);
 
-    // Explicit AGY_FAST_HOST override
+    // Explicit BATCH_FAST_HOST override
     assert.deepEqual(parseHostOverride("cli@1.5.14"), { surface: "cli", version: "1.5.14" });
     assert.deepEqual(parseHostOverride("cli@1.5.13.4"), { surface: "cli", version: "1.5.13" });
     assert.deepEqual(parseHostOverride("app-2.34.0"), { surface: "desktop", version: "2.34.0" });
@@ -165,10 +165,10 @@ describe("host-compat version & surface controller", () => {
     );
   });
 
-  it("enforces override precedence (AGY_FAST_EDITS_FORMAT > config.json > compat rules) and reads saved config", async () => {
+  it("enforces override precedence (BATCH_FAST_EDITS_FORMAT > config.json > compat rules) and reads saved config", async () => {
     // Env override beats pre-eager CLI compat rule
     const forceArray = resolveHostCompat({
-      env: { ANTIGRAVITY_LS_VERSION: "cli-1.5.7", AGY_FAST_EDITS_FORMAT: "array" },
+      env: { ANTIGRAVITY_LS_VERSION: "cli-1.5.7", BATCH_FAST_EDITS_FORMAT: "array" },
       configEditsFormat: "string",
     });
     assert.equal(forceArray.editsFormat, "array");
@@ -177,7 +177,7 @@ describe("host-compat version & surface controller", () => {
     // Env "auto" explicitly overrides saved config.json "string" back to rule evaluation
     const envAutoOverridesCfg = resolveHostCompat({
       clientInfo: { name: "antigravity-ide", version: "2.7.0" },
-      env: { AGY_FAST_EDITS_FORMAT: "auto" },
+      env: { BATCH_FAST_EDITS_FORMAT: "auto" },
       configEditsFormat: "string",
     });
     assert.equal(envAutoOverridesCfg.editsFormat, "array");
@@ -194,9 +194,9 @@ describe("host-compat version & surface controller", () => {
     assert.match(formatHostSummary(cfgString), /ide@2\.7\.0 -> apply_edits\.edits=string \(config-override\)/);
 
     // Persisted config.json read helpers (sync & async)
-    const tmpCache = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-compat-cfg-"));
+    const tmpCache = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-compat-cfg-"));
     try {
-      const env = { AGY_FAST_CACHE_DIR: tmpCache };
+      const env = { BATCH_FAST_CACHE_DIR: tmpCache };
       assert.equal(readSavedEditsFormatSync(env), undefined);
       assert.equal(await readSavedEditsFormat(env), undefined);
 

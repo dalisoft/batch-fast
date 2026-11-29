@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * agy-fast Multi-Scenario Stress & Performance Benchmark Suite
+ * batch-fast Multi-Scenario Stress & Performance Benchmark Suite
  *
  * Exercises the compiled production artifacts (`dist/mcp-server.mjs` and
  * `dist/session-start.mjs`) over real JSON-RPC stdio across 7 heavy scenarios:
@@ -114,7 +114,7 @@ class McpTestClient {
 
   async start() {
     const spawnEnv = { ...this.env };
-    delete spawnEnv.AGY_FAST_TOOLS;
+    delete spawnEnv.BATCH_FAST_TOOLS;
     this.child = spawn(process.execPath, [...this.nodeArgs, MCP_SERVER], {
       env: spawnEnv,
       stdio: ["pipe", "pipe", "pipe"],
@@ -138,7 +138,7 @@ class McpTestClient {
       capabilities: {},
       clientInfo: { name: "stress-benchmark", version: "1.0.0" },
     });
-    assert.ok(init.result?.serverInfo?.name === "agy-fast", "initialize failed");
+    assert.ok(init.result?.serverInfo?.name === "batch-fast", "initialize failed");
     this.notify("notifications/initialized", {});
     return init.result;
   }
@@ -391,7 +391,7 @@ async function buildLargeMonorepo(rootDir) {
 
   // Initialize git repo with commits + dirty files so git queries & SessionStart are realistic
   execFileSync("git", ["init", "-q"], { cwd: rootDir });
-  execFileSync("git", ["config", "user.email", "stress@agy-fast.local"], { cwd: rootDir });
+  execFileSync("git", ["config", "user.email", "stress@batch-fast.local"], { cwd: rootDir });
   execFileSync("git", ["config", "user.name", "Stress Bench"], { cwd: rootDir });
   execFileSync("git", ["add", "package.json", "docs/guides/cjk-emoji-flood.md", "packages/api/src/routes/mod_0000.ts"], { cwd: rootDir });
   execFileSync("git", ["commit", "-q", "-m", "chore: initial stress fixture"], { cwd: rootDir });
@@ -919,7 +919,7 @@ async function runScenario5SessionStart(monoDir) {
     const out = execFileSync(process.execPath, [SESSION_START], {
       input: JSON.stringify({ cwd: monoDir, hookEventName: "SessionStart" }),
       encoding: "utf8",
-      env: { ...process.env, AGY_FAST_AUTO_UPDATE: "off" },
+      env: { ...process.env, BATCH_FAST_AUTO_UPDATE: "off" },
       timeout: 5000,
     });
     const ms = +(performance.now() - t0).toFixed(2);
@@ -929,7 +929,7 @@ async function runScenario5SessionStart(monoDir) {
       parsed?.injectSteps?.[0]?.systemMessage?.systemMessage ??
       parsed?.hookSpecificOutput?.additionalContext ??
       "";
-    assert.ok(ctx.includes("[agy-fast startup snapshot]"), "Missing startup snapshot header");
+    assert.ok(ctx.includes("[batch-fast startup snapshot]"), "Missing startup snapshot header");
     assert.ok(ctx.length <= 1600, `SessionStart snapshot too large: ${ctx.length} chars`);
     bytes = Buffer.byteLength(ctx, "utf8");
     chars = ctx.length;
@@ -1388,7 +1388,7 @@ async function runScenario12RealRepo(client, repoPath) {
   const ssOut = execFileSync(process.execPath, [SESSION_START], {
     input: JSON.stringify({ cwd: abs, hookEventName: "SessionStart" }),
     encoding: "utf8",
-    env: { ...process.env, AGY_FAST_AUTO_UPDATE: "off" },
+    env: { ...process.env, BATCH_FAST_AUTO_UPDATE: "off" },
     timeout: 5000,
   });
   const ssMs = +(performance.now() - t0).toFixed(2);
@@ -1410,7 +1410,7 @@ async function runScenario12RealRepo(client, repoPath) {
 
 async function main() {
   const totalStart = performance.now();
-  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-stress-"));
+  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-stress-"));
   const monoDir = path.join(workDir, "monorepo");
   await fs.mkdir(monoDir, { recursive: true });
 
@@ -1475,7 +1475,7 @@ async function main() {
       const s11 = report.scenarios.s11_all_languages_and_emoji;
       const s12 = report.scenarios.s12_real_repo;
 
-      console.log(`# agy-fast Stress Benchmark (${report.scale}, ${report.platform}, Node ${report.nodeVersion})`);
+      console.log(`# batch-fast Stress Benchmark (${report.scale}, ${report.platform}, Node ${report.nodeVersion})`);
       console.log(`Fixture: ${s1.files} files (${FILE_COUNT} source + ${NOISE_COUNT} node_modules noise) built in ${setupMs}ms\n`);
       console.log("| Scenario | Key Measurement | Status |");
       console.log("| :--- | :--- | :---: |");

@@ -24,7 +24,7 @@ const INSTALL_SCRIPT = path.join(ROOT, "scripts", "install.mjs");
 function cleanEnv(extra: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (/^(?:AGY_FAST_|ANTIGRAVITY_|PLUGIN_ROOT$|AGY_PLUGIN_ROOT$|CLAUDE_PLUGIN_ROOT$)/.test(key)) {
+    if (/^(?:BATCH_FAST_|ANTIGRAVITY_|PLUGIN_ROOT$|AGY_PLUGIN_ROOT$|CLAUDE_PLUGIN_ROOT$)/.test(key)) {
       delete env[key];
     }
   }
@@ -104,7 +104,7 @@ describe("host profiles", () => {
     const cases: Array<[string, string | null]> = [
       ["claude-code", "claude-code"],
       ["Claude Code", "claude-code"],
-      ["local-agent-mode-agy-fast", "claude-desktop"],
+      ["local-agent-mode-batch-fast", "claude-desktop"],
       ["claude-desktop", "claude-desktop"],
       ["claude-ai", "claude-chat"],
       ["codex-mcp-client", "codex"],
@@ -200,21 +200,21 @@ describe("host profiles", () => {
     assert.equal(renderHostInstructions("codex", []), undefined);
 
     const markdown = renderHostRulesMarkdown("pi", ["batch_search"]);
-    assert.match(markdown, /^# agy-fast Tool Routing Rules \(Pi\)\n/);
-    assert.match(markdown, /- agy-fast `batch_search`: .* one `bash` `rg`\.\n$/);
+    assert.match(markdown, /^# batch-fast Tool Routing Rules \(Pi\)\n/);
+    assert.match(markdown, /- batch-fast `batch_search`: .* one `bash` `rg`\.\n$/);
   });
 });
 
 describe("MCP initialize instructions", () => {
   it("returns host-specific instructions by client name and none for Antigravity or Pi", async () => {
     const claude = await initializeAs("claude-code");
-    assert.equal(claude.serverInfo.name, "agy-fast");
+    assert.equal(claude.serverInfo.name, "batch-fast");
     assert.match(claude.instructions ?? "", /`Read`/);
 
     assert.match((await initializeAs("codex-mcp-client")).instructions ?? "", /`apply_patch`/);
     assert.match((await initializeAs("opencode")).instructions ?? "", /`shell`/);
     assert.match(
-      (await initializeAs("local-agent-mode-agy-fast")).instructions ?? "",
+      (await initializeAs("local-agent-mode-batch-fast")).instructions ?? "",
       /absolute workspace `cwd`/,
     );
     // Unknown standard MCP clients get the generic wording
@@ -239,13 +239,13 @@ describe("MCP initialize instructions", () => {
     );
   });
 
-  it("honors AGY_FAST_HOST, AGY_FAST_INSTRUCTIONS=off and --tools subsets", async () => {
+  it("honors BATCH_FAST_HOST, BATCH_FAST_INSTRUCTIONS=off and --tools subsets", async () => {
     assert.match(
-      (await initializeAs("some-new-agent", { AGY_FAST_HOST: "codex" })).instructions ?? "",
+      (await initializeAs("some-new-agent", { BATCH_FAST_HOST: "codex" })).instructions ?? "",
       /`apply_patch`/,
     );
     assert.equal(
-      (await initializeAs("claude-code", { AGY_FAST_INSTRUCTIONS: "off" })).instructions,
+      (await initializeAs("claude-code", { BATCH_FAST_INSTRUCTIONS: "off" })).instructions,
       undefined,
     );
     const subset = (await initializeAs("claude-code", {}, ["--tools", "run_checks"])).instructions ?? "";
@@ -256,7 +256,7 @@ describe("MCP initialize instructions", () => {
   it("prints host rules as Markdown or JSON via --host-rules", async () => {
     const md = await runProcess(process.execPath, [MCP_SERVER_SCRIPT, "--host-rules", "opencode"]);
     assert.equal(md.code, 0, md.stderr);
-    assert.match(md.stdout, /^# agy-fast Tool Routing Rules \(OpenCode\)/);
+    assert.match(md.stdout, /^# batch-fast Tool Routing Rules \(OpenCode\)/);
 
     const json = await runProcess(process.execPath, [
       MCP_SERVER_SCRIPT,
@@ -284,7 +284,7 @@ describe("host adapters", () => {
   let workspace: string;
 
   before(async () => {
-    workspace = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-host-ws-"));
+    workspace = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-host-ws-"));
     await fs.writeFile(
       path.join(workspace, "package.json"),
       JSON.stringify({ name: "host-adapter-app", scripts: { test: "node --test" } }),
@@ -319,7 +319,7 @@ describe("host adapters", () => {
     mod.default(pi.api);
 
     assert.equal(pi.servers.length, 1);
-    assert.equal(pi.servers[0]!.name, "agy-fast");
+    assert.equal(pi.servers[0]!.name, "batch-fast");
     assert.equal(pi.servers[0]!.config.exposure, "direct");
     assert.deepEqual(pi.servers[0]!.config.args, [MCP_SERVER_SCRIPT]);
     assert.equal(typeof pi.servers[0]!.config.description, "string");
@@ -334,26 +334,26 @@ describe("host adapters", () => {
     });
 
     // Only tools that are actually active get a guideline
-    const first = makeEvent(["read", "bash", "mcp__agy_fast__batch_search", "mcp__agy_fast__run_checks"]);
+    const first = makeEvent(["read", "bash", "mcp__batch_fast__batch_search", "mcp__batch_fast__run_checks"]);
     const firstResult = await beforeAgentStart(first, { cwd: workspace });
     const guidelines: string[] = first.systemPromptOptions.promptGuidelines;
     assert.equal(guidelines[0], "existing rule");
     assert.equal(guidelines.length, 3);
-    assert.match(guidelines[1]!, /^agy-fast `batch_search`: .*one `bash` `rg`\.$/);
-    assert.match(guidelines[2]!, /^agy-fast `run_checks`: /);
+    assert.match(guidelines[1]!, /^batch-fast `batch_search`: .*one `bash` `rg`\.$/);
+    assert.match(guidelines[2]!, /^batch-fast `run_checks`: /);
 
-    assert.equal(firstResult.message.customType, "agy-fast-snapshot");
+    assert.equal(firstResult.message.customType, "batch-fast-snapshot");
     assert.equal(firstResult.message.display, false);
-    assert.match(firstResult.message.content, /^\[agy-fast startup snapshot\] Workspace: /);
+    assert.match(firstResult.message.content, /^\[batch-fast startup snapshot\] Workspace: /);
     assert.match(firstResult.message.content, /host-adapter-app/);
 
     // Second prompt: same guidelines, no duplicates, no second snapshot
-    const second = makeEvent(["mcp__agy_fast__batch_search", "mcp__agy_fast__run_checks"]);
+    const second = makeEvent(["mcp__batch_fast__batch_search", "mcp__batch_fast__run_checks"]);
     second.systemPromptOptions.promptGuidelines = [...guidelines];
     assert.equal(await beforeAgentStart(second, { cwd: workspace }), undefined);
     assert.deepEqual(second.systemPromptOptions.promptGuidelines, guidelines);
 
-    // No agy-fast tool active (server disabled via /mcp): no guidelines at all
+    // No batch-fast tool active (server disabled via /mcp): no guidelines at all
     const none = makeEvent(["read", "bash"]);
     await beforeAgentStart(none, { cwd: workspace });
     assert.deepEqual(none.systemPromptOptions.promptGuidelines, ["existing rule"]);
@@ -376,10 +376,10 @@ describe("host adapters", () => {
     pi.api.registerMcpServer = () => {
       throw new Error("name already registered by another extension");
     };
-    const prevSnapshot = process.env.AGY_FAST_SNAPSHOT;
-    const prevInstructions = process.env.AGY_FAST_INSTRUCTIONS;
-    process.env.AGY_FAST_SNAPSHOT = "off";
-    process.env.AGY_FAST_INSTRUCTIONS = "off";
+    const prevSnapshot = process.env.BATCH_FAST_SNAPSHOT;
+    const prevInstructions = process.env.BATCH_FAST_INSTRUCTIONS;
+    process.env.BATCH_FAST_SNAPSHOT = "off";
+    process.env.BATCH_FAST_INSTRUCTIONS = "off";
     try {
       assert.doesNotThrow(() => mod.default(pi.api));
       await pi.handlers.get("session_start")!({ reason: "startup" }, {});
@@ -387,17 +387,17 @@ describe("host adapters", () => {
         messageType: "user",
         systemPromptOptions: {
           cwd: workspace,
-          selectedTools: ["mcp__agy_fast__batch_search"],
+          selectedTools: ["mcp__batch_fast__batch_search"],
           promptGuidelines: [] as string[],
         },
       };
       assert.equal(await pi.handlers.get("before_agent_start")!(event, { cwd: workspace }), undefined);
       assert.deepEqual(event.systemPromptOptions.promptGuidelines, []);
     } finally {
-      if (prevSnapshot === undefined) delete process.env.AGY_FAST_SNAPSHOT;
-      else process.env.AGY_FAST_SNAPSHOT = prevSnapshot;
-      if (prevInstructions === undefined) delete process.env.AGY_FAST_INSTRUCTIONS;
-      else process.env.AGY_FAST_INSTRUCTIONS = prevInstructions;
+      if (prevSnapshot === undefined) delete process.env.BATCH_FAST_SNAPSHOT;
+      else process.env.BATCH_FAST_SNAPSHOT = prevSnapshot;
+      if (prevInstructions === undefined) delete process.env.BATCH_FAST_INSTRUCTIONS;
+      else process.env.BATCH_FAST_INSTRUCTIONS = prevInstructions;
     }
   });
 
@@ -432,11 +432,11 @@ describe("host adapters", () => {
 
   it("OpenCode plugin registers a V2 local server outside Code Mode and adds a per-session cached snapshot", async () => {
     const mod = await importHostModule("opencode.mjs");
-    assert.equal(mod.default.id, "agy-fast");
+    assert.equal(mod.default.id, "batch-fast");
 
     const oc = createFakeOpenCode();
     const cleanup = await mod.default.setup(oc.ctx);
-    const server = oc.servers.get("agy-fast");
+    const server = oc.servers.get("batch-fast");
     assert.equal(server.type, "local");
     assert.equal(server.codemode, false);
     assert.equal(server.command[1], MCP_SERVER_SCRIPT);
@@ -448,7 +448,7 @@ describe("host adapters", () => {
     const eventA = { sessionID: "ses_a", system: [{ type: "text", text: "base" }] };
     await contextHook(eventA);
     assert.equal(eventA.system.length, 2);
-    assert.match(eventA.system[1]!.text, /^\[agy-fast startup snapshot\] Workspace: /);
+    assert.match(eventA.system[1]!.text, /^\[batch-fast startup snapshot\] Workspace: /);
 
     // Same session: byte-identical text even after the workspace changed (prompt-cache stable)
     await fs.writeFile(path.join(workspace, "added-later.txt"), "x", "utf8");
@@ -469,10 +469,10 @@ describe("host adapters", () => {
   it("OpenCode plugin leaves a user-configured server alone and honors its options", async () => {
     const mod = await importHostModule("opencode.mjs");
 
-    const userServer = { type: "local", command: ["npx", "-y", "agy-fast", "mcp"] };
-    const kept = createFakeOpenCode({}, { "agy-fast": userServer });
+    const userServer = { type: "local", command: ["npx", "-y", "github:dalisoft/batch-fast", "mcp"] };
+    const kept = createFakeOpenCode({}, { "batch-fast": userServer });
     await mod.default.setup(kept.ctx);
-    assert.equal(kept.servers.get("agy-fast"), userServer);
+    assert.equal(kept.servers.get("batch-fast"), userServer);
 
     const tuned = createFakeOpenCode({
       snapshot: false,
@@ -480,7 +480,7 @@ describe("host adapters", () => {
       tools: ["batch_search", "bogus", "run_checks", "batch_search"],
     });
     await mod.default.setup(tuned.ctx);
-    const server = tuned.servers.get("agy-fast");
+    const server = tuned.servers.get("batch-fast");
     assert.equal(server.codemode, true);
     assert.deepEqual(server.command.slice(2), ["--tools", "batch_search,run_checks"]);
     assert.equal(tuned.hooks.has("context"), false);
@@ -507,14 +507,14 @@ describe("host packaging", () => {
     const entry = MCP_SERVER_SCRIPT.split(path.sep).join("/");
 
     const claude = JSON.parse(runMcpConfig("--host", "claude-code"));
-    assert.deepEqual(claude.mcpServers["agy-fast"], {
+    assert.deepEqual(claude.mcpServers["batch-fast"], {
       command: "node",
       args: [entry],
       alwaysLoad: true,
     });
 
     const desktop = JSON.parse(runMcpConfig("--host=claude-desktop"));
-    assert.deepEqual(desktop.mcpServers["agy-fast"], { command: "node", args: [entry] });
+    assert.deepEqual(desktop.mcpServers["batch-fast"], { command: "node", args: [entry] });
 
     // Codex CLI and the ChatGPT desktop app share ~/.codex/config.toml
     for (const alias of ["codex", "chatgpt-desktop", "chatgpt"]) {
@@ -522,7 +522,7 @@ describe("host packaging", () => {
       assert.equal(
         toml,
         [
-          "[mcp_servers.agy-fast]",
+          "[mcp_servers.batch-fast]",
           'command = "node"',
           `args = [${JSON.stringify(entry)}, "--tools", "batch_search,run_checks"]`,
           "startup_timeout_sec = 30",
@@ -534,24 +534,24 @@ describe("host packaging", () => {
 
     const opencode = JSON.parse(runMcpConfig("--host", "opencode", "--schema-compat=minimal"));
     assert.equal(opencode.$schema, "https://opencode.ai/config.json");
-    assert.deepEqual(opencode.mcp.servers["agy-fast"], {
+    assert.deepEqual(opencode.mcp.servers["batch-fast"], {
       type: "local",
       command: ["node", entry, "--schema-compat=minimal"],
       codemode: false,
     });
 
     const pi = JSON.parse(runMcpConfig("--host", "pi"));
-    assert.equal(pi.mcpServers["agy-fast"].exposure, "direct");
-    assert.deepEqual(pi.mcpServers["agy-fast"].args, [entry]);
+    assert.equal(pi.mcpServers["batch-fast"].exposure, "direct");
+    assert.deepEqual(pi.mcpServers["batch-fast"].args, [entry]);
   });
 
   it("mcp-config prints host rules and SessionStart hook snippets, and rejects unsupported combinations", async () => {
     const rules = runMcpConfig("--host", "codex", "--rules", "--tools", "apply_edits");
-    assert.match(rules, /^# agy-fast Tool Routing Rules \(Codex CLI \/ ChatGPT desktop\)/);
+    assert.match(rules, /^# batch-fast Tool Routing Rules \(Codex CLI \/ ChatGPT desktop\)/);
     assert.match(rules, /`apply_patch`/);
     assert.doesNotMatch(rules, /batch_search/);
     // Without a ported host the generic template is unchanged
-    assert.match(runMcpConfig("--rules"), /^# agy-fast Tool Routing Rules\n/);
+    assert.match(runMcpConfig("--rules"), /^# batch-fast Tool Routing Rules\n/);
 
     for (const [host, format] of [
       ["codex", "codex"],
@@ -573,7 +573,7 @@ describe("host packaging", () => {
       assert.equal(res.code, 0, res.stderr);
       const out = JSON.parse(res.stdout);
       assert.equal(out.hookSpecificOutput.hookEventName, "SessionStart");
-      assert.match(out.hookSpecificOutput.additionalContext, /package\.json \(agy-fast\)/);
+      assert.match(out.hookSpecificOutput.additionalContext, /package\.json \(batch-fast\)/);
     }
 
     for (const badArgs of [
@@ -610,7 +610,7 @@ describe("host packaging", () => {
       [".codex-plugin/plugin.json", codexPlugin],
       ["manifest.json", mcpb],
     ] as const) {
-      assert.equal(manifest.name, "agy-fast", label);
+      assert.equal(manifest.name, "batch-fast", label);
       assert.equal(manifest.version, pkg.version, `${label} version`);
     }
 
@@ -623,7 +623,7 @@ describe("host packaging", () => {
       'node "${CLAUDE_PLUGIN_ROOT}/dist/session-start.mjs" --format=claude',
     );
     await assert.rejects(fs.access(path.join(ROOT, ".mcp.json")));
-    assert.equal(claudeMarketplace.plugins[0].name, "agy-fast");
+    assert.equal(claudeMarketplace.plugins[0].name, "batch-fast");
     assert.equal(claudeMarketplace.plugins[0].source, "./");
 
     // The Claude hook command works once the host expands ${CLAUDE_PLUGIN_ROOT}
@@ -636,14 +636,14 @@ describe("host packaging", () => {
     assert.equal(hookRes.code, 0, hookRes.stderr);
     assert.match(
       JSON.parse(hookRes.stdout).hookSpecificOutput.additionalContext,
-      /^\[agy-fast startup snapshot\]/,
+      /^\[batch-fast startup snapshot\]/,
     );
 
     // Codex: plugin MCP args cannot reference the plugin root, so the server runs through npx
     assert.equal(codexPlugin.mcpServers, "./.codex-plugin/mcp.json");
     assert.equal(codexPlugin.hooks, "./.codex-plugin/hooks.json");
-    assert.deepEqual(codexMcp.mcpServers["agy-fast"].args, ["-y", "agy-fast", "mcp"]);
-    assert.ok(codexMcp.mcpServers["agy-fast"].tool_timeout_sec >= 150);
+    assert.deepEqual(codexMcp.mcpServers["batch-fast"].args, ["-y", "github:dalisoft/batch-fast", "mcp"]);
+    assert.ok(codexMcp.mcpServers["batch-fast"].tool_timeout_sec >= 150);
     assert.match(codexHooks.hooks.SessionStart[0].hooks[0].command, /--format=codex$/);
 
     // Claude Desktop bundle (MCPB)

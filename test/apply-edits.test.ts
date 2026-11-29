@@ -15,7 +15,7 @@ describe("apply_edits", () => {
   let tmpDir: string;
 
   before(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-edits-"));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-edits-"));
   });
 
   after(async () => {
@@ -2253,7 +2253,7 @@ describe("apply_edits", () => {
   });
 
   it("emits compact +-2-line unified diff when diff=true and prioritizes verify/summary within 8800B budget", async () => {
-    const diffDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-diff-"));
+    const diffDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-diff-"));
     try {
       const sampleFile = path.join(diffDir, "mod.ts");
       const lines = Array.from({ length: 14 }, (_, i) => `const line${i + 1} = ${i + 1};`);
@@ -2555,7 +2555,7 @@ describe("apply_edits", () => {
   });
 
   it("auto-recovers globally unique small line-range drifts (<=50 lines) while rejecting ambiguous, replaceAll, far (>50 lines), and overlapping drifts", async () => {
-    const driftDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-auto-drift-"));
+    const driftDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-auto-drift-"));
     try {
       const f = path.join(driftDir, "service.ts");
       const lines = [
@@ -2756,7 +2756,7 @@ describe("apply_edits", () => {
   });
 
   it("falls back to a unique indent-normalized match, re-indents the replacement, and keeps CRLF and EOF intact", async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-indent-ok-"));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-indent-ok-"));
     try {
       // 1. Tab-indented file, space-indented target: every depth the target shows maps to tabs
       const tabFile = path.join(dir, "tabs.go");
@@ -2884,7 +2884,7 @@ describe("apply_edits", () => {
   });
 
   it("rejects ambiguous, weak, replaceAll and drifted targets instead of taking the indent fallback", async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-indent-no-"));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-indent-no-"));
     try {
       const dupFile = path.join(dir, "dup.ts");
       const dupOriginal = "if (a) {\n  doWork(alpha);\n}\nif (b) {\n    doWork(alpha);\n}\n";
@@ -3016,7 +3016,7 @@ describe("apply_edits", () => {
   });
 
   it("applies guarded range edits without target when anchorStart/anchorEnd match the range edges", async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-range-ok-"));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-range-ok-"));
     try {
       const file = path.join(dir, "calc.ts");
       await fs.writeFile(
@@ -3152,7 +3152,7 @@ describe("apply_edits", () => {
   });
 
   it("rejects guarded range edits on anchor mismatch, weak anchors, and invalid field combinations", async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-range-no-"));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-range-no-"));
     try {
       const file = path.join(dir, "calc.ts");
       const original = [
@@ -3273,7 +3273,7 @@ describe("apply_edits", () => {
   });
 
   it("rejects verify before any write when verify is disabled and parses the switch strictly", async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-noverify-"));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-noverify-"));
     try {
       const file = path.join(dir, "app.ts");
       const marker = path.join(dir, "verify-ran.txt");
@@ -3290,7 +3290,7 @@ describe("apply_edits", () => {
         );
         assert.equal(blocked.isError, true);
         assert.match(blocked.text, /^Validation failed \(0 files modified\):/);
-        assert.match(blocked.text, /'verify' is disabled on this server \(--disable-verify \/ AGY_FAST_DISABLE_VERIFY\)/);
+        assert.match(blocked.text, /'verify' is disabled on this server \(--disable-verify \/ BATCH_FAST_DISABLE_VERIFY\)/);
         assert.equal(await fs.readFile(file, "utf8"), "export const value = 1;\n");
         await assert.rejects(fs.access(marker));
       }
@@ -3310,20 +3310,20 @@ describe("apply_edits", () => {
       assert.equal(await fs.readFile(marker, "utf8"), "x");
 
       for (const on of ["1", "true", "on", "yes", " ON ", "True"]) {
-        assert.equal(parseStrictBooleanSwitch(on, "AGY_FAST_DISABLE_VERIFY"), true, on);
-        assert.equal(resolveDisableVerifyFromEnv({ AGY_FAST_DISABLE_VERIFY: on }), true, on);
+        assert.equal(parseStrictBooleanSwitch(on, "BATCH_FAST_DISABLE_VERIFY"), true, on);
+        assert.equal(resolveDisableVerifyFromEnv({ BATCH_FAST_DISABLE_VERIFY: on }), true, on);
       }
       for (const off of ["0", "false", "off", "no", "OFF"]) {
-        assert.equal(parseStrictBooleanSwitch(off, "AGY_FAST_DISABLE_VERIFY"), false, off);
-        assert.equal(resolveDisableVerifyFromEnv({ AGY_FAST_DISABLE_VERIFY: off }), false, off);
+        assert.equal(parseStrictBooleanSwitch(off, "BATCH_FAST_DISABLE_VERIFY"), false, off);
+        assert.equal(resolveDisableVerifyFromEnv({ BATCH_FAST_DISABLE_VERIFY: off }), false, off);
       }
-      assert.equal(parseStrictBooleanSwitch(undefined, "AGY_FAST_DISABLE_VERIFY"), undefined);
-      assert.equal(parseStrictBooleanSwitch("  ", "AGY_FAST_DISABLE_VERIFY"), undefined);
+      assert.equal(parseStrictBooleanSwitch(undefined, "BATCH_FAST_DISABLE_VERIFY"), undefined);
+      assert.equal(parseStrictBooleanSwitch("  ", "BATCH_FAST_DISABLE_VERIFY"), undefined);
       assert.equal(resolveDisableVerifyFromEnv({}), false);
       for (const bad of ["maybe", "2", "enabled", "y"]) {
         assert.throws(
-          () => resolveDisableVerifyFromEnv({ AGY_FAST_DISABLE_VERIFY: bad }),
-          new RegExp(`Invalid AGY_FAST_DISABLE_VERIFY value "${bad}"`),
+          () => resolveDisableVerifyFromEnv({ BATCH_FAST_DISABLE_VERIFY: bad }),
+          new RegExp(`Invalid BATCH_FAST_DISABLE_VERIFY value "${bad}"`),
         );
       }
     } finally {

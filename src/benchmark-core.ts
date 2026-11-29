@@ -50,14 +50,14 @@ export interface BenchmarkMetrics {
   sessions: number;
   mainSessions: number;
   subagentSessions: number;
-  sessionsWithAgyFast: number;
+  sessionsWithBatchFast: number;
   sessionsWithSnapshot: number;
   llmTurns: number;
   toolTurns: number;
   totalToolCalls: number;
   totalLogicalOps: number;
-  agyFastLogicalOps: number;
-  avgAgyFastPacking: number;
+  batchFastLogicalOps: number;
+  avgBatchFastPacking: number;
   turnsPer10LogicalOps: number;
   singleToolTurnRatio: number;
   consecutiveSingleChainsExtraTurns: number;
@@ -71,7 +71,7 @@ export interface BenchmarkMetrics {
   redundantSameTurnEditFileCalls: number;
   runCommandCalls: number;
   readonlySearchRunCommandCalls: number;
-  agyFastToolCalls: Record<string, number>;
+  batchFastToolCalls: Record<string, number>;
   agyEagerCalls: number;
   agyLazyCalls: number;
   agyCliCalls: number;
@@ -87,7 +87,7 @@ export interface BenchmarkMetrics {
   agyCorruptedArgWastedSec: number;
   agyCorruptedArgWastedOutTokens: number;
   swarmWorkerSessions: number;
-  swarmWorkerSessionsWithAgyFast: number;
+  swarmWorkerSessionsWithBatchFast: number;
   multiMcpTurns: number;
   multiSameMcpTurns: number;
   multiDiffMcpTurns: number;
@@ -127,8 +127,8 @@ export interface CacheMissAttribution {
 
 export interface UsageSplitBucket {
   overall: BenchmarkMetrics;
-  withAgyFast: BenchmarkMetrics;
-  withoutAgyFast: BenchmarkMetrics;
+  withBatchFast: BenchmarkMetrics;
+  withoutBatchFast: BenchmarkMetrics;
 }
 
 export interface UsageSplitMetrics extends UsageSplitBucket {
@@ -294,7 +294,7 @@ const KNOWN_SYSTEM_BIN_PREFIXES = [
   "/opt/homebrew/bin/",
 ];
 
-const AGY_FAST_TOOL_RE =
+const BATCH_FAST_TOOL_RE =
   /(?:^|[_:./-])(batch_search|apply_edits|read_slices|quick_outline|run_checks)$/;
 
 function parseTimeMs(iso?: string): number | null {
@@ -1018,7 +1018,7 @@ export async function parseTranscriptJsonlFile(
   return steps;
 }
 
-const AGY_FAST_CLI_ALIAS_MAP: Record<string, string> = {
+const BATCH_FAST_CLI_ALIAS_MAP: Record<string, string> = {
   search: "batch_search",
   batch_search: "batch_search",
   outline: "quick_outline",
@@ -1038,7 +1038,7 @@ interface CliSegmentToken {
   startsQuoted: boolean;
 }
 
-interface AgyFastCliInvocation {
+interface BatchFastCliInvocation {
   tool: string;
   args: string[];
 }
@@ -1161,7 +1161,7 @@ function stripShellRedirections(tokens: CliSegmentToken[]): string[] {
   return out;
 }
 
-function parseAgyFastCliSegment(seg: string): AgyFastCliInvocation | null {
+function parseBatchFastCliSegment(seg: string): BatchFastCliInvocation | null {
   if (!seg.includes("--cli")) return null;
   const tokens = tokenizeCliSegment(seg);
   if (tokens.length < 3) return null;
@@ -1225,9 +1225,9 @@ function parseAgyFastCliSegment(seg: string): AgyFastCliInvocation | null {
     } else {
       return null;
     }
-  } else if (binBase === "agy-fast-mcp") {
+  } else if (binBase === "batch-fast-mcp") {
     cliFlagIdx = idx + 1;
-  } else if (binBase === "agy-fast" && tokens[idx + 1]?.value === "mcp") {
+  } else if (binBase === "batch-fast" && tokens[idx + 1]?.value === "mcp") {
     cliFlagIdx = idx + 2;
   } else {
     return null;
@@ -1236,7 +1236,7 @@ function parseAgyFastCliSegment(seg: string): AgyFastCliInvocation | null {
   if (tokens[cliFlagIdx]?.value !== "--cli") return null;
   const subcmd = tokens[cliFlagIdx + 1]?.value;
   if (!subcmd) return null;
-  const canonical = AGY_FAST_CLI_ALIAS_MAP[subcmd.toLowerCase()];
+  const canonical = BATCH_FAST_CLI_ALIAS_MAP[subcmd.toLowerCase()];
   if (!canonical) return null;
 
   return {
@@ -1245,20 +1245,20 @@ function parseAgyFastCliSegment(seg: string): AgyFastCliInvocation | null {
   };
 }
 
-function extractAgyFastCliInvocation(cmd: string): AgyFastCliInvocation | null {
+function extractBatchFastCliInvocation(cmd: string): BatchFastCliInvocation | null {
   if (!cmd || !cmd.includes("--cli")) return null;
   for (const seg of splitUnquotedShellSegments(cmd)) {
-    const inv = parseAgyFastCliSegment(seg);
+    const inv = parseBatchFastCliSegment(seg);
     if (inv) return inv;
   }
   return null;
 }
 
-function extractAgyFastCliToolName(cmd: string): string | null {
-  return extractAgyFastCliInvocation(cmd)?.tool ?? null;
+function extractBatchFastCliToolName(cmd: string): string | null {
+  return extractBatchFastCliInvocation(cmd)?.tool ?? null;
 }
 
-function extractAgyFastToolName(call: TranscriptToolCall): string | null {
+function extractBatchFastToolName(call: TranscriptToolCall): string | null {
   const name = call.name ?? "";
   if (name === "call_mcp_tool") {
     const callArgs = getCallArgs(call);
@@ -1271,14 +1271,14 @@ function extractAgyFastToolName(call: TranscriptToolCall): string | null {
     const isFastServer =
       !serverName ||
       /(?:^|[_:/-])fast$/i.test(serverName) ||
-      /agy-fast/i.test(serverName);
-    const m = isFastServer ? AGY_FAST_TOOL_RE.exec(toolName) : null;
+      /batch-fast/i.test(serverName);
+    const m = isFastServer ? BATCH_FAST_TOOL_RE.exec(toolName) : null;
     return m?.[1] ?? null;
   }
   if (name === "run_command") {
-    return extractAgyFastCliToolName(getCommandString(getCallArgs(call)));
+    return extractBatchFastCliToolName(getCommandString(getCallArgs(call)));
   }
-  const m = AGY_FAST_TOOL_RE.exec(name);
+  const m = BATCH_FAST_TOOL_RE.exec(name);
   return m?.[1] ?? null;
 }
 
@@ -1286,7 +1286,7 @@ function sessionHasStartupSnapshot(steps: TranscriptStep[]): boolean {
   const identitySteps = fullSessionStepsMap.get(steps) ?? steps;
   for (const step of identitySteps) {
     if (typeof step.content !== "string") continue;
-    if (!step.content.includes("[agy-fast startup snapshot]")) continue;
+    if (!step.content.includes("[batch-fast startup snapshot]")) continue;
     if (step.type === "SYSTEM_MESSAGE") return true;
     if (step.type === "USER_INPUT" && step.content.includes("SessionStart")) {
       return true;
@@ -1299,7 +1299,7 @@ function isPlainRecord(val: unknown): val is Record<string, unknown> {
   return val !== null && typeof val === "object" && !Array.isArray(val);
 }
 
-function extractAgyFastInnerArgs(
+function extractBatchFastInnerArgs(
   call: TranscriptToolCall,
 ): Record<string, unknown> | null {
   const outer = getCallArgs(call);
@@ -1654,7 +1654,7 @@ const CLI_OUTLINE_VALUE_FLAGS = new Set([
 ]);
 
 function countCliLogicalOps(
-  inv: AgyFastCliInvocation,
+  inv: BatchFastCliInvocation,
   runChecksInfo?: RunChecksInspection,
 ): number {
   const { tool, args } = inv;
@@ -1876,8 +1876,8 @@ function countCliLogicalOps(
 function getCanonicalToolName(call: TranscriptToolCall): string {
   const name = call.name ?? "";
   if (name === "run_command") {
-    const cliTool = extractAgyFastCliToolName(getCommandString(getCallArgs(call)));
-    return cliTool ? `agy-fast-cli:${cliTool}` : name;
+    const cliTool = extractBatchFastCliToolName(getCommandString(getCallArgs(call)));
+    return cliTool ? `batch-fast-cli:${cliTool}` : name;
   }
   if (name !== "call_mcp_tool") return name;
   const callArgs = getCallArgs(call);
@@ -1893,11 +1893,11 @@ function getCanonicalToolName(call: TranscriptToolCall): string {
   return name;
 }
 
-function hasCorruptedAgyFastArgs(
+function hasCorruptedBatchFastArgs(
   call: TranscriptToolCall,
   fastTool: string,
 ): boolean {
-  const inner = extractAgyFastInnerArgs(call);
+  const inner = extractBatchFastInnerArgs(call);
   if (!inner) return false;
   if (fastTool === "apply_edits") {
     const eds = maybeParseJsonValue(inner.edits);
@@ -2015,13 +2015,13 @@ export function classifySessionKind(steps: TranscriptStep[]): SessionKind {
   return "main";
 }
 
-export function sessionUsesAgyFast(steps: TranscriptStep[]): boolean {
+export function sessionUsesBatchFast(steps: TranscriptStep[]): boolean {
   for (const step of steps) {
     if (step.type !== "PLANNER_RESPONSE" || !Array.isArray(step.tool_calls)) {
       continue;
     }
     for (const call of step.tool_calls) {
-      if (extractAgyFastToolName(call) !== null) return true;
+      if (extractBatchFastToolName(call) !== null) return true;
     }
   }
   return false;
@@ -2137,14 +2137,14 @@ export function analyzeTranscriptSessions(
   let validSessions = 0;
   let mainSessions = 0;
   let subagentSessions = 0;
-  let sessionsWithAgyFast = 0;
+  let sessionsWithBatchFast = 0;
   let sessionsWithSnapshot = 0;
   let llmTurns = 0;
   let toolTurns = 0;
   let singleToolTurns = 0;
   let totalToolCalls = 0;
   let totalLogicalOps = 0;
-  let agyFastLogicalOps = 0;
+  let batchFastLogicalOps = 0;
   let consecutiveSingleChainsExtraTurns = 0;
   let activeTimeSec = 0;
   let llmTimeSec = 0;
@@ -2155,7 +2155,7 @@ export function analyzeTranscriptSessions(
   let redundantSameTurnEditFileCalls = 0;
   let runCommandCalls = 0;
   let readonlySearchRunCommandCalls = 0;
-  const agyFastToolCalls: Record<string, number> = {
+  const batchFastToolCalls: Record<string, number> = {
     batch_search: 0,
     apply_edits: 0,
     read_slices: 0,
@@ -2177,7 +2177,7 @@ export function analyzeTranscriptSessions(
   let agyCorruptedArgWastedSec = 0;
   let agyCorruptedArgWastedOutTokens = 0;
   let swarmWorkerSessions = 0;
-  let swarmWorkerSessionsWithAgyFast = 0;
+  let swarmWorkerSessionsWithBatchFast = 0;
   let multiMcpTurns = 0;
   let multiSameMcpTurns = 0;
   let multiDiffMcpTurns = 0;
@@ -2475,10 +2475,10 @@ export function analyzeTranscriptSessions(
             }
           } else if (name === "run_command") {
             const cmd = getCommandString(callArgs);
-            const cliInv = extractAgyFastCliInvocation(cmd);
-            if (cliInv && agyFastToolCalls[cliInv.tool] !== undefined) {
+            const cliInv = extractBatchFastCliInvocation(cmd);
+            if (cliInv && batchFastToolCalls[cliInv.tool] !== undefined) {
               const cliFastTool = cliInv.tool;
-              agyFastToolCalls[cliFastTool] = (agyFastToolCalls[cliFastTool] ?? 0) + 1;
+              batchFastToolCalls[cliFastTool] = (batchFastToolCalls[cliFastTool] ?? 0) + 1;
               agyCliCalls += 1;
               sessionFastCalls += 1;
               mcpCallsThisTurn += 1;
@@ -2496,7 +2496,7 @@ export function analyzeTranscriptSessions(
                 if (rcInfo.isSingleCommand) runChecksSingleCommandCalls += 1;
               }
               const cliOps = countCliLogicalOps(cliInv, rcInfo);
-              agyFastLogicalOps += cliOps;
+              batchFastLogicalOps += cliOps;
               totalLogicalOps += cliOps;
             } else {
               runCommandCalls += 1;
@@ -2507,9 +2507,9 @@ export function analyzeTranscriptSessions(
               }
             }
           } else {
-            const fastTool = extractAgyFastToolName(call);
-            if (fastTool && agyFastToolCalls[fastTool] !== undefined) {
-              agyFastToolCalls[fastTool] = (agyFastToolCalls[fastTool] ?? 0) + 1;
+            const fastTool = extractBatchFastToolName(call);
+            if (fastTool && batchFastToolCalls[fastTool] !== undefined) {
+              batchFastToolCalls[fastTool] = (batchFastToolCalls[fastTool] ?? 0) + 1;
               if (name === "call_mcp_tool") {
                 agyLazyCalls += 1;
               } else {
@@ -2519,19 +2519,19 @@ export function analyzeTranscriptSessions(
               mcpCallsThisTurn += 1;
               agyToolsThisTurn.set(fastTool, (agyToolsThisTurn.get(fastTool) ?? 0) + 1);
               agyCallsThisTurn.push({ callIdx, call, fastTool });
-              const corrupted = hasCorruptedAgyFastArgs(call, fastTool);
+              const corrupted = hasCorruptedBatchFastArgs(call, fastTool);
               if (corrupted) {
                 agyCorruptedArgCalls += 1;
                 turnCorruptedAgyCalls += 1;
               }
-              const inner = extractAgyFastInnerArgs(call);
+              const inner = extractBatchFastInnerArgs(call);
               if (fastTool === "run_checks") {
                 const rcInfo = inspectMcpRunChecks(inner, corrupted);
                 if (rcInfo.isFullMode) runChecksFullModeCalls += 1;
                 if (rcInfo.isSingleCommand) runChecksSingleCommandCalls += 1;
               }
               const ops = countMcpLogicalOps(fastTool, inner, corrupted);
-              agyFastLogicalOps += ops;
+              batchFastLogicalOps += ops;
               totalLogicalOps += ops;
             } else {
               totalLogicalOps += 1;
@@ -2791,12 +2791,12 @@ export function analyzeTranscriptSessions(
       mediaLoadedCount += sessionMediaCount;
       userMediaCount += sessionUserMediaCount;
       toolMediaCount += sessionToolMediaCount;
-      if (sessionFastCalls > 0) sessionsWithAgyFast += 1;
+      if (sessionFastCalls > 0) sessionsWithBatchFast += 1;
       if (sessionHasStartupSnapshot(steps)) sessionsWithSnapshot += 1;
       const sessionKind = classifySessionKind(steps);
       if (sessionKind === "swarm") {
         swarmWorkerSessions += 1;
-        if (sessionFastCalls > 0) swarmWorkerSessionsWithAgyFast += 1;
+        if (sessionFastCalls > 0) swarmWorkerSessionsWithBatchFast += 1;
       } else if (sessionKind === "subagent") {
         subagentSessions += 1;
       } else {
@@ -2805,20 +2805,20 @@ export function analyzeTranscriptSessions(
     }
   }
 
-  const fastTotal = Object.values(agyFastToolCalls).reduce((a, b) => a + b, 0);
+  const fastTotal = Object.values(batchFastToolCalls).reduce((a, b) => a + b, 0);
 
   return {
     sessions: validSessions,
     mainSessions,
     subagentSessions,
-    sessionsWithAgyFast,
+    sessionsWithBatchFast,
     sessionsWithSnapshot,
     llmTurns,
     toolTurns,
     totalToolCalls,
     totalLogicalOps,
-    agyFastLogicalOps,
-    avgAgyFastPacking: fastTotal > 0 ? round2(agyFastLogicalOps / fastTotal) : 0,
+    batchFastLogicalOps,
+    avgBatchFastPacking: fastTotal > 0 ? round2(batchFastLogicalOps / fastTotal) : 0,
     turnsPer10LogicalOps:
       totalLogicalOps > 0 ? round2((llmTurns / totalLogicalOps) * 10) : 0,
     singleToolTurnRatio: toolTurns > 0 ? singleToolTurns / toolTurns : 0,
@@ -2833,7 +2833,7 @@ export function analyzeTranscriptSessions(
     redundantSameTurnEditFileCalls,
     runCommandCalls,
     readonlySearchRunCommandCalls,
-    agyFastToolCalls,
+    batchFastToolCalls,
     agyEagerCalls,
     agyLazyCalls,
     agyCliCalls,
@@ -2849,7 +2849,7 @@ export function analyzeTranscriptSessions(
     agyCorruptedArgWastedSec: round2(agyCorruptedArgWastedSec),
     agyCorruptedArgWastedOutTokens,
     swarmWorkerSessions,
-    swarmWorkerSessionsWithAgyFast,
+    swarmWorkerSessionsWithBatchFast,
     multiMcpTurns,
     multiSameMcpTurns,
     multiDiffMcpTurns,
@@ -3256,7 +3256,7 @@ function splitSessionsByUsage(sessions: TranscriptStep[][]): UsageSplitBucket {
   const withFastSessions: TranscriptStep[][] = [];
   const withoutFastSessions: TranscriptStep[][] = [];
   for (const s of sessions) {
-    if (sessionUsesAgyFast(s)) {
+    if (sessionUsesBatchFast(s)) {
       withFastSessions.push(s);
     } else {
       withoutFastSessions.push(s);
@@ -3264,8 +3264,8 @@ function splitSessionsByUsage(sessions: TranscriptStep[][]): UsageSplitBucket {
   }
   return {
     overall: analyzeTranscriptSessions(sessions),
-    withAgyFast: analyzeTranscriptSessions(withFastSessions),
-    withoutAgyFast: analyzeTranscriptSessions(withoutFastSessions),
+    withBatchFast: analyzeTranscriptSessions(withFastSessions),
+    withoutBatchFast: analyzeTranscriptSessions(withoutFastSessions),
   };
 }
 
@@ -3298,21 +3298,21 @@ export async function analyzePathsByUsage(
 }
 
 function formatRunChecksHygieneCell(m: BenchmarkMetrics): string {
-  const rc = m.agyFastToolCalls.run_checks ?? 0;
+  const rc = m.batchFastToolCalls.run_checks ?? 0;
   if (rc === 0) return "-";
   return `${m.runChecksFullModeCalls}/${rc} (${pct(m.runChecksFullModeCalls / rc)}) / ${m.runChecksSingleCommandCalls}/${rc} (${pct(m.runChecksSingleCommandCalls / rc)})`;
 }
 
 function formatLogicalOpsCell(m: BenchmarkMetrics): string {
-  const fastTotal = Object.values(m.agyFastToolCalls).reduce((a, b) => a + b, 0);
+  const fastTotal = Object.values(m.batchFastToolCalls).reduce((a, b) => a + b, 0);
   return fastTotal > 0
-    ? `${m.totalLogicalOps} (agy-fast: ${m.agyFastLogicalOps}, ${m.avgAgyFastPacking.toFixed(2)}x avg)`
+    ? `${m.totalLogicalOps} (batch-fast: ${m.batchFastLogicalOps}, ${m.avgBatchFastPacking.toFixed(2)}x avg)`
     : `${m.totalLogicalOps}`;
 }
 
 export function formatMetricsMarkdown(m: BenchmarkMetrics): string {
-  const fastTotal = Object.values(m.agyFastToolCalls).reduce((a, b) => a + b, 0);
-  const rcTotal = m.agyFastToolCalls.run_checks ?? 0;
+  const fastTotal = Object.values(m.batchFastToolCalls).reduce((a, b) => a + b, 0);
+  const rcTotal = m.batchFastToolCalls.run_checks ?? 0;
   const editRedundancy =
     m.editFileCalls > 0
       ? pct(m.redundantSameTurnEditFileCalls / m.editFileCalls)
@@ -3327,7 +3327,7 @@ export function formatMetricsMarkdown(m: BenchmarkMetrics): string {
       : `${m.multimodalHighCtxTurns} (${m.mediaLoadedCount} media)`;
 
   return [
-    "# agy-fast Transcript Benchmark",
+    "# batch-fast Transcript Benchmark",
     "",
     "| Metric | Value |",
     "| :--- | ---: |",
@@ -3337,10 +3337,10 @@ export function formatMetricsMarkdown(m: BenchmarkMetrics): string {
           `| Session types (main / subagent / swarm) | ${m.mainSessions} / ${m.subagentSessions} / ${m.swarmWorkerSessions} |`,
         ]
       : []),
-    `| Sessions using agy-fast | ${m.sessionsWithAgyFast}/${m.sessions} (snapshot: ${m.sessionsWithSnapshot}) |`,
+    `| Sessions using batch-fast | ${m.sessionsWithBatchFast}/${m.sessions} (snapshot: ${m.sessionsWithSnapshot}) |`,
     `| LLM turns | ${m.llmTurns} |`,
     `| Tool calls | ${m.totalToolCalls} |`,
-    `| Logical ops (agy-fast avg packing) | ${formatLogicalOpsCell(m)} |`,
+    `| Logical ops (batch-fast avg packing) | ${formatLogicalOpsCell(m)} |`,
     `| LLM turns / 10 logical ops | ${m.turnsPer10LogicalOps.toFixed(2)} |`,
     `| Active time (s) | ${m.activeTimeSec.toFixed(1)} |`,
     `| LLM wait & decode (s) | ${m.llmTimeSec.toFixed(1)} |`,
@@ -3365,22 +3365,22 @@ export function formatMetricsMarkdown(m: BenchmarkMetrics): string {
       ? [`| Network/SSE disconnect errors | ${m.networkErrorCount} |`]
       : []),
     ...formatCacheMissRows(m.cacheMissAttribution),
-    `| agy-fast tool calls | ${fastTotal} (search:${m.agyFastToolCalls.batch_search}, edit:${m.agyFastToolCalls.apply_edits}, slice:${m.agyFastToolCalls.read_slices}, outline:${m.agyFastToolCalls.quick_outline ?? 0}, check:${rcTotal}; eager:${m.agyEagerCalls}, lazy:${m.agyLazyCalls}${m.agyCliCalls > 0 ? `, cli:${m.agyCliCalls}` : ""}) |`,
-    `| agy-fast health (spills / budget-truncs / max-results / errs / verify-fails) | ${m.mcpSpillCalls} / ${m.agyTruncatedCalls} / ${m.agyMaxResultsCappedCalls} / ${m.agyErrorCalls} / ${m.agyVerifyFailedCalls} |`,
+    `| batch-fast tool calls | ${fastTotal} (search:${m.batchFastToolCalls.batch_search}, edit:${m.batchFastToolCalls.apply_edits}, slice:${m.batchFastToolCalls.read_slices}, outline:${m.batchFastToolCalls.quick_outline ?? 0}, check:${rcTotal}; eager:${m.agyEagerCalls}, lazy:${m.agyLazyCalls}${m.agyCliCalls > 0 ? `, cli:${m.agyCliCalls}` : ""}) |`,
+    `| batch-fast health (spills / budget-truncs / max-results / errs / verify-fails) | ${m.mcpSpillCalls} / ${m.agyTruncatedCalls} / ${m.agyMaxResultsCappedCalls} / ${m.agyErrorCalls} / ${m.agyVerifyFailedCalls} |`,
     ...(rcTotal > 0
       ? [`| run_checks hygiene (full-mode / single-cmd) | ${formatRunChecksHygieneCell(m)} |`]
       : []),
     ...(m.agyUnpairedResultCalls > 0
-      ? [`| agy-fast unpaired results | ${m.agyUnpairedResultCalls} |`]
+      ? [`| batch-fast unpaired results | ${m.agyUnpairedResultCalls} |`]
       : []),
     ...(m.agyCorruptedArgCalls > 0
       ? [
-          `| agy-fast corrupted-arg calls | ${m.agyCorruptedArgCalls} (wasted ${m.agyCorruptedArgWastedSec.toFixed(1)}s, ${m.agyCorruptedArgWastedOutTokens.toLocaleString("en-US")} out tok) |`,
+          `| batch-fast corrupted-arg calls | ${m.agyCorruptedArgCalls} (wasted ${m.agyCorruptedArgWastedSec.toFixed(1)}s, ${m.agyCorruptedArgWastedOutTokens.toLocaleString("en-US")} out tok) |`,
         ]
       : []),
     ...(m.swarmWorkerSessions > 0
       ? [
-          `| Swarm worker coverage | ${m.swarmWorkerSessionsWithAgyFast}/${m.swarmWorkerSessions} using agy-fast |`,
+          `| Swarm worker coverage | ${m.swarmWorkerSessionsWithBatchFast}/${m.swarmWorkerSessions} using batch-fast |`,
         ]
       : []),
     `| Parallel batching leaks (same-MCP (diff-MCP) / multi-run_command) | ${m.multiSameMcpTurns} (${m.multiDiffMcpTurns}) / ${m.multiRunCommandTurns} |`,
@@ -3419,22 +3419,22 @@ export function formatCompareMarkdown(
   after: BenchmarkMetrics,
 ): string {
   const showRunChecksHygiene =
-    (before.agyFastToolCalls.run_checks ?? 0) > 0 ||
-    (after.agyFastToolCalls.run_checks ?? 0) > 0;
+    (before.batchFastToolCalls.run_checks ?? 0) > 0 ||
+    (after.batchFastToolCalls.run_checks ?? 0) > 0;
   const fmtCmpMultimodal = (m: BenchmarkMetrics): string =>
     m.mediaLoadedCount > 0
       ? `${m.multimodalHighCtxTurns} (tool:${m.multimodalHighCtxToolTurns}, user:${m.multimodalHighCtxUserOnlyTurns}; u${m.userMediaCount}/t${m.toolMediaCount})`
       : `${m.multimodalHighCtxTurns}`;
 
   return [
-    "# agy-fast A/B Comparison",
+    "# batch-fast A/B Comparison",
     "",
     "| Metric | Before | After | Change |",
     "| :--- | ---: | ---: | ---: |",
     `| Sessions | ${before.sessions} | ${after.sessions} | - |`,
     `| LLM turns | ${before.llmTurns} | ${after.llmTurns} | ${formatDelta(before.llmTurns, after.llmTurns)} |`,
     `| Tool calls | ${before.totalToolCalls} | ${after.totalToolCalls} | ${formatDelta(before.totalToolCalls, after.totalToolCalls)} |`,
-    `| Logical ops (agy-fast avg packing) | ${formatLogicalOpsCell(before)} | ${formatLogicalOpsCell(after)} | ${formatDelta(before.totalLogicalOps, after.totalLogicalOps)} |`,
+    `| Logical ops (batch-fast avg packing) | ${formatLogicalOpsCell(before)} | ${formatLogicalOpsCell(after)} | ${formatDelta(before.totalLogicalOps, after.totalLogicalOps)} |`,
     `| LLM turns / 10 logical ops | ${before.turnsPer10LogicalOps.toFixed(2)} | ${after.turnsPer10LogicalOps.toFixed(2)} | ${formatDelta(before.turnsPer10LogicalOps, after.turnsPer10LogicalOps)} |`,
     `| Active time (s) | ${before.activeTimeSec.toFixed(1)} | ${after.activeTimeSec.toFixed(1)} | ${formatDelta(before.activeTimeSec, after.activeTimeSec)} |`,
     `| Tool execution time (s) | ${before.toolExecTimeSec.toFixed(1)} | ${after.toolExecTimeSec.toFixed(1)} | ${formatDelta(before.toolExecTimeSec, after.toolExecTimeSec)} |`,
@@ -3469,32 +3469,32 @@ export function formatCompareMarkdown(
           `| Sustained cache collapse (>=3 misses) | ${before.cacheMissAttribution.sustainedCollapseRuns} runs (${before.cacheMissAttribution.sustainedCollapseTurns}t) | ${after.cacheMissAttribution.sustainedCollapseRuns} runs (${after.cacheMissAttribution.sustainedCollapseTurns}t) | - |`,
         ]
       : []),
-    `| agy-fast MCP spills (output.txt) | ${before.mcpSpillCalls} | ${after.mcpSpillCalls} | ${formatDelta(before.mcpSpillCalls, after.mcpSpillCalls)} |`,
-    `| agy-fast budget truncations | ${before.agyTruncatedCalls} | ${after.agyTruncatedCalls} | ${formatDelta(before.agyTruncatedCalls, after.agyTruncatedCalls)} |`,
-    `| agy-fast maxResults caps | ${before.agyMaxResultsCappedCalls} | ${after.agyMaxResultsCappedCalls} | ${formatDelta(before.agyMaxResultsCappedCalls, after.agyMaxResultsCappedCalls)} |`,
-    `| agy-fast tool errors | ${before.agyErrorCalls} | ${after.agyErrorCalls} | ${formatDelta(before.agyErrorCalls, after.agyErrorCalls)} |`,
-    `| agy-fast verify failures | ${before.agyVerifyFailedCalls} | ${after.agyVerifyFailedCalls} | ${formatDelta(before.agyVerifyFailedCalls, after.agyVerifyFailedCalls)} |`,
+    `| batch-fast MCP spills (output.txt) | ${before.mcpSpillCalls} | ${after.mcpSpillCalls} | ${formatDelta(before.mcpSpillCalls, after.mcpSpillCalls)} |`,
+    `| batch-fast budget truncations | ${before.agyTruncatedCalls} | ${after.agyTruncatedCalls} | ${formatDelta(before.agyTruncatedCalls, after.agyTruncatedCalls)} |`,
+    `| batch-fast maxResults caps | ${before.agyMaxResultsCappedCalls} | ${after.agyMaxResultsCappedCalls} | ${formatDelta(before.agyMaxResultsCappedCalls, after.agyMaxResultsCappedCalls)} |`,
+    `| batch-fast tool errors | ${before.agyErrorCalls} | ${after.agyErrorCalls} | ${formatDelta(before.agyErrorCalls, after.agyErrorCalls)} |`,
+    `| batch-fast verify failures | ${before.agyVerifyFailedCalls} | ${after.agyVerifyFailedCalls} | ${formatDelta(before.agyVerifyFailedCalls, after.agyVerifyFailedCalls)} |`,
     ...(showRunChecksHygiene
       ? [
           `| run_checks hygiene (full-mode / single-cmd) | ${formatRunChecksHygieneCell(before)} | ${formatRunChecksHygieneCell(after)} | - |`,
         ]
       : []),
     before.agyCliCalls > 0 || after.agyCliCalls > 0
-      ? `| agy-fast dispatch (eager / lazy / cli) | ${before.agyEagerCalls} / ${before.agyLazyCalls} / ${before.agyCliCalls} | ${after.agyEagerCalls} / ${after.agyLazyCalls} / ${after.agyCliCalls} | - |`
-      : `| agy-fast dispatch (eager / lazy) | ${before.agyEagerCalls} / ${before.agyLazyCalls} | ${after.agyEagerCalls} / ${after.agyLazyCalls} | - |`,
+      ? `| batch-fast dispatch (eager / lazy / cli) | ${before.agyEagerCalls} / ${before.agyLazyCalls} / ${before.agyCliCalls} | ${after.agyEagerCalls} / ${after.agyLazyCalls} / ${after.agyCliCalls} | - |`
+      : `| batch-fast dispatch (eager / lazy) | ${before.agyEagerCalls} / ${before.agyLazyCalls} | ${after.agyEagerCalls} / ${after.agyLazyCalls} | - |`,
     `| Parallel leaks (same-MCP (diff-MCP) / multi-run_command) | ${before.multiSameMcpTurns} (${before.multiDiffMcpTurns}) / ${before.multiRunCommandTurns} | ${after.multiSameMcpTurns} (${after.multiDiffMcpTurns}) / ${after.multiRunCommandTurns} | - |`,
     `| Multimodal >=180k turns | ${fmtCmpMultimodal(before)} | ${fmtCmpMultimodal(after)} | ${formatDelta(before.multimodalHighCtxTurns, after.multimodalHighCtxTurns)} |`,
   ].join("\n");
 }
 
 export function formatUsageSplitMarkdown(split: UsageSplitMetrics): string {
-  const { overall, withoutAgyFast: wo, withAgyFast: wf } = split;
+  const { overall, withoutBatchFast: wo, withBatchFast: wf } = split;
   const editRed = (m: BenchmarkMetrics): number =>
     m.editFileCalls > 0 ? m.redundantSameTurnEditFileCalls / m.editFileCalls : 0;
   const roShell = (m: BenchmarkMetrics): number =>
     m.runCommandCalls > 0 ? m.readonlySearchRunCommandCalls / m.runCommandCalls : 0;
   const fastSum = (m: BenchmarkMetrics): number =>
-    Object.values(m.agyFastToolCalls).reduce((a, b) => a + b, 0);
+    Object.values(m.batchFastToolCalls).reduce((a, b) => a + b, 0);
   const hasMixedSessionKinds =
     overall.subagentSessions > 0 || overall.swarmWorkerSessions > 0;
   const fmtKinds = (m: BenchmarkMetrics): string =>
@@ -3505,9 +3505,9 @@ export function formatUsageSplitMarkdown(split: UsageSplitMetrics): string {
       : `${m.multimodalHighCtxTurns} (${m.mediaLoadedCount})`;
 
   const lines: string[] = [
-    "# agy-fast Usage Split Benchmark",
+    "# batch-fast Usage Split Benchmark",
     "",
-    "| Metric | Overall | Without agy-fast | With agy-fast | With vs Without |",
+    "| Metric | Overall | Without batch-fast | With batch-fast | With vs Without |",
     "| :--- | ---: | ---: | ---: | ---: |",
     `| Sessions | ${overall.sessions} | ${wo.sessions} | ${wf.sessions} | - |`,
     ...(hasMixedSessionKinds
@@ -3518,7 +3518,7 @@ export function formatUsageSplitMarkdown(split: UsageSplitMetrics): string {
     `| Sessions with snapshot | ${overall.sessionsWithSnapshot} | ${wo.sessionsWithSnapshot} | ${wf.sessionsWithSnapshot} | - |`,
     `| LLM turns | ${overall.llmTurns} | ${wo.llmTurns} | ${wf.llmTurns} | - |`,
     `| Tool calls | ${overall.totalToolCalls} | ${wo.totalToolCalls} | ${wf.totalToolCalls} | - |`,
-    `| Logical ops (agy-fast avg packing) | ${formatLogicalOpsCell(overall)} | ${wo.totalLogicalOps} | ${formatLogicalOpsCell(wf)} | - |`,
+    `| Logical ops (batch-fast avg packing) | ${formatLogicalOpsCell(overall)} | ${wo.totalLogicalOps} | ${formatLogicalOpsCell(wf)} | - |`,
     `| LLM turns / 10 logical ops | ${overall.turnsPer10LogicalOps.toFixed(2)} | ${wo.turnsPer10LogicalOps.toFixed(2)} | ${wf.turnsPer10LogicalOps.toFixed(2)} | ${formatDelta(wo.turnsPer10LogicalOps, wf.turnsPer10LogicalOps)} |`,
     `| Active time (s) | ${overall.activeTimeSec.toFixed(1)} | ${wo.activeTimeSec.toFixed(1)} | ${wf.activeTimeSec.toFixed(1)} | - |`,
     `| Multi-tool stream wait (s) | ${overall.streamWaitSec.toFixed(1)} | ${wo.streamWaitSec.toFixed(1)} | ${wf.streamWaitSec.toFixed(1)} | - |`,
@@ -3554,21 +3554,21 @@ export function formatUsageSplitMarkdown(split: UsageSplitMetrics): string {
           `| Sustained cache collapse (>=3 misses) | ${overall.cacheMissAttribution.sustainedCollapseRuns} runs (${overall.cacheMissAttribution.sustainedCollapseTurns}t) | ${wo.cacheMissAttribution.sustainedCollapseRuns} runs (${wo.cacheMissAttribution.sustainedCollapseTurns}t) | ${wf.cacheMissAttribution.sustainedCollapseRuns} runs (${wf.cacheMissAttribution.sustainedCollapseTurns}t) | - |`,
         ]
       : []),
-    `| agy-fast tool calls | ${fastSum(overall)} (eager:${overall.agyEagerCalls}, lazy:${overall.agyLazyCalls}${overall.agyCliCalls > 0 ? `, cli:${overall.agyCliCalls}` : ""}) | 0 | ${fastSum(wf)} (search:${wf.agyFastToolCalls.batch_search}, edit:${wf.agyFastToolCalls.apply_edits}, slice:${wf.agyFastToolCalls.read_slices}, outline:${wf.agyFastToolCalls.quick_outline ?? 0}, check:${wf.agyFastToolCalls.run_checks}; eager:${wf.agyEagerCalls}, lazy:${wf.agyLazyCalls}${wf.agyCliCalls > 0 ? `, cli:${wf.agyCliCalls}` : ""}) | - |`,
-    `| agy-fast health (spills / budget-truncs / max-results / errs / verify-fails) | ${overall.mcpSpillCalls} / ${overall.agyTruncatedCalls} / ${overall.agyMaxResultsCappedCalls} / ${overall.agyErrorCalls} / ${overall.agyVerifyFailedCalls} | 0 / 0 / 0 / 0 / 0 | ${wf.mcpSpillCalls} / ${wf.agyTruncatedCalls} / ${wf.agyMaxResultsCappedCalls} / ${wf.agyErrorCalls} / ${wf.agyVerifyFailedCalls} | - |`,
-    ...((overall.agyFastToolCalls.run_checks ?? 0) > 0
+    `| batch-fast tool calls | ${fastSum(overall)} (eager:${overall.agyEagerCalls}, lazy:${overall.agyLazyCalls}${overall.agyCliCalls > 0 ? `, cli:${overall.agyCliCalls}` : ""}) | 0 | ${fastSum(wf)} (search:${wf.batchFastToolCalls.batch_search}, edit:${wf.batchFastToolCalls.apply_edits}, slice:${wf.batchFastToolCalls.read_slices}, outline:${wf.batchFastToolCalls.quick_outline ?? 0}, check:${wf.batchFastToolCalls.run_checks}; eager:${wf.agyEagerCalls}, lazy:${wf.agyLazyCalls}${wf.agyCliCalls > 0 ? `, cli:${wf.agyCliCalls}` : ""}) | - |`,
+    `| batch-fast health (spills / budget-truncs / max-results / errs / verify-fails) | ${overall.mcpSpillCalls} / ${overall.agyTruncatedCalls} / ${overall.agyMaxResultsCappedCalls} / ${overall.agyErrorCalls} / ${overall.agyVerifyFailedCalls} | 0 / 0 / 0 / 0 / 0 | ${wf.mcpSpillCalls} / ${wf.agyTruncatedCalls} / ${wf.agyMaxResultsCappedCalls} / ${wf.agyErrorCalls} / ${wf.agyVerifyFailedCalls} | - |`,
+    ...((overall.batchFastToolCalls.run_checks ?? 0) > 0
       ? [
           `| run_checks hygiene (full-mode / single-cmd) | ${formatRunChecksHygieneCell(overall)} | - | ${formatRunChecksHygieneCell(wf)} | - |`,
         ]
       : []),
     ...(overall.agyUnpairedResultCalls > 0
       ? [
-          `| agy-fast unpaired results | ${overall.agyUnpairedResultCalls} | 0 | ${wf.agyUnpairedResultCalls} | - |`,
+          `| batch-fast unpaired results | ${overall.agyUnpairedResultCalls} | 0 | ${wf.agyUnpairedResultCalls} | - |`,
         ]
       : []),
     ...(overall.agyCorruptedArgCalls > 0
       ? [
-          `| agy-fast corrupted-arg calls | ${overall.agyCorruptedArgCalls} (${overall.agyCorruptedArgWastedSec.toFixed(1)}s) | 0 | ${wf.agyCorruptedArgCalls} (${wf.agyCorruptedArgWastedSec.toFixed(1)}s) | - |`,
+          `| batch-fast corrupted-arg calls | ${overall.agyCorruptedArgCalls} (${overall.agyCorruptedArgWastedSec.toFixed(1)}s) | 0 | ${wf.agyCorruptedArgCalls} (${wf.agyCorruptedArgWastedSec.toFixed(1)}s) | - |`,
         ]
       : []),
     ...(overall.swarmWorkerSessions > 0
@@ -3583,17 +3583,17 @@ export function formatUsageSplitMarkdown(split: UsageSplitMetrics): string {
   const mainSplit = split.bySessionKind?.main;
   if (hasMixedSessionKinds && mainSplit && mainSplit.overall.sessions > 0) {
     const mo = mainSplit.overall;
-    const mwo = mainSplit.withoutAgyFast;
-    const mwf = mainSplit.withAgyFast;
+    const mwo = mainSplit.withoutBatchFast;
+    const mwf = mainSplit.withBatchFast;
     lines.push(
       "",
       "## Main Sessions Only (Apples-to-Apples)",
       "",
-      "| Metric | Overall | Without agy-fast | With agy-fast | With vs Without |",
+      "| Metric | Overall | Without batch-fast | With batch-fast | With vs Without |",
       "| :--- | ---: | ---: | ---: | ---: |",
       `| Sessions | ${mo.sessions} | ${mwo.sessions} | ${mwf.sessions} | - |`,
       `| LLM turns | ${mo.llmTurns} | ${mwo.llmTurns} | ${mwf.llmTurns} | - |`,
-      `| Logical ops (agy-fast avg packing) | ${formatLogicalOpsCell(mo)} | ${mwo.totalLogicalOps} | ${formatLogicalOpsCell(mwf)} | - |`,
+      `| Logical ops (batch-fast avg packing) | ${formatLogicalOpsCell(mo)} | ${mwo.totalLogicalOps} | ${formatLogicalOpsCell(mwf)} | - |`,
       `| LLM turns / 10 logical ops | ${mo.turnsPer10LogicalOps.toFixed(2)} | ${mwo.turnsPer10LogicalOps.toFixed(2)} | ${mwf.turnsPer10LogicalOps.toFixed(2)} | ${formatDelta(mwo.turnsPer10LogicalOps, mwf.turnsPer10LogicalOps)} |`,
       `| Effective throughput (tok/s) | ${mo.effectiveTps.toFixed(1)} | ${mwo.effectiveTps.toFixed(1)} | ${mwf.effectiveTps.toFixed(1)} | ${formatDelta(mwo.effectiveTps, mwf.effectiveTps)} |`,
       `| Average context (tokens) | ${mo.avgContextTokens.toLocaleString("en-US")} | ${mwo.avgContextTokens.toLocaleString("en-US")} | ${mwf.avgContextTokens.toLocaleString("en-US")} | ${formatDelta(mwo.avgContextTokens, mwf.avgContextTokens)} |`,

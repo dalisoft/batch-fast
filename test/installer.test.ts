@@ -14,8 +14,8 @@ describe("installer", () => {
   let fakeProject: string;
 
   before(async () => {
-    fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-home-"));
-    fakeProject = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-proj-"));
+    fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-home-"));
+    fakeProject = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-proj-"));
   });
 
   after(async () => {
@@ -30,7 +30,7 @@ describe("installer", () => {
     const env: NodeJS.ProcessEnv = { ...process.env, HOME: homeDir, USERPROFILE: homeDir };
     delete env.GEMINI_HOME;
     delete env.ANTIGRAVITY_APP_DATA_DIR;
-    delete env.AGY_FAST_TOOLS;
+    delete env.BATCH_FAST_TOOLS;
     for (const [k, v] of Object.entries(extra)) {
       if (v === undefined) delete env[k];
       else env[k] = v;
@@ -40,14 +40,14 @@ describe("installer", () => {
 
   it("installs, runs doctor, upgrades idempotently, and uninstalls cleanly in isolated HOME", async () => {
     const env = makeIsolatedEnv(fakeHome);
-    const expectedDir = path.join(fakeHome, ".gemini", "config", "plugins", "agy-fast");
+    const expectedDir = path.join(fakeHome, ".gemini", "config", "plugins", "batch-fast");
 
     const out1 = execFileSync(
       process.execPath,
       [INSTALL_SCRIPT, "install", "--no-enable"],
       { env, encoding: "utf8" },
     );
-    assert.match(out1, /Installed agy-fast/);
+    assert.match(out1, /Installed batch-fast/);
     assert.match(out1, /MCP server\s+: OK \(5 tools:/);
     assert.match(out1, /SessionStart: OK/);
 
@@ -121,7 +121,7 @@ describe("installer", () => {
       { env, encoding: "utf8" },
     );
     const afterInstallDoc = execFileSync(process.execPath, [INSTALL_SCRIPT, "doctor"], {
-      env: { ...env, AGY_FAST_EDITS_FORMAT: "garbage", AGY_FAST_HOST: "garbage" },
+      env: { ...env, BATCH_FAST_EDITS_FORMAT: "garbage", BATCH_FAST_HOST: "garbage" },
       encoding: "utf8",
     });
     assert.match(afterInstallDoc, /Host compat\s+: editsFormat=string \(active edits schema: string/);
@@ -137,13 +137,13 @@ describe("installer", () => {
       [INSTALL_SCRIPT, "uninstall", "--no-enable"],
       { env, encoding: "utf8" },
     );
-    assert.match(rmOut, /Removed agy-fast/);
+    assert.match(rmOut, /Removed batch-fast/);
     await assert.rejects(fs.stat(expectedDir));
   });
 
   it("supports --project and --link modes and valid shell syntax in install.sh", async () => {
     const env = makeIsolatedEnv(fakeHome);
-    const projectTarget = path.join(fakeProject, ".agents", "plugins", "agy-fast");
+    const projectTarget = path.join(fakeProject, ".agents", "plugins", "batch-fast");
 
     execFileSync(
       process.execPath,
@@ -152,7 +152,7 @@ describe("installer", () => {
     );
     assert.ok((await fs.stat(path.join(projectTarget, "plugin.json"))).isFile());
 
-    const linkTarget = path.join(fakeHome, "linked-agy-fast");
+    const linkTarget = path.join(fakeHome, "linked-batch-fast");
     execFileSync(
       process.execPath,
       [INSTALL_SCRIPT, "install", "--target", linkTarget, "--link", "--no-enable"],
@@ -173,7 +173,7 @@ describe("installer", () => {
       })();
     if (runShTests) {
       execFileSync("sh", ["-n", INSTALL_SH], { encoding: "utf8" });
-      const shTarget = path.join(fakeHome, "sh-installed-agy-fast");
+      const shTarget = path.join(fakeHome, "sh-installed-batch-fast");
       const shOut = execFileSync("sh", [INSTALL_SH, "--target", shTarget, "--no-enable"], {
         env,
         encoding: "utf8",
@@ -191,11 +191,11 @@ describe("installer", () => {
         env,
         encoding: "utf8",
       });
-      assert.match(shUn, /Removed agy-fast/);
+      assert.match(shUn, /Removed batch-fast/);
       await assert.rejects(fs.stat(shTarget));
 
       // Uninstall via install.sh on clean HOME must NOT accidentally install
-      const cleanHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-clean-"));
+      const cleanHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-clean-"));
       try {
         const unOut = execFileSync("sh", [INSTALL_SH, "uninstall", "--no-enable"], {
           env: makeIsolatedEnv(cleanHome),
@@ -203,7 +203,7 @@ describe("installer", () => {
         });
         assert.match(unOut, /Nothing to remove/);
         await assert.rejects(
-          fs.stat(path.join(cleanHome, ".gemini", "config", "plugins", "agy-fast")),
+          fs.stat(path.join(cleanHome, ".gemini", "config", "plugins", "batch-fast")),
         );
       } finally {
         await fs.rm(cleanHome, { recursive: true, force: true });
@@ -236,14 +236,14 @@ describe("installer", () => {
     assert.doesNotMatch(ps1, /& node\s+\$\w+\s+@forwardArgs/);
     assert.doesNotMatch(ps1, /& node\s+\(Join-Path[^)]+\)\s+@forwardArgs/);
     // Must guard exit so `irm ... | iex` does not close the user's interactive terminal
-    assert.match(ps1, /if \(\$__agyFastWasFile\)\s*\{[\s\S]*exit \$__agyFastFinalExit/);
+    assert.match(ps1, /if \(\$__batchFastWasFile\)\s*\{[\s\S]*exit \$__batchFastFinalExit/);
     assert.match(ps1, /System\.Collections\.Generic\.List\[string\]/);
     // Forward mcp/mcp-config, never fall back to CWD under irm | iex, and verify plugin identity
     assert.match(ps1, /"mcp"/);
     assert.match(ps1, /"mcp-config"/);
     assert.doesNotMatch(ps1, /Get-Location/);
     assert.match(ps1, /ConvertFrom-Json/);
-    assert.match(ps1, /\$manifestObj\.name\s+-eq\s+"agy-fast"/);
+    assert.match(ps1, /\$manifestObj\.name\s+-eq\s+"batch-fast"/);
   });
 
   it("protects source repo across symlink/case variants, rejects ancestors and non-plugin dirs, and handles empty/symlink targets safely", async () => {
@@ -258,7 +258,7 @@ describe("installer", () => {
       });
     };
 
-    const sandbox = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-safety-"));
+    const sandbox = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-safety-"));
     const parentAlias = path.join(sandbox, "repo-parent-link");
     try {
       // 1. Symlinked-parent & case-variant same-directory protection
@@ -294,14 +294,14 @@ describe("installer", () => {
       const nestedRepo = path.join(ancestorDir, "nested-repo");
       run([INSTALL_SCRIPT, "install", "--target", nestedRepo, "--no-enable"]);
       await fs.mkdir(path.join(nestedRepo, "src"), { recursive: true });
-      await fs.writeFile(path.join(ancestorDir, "plugin.json"), JSON.stringify({ name: "agy-fast" }), "utf8");
+      await fs.writeFile(path.join(ancestorDir, "plugin.json"), JSON.stringify({ name: "batch-fast" }), "utf8");
       const nestedInstaller = path.join(nestedRepo, "scripts", "install.mjs");
       expectFail([nestedInstaller, "install", "--target", ancestorDir, "--no-enable"], /ancestor directory/);
       expectFail([nestedInstaller, "install", "--target", ancestorDir, "--link", "--no-enable"], /ancestor directory/);
       expectFail([nestedInstaller, "uninstall", "--target", ancestorDir, "--no-enable"], /ancestor directory/);
       assert.ok((await fs.stat(path.join(nestedRepo, "src"))).isDirectory());
 
-      // 3. Reject non-empty non-agy-fast target dirs, other plugins, and regular files
+      // 3. Reject non-empty non-batch-fast target dirs, other plugins, and regular files
       const nonPluginDir = path.join(sandbox, "user-projects");
       await fs.mkdir(nonPluginDir, { recursive: true });
       const keepUserFile = path.join(nonPluginDir, "important.txt");
@@ -372,8 +372,8 @@ describe("installer", () => {
   });
 
   it("auto-syncs global install, doctor, and uninstall across T3 Code ACP and isolated GEMINI_HOME profiles", async () => {
-    const acpHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-acp-home-"));
-    const customGeminiHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-gemini-home-"));
+    const acpHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-acp-home-"));
+    const customGeminiHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-gemini-home-"));
     try {
       const t3ProfileRoot = path.join(
         acpHome,
@@ -394,9 +394,9 @@ describe("installer", () => {
       await fs.mkdir(path.join(customGeminiHome, "config"), { recursive: true });
 
       const env = makeIsolatedEnv(acpHome, { GEMINI_HOME: customGeminiHome });
-      const primaryDir = path.join(acpHome, ".gemini", "config", "plugins", "agy-fast");
-      const t3PluginDir = path.join(t3ProfileRoot, "config", "plugins", "agy-fast");
-      const envPluginDir = path.join(customGeminiHome, "config", "plugins", "agy-fast");
+      const primaryDir = path.join(acpHome, ".gemini", "config", "plugins", "batch-fast");
+      const t3PluginDir = path.join(t3ProfileRoot, "config", "plugins", "batch-fast");
+      const envPluginDir = path.join(customGeminiHome, "config", "plugins", "batch-fast");
 
       // 1. Global install automatically syncs both T3 Code ACP profile and isolated GEMINI_HOME
       const out = execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable"], {
@@ -448,14 +448,14 @@ describe("installer", () => {
         env,
         encoding: "utf8",
       });
-      assert.match(unOut, /Removed agy-fast from .*T3 Code ACP/);
-      assert.match(unOut, /Removed agy-fast from .*GEMINI_HOME/);
+      assert.match(unOut, /Removed batch-fast from .*T3 Code ACP/);
+      assert.match(unOut, /Removed batch-fast from .*GEMINI_HOME/);
       await assert.rejects(fs.lstat(primaryDir));
       await assert.rejects(fs.lstat(t3PluginDir));
       await assert.rejects(fs.lstat(envPluginDir));
       assert.ok((await fs.stat(t3ConfigPath)).isFile());
 
-      // 6. Safety guard refuses to delete non-agy-fast user files in an isolated profile's target dir
+      // 6. Safety guard refuses to delete non-batch-fast user files in an isolated profile's target dir
       await fs.mkdir(t3PluginDir, { recursive: true });
       const userFile = path.join(t3PluginDir, "keep-me.txt");
       await fs.writeFile(userFile, "safe", "utf8");
@@ -473,7 +473,7 @@ describe("installer", () => {
   });
 
   it("does not destroy primary install or fail uninstall when $HOME is a symlink/junction aliased by GEMINI_HOME", async () => {
-    const sandbox = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-home-alias-"));
+    const sandbox = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-home-alias-"));
     const realHome = path.join(sandbox, "real-home");
     const linkHome = path.join(sandbox, "link-home");
     const realGemini = path.join(realHome, ".gemini");
@@ -484,8 +484,8 @@ describe("installer", () => {
       await fs.symlink(realHome, linkHome, process.platform === "win32" ? "junction" : "dir");
 
       const aliasEnv = makeIsolatedEnv(linkHome, { GEMINI_HOME: realGemini });
-      const primaryViaLink = path.join(linkHome, ".gemini", "config", "plugins", "agy-fast");
-      const primaryViaReal = path.join(realGemini, "config", "plugins", "agy-fast");
+      const primaryViaLink = path.join(linkHome, ".gemini", "config", "plugins", "batch-fast");
+      const primaryViaReal = path.join(realGemini, "config", "plugins", "batch-fast");
 
       // 1. Copied global install: GEMINI_HOME aliases ~/.gemini -> must NOT delete primary or create self-loop
       const copyOut = execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable"], {
@@ -513,7 +513,7 @@ describe("installer", () => {
 
       // 3. Separate GEMINI_HOME alongside symlinked $HOME still syncs and uninstalls normally
       const sepEnv = makeIsolatedEnv(linkHome, { GEMINI_HOME: separateGemini });
-      const sepPluginDir = path.join(separateGemini, "config", "plugins", "agy-fast");
+      const sepPluginDir = path.join(separateGemini, "config", "plugins", "batch-fast");
       const sepOut = execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable"], {
         env: sepEnv,
         encoding: "utf8",
@@ -533,11 +533,11 @@ describe("installer", () => {
   });
 
   it("preserves user-authored rules/*.local.md across re-installs while skipping symlinks and oversized files", async () => {
-    const localRulesHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-local-rules-"));
+    const localRulesHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-local-rules-"));
     const externalSecret = path.join(localRulesHome, "outside-secret.txt");
     try {
       const env = makeIsolatedEnv(localRulesHome);
-      const pluginDir = path.join(localRulesHome, ".gemini", "config", "plugins", "agy-fast");
+      const pluginDir = path.join(localRulesHome, ".gemini", "config", "plugins", "batch-fast");
       await fs.writeFile(externalSecret, "do-not-copy", "utf8");
 
       // Initial install
@@ -585,9 +585,9 @@ describe("installer", () => {
 
       // Migrating an existing copied isolated GEMINI_HOME profile to symlink preserves its unique rules/*.local.md into primary
       const isoGemini = path.join(localRulesHome, "custom-gemini");
-      const isoPluginDir = path.join(isoGemini, "config", "plugins", "agy-fast");
+      const isoPluginDir = path.join(isoGemini, "config", "plugins", "batch-fast");
       await fs.mkdir(path.join(isoPluginDir, "rules"), { recursive: true });
-      await fs.writeFile(path.join(isoPluginDir, "plugin.json"), '{"name":"agy-fast","version":"0.2.8"}\n', "utf8");
+      await fs.writeFile(path.join(isoPluginDir, "plugin.json"), '{"name":"batch-fast","version":"0.2.8"}\n', "utf8");
       await fs.writeFile(
         path.join(isoPluginDir, "rules", "iso-extra.local.md"),
         "---\ntrigger: always_on\n---\n# Isolated rule\n",
@@ -635,17 +635,17 @@ describe("installer", () => {
   });
 
   it("persists --tool-loading lazy|eager across config, doctor, and re-installs without dirtying git links", async () => {
-    const modeHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-tool-loading-"));
+    const modeHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-tool-loading-"));
     try {
       const env: NodeJS.ProcessEnv = {
         ...process.env,
         HOME: modeHome,
         USERPROFILE: modeHome,
-        AGY_FAST_AUTO_UPDATE: "off",
-        AGY_FAST_CACHE_DIR: path.join(modeHome, ".gemini", "cache", "agy-fast"),
+        BATCH_FAST_AUTO_UPDATE: "off",
+        BATCH_FAST_CACHE_DIR: path.join(modeHome, ".gemini", "cache", "batch-fast"),
       };
-      delete env.AGY_FAST_TOOL_LOADING;
-      const pluginDir = path.join(modeHome, ".gemini", "config", "plugins", "agy-fast");
+      delete env.BATCH_FAST_TOOL_LOADING;
+      const pluginDir = path.join(modeHome, ".gemini", "config", "plugins", "batch-fast");
       const mcpConfigPath = path.join(pluginDir, "mcp_config.json");
 
       // 1. Install with --tool-loading lazy strips eager declarations while passing doctor & agy validate
@@ -694,9 +694,9 @@ describe("installer", () => {
   });
 
   it("falls back to atomic in-place sync on EBUSY/EPERM copied dir and fails clearly for --link", async () => {
-    const busyHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-ebusy-"));
+    const busyHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-ebusy-"));
     const env = makeIsolatedEnv(busyHome);
-    const targetDir = path.join(busyHome, ".gemini", "config", "plugins", "agy-fast");
+    const targetDir = path.join(busyHome, ".gemini", "config", "plugins", "batch-fast");
     let locker: ReturnType<typeof spawn> | null = null;
     try {
       execFileSync(
@@ -739,7 +739,7 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp"],
         { env, encoding: "utf8" },
       );
-      assert.match(reinstallOut, /Installed agy-fast/);
+      assert.match(reinstallOut, /Installed batch-fast/);
       if (process.platform === "win32") {
         assert.match(reinstallOut, /updated files atomically in-place/i);
       }
@@ -771,7 +771,7 @@ describe("installer", () => {
           await fs.readFile(path.join(targetDir, "rules", "custom.local.md"), "utf8"),
           customRuleContent,
         );
-        assert.equal(JSON.parse(await fs.readFile(targetManifestPath, "utf8")).name, "agy-fast");
+        assert.equal(JSON.parse(await fs.readFile(targetManifestPath, "utf8")).name, "batch-fast");
       }
     } finally {
       if (locker && locker.exitCode === null && locker.signalCode === null) {
@@ -852,11 +852,11 @@ describe("installer", () => {
     assert.match(cliOut, /package\.json/);
   });
 
-  it("installs and passes doctor even when ambient AGY_FAST_TOOLS is set", async () => {
-    const ambientHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-ambient-tools-"));
+  it("installs and passes doctor even when ambient BATCH_FAST_TOOLS is set", async () => {
+    const ambientHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-ambient-tools-"));
     try {
       const env = makeIsolatedEnv(ambientHome, {
-        AGY_FAST_TOOLS: "batch_search,quick_outline,run_checks",
+        BATCH_FAST_TOOLS: "batch_search,quick_outline,run_checks",
       });
       execFileSync(
         process.execPath,
@@ -875,7 +875,7 @@ describe("installer", () => {
   });
 
   it("generates standard MCP JSON config snippets, valid Antigravity mcp_config, and tailored generic rules", async () => {
-    const cfgHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-mcpcfg-"));
+    const cfgHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-mcpcfg-"));
     try {
       const env = makeIsolatedEnv(cfgHome);
       const customTarget = path.join(cfgHome, 'custom "$plugin"');
@@ -887,7 +887,7 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "mcp-config", "--quiet", "--target", customTarget],
         { env, encoding: "utf8" },
       );
-      assert.deepEqual(JSON.parse(jsonOut).mcpServers["agy-fast"], {
+      assert.deepEqual(JSON.parse(jsonOut).mcpServers["batch-fast"], {
         command: "node",
         args: [expectedPosix],
       });
@@ -897,7 +897,7 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "mcp-config", "--quiet", "--host=generic", "--schema-compat=minimal", "--target", customTarget],
         { env, encoding: "utf8" },
       );
-      assert.deepEqual(JSON.parse(minOut).mcpServers["agy-fast"], {
+      assert.deepEqual(JSON.parse(minOut).mcpServers["batch-fast"], {
         command: "node",
         args: [expectedPosix, "--schema-compat=minimal"],
       });
@@ -952,7 +952,7 @@ describe("installer", () => {
       assert.match(subsetRulesOut, /--cli <search\|outline\|check>/);
       assert.doesNotMatch(subsetRulesOut, /`apply_edits`/);
       assert.doesNotMatch(subsetRulesOut, /`read_slices`/);
-      assert.doesNotMatch(subsetRulesOut, /mcp_agy-fast_fast_|call_mcp_tool|toolSummary|SessionStart/);
+      assert.doesNotMatch(subsetRulesOut, /mcp_batch-fast_fast_|call_mcp_tool|toolSummary|SessionStart/);
 
       // 4. --tools wires server-side --tools args (and filters Antigravity eager map)
       const filteredJsonOut = execFileSync(
@@ -971,7 +971,7 @@ describe("installer", () => {
         ],
         { env, encoding: "utf8" },
       );
-      assert.deepEqual(JSON.parse(filteredJsonOut).mcpServers["agy-fast"], {
+      assert.deepEqual(JSON.parse(filteredJsonOut).mcpServers["batch-fast"], {
         command: "node",
         args: [expectedPosix, "--tools", "batch_search,quick_outline", "--schema-compat=minimal"],
       });
@@ -1033,7 +1033,7 @@ describe("installer", () => {
   });
 
   it("reports read-only local Antigravity storage metrics in doctor without modifying user history", async () => {
-    const stgHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-doc-storage-"));
+    const stgHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-doc-storage-"));
     try {
       const env = makeIsolatedEnv(stgHome);
       execFileSync(

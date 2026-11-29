@@ -192,7 +192,7 @@ function collectExplicitWorkspaceCandidates(payload: SessionWorkspacePayload): s
  *   rejecting relative or non-existent/non-directory entries, and preferring non-home
  *   roots when multiple roots are listed while still allowing a single `[targetDir]`
  *   smoke check from `scripts/install.mjs doctor`).
- * - Rejects `agy-fast`'s own installed plugin directory in `payload.cwd` (while
+ * - Rejects `batch-fast`'s own installed plugin directory in `payload.cwd` (while
  *   preserving `<dev-repo>` dogfooding under `install.mjs install --link`).
  * - Prefers valid explicit workspace roots over an unrelated or `$HOME` `cwd`, while
  *   keeping `cwd` when it points to a subpackage inside a non-home workspace root.

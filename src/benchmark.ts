@@ -141,7 +141,7 @@ function printUsage(): void {
       "  --recent <N>   Analyze only the N most recently modified transcripts",
       "  --since <ISO>  Include only steps at or after an ISO-8601 timestamp (e.g. 2026-11-19T12:51:00+08:00)",
       "  --until <ISO>  Include only steps at or before an ISO-8601 timestamp",
-      "  --split-usage  Split metrics into sessions with vs. without agy-fast tool calls",
+      "  --split-usage  Split metrics into sessions with vs. without batch-fast tool calls",
       "  --json         Output raw JSON metrics",
     ].join("\n") + "\n",
   );

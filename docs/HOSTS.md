@@ -1,23 +1,23 @@
-# Using agy-fast outside Antigravity
+# Using batch-fast outside Antigravity
 
-`agy-fast` is built Antigravity-first, and the same five tools (`batch_search`, `quick_outline`, `read_slices`, `apply_edits`, `run_checks`) also run in the hosts below. Each host gets three things, delivered the way that host expects them:
+`batch-fast` is built Antigravity-first, and the same five tools (`batch_search`, `quick_outline`, `read_slices`, `apply_edits`, `run_checks`) also run in the hosts below. Each host gets three things, delivered the way that host expects them:
 
 | Host | Tools | Routing guidance | Workspace snapshot | Model sees tools as |
 | :--- | :--- | :--- | :--- | :--- |
-| **Claude Code** (CLI, IDE, Desktop *Code* tab) | plugin MCP server | MCP `instructions` | `SessionStart` hook | `mcp__plugin_agy-fast_fast__<tool>` (plugin) / `mcp__agy-fast__<tool>` (plain MCP) |
-| **Claude Desktop** (Cowork / agent sessions, Chat) | MCPB bundle or `claude_desktop_config.json` | MCP `instructions` | – | `<tool>` under the `agy-fast` server |
-| **Codex CLI / ChatGPT desktop** | plugin or `config.toml` | MCP `instructions` | `SessionStart` hook | `mcp__agy-fast__<tool>` |
-| **OpenCode V2** | server plugin or `mcp.servers` | MCP `instructions` | plugin `context` hook | `agy-fast_<tool>` |
-| **Pi** | extension or `mcp.json` | extension prompt guidelines | extension, before the first prompt | `mcp__agy_fast__<tool>` |
+| **Claude Code** (CLI, IDE, Desktop *Code* tab) | plugin MCP server | MCP `instructions` | `SessionStart` hook | `mcp__plugin_batch-fast_fast__<tool>` (plugin) / `mcp__batch-fast__<tool>` (plain MCP) |
+| **Claude Desktop** (Cowork / agent sessions, Chat) | MCPB bundle or `claude_desktop_config.json` | MCP `instructions` | – | `<tool>` under the `batch-fast` server |
+| **Codex CLI / ChatGPT desktop** | plugin or `config.toml` | MCP `instructions` | `SessionStart` hook | `mcp__batch-fast__<tool>` |
+| **OpenCode V2** | server plugin or `mcp.servers` | MCP `instructions` | plugin `context` hook | `batch-fast_<tool>` |
+| **Pi** | extension or `mcp.json` | extension prompt guidelines | extension, before the first prompt | `mcp__batch_fast__<tool>` |
 
-The guidance is host-specific: it names that host's own tools and keeps single small operations on them (`Read`/`Edit`/`Bash` in Claude Code, `exec_command`/`apply_patch` in Codex, `read`/`edit`/`shell` in OpenCode, `read`/`edit`/`bash` in Pi). agy-fast is for the cases where one call replaces several: two or more searches, slices, edits or checks.
+The guidance is host-specific: it names that host's own tools and keeps single small operations on them (`Read`/`Edit`/`Bash` in Claude Code, `exec_command`/`apply_patch` in Codex, `read`/`edit`/`shell` in OpenCode, `read`/`edit`/`bash` in Pi). batch-fast is for the cases where one call replaces several: two or more searches, slices, edits or checks.
 
 The background auto-updater and the Antigravity compatibility notice only run inside Antigravity. In the other hosts, updates come from that host's own plugin manager or from `npx`.
 
 **Requirements:** Node.js >= 20 on `PATH`. `ripgrep` is optional.
 
 > [!NOTE]
-> Commands below that fetch `agy-fast` from npm (`npx -y agy-fast …`, `pi install npm:agy-fast`, `opencode plugin add agy-fast`) need a published release that contains the host adapters. From a checkout, use the *From a checkout* variants: they work with any revision.
+> Commands below that fetch `batch-fast` from npm (`npx -y github:dalisoft/batch-fast …`, `pi install git:github.com/dalisoft/batch-fast`, `opencode plugin add batch-fast`) need a published release that contains the host adapters. From a checkout, use the *From a checkout* variants: they work with any revision.
 
 ---
 
@@ -26,29 +26,29 @@ The background auto-updater and the Antigravity compatibility notice only run in
 **Plugin (tools + routing guidance + snapshot hook):**
 
 ```bash
-claude plugin marketplace add INK-Q/agy-fast
+claude plugin marketplace add dalisoft/batch-fast
 ```
 
 ```bash
-claude plugin install agy-fast@agy-fast
+claude plugin install batch-fast@batch-fast
 ```
 
-Inside a session the same two steps are `/plugin marketplace add INK-Q/agy-fast` and `/plugin install agy-fast@agy-fast`.
+Inside a session the same two steps are `/plugin marketplace add dalisoft/batch-fast` and `/plugin install batch-fast@batch-fast`.
 
-*From a checkout:* `claude --plugin-dir /path/to/agy-fast` loads it for one session; `claude plugin marketplace add /path/to/agy-fast` followed by the install command above keeps it.
+*From a checkout:* `claude --plugin-dir /path/to/batch-fast` loads it for one session; `claude plugin marketplace add /path/to/batch-fast` followed by the install command above keeps it.
 
 The plugin sets `alwaysLoad: true` on its MCP server so the five tool schemas are listed up front instead of being deferred behind tool search.
 
 **Plain MCP server (no plugin):**
 
 ```bash
-claude mcp add agy-fast -- npx -y agy-fast mcp
+claude mcp add batch-fast -- npx -y github:dalisoft/batch-fast mcp
 ```
 
 Routing guidance still arrives through MCP `instructions`. To add the snapshot, merge the output of this command into `.claude/settings.json` (project) or `~/.claude/settings.json` (user):
 
 ```bash
-npx -y agy-fast mcp-config --host claude-code --hooks
+npx -y github:dalisoft/batch-fast mcp-config --host claude-code --hooks
 ```
 
 ## Claude Desktop
@@ -57,18 +57,18 @@ Claude Desktop has three surfaces, and they are not the same client:
 
 - **Code tab** runs Claude Code. Install the Claude Code plugin above; nothing else is needed.
 - **Cowork / agent sessions** have Claude Code-style file tools (`Read`, `Edit`, `Bash`) and load servers from Desktop's own config.
-- **Chat** has no file tools of its own, so agy-fast is the only way it can search, read, edit or run checks on local files.
+- **Chat** has no file tools of its own, so batch-fast is the only way it can search, read, edit or run checks on local files.
 
 For Cowork and Chat, either build and install the bundle:
 
 ```bash
-npx @anthropic-ai/mcpb pack . agy-fast.mcpb
+npx @anthropic-ai/mcpb pack . batch-fast.mcpb
 ```
 
-then open **Settings → Extensions** and install `agy-fast.mcpb`, or add the server to `claude_desktop_config.json` (**Settings → Developer → Edit Config**):
+then open **Settings → Extensions** and install `batch-fast.mcpb`, or add the server to `claude_desktop_config.json` (**Settings → Developer → Edit Config**):
 
 ```bash
-npx -y agy-fast mcp-config --host claude-desktop
+npx -y github:dalisoft/batch-fast mcp-config --host claude-desktop
 ```
 
 Desktop may not announce a workspace to the server, so the guidance for these surfaces asks the model to pass an absolute `cwd` on each call. There is no hook mechanism here, so there is no snapshot.
@@ -80,21 +80,21 @@ Both read `~/.codex/config.toml`, so one setup covers them.
 **Plugin (tools + routing guidance + snapshot hook):**
 
 ```bash
-codex plugin marketplace add INK-Q/agy-fast
+codex plugin marketplace add dalisoft/batch-fast
 ```
 
 ```bash
-codex plugin add agy-fast@agy-fast
+codex plugin add batch-fast@batch-fast
 ```
 
-*From a checkout:* `codex plugin marketplace add /path/to/agy-fast`, then the same `plugin add`.
+*From a checkout:* `codex plugin marketplace add /path/to/batch-fast`, then the same `plugin add`.
 
-Codex does not expand the plugin directory inside MCP server arguments, so the plugin starts the server with `npx -y agy-fast mcp`.
+Codex does not expand the plugin directory inside MCP server arguments, so the plugin starts the server with `npx -y github:dalisoft/batch-fast mcp`.
 
 **Plain MCP server:** append the output of this command to `~/.codex/config.toml`:
 
 ```bash
-npx -y agy-fast mcp-config --host codex
+npx -y github:dalisoft/batch-fast mcp-config --host codex
 ```
 
 It sets `tool_timeout_sec = 180`. Codex's default is 60 seconds, shorter than the 150 seconds `run_checks` may use for a batch, so `codex mcp add` alone would cut long checks off.
@@ -102,7 +102,7 @@ It sets `tool_timeout_sec = 180`. Codex's default is 60 seconds, shorter than th
 To add the snapshot without the plugin, merge the output of this command into `~/.codex/hooks.json`:
 
 ```bash
-npx -y agy-fast mcp-config --host codex --hooks
+npx -y github:dalisoft/batch-fast mcp-config --host codex --hooks
 ```
 
 ## OpenCode V2
@@ -110,22 +110,22 @@ npx -y agy-fast mcp-config --host codex --hooks
 **Server plugin (tools + snapshot):**
 
 ```bash
-opencode plugin add agy-fast
+opencode plugin add batch-fast
 ```
 
 or in `opencode.json` / `opencode.jsonc`:
 
 ```json
 {
-  "plugins": ["agy-fast"]
+  "plugins": ["batch-fast"]
 }
 ```
 
-*From a checkout:* `"plugins": ["/path/to/agy-fast"]`.
+*From a checkout:* `"plugins": ["/path/to/batch-fast"]`.
 
-The plugin registers the server with `codemode: false`. Code Mode, the V2 default, only reaches MCP tools through `execute`; with it off the model calls `agy-fast_batch_search` and the others directly. A server you configured yourself under the name `agy-fast` is left alone.
+The plugin registers the server with `codemode: false`. Code Mode, the V2 default, only reaches MCP tools through `execute`; with it off the model calls `batch-fast_batch_search` and the others directly. A server you configured yourself under the name `batch-fast` is left alone.
 
-Options, as `{ "package": "agy-fast", "options": { … } }`:
+Options, as `{ "package": "batch-fast", "options": { … } }`:
 
 | Option | Effect |
 | :--- | :--- |
@@ -137,7 +137,7 @@ Options, as `{ "package": "agy-fast", "options": { … } }`:
 **Plain MCP server:** merge the output of this command into your config:
 
 ```bash
-npx -y agy-fast mcp-config --host opencode
+npx -y github:dalisoft/batch-fast mcp-config --host opencode
 ```
 
 ## Pi
@@ -145,23 +145,23 @@ npx -y agy-fast mcp-config --host opencode
 **Extension (tools + routing guidelines + snapshot):**
 
 ```bash
-pi install npm:agy-fast
+pi install git:github.com/dalisoft/batch-fast
 ```
 
-*From a checkout:* `pi install /path/to/agy-fast`, or `pi -e /path/to/agy-fast/hosts/pi.mjs` for one run.
+*From a checkout:* `pi install /path/to/batch-fast`, or `pi -e /path/to/batch-fast/hosts/pi.mjs` for one run.
 
-The extension registers the server with `direct` exposure. Pi's default `codemode` exposure does not declare MCP tools to the model, and Pi does not show MCP `instructions` for directly exposed tools, so the extension adds one prompt guideline per active agy-fast tool instead. The snapshot is injected once, before the first prompt of a new session; resumed and forked sessions keep the one already in their transcript.
+The extension registers the server with `direct` exposure. Pi's default `codemode` exposure does not declare MCP tools to the model, and Pi does not show MCP `instructions` for directly exposed tools, so the extension adds one prompt guideline per active batch-fast tool instead. The snapshot is injected once, before the first prompt of a new session; resumed and forked sessions keep the one already in their transcript.
 
 **Plain MCP server (tools only):**
 
 ```bash
-pi mcp add agy-fast --exposure direct -- npx -y agy-fast mcp
+pi mcp add batch-fast --exposure direct -- npx -y github:dalisoft/batch-fast mcp
 ```
 
 Without the extension, add the routing rules to your `AGENTS.md` yourself:
 
 ```bash
-npx -y agy-fast mcp-config --host pi --rules
+npx -y github:dalisoft/batch-fast mcp-config --host pi --rules
 ```
 
 ---
@@ -170,11 +170,11 @@ npx -y agy-fast mcp-config --host pi --rules
 
 | Variable | Effect |
 | :--- | :--- |
-| `AGY_FAST_HOST=<host>` | Override host detection (`claude-code`, `claude-desktop`, `codex`, `opencode`, `pi`, `generic`, `antigravity`). Detection normally uses the MCP client name. |
-| `AGY_FAST_INSTRUCTIONS=off` | Do not send MCP `instructions` / Pi prompt guidelines |
-| `AGY_FAST_SNAPSHOT=off` | Do not build the workspace snapshot |
-| `AGY_FAST_TOOLS=<list>` | Expose a subset of the tools (same as `--tools`) |
-| `AGY_FAST_DISABLE_VERIFY=1` | Reject `apply_edits` `verify` commands (same as `--disable-verify`) |
-| `AGY_FAST_ALLOW_CUSTOM_REPO=1` | Antigravity updater only: allow update URLs other than `https://github.com/<owner>/<repo>` |
+| `BATCH_FAST_HOST=<host>` | Override host detection (`claude-code`, `claude-desktop`, `codex`, `opencode`, `pi`, `generic`, `antigravity`). Detection normally uses the MCP client name. |
+| `BATCH_FAST_INSTRUCTIONS=off` | Do not send MCP `instructions` / Pi prompt guidelines |
+| `BATCH_FAST_SNAPSHOT=off` | Do not build the workspace snapshot |
+| `BATCH_FAST_TOOLS=<list>` | Expose a subset of the tools (same as `--tools`) |
+| `BATCH_FAST_DISABLE_VERIFY=1` | Reject `apply_edits` `verify` commands (same as `--disable-verify`) |
+| `BATCH_FAST_ALLOW_CUSTOM_REPO=1` | Antigravity updater only: allow update URLs other than `https://github.com/<owner>/<repo>` |
 
-`npx -y agy-fast mcp-config --host <host> --rules` prints the routing rules for a host as Markdown, for hosts or setups where you would rather keep them in `AGENTS.md` / `CLAUDE.md`. Add `--tools <list>` to match a tool subset.
+`npx -y github:dalisoft/batch-fast mcp-config --host <host> --rules` prints the routing rules for a host as Markdown, for hosts or setups where you would rather keep them in `AGENTS.md` / `CLAUDE.md`. Add `--tools <list>` to match a tool subset.

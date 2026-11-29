@@ -1,7 +1,7 @@
 import type { McpClientInfoSignal } from "./host-compat.js";
 
 /**
- * Third-party MCP hosts `agy-fast` ships first-class support for, next to Google Antigravity.
+ * Third-party MCP hosts `batch-fast` ships first-class support for, next to Google Antigravity.
  * `generic` covers any other standard MCP client.
  */
 export type HostKind =
@@ -43,7 +43,7 @@ export interface HostProfile {
   label: string;
   /**
    * Native tools (as the model sees them) that single, small operations should stay on,
-   * or `null` when the host has no file tools of its own (then agy-fast serves single
+   * or `null` when the host has no file tools of its own (then batch-fast serves single
    * operations too).
    */
   native: HostNativeTools | null;
@@ -110,7 +110,7 @@ export const HOST_PROFILES: Readonly<Record<HostKind, HostProfile>> = {
     readsInstructions: true,
   },
   // Claude desktop app Chat tab (client name `claude-ai`): no file tools and no project
-  // directory, so agy-fast is the only way to touch the filesystem.
+  // directory, so batch-fast is the only way to touch the filesystem.
   "claude-chat": {
     id: "claude-chat",
     label: "Claude Desktop (Chat)",
@@ -197,7 +197,7 @@ const HOST_ALIASES: Readonly<Record<string, HostKind>> = {
   "mcp-only": "generic",
 };
 
-/** Resolves a user-supplied host name (CLI flag or `AGY_FAST_HOST`) to a host kind. */
+/** Resolves a user-supplied host name (CLI flag or `BATCH_FAST_HOST`) to a host kind. */
 export function parseHostKind(raw: unknown): HostKind | null {
   if (typeof raw !== "string") return null;
   const key = raw.trim().toLowerCase().replace(/[\s_]+/g, "-");
@@ -266,7 +266,7 @@ function selectTools(enabledTools?: Iterable<string>): HostToolName[] {
 export function renderHostSummary(enabledTools?: Iterable<string>): string {
   const tools = selectTools(enabledTools);
   if (tools.length === 0) return "";
-  return `agy-fast batches local work into single calls (each result <=8.8 KB): ${tools
+  return `batch-fast batches local work into single calls (each result <=8.8 KB): ${tools
     .map((tool) => TOOL_SUMMARIES[tool])
     .join("; ")}. Prefer one batched call over several serial tool calls.`;
 }
@@ -293,7 +293,7 @@ export function renderHostGuidelineEntries(
     out.push({
       tool: "batch_search",
       text:
-        'agy-fast `batch_search`: pack >=2 text/regex/glob/fuzzy/read-only git queries into one call (max 20; `def`/`refs` queries find where a symbol is defined or used; start broad scans with outputMode "files_with_matches" or "count").' +
+        'batch-fast `batch_search`: pack >=2 text/regex/glob/fuzzy/read-only git queries into one call (max 20; `def`/`refs` queries find where a symbol is defined or used; start broad scans with outputMode "files_with_matches" or "count").' +
         (native ? ` Keep a single lookup on ${native.search}.` : ""),
     });
   }
@@ -301,7 +301,7 @@ export function renderHostGuidelineEntries(
     out.push({
       tool: "quick_outline",
       text:
-        `agy-fast \`quick_outline\`: before reading an unknown file >${profile.outlineAboveLines} lines (or >=3 unknown large files), get symbol line ranges in one call (max 40 paths), then read only the needed ranges` +
+        `batch-fast \`quick_outline\`: before reading an unknown file >${profile.outlineAboveLines} lines (or >=3 unknown large files), get symbol line ranges in one call (max 40 paths), then read only the needed ranges` +
         (native ? ` with ${native.read}.` : "."),
     });
   }
@@ -309,7 +309,7 @@ export function renderHostGuidelineEntries(
     out.push({
       tool: "read_slices",
       text:
-        'agy-fast `read_slices`: fetch several small ranges (<=120 lines each, <=150 total) across files in one call via lineRanges ["path:start-end"].' +
+        'batch-fast `read_slices`: fetch several small ranges (<=120 lines each, <=150 total) across files in one call via lineRanges ["path:start-end"].' +
         (native ? ` Larger reads stay on ${native.read}.` : ""),
     });
   }
@@ -317,7 +317,7 @@ export function renderHostGuidelineEntries(
     out.push({
       tool: "apply_edits",
       text:
-        "agy-fast `apply_edits`: use for >=2 hunks in a file, >=2 files, or an edit plus an inline verify command. Copy the exact current text into target, omit startLine/endLine for unique blocks, pass bestEffort:true for >=3 files." +
+        "batch-fast `apply_edits`: use for >=2 hunks in a file, >=2 files, or an edit plus an inline verify command. Copy the exact current text into target, omit startLine/endLine for unique blocks, pass bestEffort:true for >=3 files." +
         (native ? ` Keep a single one-hunk edit on ${native.edit}.` : ""),
     });
   }
@@ -325,14 +325,14 @@ export function renderHostGuidelineEntries(
     out.push({
       tool: "run_checks",
       text:
-        "agy-fast `run_checks`: run >=2 independent non-interactive commands (typecheck, lint, tests) concurrently in one call (max 12, 150s total)." +
+        "batch-fast `run_checks`: run >=2 independent non-interactive commands (typecheck, lint, tests) concurrently in one call (max 12, 150s total)." +
         (native ? ` Keep a single short command on ${native.shell}.` : ""),
     });
   }
   if (out.length > 0 && !profile.resolvesWorkspace) {
     out.push({
       tool: "cwd",
-      text: "agy-fast `cwd`: pass an absolute workspace `cwd` on every call; this host may not report the workspace to MCP servers.",
+      text: "batch-fast `cwd`: pass an absolute workspace `cwd` on every call; this host may not report the workspace to MCP servers.",
     });
   }
   return out;
@@ -367,7 +367,7 @@ export function renderHostRulesMarkdown(
   const profile = getHostProfile(kind);
   const guidelines = renderHostGuidelines(kind, enabledTools);
   return [
-    `# agy-fast Tool Routing Rules (${profile.label})`,
+    `# batch-fast Tool Routing Rules (${profile.label})`,
     "",
     renderHostSummary(enabledTools),
     "",
@@ -378,7 +378,7 @@ export function renderHostRulesMarkdown(
 
 export interface ResolveHostKindSignals {
   clientInfo?: McpClientInfoSignal | null;
-  /** `AGY_FAST_HOST` value; accepts the ported host names next to the Antigravity surfaces. */
+  /** `BATCH_FAST_HOST` value; accepts the ported host names next to the Antigravity surfaces. */
   hostOverride?: unknown;
   /** Any Antigravity signal: a recognized client name, `ANTIGRAVITY_*` env, a plugin-dir install. */
   antigravityDetected?: boolean;

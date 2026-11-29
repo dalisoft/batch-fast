@@ -7,7 +7,7 @@ COPY package.json ./
 COPY dist/mcp-server.mjs ./dist/mcp-server.mjs
 
 ENV NODE_ENV=production
-ENV AGY_FAST_AUTO_UPDATE=0
+ENV BATCH_FAST_AUTO_UPDATE=0
 
 USER node
 

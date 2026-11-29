@@ -1,11 +1,11 @@
-import { runAgyFastCli } from "./cli-runner.js";
+import { runBatchFastCli } from "./cli-runner.js";
 import {
   ALL_MCP_TOOLS,
-  createAgyFastServer,
+  createBatchFastServer,
   parseMcpServerCliArgs,
   parseToolFilter,
   printMcpServerHelp,
-  type AgyFastToolName,
+  type BatchFastToolName,
 } from "./mcp-server-core.js";
 import {
   PORTED_HOSTS,
@@ -18,15 +18,15 @@ import {
 
 export {
   ALL_MCP_TOOLS,
-  createAgyFastServer,
+  createBatchFastServer,
   parseMcpServerCliArgs,
   parseSchemaCompatMode,
   parseServerCliArgs,
   parseToolFilter,
   printMcpServerHelp,
   sanitizeSchemaToMinimalSubset,
-  type AgyFastServerOptions,
-  type AgyFastToolName,
+  type BatchFastServerOptions,
+  type BatchFastToolName,
   type SchemaCompatMode,
 } from "./mcp-server-core.js";
 
@@ -38,7 +38,7 @@ export {
 function printHostRules(argv: readonly string[]): number {
   let hostRaw: string | undefined;
   let json = false;
-  let tools: Set<AgyFastToolName> | undefined;
+  let tools: Set<BatchFastToolName> | undefined;
   try {
     for (let i = 0; i < argv.length; i++) {
       const arg = argv[i]!;
@@ -80,7 +80,7 @@ function printHostRules(argv: readonly string[]): number {
 
 function main(): void {
   if (process.argv[2] === "--cli") {
-    void runAgyFastCli(process.argv.slice(3))
+    void runBatchFastCli(process.argv.slice(3))
       .then((code) => {
         process.exitCode = code;
       })
@@ -109,7 +109,7 @@ function main(): void {
     return;
   }
 
-  const server = createAgyFastServer({
+  const server = createBatchFastServer({
     schemaCompat: cliParsed.schemaCompat,
     tools: cliParsed.tools,
     disableVerify: cliParsed.disableVerify,

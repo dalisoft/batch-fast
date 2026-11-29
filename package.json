@@ -1,21 +1,21 @@
 {
-  "name": "agy-fast",
+  "name": "batch-fast",
   "version": "0.3.3",
   "description": "Policy-compliant latency and tool-call accelerator plugin for Google Antigravity",
   "type": "module",
   "author": "inkwhite <714395048@qq.com>",
-  "homepage": "https://github.com/INK-Q/agy-fast#readme",
+  "homepage": "https://github.com/dalisoft/batch-fast#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/INK-Q/agy-fast.git"
+    "url": "https://github.com/dalisoft/batch-fast.git"
   },
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
   },
   "bin": {
-    "agy-fast": "./scripts/install.mjs",
-    "agy-fast-mcp": "./dist/mcp-server.mjs"
+    "batch-fast": "./scripts/install.mjs",
+    "batch-fast-mcp": "./dist/mcp-server.mjs"
   },
   "exports": {
     "./server": "./hosts/opencode.mjs",

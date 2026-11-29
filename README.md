@@ -3,22 +3,22 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-light.svg" />
   <source media="(prefers-color-scheme: light)" srcset="assets/logo-dark.svg" />
-  <img src="assets/logo.svg" alt="agy-fast logo" width="80" />
+  <img src="assets/logo.svg" alt="batch-fast logo" width="80" />
 </picture>
 
-# agy-fast
+# batch-fast
 
 **Latency, Token-Quota & Tool-Call Accelerator Plugin for Google Antigravity**
 
-[![Version](https://img.shields.io/github/v/tag/INK-Q/agy-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
-[![npm](https://img.shields.io/npm/v/agy-fast?style=flat-square&logo=npm&logoColor=white&color=CB3837&labelColor=0F172A)](https://www.npmjs.com/package/agy-fast)
-[![GitHub Stars](https://img.shields.io/github/stars/INK-Q/agy-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/INK-Q/agy-fast/stargazers)
+[![Version](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
+[![npm](https://img.shields.io/npm/v/batch-fast?style=flat-square&logo=npm&logoColor=white&color=CB3837&labelColor=0F172A)](https://www.npmjs.com/package/batch-fast)
+[![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A)](#quick-start)
 [![Runtime Dependencies: 0](https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A)](#how-it-works)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-64748B?style=flat-square&labelColor=0F172A)](#quick-start)
 [![MIT License](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)
-[![Glama MCP Server](https://glama.ai/mcp/servers/INK-Q/agy-fast/badges/score.svg)](https://glama.ai/mcp/servers/INK-Q/agy-fast)
-[![HOL Guard Verified](https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3Dink-q%252Fagy-fast%26metric%3Dscore&style=flat-square&labelColor=0F172A)](https://hol.org/registry/plugins/ink-q%2Fagy-fast?utm_source=hol_marketplace&utm_medium=plugins_badge&utm_campaign=plugins&utm_content=ink-q%2Fagy-fast&ref=plugin-author-5dc88d78)
+[![Glama MCP Server](https://glama.ai/mcp/servers/dalisoft/batch-fast/badges/score.svg)](https://glama.ai/mcp/servers/dalisoft/batch-fast)
+[![HOL Guard Verified](https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3Dink-q%252Fbatch-fast%26metric%3Dscore&style=flat-square&labelColor=0F172A)](https://hol.org/registry/plugins/ink-q%2Fbatch-fast?utm_source=hol_marketplace&utm_medium=plugins_badge&utm_campaign=plugins&utm_content=ink-q%2Fbatch-fast&ref=plugin-author-5dc88d78)
 
 English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Quick Start](#quick-start) · [Benchmarks](#real-world-benchmarks) · [MCP Tools](#the-5-mcp-tools) · [Analysis Report](docs/ANALYSIS_REPORT.md) · [Changelog](CHANGELOG.md)
 
@@ -26,14 +26,14 @@ English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 
 <br />
 
-**`agy-fast`** is a zero-dependency, policy-compliant local [MCP](https://modelcontextprotocol.io/) plugin for **Google Antigravity** (CLI `agy`, Desktop 2.0, and IDE). It cuts agent wall-clock latency, billable token quota, and upload traffic by consolidating high-frequency searches, multi-language symbol outlines, atomic multi-file edits, and build/test checks into batched local calls—and injecting a sub-50 ms workspace snapshot once per session—without altering Antigravity's native UI, diff viewer, modified-files list, checkpoints, or safety checks.
+**`batch-fast`** is a zero-dependency, policy-compliant local [MCP](https://modelcontextprotocol.io/) plugin for **Google Antigravity** (CLI `agy`, Desktop 2.0, and IDE). It cuts agent wall-clock latency, billable token quota, and upload traffic by consolidating high-frequency searches, multi-language symbol outlines, atomic multi-file edits, and build/test checks into batched local calls—and injecting a sub-50 ms workspace snapshot once per session—without altering Antigravity's native UI, diff viewer, modified-files list, checkpoints, or safety checks.
 
 | LLM Turns / 10 Actions | Est. Billable Quota | Tool-Return Upload | Spills & Native UI Impact |
 | :---: | :---: | :---: | :---: |
 | **-33.7%**<br><sub>`-38.2%` ≥150k ctx · `-58.8%` subagents</sub> | **-31.5%**<br><sub>`-36.5%` ≥150k ctx · `-54.0%` subagents</sub> | **-39.7%**<br><sub>`-53.7%` uncached fresh input</sub> | **0**<br><sub>`≤8.8 KB` inline cap · Native diff & UI untouched</sub> |
 
 <p align="center">
-  <img src="assets/demo-before-after.gif" alt="agy-fast Before vs. After multi-file workflow comparison: 6 turns (48.2s) reduced to 2 turns (14.1s) with 0 disk spills" width="100%" />
+  <img src="assets/demo-before-after.gif" alt="batch-fast Before vs. After multi-file workflow comparison: 6 turns (48.2s) reduced to 2 turns (14.1s) with 0 disk spills" width="100%" />
 </p>
 
 ## Quick Start
@@ -42,27 +42,27 @@ English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 
 ### One-Command Install (Recommended)
 
-Installs runtime files to `~/.gemini/config/plugins/agy-fast`, runs `agy plugin validate --strict` and `agy plugin enable agy-fast` when `agy` is installed, and verifies both the MCP server and `SessionStart` hook live:
+Installs runtime files to `~/.gemini/config/plugins/batch-fast`, runs `agy plugin validate --strict` and `agy plugin enable batch-fast` when `agy` is installed, and verifies both the MCP server and `SessionStart` hook live:
 
 **macOS / Linux:**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/INK-Q/agy-fast/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.sh | sh
 ```
 
 **Windows (PowerShell):**
 ```powershell
-irm https://raw.githubusercontent.com/INK-Q/agy-fast/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.ps1 | iex
 ```
 
 **Any OS (via npm / `npx`):**
 ```bash
-npx -y agy-fast install
+npx -y github:dalisoft/batch-fast install
 ```
 
 > [!TIP]
-> **Activating in Desktop 2.0 / IDE:** Open **Customizations → Installed** in Antigravity, confirm `agy-fast` is enabled, and start a **new session** to load the `SessionStart` hook and MCP tools.
+> **Activating in Desktop 2.0 / IDE:** Open **Customizations → Installed** in Antigravity, confirm `batch-fast` is enabled, and start a **new session** to load the `SessionStart` hook and MCP tools.
 >
-> **Launching `agy` CLI without approval prompts (optional):** To auto-approve `agy-fast` MCP calls and tool permissions without prompting on every step, start the CLI with:
+> **Launching `agy` CLI without approval prompts (optional):** To auto-approve `batch-fast` MCP calls and tool permissions without prompting on every step, start the CLI with:
 >
 > ```bash
 > agy --dangerously-skip-permissions
@@ -74,36 +74,36 @@ npx -y agy-fast install
 <summary>More installation options (standalone MCP via <code>npx</code>, local clone, direct git clone, <code>agy</code> CLI, per-repo team install, or ask Antigravity)</summary>
 
 #### Standalone Pure MCP Server (Any Standard MCP Host)
-`agy-fast` is built Antigravity-first (full plugin with `SessionStart` hook, `rules/AGENTS.md`, and auto-updater). Standard third-party MCP hosts can also mount the pure MCP stdio server directly via `npx` (zero host-specific setup):
+`batch-fast` is built Antigravity-first (full plugin with `SessionStart` hook, `rules/AGENTS.md`, and auto-updater). Standard third-party MCP hosts can also mount the pure MCP stdio server directly via `npx` (zero host-specific setup):
 
 ```json
 {
   "mcpServers": {
-    "agy-fast": {
+    "batch-fast": {
       "command": "npx",
-      "args": ["-y", "agy-fast", "mcp"]
+      "args": ["-y", "github:dalisoft/batch-fast", "mcp"]
     }
   }
 }
 ```
 
-Optional flags: pass `"--tools", "batch_search,quick_outline,run_checks"` to expose a subset, `"--schema-compat=minimal"` for strict JSON Schema subset hosts, or run `npx -y agy-fast mcp-config --rules` to print host-agnostic routing rules.
+Optional flags: pass `"--tools", "batch_search,quick_outline,run_checks"` to expose a subset, `"--schema-compat=minimal"` for strict JSON Schema subset hosts, or run `npx -y github:dalisoft/batch-fast mcp-config --rules` to print host-agnostic routing rules.
 
 #### Claude Code, Claude Desktop, Codex CLI / ChatGPT Desktop, OpenCode V2, Pi
 These hosts get a full port, not just the bare server: host-specific routing guidance (it names that host's own tools and keeps single small operations on them), the workspace snapshot where the host has a hook for it, and a native plugin/extension package. See **[docs/HOSTS.md](docs/HOSTS.md)** for details and the plain-MCP alternatives.
 
 | Host | Install |
 | :--- | :--- |
-| **Claude Code** (CLI, IDE, Desktop *Code* tab) | `claude plugin marketplace add INK-Q/agy-fast` then `claude plugin install agy-fast@agy-fast` |
-| **Claude Desktop** (Cowork, Chat) | `npx @anthropic-ai/mcpb pack . agy-fast.mcpb`, or `npx -y agy-fast mcp-config --host claude-desktop` |
-| **Codex CLI / ChatGPT desktop** | `codex plugin marketplace add INK-Q/agy-fast` then `codex plugin add agy-fast@agy-fast`, or `npx -y agy-fast mcp-config --host codex` |
-| **OpenCode V2** | `opencode plugin add agy-fast`, or `npx -y agy-fast mcp-config --host opencode` |
-| **Pi** | `pi install npm:agy-fast`, or `npx -y agy-fast mcp-config --host pi` |
+| **Claude Code** (CLI, IDE, Desktop *Code* tab) | `claude plugin marketplace add dalisoft/batch-fast` then `claude plugin install batch-fast@batch-fast` |
+| **Claude Desktop** (Cowork, Chat) | `npx @anthropic-ai/mcpb pack . batch-fast.mcpb`, or `npx -y github:dalisoft/batch-fast mcp-config --host claude-desktop` |
+| **Codex CLI / ChatGPT desktop** | `codex plugin marketplace add dalisoft/batch-fast` then `codex plugin add batch-fast@batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host codex` |
+| **OpenCode V2** | `opencode plugin add batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host opencode` |
+| **Pi** | `pi install git:github.com/dalisoft/batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host pi` |
 
 #### Local Clone (Any OS)
 ```bash
-git clone https://github.com/INK-Q/agy-fast.git
-cd agy-fast
+git clone https://github.com/dalisoft/batch-fast.git
+cd batch-fast
 node scripts/install.mjs install
 ```
 
@@ -112,22 +112,22 @@ Antigravity automatically discovers plugins placed in `~/.gemini/config/plugins/
 
 ```bash
 # macOS / Linux
-git clone https://github.com/INK-Q/agy-fast.git ~/.gemini/config/plugins/agy-fast
+git clone https://github.com/dalisoft/batch-fast.git ~/.gemini/config/plugins/batch-fast
 ```
 
 ```powershell
 # Windows (PowerShell)
-git clone https://github.com/INK-Q/agy-fast.git "$env:USERPROFILE\.gemini\config\plugins\agy-fast"
+git clone https://github.com/dalisoft/batch-fast.git "$env:USERPROFILE\.gemini\config\plugins\batch-fast"
 ```
 
 #### Native Antigravity CLI (`agy`)
 ```bash
-agy plugin install /path/to/agy-fast
-agy plugin enable agy-fast
+agy plugin install /path/to/batch-fast
+agy plugin enable batch-fast
 ```
 
 #### Per-Repository Installation (Team Sharing)
-Install only for a single repository (writes to `<repo>/.agents/plugins/agy-fast`):
+Install only for a single repository (writes to `<repo>/.agents/plugins/batch-fast`):
 ```bash
 node scripts/install.mjs install --project /path/to/your-repo
 ```
@@ -135,7 +135,7 @@ node scripts/install.mjs install --project /path/to/your-repo
 #### Ask Antigravity Directly
 Paste this prompt into Antigravity:
 ```text
-Clone https://github.com/INK-Q/agy-fast.git to ~/.gemini/config/plugins/agy-fast, run `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`, and enable the agy-fast plugin.
+Clone https://github.com/dalisoft/batch-fast.git to ~/.gemini/config/plugins/batch-fast, run `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor`, and enable the batch-fast plugin.
 ```
 
 </details>
@@ -144,7 +144,7 @@ Clone https://github.com/INK-Q/agy-fast.git to ~/.gemini/config/plugins/agy-fast
 
 Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **17,302 tool calls**, **55.25 hours** of single-agent active time; see [docs/ANALYSIS_REPORT.md](docs/ANALYSIS_REPORT.md)) revealed that slow tasks are rarely limited by token generation speed. Instead, four structural bottlenecks dominate wall-clock time:
 
-| Measured Bottleneck | Empirical Cost | How `agy-fast` Eliminates It |
+| Measured Bottleneck | Empirical Cost | How `batch-fast` Eliminates It |
 | :--- | :--- | :--- |
 | **Per-turn TTFT floor** | `~6.1 s` median TTFT (`79%` of a median turn; `68.1%` of turns emit `<700` tokens) | Batches an average of **4.89** logical actions per MCP call (`5.95×` in subagents), cutting unnecessary round-trip turns (`~6–8 s` each) |
 | **Serial checks & fragmented ops** | `52.5%` of `edit_file` calls are same-file splits; `46.3%` of `run_command` calls are read-only searches (`~2.0 s` median vs `2.1 ms` local `rg`) | Consolidates up to 20 searches, 50 file edits + `verify`, or 12 build/test commands inside one persistent local Stdio MCP server |
@@ -153,13 +153,13 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
 
 ### Hybrid Execution Architecture
 
-`agy-fast` never replaces fast native reads. It combines batched local MCP tools with Antigravity's locally allowlisted `read_file` (`~7 ms`, `46 KB/call` inline, zero remote check):
+`batch-fast` never replaces fast native reads. It combines batched local MCP tools with Antigravity's locally allowlisted `read_file` (`~7 ms`, `46 KB/call` inline, zero remote check):
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="assets/architecture-light.svg" />
-    <img alt="agy-fast Hybrid Execution Architecture" src="assets/architecture-light.svg" width="100%" />
+    <img alt="batch-fast Hybrid Execution Architecture" src="assets/architecture-light.svg" width="100%" />
   </picture>
 </p>
 
@@ -168,7 +168,7 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
 | Component | Path | Role |
 | :--- | :--- | :--- |
 | **Plugin Manifest** | [`plugin.json`](plugin.json) | Standard Antigravity manifest; passes `agy plugin validate --strict` |
-| **Local Stdio MCP Server** | [`mcp_config.json`](mcp_config.json) → [`dist/mcp-server.mjs`](dist/mcp-server.mjs) | Persistent local process exposing 5 eagerly loaded composite tools (`"eager": true`) under `agy-fast_fast` |
+| **Local Stdio MCP Server** | [`mcp_config.json`](mcp_config.json) → [`dist/mcp-server.mjs`](dist/mcp-server.mjs) | Persistent local process exposing 5 eagerly loaded composite tools (`"eager": true`) under `batch-fast_fast` |
 | **Startup Snapshot Hook** | [`hooks.json`](hooks.json) → [`dist/session-start.mjs`](dist/session-start.mjs) | Runs once on `SessionStart` (`~35–50 ms`, `250 ms` scan circuit-breaker + OS/home-dir skip list), emitting a `≤1.5 KB` workspace snapshot |
 | **Routing & Hygiene Rules** | [`rules/AGENTS.md`](rules/AGENTS.md) | Compact (`~6.2 KB`) routing guide with inlined schemas (supports user-owned `rules/AGENTS.local.md` with `trigger: always_on` frontmatter, preserved across updates) |
 | **Background Auto-Updater** | [`dist/updater.mjs`](dist/updater.mjs) | Detached 4 h release checker with staged MCP smoke verification |
@@ -176,9 +176,9 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
 
 ## Real-World Benchmarks
 
-Across **10 days of sanitized real coding transcripts** (**14 baseline main sessions / 5,771 turns** vs. **7 `agy-fast` main sessions / 901 turns**, plus **104 baseline vs. 4 `agy-fast` subagent sessions**; all repository names, paths, and identifiers stripped), each `agy-fast` call batched an average of **4.89 logical operations** (`5.95×` in subagents):
+Across **10 days of sanitized real coding transcripts** (**14 baseline main sessions / 5,771 turns** vs. **7 `batch-fast` main sessions / 901 turns**, plus **104 baseline vs. 4 `batch-fast` subagent sessions**; all repository names, paths, and identifiers stripped), each `batch-fast` call batched an average of **4.89 logical operations** (`5.95×` in subagents):
 
-| Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`agy-fast`) | Delta | `≥150k` Long Context | Subagents |
+| Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`batch-fast`) | Delta | `≥150k` Long Context | Subagents |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | **LLM turns / 10 actions** | 5.23 | **3.47** | **-33.7%** | **-38.2%** | **-58.8%** |
 | **Upstream requests / 10 actions** *(LLM + remote checks)* | 9.82 | **6.05** | **-38.4%** | **-42.6%** | **-62.0%** |
@@ -214,7 +214,7 @@ node dist/benchmark.mjs analyze --local
 # Analyze only the 10 most recently modified local transcripts
 node dist/benchmark.mjs analyze --local --recent 10
 
-# Slice sessions since install time and compare With vs. Without agy-fast
+# Slice sessions since install time and compare With vs. Without batch-fast
 node dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
 
 # Compare two task runs (before vs. after)
@@ -232,9 +232,9 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 | Run ≥2 independent build, lint, test, or diagnostic commands | **`run_checks`** | Concurrent execution with head-tail folded error-focused output |
 
 > [!NOTE]
-> **Antigravity eager loading:** Antigravity is the first-class plugin target — `agy-fast` ships its `hooks.json` hooks, `rules/AGENTS.md` rules, installer, and zero-latency auto-updater for it. Under eager loading, the host injects a required `toolSummary` argument into every `mcp_agy-fast_fast_*` call (see [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)); this injection is an Antigravity eager-loading behavior — it does not apply to lazy `call_mcp_tool` calls or standalone MCP hosts. Include it (a short summary of what the call does) or the first call fails with `missing property 'toolSummary'`.
+> **Antigravity eager loading:** Antigravity is the first-class plugin target — `batch-fast` ships its `hooks.json` hooks, `rules/AGENTS.md` rules, installer, and zero-latency auto-updater for it. Under eager loading, the host injects a required `toolSummary` argument into every `mcp_batch-fast_fast_*` call (see [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)); this injection is an Antigravity eager-loading behavior — it does not apply to lazy `call_mcp_tool` calls or standalone MCP hosts. Include it (a short summary of what the call does) or the first call fails with `missing property 'toolSummary'`.
 >
-> **Standard MCP hosts (Codex, Claude Code, etc.):** mount the same server via `npx -y agy-fast mcp` (or `node <plugin-dir>/scripts/install.mjs mcp`) and print host-agnostic routing rules with `npx -y agy-fast mcp-config --rules` (or see the standalone MCP section of Quick Start) — no manual wiring of `dist/mcp-server.mjs` — optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
+> **Standard MCP hosts (Codex, Claude Code, etc.):** mount the same server via `npx -y github:dalisoft/batch-fast mcp` (or `node <plugin-dir>/scripts/install.mjs mcp`) and print host-agnostic routing rules with `npx -y github:dalisoft/batch-fast mcp-config --rules` (or see the standalone MCP section of Quick Start) — no manual wiring of `dist/mcp-server.mjs` — optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
 
 ### 1. `batch_search` — Concurrent Code, Path & Read-Only Git Search
 - **Up to 20 mixed queries per call:** `text`, `regex`, `glob`, `fuzzy`, and read-only `git` (`status`, `diff`, `log`, `show`, `branch`, `rev-parse`, `ls-files`, `blame`, `shortlog`, `describe`, `tag --list`, `remote -v`), including cross-repo lookups via per-query `path`.
@@ -290,16 +290,16 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 
 | Task | Command |
 | :--- | :--- |
-| **Health check** *(Node, `rg`, live MCP handshake, `SessionStart` latency, manifest validation, read-only local storage health)* | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor` |
-| **Check for updates** *(read-only)* | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs update --check` |
-| **Update now** *(stages & runs MCP smoke test before swapping)* | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs update` |
-| **Interactive update / skip a version** *(`[y]es/[n]o/[s]kip`, or `none` to clear)* | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs update --prompt` *(or `update --skip-version <ver\|none>`)* |
-| **Configure auto-update** *(`auto` \| `notify` \| `off`)* | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs config --auto-update notify --interval 24` |
-| **Switch MCP tool loading / edits format** *(`--tool-loading eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)* | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs config --tool-loading lazy` *(or `config --edits-format array`)* |
-| **Direct CLI mode** *(for Swarm workers & non-MCP scripts)* | `node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
-| **Standalone MCP stdio server** *(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)* | `npx -y agy-fast mcp` *(or `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs mcp`)* |
-| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity`, `--tools`, `--rules`)* | `npx -y agy-fast mcp-config --rules` *(or `node .../scripts/install.mjs mcp-config`)* |
-| **Uninstall cleanly** | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall` |
+| **Health check** *(Node, `rg`, live MCP handshake, `SessionStart` latency, manifest validation, read-only local storage health)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor` |
+| **Check for updates** *(read-only)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update --check` |
+| **Update now** *(stages & runs MCP smoke test before swapping)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update` |
+| **Interactive update / skip a version** *(`[y]es/[n]o/[s]kip`, or `none` to clear)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs update --prompt` *(or `update --skip-version <ver\|none>`)* |
+| **Configure auto-update** *(`auto` \| `notify` \| `off`)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --auto-update notify --interval 24` |
+| **Switch MCP tool loading / edits format** *(`--tool-loading eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --tool-loading lazy` *(or `config --edits-format array`)* |
+| **Direct CLI mode** *(for Swarm workers & non-MCP scripts)* | `node ~/.gemini/config/plugins/batch-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
+| **Standalone MCP stdio server** *(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)* | `npx -y github:dalisoft/batch-fast mcp` *(or `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs mcp`)* |
+| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity`, `--tools`, `--rules`)* | `npx -y github:dalisoft/batch-fast mcp-config --rules` *(or `node .../scripts/install.mjs mcp-config`)* |
+| **Uninstall cleanly** | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall` |
 
 > From a local repository clone, `./install.sh <command>` (macOS/Linux) and `.\install.ps1 <command>` (Windows) accept the same subcommands (`doctor`, `update`, `config`, `uninstall`).
 
@@ -314,17 +314,17 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 
 | Environment Variable | Values / Default | Purpose |
 | :--- | :--- | :--- |
-| `AGY_FAST_AUTO_UPDATE` | `auto` *(default)* \| `notify` \| `off` | Overrides saved auto-update mode |
-| `AGY_FAST_UPDATE_INTERVAL_HOURS` | `4` *(default; `0.01..720`; CLI `--interval`: `1..720`)* | Background check interval in hours |
-| `AGY_FAST_UPDATE_CHANNEL` | `release` *(default)* \| `main` | Track stable semver release tags or `main` |
-| `AGY_FAST_REPO` | Git URL | Use a custom mirror or fork |
-| `AGY_FAST_TOOL_LOADING` | `eager` *(default)* \| `lazy` | Overrides the MCP tool loading mode written to `mcp_config.json` during install/update (also `config --tool-loading`) |
-| `AGY_FAST_CACHE_DIR` | Directory path *(default: `~/.gemini/cache/agy-fast`)* | Overrides the local cache directory for `config.json`, update state, lock files, and overflow `spills/` |
-| `AGY_FAST_SPILL` | `1` *(default)* \| `0` \| `off` | Enables/disables zero-dep spill-on-overflow saving full output of truncated `run_checks` / `apply_edits(verify)` / `batch_search` calls under `<cache>/spills/` (capped at 2 MiB/file, 20-file FIFO rotation) |
-| `AGY_FAST_EDITS_FORMAT` | `auto` *(default)* \| `array` \| `string` | Controls `apply_edits.edits` schema (`auto` uses token-saving native arrays on eager-capable CLI ≥1.5.8, Desktop 2.0, IDE, and third-party hosts, and switches to JSON array strings on pre-eager CLI 1.5.0–1.5.7; server always accepts both) |
-| `AGY_FAST_HOST` | e.g. `cli@1.5.14`, `ide@2.7.0`, `desktop@2.34.0` | Overrides auto-detected Antigravity host surface & version |
-| `AGY_FAST_TOOLS` | Comma-separated tool names *(default: all 5)* | Exposes only the specified MCP tool subset (also `--tools <list>`) |
-| `AGY_FAST_SCHEMA_COMPAT` | `standard` *(default)* \| `minimal` | Strips numeric/array range keywords (`minimum`/`maximum`/`minItems`/`maxItems`) from `tools/list` for strict JSON Schema subset hosts (also `--schema-compat=minimal`; runtime validation stays unchanged) |
+| `BATCH_FAST_AUTO_UPDATE` | `auto` *(default)* \| `notify` \| `off` | Overrides saved auto-update mode |
+| `BATCH_FAST_UPDATE_INTERVAL_HOURS` | `4` *(default; `0.01..720`; CLI `--interval`: `1..720`)* | Background check interval in hours |
+| `BATCH_FAST_UPDATE_CHANNEL` | `release` *(default)* \| `main` | Track stable semver release tags or `main` |
+| `BATCH_FAST_REPO` | Git URL | Use a custom mirror or fork |
+| `BATCH_FAST_TOOL_LOADING` | `eager` *(default)* \| `lazy` | Overrides the MCP tool loading mode written to `mcp_config.json` during install/update (also `config --tool-loading`) |
+| `BATCH_FAST_CACHE_DIR` | Directory path *(default: `~/.gemini/cache/batch-fast`)* | Overrides the local cache directory for `config.json`, update state, lock files, and overflow `spills/` |
+| `BATCH_FAST_SPILL` | `1` *(default)* \| `0` \| `off` | Enables/disables zero-dep spill-on-overflow saving full output of truncated `run_checks` / `apply_edits(verify)` / `batch_search` calls under `<cache>/spills/` (capped at 2 MiB/file, 20-file FIFO rotation) |
+| `BATCH_FAST_EDITS_FORMAT` | `auto` *(default)* \| `array` \| `string` | Controls `apply_edits.edits` schema (`auto` uses token-saving native arrays on eager-capable CLI ≥1.5.8, Desktop 2.0, IDE, and third-party hosts, and switches to JSON array strings on pre-eager CLI 1.5.0–1.5.7; server always accepts both) |
+| `BATCH_FAST_HOST` | e.g. `cli@1.5.14`, `ide@2.7.0`, `desktop@2.34.0` | Overrides auto-detected Antigravity host surface & version |
+| `BATCH_FAST_TOOLS` | Comma-separated tool names *(default: all 5)* | Exposes only the specified MCP tool subset (also `--tools <list>`) |
+| `BATCH_FAST_SCHEMA_COMPAT` | `standard` *(default)* \| `minimal` | Strips numeric/array range keywords (`minimum`/`maximum`/`minItems`/`maxItems`) from `tools/list` for strict JSON Schema subset hosts (also `--schema-compat=minimal`; runtime validation stays unchanged) |
 
 **Applying updates:** Updated `rules/AGENTS.md` and `dist/session-start.mjs` take effect automatically on the next new session. In Antigravity Desktop 2.0 / IDE, reload or restart the window once to refresh the resident MCP server process.
 
@@ -341,25 +341,25 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 
 ## FAQ
 
-### Does `agy-fast` affect Antigravity's native UI, diff viewer, or modified-files list?
-No. `agy-fast` runs strictly as a standard local Stdio MCP plugin with a `SessionStart` hook. It never patches the Antigravity client or interferes with the native diff viewer/window, modified-files list, checkpoints, built-in tools, or safety checks.
+### Does `batch-fast` affect Antigravity's native UI, diff viewer, or modified-files list?
+No. `batch-fast` runs strictly as a standard local Stdio MCP plugin with a `SessionStart` hook. It never patches the Antigravity client or interferes with the native diff viewer/window, modified-files list, checkpoints, built-in tools, or safety checks.
 
-### Does `agy-fast` save token quota and upload bandwidth in addition to reducing latency?
+### Does `batch-fast` save token quota and upload bandwidth in addition to reducing latency?
 Yes. Across 10 days of sanitized real coding transcripts, batching ~4.9 operations per MCP call reduced LLM turns by **33.7%**, estimated billable token quota by **31.5%** (**36.5%** in `≥150k`-token sessions; **54.0%** in subagents), tool-return upload bytes by **39.7%**, and `>60s` stall turns from **31.2% → 7.4%**.
 
-### Does `agy-fast` replace Antigravity's built-in `read_file` or `edit_file` tools?
-No — it complements them in a hybrid workflow. Built-in `read_file` is locally allowlisted (`~7 ms`, `46 KB / 800 lines/call`, zero remote/safety check), so `agy-fast` routes single files `<=800` lines and known line ranges straight to parallel built-in `read_file`, while handling multi-query searches, large-file outlines, multi-hunk/multi-file edits with inline `verify`, and concurrent checks via MCP.
+### Does `batch-fast` replace Antigravity's built-in `read_file` or `edit_file` tools?
+No — it complements them in a hybrid workflow. Built-in `read_file` is locally allowlisted (`~7 ms`, `46 KB / 800 lines/call`, zero remote/safety check), so `batch-fast` routes single files `<=800` lines and known line ranges straight to parallel built-in `read_file`, while handling multi-query searches, large-file outlines, multi-hunk/multi-file edits with inline `verify`, and concurrent checks via MCP.
 
-### Does `agy-fast` trigger custom-agent 4x quota billing or extra safety-review overhead (and why weren't MCP tools used on a tiny task)?
-- **No 4x custom-agent multiplier**: `agy-fast` ships **zero custom agents** (`agents 0`)—only 5 MCP tools, a zero-check `SessionStart` hook, and routing rules.
+### Does `batch-fast` trigger custom-agent 4x quota billing or extra safety-review overhead (and why weren't MCP tools used on a tiny task)?
+- **No 4x custom-agent multiplier**: `batch-fast` ships **zero custom agents** (`agents 0`)—only 5 MCP tools, a zero-check `SessionStart` hook, and routing rules.
 - **Cuts serial safety reviews to `1/N`**: Under Antigravity `v2.35+` / `v2.36+` background safety monitoring, built-in `read_file` is allowlisted (`0` checks), whereas MCP calls, `edit_file`, `write_file`, and shell commands each trigger serial `sir_flash_lite` review (`~1.1–1.5 s`). Merging N edits/checks into one `apply_edits` or `run_checks` call reduces both latency and safety-review count (plus Stage 3 escalation risk) to `1/N`.
 - **Small vs. multi-file tasks**: On tiny 1–2 file tasks (5–6 tool calls), the rules intentionally stay on zero-check `read_file` and single native tools so gains come from the `SessionStart` snapshot and parallel reads; MCP batching activates automatically on multi-file, multi-query, or multi-hunk sessions.
 
-### Note for frontend & UI developers: does `agy-fast` stop the main agent from viewing screenshots or design specs?
+### Note for frontend & UI developers: does `batch-fast` stop the main agent from viewing screenshots or design specs?
 No — Rule 3 uses **tiered image hygiene** rather than a blanket ban:
 - **Short/medium sessions (`<150k` tokens) & pixel-level UI work**: Direct image reads in the main session are **allowed** for 1–2 UI screenshots or design mockups where exact spacing, alignment, visual hierarchy, or styling fidelity matters. Once the visual polish step is done and before moving into long multi-file coding, run `/compact` (or start a fresh session) so old image payloads do not carry into a long session.
 - **Long sessions (`>150k` tokens) & bulk screenshot/QA/OCR audits**: Loading `.png`/`.jpg`/`.webp` directly into a `>150k`-token session invalidates prompt cache and triggers a **3–7× TTFT cliff (`40–97 s/turn`)**; in those cases, Rule 3 delegates visual checks to a subagent returning structured **text-only** findings (selectors, pixel values, layout issues).
-- **Custom override for design-heavy workflows**: If you want the main agent to always view images directly without restriction, add a personal override in `<plugin-dir>/rules/AGENTS.local.md` (gitignored and preserved automatically across `agy-fast` updates):
+- **Custom override for design-heavy workflows**: If you want the main agent to always view images directly without restriction, add a personal override in `<plugin-dir>/rules/AGENTS.local.md` (gitignored and preserved automatically across `batch-fast` updates):
 
 ```markdown
 ---
@@ -369,16 +369,16 @@ Override Rule 3: Always allow direct image reads in the main session for UI/desi
 ```
 
 ### Which Antigravity editions and operating systems are supported?
-`agy-fast` supports **Antigravity CLI (`agy`)**, **Antigravity Desktop 2.0**, and **Antigravity IDE** across **macOS, Linux, and Windows**. It requires **Node.js >= 20** with zero runtime dependencies (optional `ripgrep`/`rg` with automatic pure-Node.js fallback).
+`batch-fast` supports **Antigravity CLI (`agy`)**, **Antigravity Desktop 2.0**, and **Antigravity IDE** across **macOS, Linux, and Windows**. It requires **Node.js >= 20** with zero runtime dependencies (optional `ripgrep`/`rg` with automatic pure-Node.js fallback).
 
-### Does `agy-fast` send any code or transcript data to external servers?
-No. All MCP tools, the `SessionStart` snapshot hook, and the transcript benchmark CLI operate 100% locally. The only optional network request is the background update checker checking public GitHub release tags once every 4 hours, which can be switched to `notify` or disabled completely via `config --auto-update off` or `AGY_FAST_AUTO_UPDATE=off`.
+### Does `batch-fast` send any code or transcript data to external servers?
+No. All MCP tools, the `SessionStart` snapshot hook, and the transcript benchmark CLI operate 100% locally. The only optional network request is the background update checker checking public GitHub release tags once every 4 hours, which can be switched to `notify` or disabled completely via `config --auto-update off` or `BATCH_FAST_AUTO_UPDATE=off`.
 
-### How do I verify the speedup or uninstall `agy-fast` cleanly?
-Run `node dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `agy-fast` at any time, run `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall`.
+### How do I verify the speedup or uninstall `batch-fast` cleanly?
+Run `node dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `batch-fast` at any time, run `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall`.
 
 ### Why do long turns (`>60s–120s`) hit `unexpected EOF` / `broken pipe` / `stream interrupted` behind a proxy?
-Long thinking or multi-file coding turns keep a single SSE stream open for 1–5 minutes. Auto-switching proxy groups (`url-test` / `fallback`), UDP/QUIC idle drops, or short proxy read timeouts frequently cut those streams mid-flight (`benchmark.mjs` surfaces these under `Network/SSE disconnect errors`). `agy-fast` never reads or modifies third-party proxy configs; instead, pin the Antigravity API domains to a **static, low-loss TCP node** (not `url-test`) and enable TCP KeepAlive in your proxy client:
+Long thinking or multi-file coding turns keep a single SSE stream open for 1–5 minutes. Auto-switching proxy groups (`url-test` / `fallback`), UDP/QUIC idle drops, or short proxy read timeouts frequently cut those streams mid-flight (`benchmark.mjs` surfaces these under `Network/SSE disconnect errors`). `batch-fast` never reads or modifies third-party proxy configs; instead, pin the Antigravity API domains to a **static, low-loss TCP node** (not `url-test`) and enable TCP KeepAlive in your proxy client:
 
 <details>
 <summary>Copyable proxy routing templates (Clash / Mihomo Merge Override, Surge, sing-box)</summary>
@@ -432,17 +432,17 @@ npm run validate    # Run `agy plugin validate --strict .`
 
 ## MCP Directory
 
-<a href="https://glama.ai/mcp/servers/INK-Q/agy-fast">
-  <img width="380" src="https://glama.ai/mcp/servers/INK-Q/agy-fast/badge" alt="agy-fast MCP server on Glama" />
+<a href="https://glama.ai/mcp/servers/dalisoft/batch-fast">
+  <img width="380" src="https://glama.ai/mcp/servers/dalisoft/batch-fast/badge" alt="batch-fast MCP server on Glama" />
 </a>
 
 ## Star History
 
-<a href="https://www.star-history.com/#INK-Q/agy-fast&Date">
+<a href="https://www.star-history.com/#dalisoft/batch-fast&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=INK-Q/agy-fast&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=INK-Q/agy-fast&type=Date" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=INK-Q/agy-fast&type=Date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=dalisoft/batch-fast&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=dalisoft/batch-fast&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=dalisoft/batch-fast&type=Date" />
   </picture>
 </a>
 

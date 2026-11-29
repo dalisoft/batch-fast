@@ -60,11 +60,11 @@ export interface VerifySpec {
 }
 
 export interface ApplyEditsOptions {
-  /** Reject calls that pass `verify` (server started with --disable-verify / AGY_FAST_DISABLE_VERIFY). */
+  /** Reject calls that pass `verify` (server started with --disable-verify / BATCH_FAST_DISABLE_VERIFY). */
   disableVerify?: boolean;
 }
 
-export const DISABLE_VERIFY_ENV = "AGY_FAST_DISABLE_VERIFY";
+export const DISABLE_VERIFY_ENV = "BATCH_FAST_DISABLE_VERIFY";
 
 /**
  * Strict boolean switch: 1/true/on/yes and 0/false/off/no (case-insensitive). Unset or empty is
