@@ -11,7 +11,7 @@
   },
   "license": "MIT",
   "engines": {
-    "node": ">=20.0.0"
+    "bun": ">=1.4.0"
   },
   "bin": {
     "batch-fast": "./scripts/install.mjs",
@@ -48,17 +48,17 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "build:bin": "node scripts/build-bin.mjs",
-    "typecheck": "tsc --noEmit",
-    "test": "npm run build && node scripts/test.mjs",
+    "build": "bun scripts/build.mjs",
+    "build:bin": "bun scripts/build-bin.mjs",
+    "typecheck": "bun run --bun tsc --noEmit",
+    "test": "bun run build && bun scripts/test.mjs",
     "validate": "agy plugin validate --strict .",
-    "install:plugin": "node scripts/install.mjs install",
-    "update:plugin": "node scripts/install.mjs update",
-    "uninstall:plugin": "node scripts/install.mjs uninstall",
-    "doctor": "node scripts/install.mjs doctor",
-    "benchmark": "node dist/benchmark.mjs",
-    "bench:stress": "npm run build && node scripts/stress-benchmark.mjs"
+    "install:plugin": "bun scripts/install.mjs install",
+    "update:plugin": "bun scripts/install.mjs update",
+    "uninstall:plugin": "bun scripts/install.mjs uninstall",
+    "doctor": "bun scripts/install.mjs doctor",
+    "benchmark": "bun dist/benchmark.mjs",
+    "bench:stress": "bun run build && bun scripts/stress-benchmark.mjs"
   },
   "keywords": [
     "antigravity",
