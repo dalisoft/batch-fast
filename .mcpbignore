@@ -1,0 +1,9 @@
+# Claude Desktop bundle (.mcpb): ship only the runtime
+*
+!manifest.json
+!dist/
+!dist/mcp-server.mjs
+!assets/
+!assets/logo.svg
+!LICENSE
+!README.md
