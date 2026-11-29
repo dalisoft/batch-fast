@@ -175,6 +175,7 @@ npx -y github:dalisoft/batch-fast mcp-config --host pi --rules
 | `BATCH_FAST_SNAPSHOT=off` | Do not build the workspace snapshot |
 | `BATCH_FAST_TOOLS=<list>` | Expose a subset of the tools (same as `--tools`) |
 | `BATCH_FAST_DISABLE_VERIFY=1` | Reject `apply_edits` `verify` commands (same as `--disable-verify`) |
+| `BATCH_FAST_INPROCESS_SEARCH=off` | Keep every `batch_search` text search on ripgrep (small ones are otherwise answered inside the server) |
 | `BATCH_FAST_ALLOW_CUSTOM_REPO=1` | Antigravity updater only: allow update URLs other than `https://github.com/<owner>/<repo>` |
 
 `npx -y github:dalisoft/batch-fast mcp-config --host <host> --rules` prints the routing rules for a host as Markdown, for hosts or setups where you would rather keep them in `AGENTS.md` / `CLAUDE.md`. Add `--tools <list>` to match a tool subset.

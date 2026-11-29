@@ -335,6 +335,7 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 | `BATCH_FAST_INSTRUCTIONS` | `on` *（預設）* \| `off` | 關閉透過 MCP `instructions` 下發的宿主專屬路由指引（以及 Pi 的提示詞規則） |
 | `BATCH_FAST_SNAPSHOT` | `on` *（預設）* \| `off` | 關閉工作階段啟動時的工作區快照 |
 | `BATCH_FAST_DISABLE_VERIFY` | `0` *（預設）* \| `1` | 移除並拒絕 `apply_edits` 的 `verify`（亦支援 `--disable-verify`） |
+| `BATCH_FAST_INPROCESS_SEARCH` | `on` *（預設）* \| `off` | 讓 `batch_search` 的文字搜尋全部交給 ripgrep，不再於服務程序內直接回答小範圍搜尋 |
 | `BATCH_FAST_ALLOW_CUSTOM_REPO` | `0` *（預設）* \| `1` | 允許 Antigravity 更新器使用 `https://github.com/<owner>/<repo>` 以外的儲存庫位址 |
 
 **更新生效提示：** 新版 `rules/AGENTS.md` 與 `dist/session-start.mjs` 在下一次開啟新工作階段時自動生效；Antigravity Desktop 2.0 / IDE 若需立即重新整理常駐 MCP 伺服器，重新載入視窗或重啟一次即可。

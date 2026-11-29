@@ -175,6 +175,7 @@ npx -y github:dalisoft/batch-fast mcp-config --host pi --rules
 | `BATCH_FAST_SNAPSHOT=off` | 不產生工作區快照 |
 | `BATCH_FAST_TOOLS=<list>` | 僅公開部分工具（等同 `--tools`） |
 | `BATCH_FAST_DISABLE_VERIFY=1` | 拒絕 `apply_edits` 的 `verify` 指令（等同 `--disable-verify`） |
+| `BATCH_FAST_INPROCESS_SEARCH=off` | `batch_search` 的文字搜尋全部交給 ripgrep（預設會在服務程序內直接回答小範圍搜尋） |
 | `BATCH_FAST_ALLOW_CUSTOM_REPO=1` | 僅用於 Antigravity 更新器：允許使用 `https://github.com/<owner>/<repo>` 以外的更新位址 |
 
 `npx -y github:dalisoft/batch-fast mcp-config --host <host> --rules` 會以 Markdown 輸出指定宿主的路由規則，適用於希望把規則放在 `AGENTS.md` / `CLAUDE.md` 中的宿主或情境。加上 `--tools <list>` 可與工具子集保持一致。

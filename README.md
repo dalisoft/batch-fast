@@ -337,6 +337,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 | `BATCH_FAST_INSTRUCTIONS` | `on` *(default)* \| `off` | Disables the host-specific routing guidance sent as MCP `instructions` (and the Pi prompt guidelines) |
 | `BATCH_FAST_SNAPSHOT` | `on` *(default)* \| `off` | Disables the session-start workspace snapshot |
 | `BATCH_FAST_DISABLE_VERIFY` | `0` *(default)* \| `1` | Removes and rejects `apply_edits` `verify` (also `--disable-verify`) |
+| `BATCH_FAST_INPROCESS_SEARCH` | `on` *(default)* \| `off` | Keeps every `batch_search` text search on ripgrep instead of answering small ones inside the server |
 | `BATCH_FAST_ALLOW_CUSTOM_REPO` | `0` *(default)* \| `1` | Lets the Antigravity updater use a repository URL other than `https://github.com/<owner>/<repo>` |
 
 **Applying updates:** Updated `rules/AGENTS.md` and `dist/session-start.mjs` take effect automatically on the next new session. In Antigravity Desktop 2.0 / IDE, reload or restart the window once to refresh the resident MCP server process.
