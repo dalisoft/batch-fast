@@ -1637,6 +1637,26 @@ describe("MCP Stdio Server end-to-end", () => {
       ["batch_search"],
     );
 
+    // 2b. The launchers start Bun with BUN_JSC_useJIT=false. The commands the server starts
+    // must not inherit it: their own Bun would lose its JIT too
+    if (process.versions.bun) {
+      const probe = `${JSON.stringify(process.execPath)} -e "process.exit(process.env.BUN_JSC_useJIT === undefined ? 0 : 3)"`;
+      const jitRes = await runWithArgs(
+        [],
+        [
+          ...listReq.slice(0, 2),
+          `${JSON.stringify({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "run_checks", arguments: { cwd: process.cwd(), commands: [{ name: "env", command: probe }] } } })}\n`,
+        ],
+        { BUN_JSC_useJIT: "false" },
+      );
+      const jitLine = jitRes.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l) as { id?: number; result?: { content?: Array<{ text?: string }> } })
+        .find((l) => l.id === 5);
+      assert.match(jitLine?.result?.content?.[0]?.text ?? "", /Checks: 1\/1 passed/);
+    }
+
     // 3. Invalid tool name, empty --tools, missing --tools value, duplicate invalid --tools, unknown flags, or extra args fail fast
     for (const badArgs of [
       ["--tools", "not_a_tool"],

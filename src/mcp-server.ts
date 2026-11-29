@@ -79,6 +79,11 @@ function printHostRules(argv: readonly string[]): number {
 }
 
 function main(): void {
+  // The plugin launchers start Bun with BUN_JSC_useJIT=false, which keeps the server's memory
+  // low (docs/BENCHMARK.md). Bun read the setting when it started; dropping it here keeps it
+  // away from the commands the server starts, whose own Bun would otherwise lose its JIT too.
+  if (typeof process.versions.bun === "string") delete process.env.BUN_JSC_useJIT;
+
   if (process.argv[2] === "--cli") {
     void runBatchFastCli(process.argv.slice(3))
       .then((code) => {
