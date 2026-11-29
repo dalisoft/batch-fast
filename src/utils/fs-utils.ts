@@ -110,14 +110,12 @@ export async function readTextFile(
   }
   const hasBom = hasUtf8Bom(buf);
   const rawContent = (hasBom ? buf.subarray(3) : buf).toString("utf8");
+  // Count line endings with the native string search instead of one character at a time
   let crlfCount = 0;
-  let lfOnlyCount = 0;
-  for (let i = 0; i < rawContent.length; i++) {
-    if (rawContent[i] === "\n") {
-      if (i > 0 && rawContent[i - 1] === "\r") crlfCount++;
-      else lfOnlyCount++;
-    }
-  }
+  let lfCount = 0;
+  for (let i = rawContent.indexOf("\n"); i !== -1; i = rawContent.indexOf("\n", i + 1)) lfCount++;
+  for (let i = rawContent.indexOf("\r\n"); i !== -1; i = rawContent.indexOf("\r\n", i + 2)) crlfCount++;
+  const lfOnlyCount = lfCount - crlfCount;
   const eol: "\r\n" | "\n" = crlfCount > lfOnlyCount ? "\r\n" : "\n";
   const mixedEol = crlfCount > 0 && lfOnlyCount > 0;
   return {
