@@ -45,6 +45,25 @@ This document compares the original **`agy-fast` / `agy-port`** Node.js runtime 
 
 ---
 
+## De-Identified Local Session Replay (11 Sessions / 1,262 Ops)
+
+Derived from `bun dist/benchmark.mjs analyze --local --json` across **11 baseline coding sessions** (**1,045** LLM turns, **1,262** tool calls, **0** identifiers/paths/repo names):
+- **59** read-only search commands -> **15** `batch_search` calls (4 queries each)
+- **183** file edits (**83** redundant same-turn edits) -> **100** batched `apply_edits` calls (`dryRun: true`)
+- **16** multi-command check bursts -> **16** `run_checks` calls (2 commands each)
+- **30** file inspections -> **10** `quick_outline` (3 files) + **10** `read_slices` (2 files x 120L)
+
+Replaying all **151 batched MCP calls** end-to-end under `/usr/bin/time -l`:
+
+| Metric (151 batched MCP calls) | Original `agy-fast` (Node `v26.13.1`) | `batch-fast` (Bun `1.4.6` `--aot --trim`) | Delta |
+| --- | ---: | ---: | ---: |
+| **Wall Time** | 1,000 ms | **450 ms** | **2.2x faster** (-55.0%) |
+| **Total CPU Time (`user + sys`)** | 3,860 ms (`2,480u + 1,380s`) | **2,940 ms (`1,920u + 1,020s`)** | **-23.8%** |
+| **Peak RSS** | 144.6 MB | **78.0 MB** | **-46.1%** |
+| **Peak Footprint** | 118.7 MB | **60.4 MB** | **-49.1%** |
+
+---
+
 ## Key Optimizations
 
 1. **Static unified binary (`src/bin.ts`) + Bun AoT & `--trim`:** Zero `eval`, zero `new Function`, and zero dynamic `import()`, allowing Bun Canary's `--aot --trim` to compile hot paths ahead of time and strip **15.5 MB** of unused runtime APIs.
