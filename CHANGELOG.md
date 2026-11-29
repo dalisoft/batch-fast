@@ -27,15 +27,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Removes the `verify` fields from the `apply_edits` schema and rejects calls that still pass `verify` before any write, for setups where edits must not run a shell command. An unparseable value stops startup instead of leaving `verify` on.
 - **Header range in outlines (`src/tools/read-slices.ts`, idea from `@kokoroX`'s fork)**
   - `## Outline: <path> (<n> lines) [header L1-L<end>]` marks the import/header block before the first symbol, so a follow-up read can fetch exactly that range.
-- **Experimental standalone executable (`src/bin.ts`, `scripts/build-bin.mjs`, `npm run build:bin`)**
+- **Experimental standalone executable (`src/bin.ts`, `scripts/build-bin.mjs`, `bun run build:bin`)**
   - Builds batch-fast as one Bun executable whose subcommands replace the `dist/*.mjs` scripts (`mcp`, `cli`, `host-rules`, `session-start`, `benchmark`). With a Bun that has the ahead-of-time compiler it is built with `--aot --trim --disallow-code-generation-from-strings`; otherwise as a JIT executable with a bytecode cache. It never loads `.env` or `bunfig.toml` from the working directory and does not include the installer or the Antigravity updater. Not part of a release yet; see `docs/HOSTS.md`.
   - The sources are now checked to stay free of `eval`, `new Function`, string timers and `node:vm` (`test/bin.test.ts`).
+- **Server comparison benchmark (`scripts/bench-compare.mjs`, `bun run bench:compare`, `docs/BENCHMARK*.md`)**
+  - Sends the same 11 tool calls over stdio to any number of servers (other versions, other runtimes, the standalone executable) and reports the time per call, the CPU time including the processes a server starts, and idle and peak memory. `--passes <n>` measures every server n times in rotating order and reports the median, so other work on the machine does not decide the comparison.
+  - `docs/BENCHMARK.md` (with zh-CN and zh-TW versions) holds the results against `agy-fast` 0.3.3 on macOS arm64: 440 calls in 6.26 s on `agy-fast` (Node.js) against 1.90 s on Bun and 1.72 s as the Bun canary `--aot --trim` executable, CPU time 11.06 s against 2.98 s and 2.50 s, start-up 64 ms against 22 ms and 12 ms. It also lists what is not better: `git` and ripgrep launches, whole-repository text search of trees above the in-process limits, and the peak memory of Bun with its JIT (193 MB against 162 MB; 59 MB with `BUN_JSC_useJIT=false`, 116 MB as the executable).
 
 ### Changed
 
 - **Renamed the project to `batch-fast` (fork of `agy-fast`)**
   - Package, plugin and MCP server names, the `bin` commands, the install directory and every `AGY_FAST_*` switch (now `BATCH_FAST_*`) use the new name; repository URLs and the updater point at `dalisoft/batch-fast`. The `agy` CLI and Antigravity's own variables are unchanged.
-  - `batch-fast` is not published on npm: commands run the package from GitHub (`npx -y github:dalisoft/batch-fast`, `pi install git:github.com/dalisoft/batch-fast`).
+  - `batch-fast` is not published on npm: commands run the package from GitHub (`bunx github:dalisoft/batch-fast`, `pi install git:github.com/dalisoft/batch-fast`).
 - **One ripgrep launch instead of two for small directory searches (`src/tools/batch-search.ts`, `src/utils/exec-utils.ts`)**
   - A `text` / `regex` search of a directory used to launch ripgrep twice (a count pass, then a line pass), and on a small tree the launches cost more than the search. `batch_search` now first tries one `rg --json --sort path` run and uses it when its output is complete; results are identical to the two passes (`forceTwoPassRg` in the tests compares both routes for every query shape).
   - The attempt is stopped at 256 KB of output or 40 ms. A cut-short attempt still spares the line pass when the kept files arrived whole, and a tree that one thread scans in more than 20 ms (measured while no other query runs) skips the attempt for 5 minutes, so larger trees keep the parallel scan.
@@ -46,11 +49,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - `regex`, `multiline`, `glob`, single-file and out-of-workspace searches stay on ripgrep, as does everything on Windows. Queries of one call share the files read; a call takes on about 12 ms of in-process work, further text queries go to ripgrep, which runs in parallel. Switch off with `BATCH_FAST_INPROCESS_SEARCH=off`.
   - Measured on macOS arm64 in this repository (85 files, 3.4 MB), switch off → on: one search of `src` 6.1 → 1.7 ms, of the whole repository 7.5 → 3.5 ms, case-insensitive 8.0 → 3.5 ms, a batch of six text searches over five folders 11.6 → 8.9 ms. Six searches of the whole repository (14.0 → 13.3 ms) and batches that mix in `regex` queries are unchanged. With the standalone executable: 5.3 → 1.0, 6.6 → 2.5, 7.2 → 2.6 and 8.4 → 5.9 ms.
   - The built-in search used without ripgrep got faster as well: a case-insensitive `text` search no longer decodes every file as UTF-8 first.
+- **Bun is the required runtime (`package.json`, `bun.lock`, `mcp_config.json`, `hooks.json`, `.claude-plugin/`, `.codex-plugin/`, `hosts/*.mjs`, `scripts/*.mjs`, `install.sh`, `install.ps1`, `Dockerfile`, `.github/workflows/`)**
+  - Bun >= 1.4.0 replaces Node.js >= 20 and npm: the plugin launchers, hooks, generated `mcp-config` output, installer and updater start the bundles with `bun`, the package scripts are `bun run ...`, `bun.lock` replaces `package-lock.json`, and the documented commands use `bun` / `bunx github:dalisoft/batch-fast`. The bundles still run on Node.js: the Claude Desktop bundle (`manifest.json`) stays on Claude Desktop's built-in Node.js, and CI keeps a job that runs the suite on Node.js 20.
+  - `bun run test` runs the suite with `bun test`; `node scripts/test.mjs` keeps the `node --test` path.
+- **Faster outlines (`src/tools/read-slices.ts`, `src/utils/fs-utils.ts`)**
+  - The brace scanner skips word characters and blanks without a regular expression, and line endings are counted with the native string search. A first outline of this repository's three largest sources went from 14.0 to 8.0 ms.
+  - An outline is parsed once per file content: the last 64 files (8,000 symbols at most) are kept under a hash of their bytes, without the file text, so `quick_outline`, `read_slices` and `def` / `refs` on an unchanged file skip the parse (0.7 ms for the same three files).
+- **Less memory in the in-process text search (`src/tools/batch-search.ts`)**
+  - Files are read one after another into one reused 9 MiB buffer (released after 30 seconds without a search) instead of one new buffer per file, and fixed strings are matched on the file bytes, so only the lines that are shown are decoded. A server that answers six text searches per call peaked at 147-156 MB before and at 79 MB after (Node.js; `agy-fast` 0.3.3: 74-80 MB).
+  - Not improved: a case-insensitive text search still decodes each file as Latin-1 text to match ripgrep's case folding, and a server that only gets such searches peaks 10-32 MB above `agy-fast` (see `docs/BENCHMARK.md`).
 - **Documentation for multiple agents (`README*.md`, `docs/HOSTS*.md`, `SECURITY.md`, `CONTRIBUTING.md`, `docs/ANALYSIS_REPORT*.md`)**
   - The three READMEs describe the project as a plugin for multiple AI agents, list every supported agent in Quick Start, and credit the original project and the forks whose ideas were ported. `docs/HOSTS.md` gained Simplified and Traditional Chinese versions. The analysis reports are marked as Antigravity measurements.
+- **Real-World Benchmarks relabelled (`README*.md`)**
+  - The session data was recorded by upstream `agy-fast`; its column is now `Main Sessions (agy-fast)`, followed by an empty `Main Sessions (batch-fast)` column with a note, because no `batch-fast` sessions have been recorded. A new section shows the measured server benchmark.
 
 ### Security
 
+- **Bun launchers ignore the workspace's `.env` and `bunfig.toml` (`bunfig.toml`, `hosts/shared.mjs`, `mcp_config.json`, `hooks.json`, `.claude-plugin/plugin.json`, `.codex-plugin/hooks.json`, `scripts/install.mjs`)**
+  - Bun loads `.env` and `bunfig.toml` from the directory it is started in, and a `bunfig.toml` can preload code. Every launcher that knows the plugin path runs `bun --no-env-file --config=<plugin>/bunfig.toml ...` with the package's own empty `bunfig.toml`; the Antigravity hook uses `bun --no-env-file --cwd=/ -e`. A plain `bunx github:dalisoft/batch-fast mcp` is not isolated this way; the docs point to the `mcp-config` output for repositories you do not trust.
 - **Strict update repository URLs and hardened updater git calls (`src/utils/updater-core.ts`, from `@haukist`'s fork)**
   - The updater accepts only canonical `https://github.com/<owner>/<repo>` URLs unless `BATCH_FAST_ALLOW_CUSTOM_REPO=1` is set, passes `-c core.fsmonitor=false -c protocol.ext.allow=never` to its git calls, and runs `git ls-remote` from a fresh empty directory.
 - **`SessionStart` plugin resolution no longer trusts the session directory (`hooks.json`, from `@haukist`'s fork)**
