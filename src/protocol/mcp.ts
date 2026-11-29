@@ -16,6 +16,11 @@ export interface McpClientInfo {
   version?: string;
 }
 
+export interface McpInitializeExtras {
+  /** Optional MCP `instructions` returned to the client in the initialize result. */
+  instructions?: string;
+}
+
 export interface McpToolResult {
   text: string;
   isError?: boolean;
@@ -77,7 +82,7 @@ export class McpStdioServer {
   private readonly onInitialize?: (info: {
     clientInfo?: McpClientInfo;
     protocolVersion: string;
-  }) => void;
+  }) => McpInitializeExtras | void;
   private sendToClient?: (request: JsonRpcOutgoingRequest, useContentLength: boolean) => void;
   private clientSupportsRoots = false;
   private rootsDirty = false;
@@ -103,10 +108,11 @@ export class McpStdioServer {
       args: Record<string, unknown>,
     ) => boolean;
     // Receives client metadata during MCP initialize before tools/list is served.
+    // May return host-specific `instructions` for the initialize result.
     onInitialize?: (info: {
       clientInfo?: McpClientInfo;
       protocolVersion: string;
-    }) => void;
+    }) => McpInitializeExtras | void;
     rootsTimeoutMs?: number;
     maxFrameBytes?: number;
   }) {
@@ -357,8 +363,12 @@ export class McpStdioServer {
           version: typeof ci.version === "string" ? ci.version : undefined,
         };
       }
+      let instructions: string | undefined;
       try {
-        this.onInitialize?.({ clientInfo, protocolVersion });
+        const extras = this.onInitialize?.({ clientInfo, protocolVersion });
+        if (extras && typeof extras.instructions === "string" && extras.instructions.trim()) {
+          instructions = extras.instructions;
+        }
       } catch {
         // Never fail initialize due to optional host-compat inspection
       }
@@ -374,6 +384,7 @@ export class McpStdioServer {
             name: this.serverName,
             version: this.serverVersion,
           },
+          ...(instructions !== undefined ? { instructions } : {}),
         },
       };
     }

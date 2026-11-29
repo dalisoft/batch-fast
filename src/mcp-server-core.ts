@@ -23,7 +23,9 @@ import {
   canonicalizeDirSync,
   detectPluginInstallDir,
   isFullAbsolutePath,
+  isInstalledPluginPath,
 } from "./utils/session-workspace.js";
+import { renderHostInstructions, resolveHostKind } from "./utils/host-profiles.js";
 
 const SERVER_VERSION = "0.3.3";
 const DEFAULT_PLUGIN_ROOT = path.resolve(
@@ -290,6 +292,13 @@ export function printMcpServerHelp(): void {
       "",
     ].join("\n"),
   );
+}
+
+// AGY_FAST_INSTRUCTIONS=off|0|false drops the MCP `instructions` routing guidance for hosts
+// that already load equivalent rules from an AGENTS.md / CLAUDE.md file.
+function isInstructionsDisabled(env: NodeJS.ProcessEnv): boolean {
+  const raw = env.AGY_FAST_INSTRUCTIONS?.trim().toLowerCase();
+  return raw === "off" || raw === "0" || raw === "false" || raw === "no";
 }
 
 function isSameDir(a: string, b: string): boolean {
@@ -691,6 +700,18 @@ export function createAgyFastServer(
         env,
         configEditsFormat: savedEditsFormat,
       });
+      if (isInstructionsDisabled(env)) return undefined;
+      const hostKind = resolveHostKind({
+        clientInfo,
+        hostOverride: env.AGY_FAST_HOST,
+        antigravityDetected:
+          hostCompat.identity.surface !== "unknown" ||
+          Boolean(env.PLUGIN_ROOT?.trim() || env.AGY_PLUGIN_ROOT?.trim()) ||
+          isInstalledPluginPath(scriptPluginRoot),
+      });
+      return {
+        instructions: renderHostInstructions(hostKind, selectedTools ?? ALL_MCP_TOOLS),
+      };
     },
     shouldRequestRoots: (_toolName, args) => {
       const rawCwd = args.cwd;

@@ -1,9 +1,20 @@
 import { runAgyFastCli } from "./cli-runner.js";
 import {
+  ALL_MCP_TOOLS,
   createAgyFastServer,
   parseMcpServerCliArgs,
+  parseToolFilter,
   printMcpServerHelp,
+  type AgyFastToolName,
 } from "./mcp-server-core.js";
+import {
+  PORTED_HOSTS,
+  getHostProfile,
+  parseHostKind,
+  renderHostGuidelineEntries,
+  renderHostRulesMarkdown,
+  renderHostSummary,
+} from "./utils/host-profiles.js";
 
 export {
   ALL_MCP_TOOLS,
@@ -19,6 +30,54 @@ export {
   type SchemaCompatMode,
 } from "./mcp-server-core.js";
 
+/**
+ * `--host-rules <host> [--json] [--tools <list>]`: prints the routing guidance for a host as
+ * Markdown (for AGENTS.md / CLAUDE.md) or JSON `{ host, label, summary, guidelines: [{ tool, text }] }`
+ * (for the Pi extension and other adapters).
+ */
+function printHostRules(argv: readonly string[]): number {
+  let hostRaw: string | undefined;
+  let json = false;
+  let tools: Set<AgyFastToolName> | undefined;
+  try {
+    for (let i = 0; i < argv.length; i++) {
+      const arg = argv[i]!;
+      if (arg === "--json") {
+        json = true;
+      } else if (arg === "--tools" || arg.startsWith("--tools=")) {
+        const raw = arg.startsWith("--tools=") ? arg.slice("--tools=".length) : argv[++i];
+        if (raw === undefined) throw new Error("Missing value after --tools.");
+        tools = parseToolFilter(raw, "--tools");
+      } else if (!arg.startsWith("-") && hostRaw === undefined) {
+        hostRaw = arg;
+      } else {
+        throw new Error(`Unknown argument ${JSON.stringify(arg)}.`);
+      }
+    }
+    const kind = parseHostKind(hostRaw);
+    if (!kind) {
+      throw new Error(
+        `Unknown host ${JSON.stringify(hostRaw ?? "")} (expected: ${[...PORTED_HOSTS, "antigravity", "generic"].join(" | ")}).`,
+      );
+    }
+    const enabled = tools ?? ALL_MCP_TOOLS;
+    process.stdout.write(
+      json
+        ? `${JSON.stringify({
+            host: kind,
+            label: getHostProfile(kind).label,
+            summary: renderHostSummary(enabled),
+            guidelines: renderHostGuidelineEntries(kind, enabled),
+          })}\n`
+        : renderHostRulesMarkdown(kind, enabled),
+    );
+    return 0;
+  } catch (err) {
+    process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+    return 1;
+  }
+}
+
 function main(): void {
   if (process.argv[2] === "--cli") {
     void runAgyFastCli(process.argv.slice(3))
@@ -31,6 +90,11 @@ function main(): void {
         );
         process.exitCode = 1;
       });
+    return;
+  }
+
+  if (process.argv[2] === "--host-rules") {
+    process.exitCode = printHostRules(process.argv.slice(3));
     return;
   }
 
