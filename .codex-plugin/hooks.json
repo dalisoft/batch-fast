@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/dist/session-start.mjs\" --format=codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
