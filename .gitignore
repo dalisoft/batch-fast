@@ -3,4 +3,6 @@ node_modules/
 *.log
 coverage/
 .tmp/
+dist-bin/
+*.bun-build
 rules/*.local.md
