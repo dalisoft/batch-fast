@@ -1,7 +1,7 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Builds batch-fast as one standalone executable with Bun (no Node.js or Bun needed to run it).
 //
-//   node scripts/build-bin.mjs [--outfile <path>] [--no-aot] [--target <bun-target>] [--bun <path>]
+//   bun scripts/build-bin.mjs [--outfile <path>] [--no-aot] [--target <bun-target>] [--bun <path>]
 //
 // With a Bun that has the ahead-of-time compiler (`bun build --compile --aot`, canary at the time
 // of writing) the program is compiled to machine code and unused runtime APIs are trimmed
@@ -40,7 +40,7 @@ function parseArgs(argv) {
     else if (arg === "--bun" || arg.startsWith("--bun=")) opts.bun = takeValue("--bun");
     else if (arg === "-h" || arg === "--help") {
       console.log(
-        "Usage: node scripts/build-bin.mjs [--outfile <path>] [--no-aot] [--target <bun-target>] [--bun <path>]",
+        "Usage: bun scripts/build-bin.mjs [--outfile <path>] [--no-aot] [--target <bun-target>] [--bun <path>]",
       );
       process.exit(0);
     } else fail(`Unknown argument ${JSON.stringify(arg)}.`);

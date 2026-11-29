@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * batch-fast Multi-Scenario Stress & Performance Benchmark Suite
  *
@@ -22,7 +22,7 @@
  *      deep nesting, symlink dedup).
  *
  * Usage:
- *   node scripts/stress-benchmark.mjs [--json] [--scale=standard|heavy]
+ *   bun scripts/stress-benchmark.mjs [--json] [--scale=standard|heavy]
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -1438,6 +1438,7 @@ async function main() {
       timestamp: new Date().toISOString(),
       scale: HEAVY ? "heavy" : "standard",
       nodeVersion: process.version,
+      runtime: process.versions.bun ? `Bun ${process.versions.bun}` : `Node ${process.version}`,
       platform: `${process.platform}/${process.arch}`,
       fixtureSetupMs: setupMs,
       scenarios: {},
@@ -1475,7 +1476,7 @@ async function main() {
       const s11 = report.scenarios.s11_all_languages_and_emoji;
       const s12 = report.scenarios.s12_real_repo;
 
-      console.log(`# batch-fast Stress Benchmark (${report.scale}, ${report.platform}, Node ${report.nodeVersion})`);
+      console.log(`# batch-fast Stress Benchmark (${report.scale}, ${report.platform}, ${report.runtime})`);
       console.log(`Fixture: ${s1.files} files (${FILE_COUNT} source + ${NOISE_COUNT} node_modules noise) built in ${setupMs}ms\n`);
       console.log("| Scenario | Key Measurement | Status |");
       console.log("| :--- | :--- | :---: |");

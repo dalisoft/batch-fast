@@ -1551,8 +1551,8 @@ describe("MCP Stdio Server end-to-end", () => {
 
     const serverBuf = await fs.readFile(MCP_SERVER_SCRIPT);
     assert.ok(
-      serverBuf.subarray(0, 32).toString("utf8").startsWith("#!/usr/bin/env node\n"),
-      "dist/mcp-server.mjs must start with a node shebang for portable npx/bin execution",
+      serverBuf.subarray(0, 32).toString("utf8").startsWith("#!/usr/bin/env bun\n"),
+      "dist/mcp-server.mjs must start with a bun shebang so bunx and the bin shims run it on Bun",
     );
     const MAX_MCP_BUNDLE_BYTES = 576 * 1024;
     assert.ok(
