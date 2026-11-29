@@ -18,6 +18,7 @@
     "agy-fast-mcp": "./dist/mcp-server.mjs"
   },
   "exports": {
+    "./server": "./hosts/opencode.mjs",
     "./pi": "./hosts/pi.mjs",
     "./package.json": "./package.json"
   },
@@ -66,6 +67,7 @@
     "performance",
     "batch",
     "developer-tools",
+    "opencode",
     "pi-package"
   ],
   "devDependencies": {
