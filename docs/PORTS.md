@@ -1,18 +1,19 @@
 # Multi-Host Ports Guide
 
-`agy-fast` ships with **zero runtime dependencies** and supports four additional AI coding hosts alongside Google Antigravity:
+`batch-fast` ships with **zero runtime dependencies** and supports **multiple AI Agents** out of the box:
 
-- **Pi (`pi.dev`)** — Native Pi extension (`dist/pi-extension.mjs`) + optional `pi-mcp-adapter` config
+- **Pi (`pi.dev`)** — Native Pi extension (`dist/pi-extension.mjs`) + built-in stdio MCP (`pi mcp add`)
 - **OpenCode (V2)** — `opencode.json` MCP server + V2 `experimental.chat.system.transform` plugin (`dist/opencode-plugin.mjs`)
-- **Claude Code & Claude Desktop** — Native `.claude-plugin/plugin.json`, `.mcp.json`, `hooks/hooks.json` (`SessionStart --format claude`), `skills/agy-fast/SKILL.md`, and `claude_desktop_config.json`
-- **Codex CLI & ChatGPT Desktop** — `~/.codex/config.toml` (`[mcp_servers.agy-fast]`) and `~/.codex/hooks.json` (`SessionStart --format codex`)
+- **Claude Code & Claude Desktop** — Native `ports/claude-code/` plugin (`.claude-plugin/plugin.json`, `.mcp.json`, `hooks/hooks.json`, `skills/batch-fast/SKILL.md`) + `claude_desktop_config.json`
+- **Codex CLI & ChatGPT Desktop** — `~/.codex/config.toml` (`[mcp_servers.agy-fast]`) + `~/.codex/hooks.json` (`SessionStart --format codex`)
+- **Google Antigravity** — Native `plugin.json`, `mcp_config.json`, `hooks.json`, `rules/AGENTS.md`
 
 ---
 
 ## 1. Pi (`pi.dev`)
 
 ### Option A: Native Pi Extension (Zero-Overhead, Built-in)
-`agy-fast` provides a native Pi extension (`dist/pi-extension.mjs`) that registers all 5 tools directly via `pi.registerTool()` and injects Pi-tailored routing rules + the `<=1.5 KB` workspace snapshot on `before_agent_start`.
+`batch-fast` provides a native Pi extension (`dist/pi-extension.mjs`) that registers all 5 tools directly via `pi.registerTool()` and injects Pi-tailored routing rules + the `<=1.5 KB` workspace snapshot on `before_agent_start`.
 
 **Install globally (`~/.pi/agent/extensions/agy-fast.mjs`):**
 ```bash
@@ -81,7 +82,7 @@ This repository ships a Claude Code plugin bundle at `ports/claude-code/`:
 - `ports/claude-code/.claude-plugin/plugin.json` — Plugin manifest
 - `ports/claude-code/.mcp.json` — MCP server (`${CLAUDE_PLUGIN_ROOT}/../../dist/mcp-server.mjs`)
 - `ports/claude-code/hooks/hooks.json` — `SessionStart` hook (`--format claude`, emitting `hookSpecificOutput.additionalContext`)
-- `ports/claude-code/skills/agy-fast/SKILL.md` — Claude Code routing skill
+- `ports/claude-code/skills/batch-fast/SKILL.md` — Claude Code routing skill
 
 **Install automatically:**
 ```bash
