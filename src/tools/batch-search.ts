@@ -1363,6 +1363,16 @@ async function runTextOrRegexWithNode(
     query.caseSensitive === false &&
     !query.multiline &&
     query.pattern.length > 0;
+  // An ASCII pattern is found in the bytes read as Latin-1 exactly when it is found in the
+  // decoded text (no other character folds to an ASCII letter without the `u` flag), and
+  // decoding megabytes of UTF-8 costs far more than the search itself
+  const canLatin1CaseInsensitivePrecheck =
+    canTextCaseInsensitivePrecheck && !/[^\x00-\x7f]/.test(query.pattern);
+  /** A fixed string, found in a line without the regex engine. */
+  const literal =
+    query.type === "text" && query.caseSensitive !== false && !query.multiline
+      ? query.pattern
+      : null;
   let wholeFileRegex: RegExp | null = null;
   const regexHasDollar = query.type === "regex" && query.pattern.includes("$");
   // Whole-file /m precheck can false-negative on lookarounds matching whitespace/newlines
@@ -1442,9 +1452,18 @@ async function runTextOrRegexWithNode(
           const buf = await fs.readFile(absFile);
           if (isLikelyBinary(buf)) return null;
           if (patternBuf && buf.indexOf(patternBuf) === -1) return null;
+          if (canLatin1CaseInsensitivePrecheck && !regex.test(buf.toString("latin1"))) {
+            return null;
+          }
 
           const content = buf.toString("utf8");
-          if (canTextCaseInsensitivePrecheck && !regex.test(content)) return null;
+          if (
+            canTextCaseInsensitivePrecheck &&
+            !canLatin1CaseInsensitivePrecheck &&
+            !regex.test(content)
+          ) {
+            return null;
+          }
           if (wholeFileRegex && (!regexHasDollar || buf.indexOf(0x0d) === -1)) {
             if (!wholeFileRegex.test(content)) return null;
           }
@@ -1470,19 +1489,30 @@ async function runTextOrRegexWithNode(
             if (lines.length > 0 && lines.at(-1) === "") lines.pop();
             for (let idx = 0; idx < lines.length; idx++) {
               const line = lines[idx]!;
-              const hit = summary ? (regex.test(line) ? { index: 0, length: 0 } : null) : (() => {
+              let hitIndex = -1;
+              let hitLength = 0;
+              if (literal !== null) {
+                hitIndex = line.indexOf(literal);
+                if (summary && hitIndex !== -1) hitIndex = 0;
+                else hitLength = literal.length;
+              } else if (summary) {
+                if (regex.test(line)) hitIndex = 0;
+              } else {
                 const m = regex.exec(line);
-                return m ? { index: m.index, length: m[0].length } : null;
-              })();
-              if (hit) {
+                if (m) {
+                  hitIndex = m.index;
+                  hitLength = m[0].length;
+                }
+              }
+              if (hitIndex !== -1) {
                 if (!summary && matchedLines.length >= perFileCap) {
                   fileTruncated = true;
                   break;
                 }
                 matchedLines.push({
                   lineIndex: idx,
-                  matchStart: hit.index,
-                  matchEnd: hit.index + hit.length,
+                  matchStart: hitIndex,
+                  matchEnd: hitIndex + hitLength,
                 });
                 if (query.outputMode === "files_with_matches") break;
               }
