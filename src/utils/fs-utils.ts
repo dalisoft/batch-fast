@@ -1,6 +1,7 @@
 import { promises as fs, type Dirent } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { readFileBufferFast } from "./bun-runtime.js";
 
 export const DEFAULT_IGNORE_DIRS = new Set([
   ".git",
@@ -98,7 +99,7 @@ export async function readTextFile(
       `File exceeds maximum size (${stat.size} bytes > ${maxBytes} bytes): ${filePath}`,
     );
   }
-  const buf = await fs.readFile(filePath);
+  const buf = await readFileBufferFast(filePath);
   const utf16Bom = detectUtf16Bom(buf);
   if (utf16Bom) {
     throw new Error(

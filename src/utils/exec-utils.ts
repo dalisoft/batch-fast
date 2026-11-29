@@ -1,6 +1,8 @@
 import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { bunSpawn, bunWhich, isBunRuntime } from "./bun-runtime.js";
 
 export interface ExecResult {
   exitCode: number | null;
@@ -17,6 +19,7 @@ export interface ExecOptions {
   cwd: string;
   timeoutMs: number;
   maxOutputBytes?: number;
+  abortOnTruncate?: boolean;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -221,11 +224,244 @@ function killChildTree(pid: number | undefined, detached: boolean): NodeJS.Timeo
   return sigkillTimer;
 }
 
+async function readBoundedStream(
+  stream: ReadableStream<Uint8Array> | null,
+  maxOutputBytes: number,
+  opts?: {
+    abortOnTruncate?: boolean;
+    onTruncate?: () => void;
+    registerCancel?: (cancel: () => void) => void;
+  },
+): Promise<{ buf: Buffer; truncated: boolean }> {
+  if (!stream) {
+    return { buf: Buffer.alloc(0), truncated: false };
+  }
+  const reader = stream.getReader();
+  let cancelled = false;
+  opts?.registerCancel?.(() => {
+    if (cancelled) return;
+    cancelled = true;
+    void reader.cancel().catch(() => {});
+  });
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  let truncated = false;
+  try {
+    while (!cancelled) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      if (totalBytes >= maxOutputBytes) {
+        truncated = true;
+        if (opts?.abortOnTruncate) {
+          opts.onTruncate?.();
+          break;
+        }
+        continue;
+      }
+      const remaining = maxOutputBytes - totalBytes;
+      if (value.byteLength > remaining) {
+        chunks.push(value.subarray(0, remaining));
+        totalBytes += remaining;
+        truncated = true;
+        if (opts?.abortOnTruncate) {
+          opts.onTruncate?.();
+          break;
+        }
+      } else {
+        chunks.push(value);
+        totalBytes += value.byteLength;
+      }
+    }
+  } catch {
+    // Ignore stream read errors after process kill/abort
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // Already released
+    }
+  }
+  if (chunks.length === 0) {
+    return { buf: Buffer.alloc(0), truncated };
+  }
+  if (chunks.length === 1) {
+    const first = chunks[0]!;
+    return {
+      buf: Buffer.from(first.buffer, first.byteOffset, first.byteLength),
+      truncated,
+    };
+  }
+  return { buf: Buffer.concat(chunks), truncated };
+}
+
+function bunSpawnAndCollect(
+  bin: string,
+  args: string[],
+  options: ExecOptions,
+): Promise<ExecResult> {
+  const startMs = Date.now();
+  const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
+  const abortOnTruncate = options.abortOnTruncate === true;
+
+  return new Promise<ExecResult>((resolve) => {
+    let timedOut = false;
+    let abortedForTruncation = false;
+    let settled = false;
+
+    let proc;
+    try {
+      proc = bunSpawn([bin, ...args], {
+        cwd: options.cwd,
+        env: options.env ?? process.env,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true,
+      });
+    } catch (err) {
+      resolve({
+        exitCode: null,
+        signal: null,
+        timedOut: false,
+        durationMs: Date.now() - startMs,
+        stdout: "",
+        stderr: "",
+        truncated: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return;
+    }
+
+    let sigkillTimer: NodeJS.Timeout | null = null;
+    let settleFallbackTimer: NodeJS.Timeout | null = null;
+    const streamCancels: Array<() => void> = [];
+
+    const clearTimers = (): void => {
+      clearTimeout(timer);
+      if (sigkillTimer) clearTimeout(sigkillTimer);
+      if (settleFallbackTimer) clearTimeout(settleFallbackTimer);
+    };
+
+    const killAndEscalate = (onStall: () => void): void => {
+      try {
+        proc.kill("SIGTERM");
+      } catch {
+        // Already exited
+      }
+      if (!sigkillTimer) {
+        sigkillTimer = setTimeout(() => {
+          try {
+            proc.kill("SIGKILL");
+          } catch {
+            // Already exited
+          }
+        }, 400);
+        sigkillTimer.unref();
+      }
+      if (!settleFallbackTimer) {
+        settleFallbackTimer = setTimeout(onStall, 1500);
+        settleFallbackTimer.unref();
+      }
+    };
+
+    const abortForTruncation = (): void => {
+      if (abortedForTruncation || settled) return;
+      abortedForTruncation = true;
+      for (const cancel of streamCancels) cancel();
+      killAndEscalate(() => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        resolve({
+          exitCode: null,
+          signal: "SIGKILL",
+          timedOut: false,
+          durationMs: Date.now() - startMs,
+          stdout: "",
+          stderr: "",
+          truncated: true,
+        });
+      });
+    };
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killAndEscalate(() => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        resolve({
+          exitCode: null,
+          signal: "SIGKILL",
+          timedOut: true,
+          durationMs: Date.now() - startMs,
+          stdout: "",
+          stderr: "",
+          truncated: abortedForTruncation,
+        });
+      });
+    }, Math.max(100, options.timeoutMs));
+    timer.unref();
+
+    const streamOpts = abortOnTruncate
+      ? {
+          abortOnTruncate: true,
+          onTruncate: abortForTruncation,
+          registerCancel: (cancel: () => void) => streamCancels.push(cancel),
+        }
+      : undefined;
+
+    void Promise.all([
+      proc.exited,
+      readBoundedStream(proc.stdout, maxOutputBytes, streamOpts),
+      readBoundedStream(proc.stderr, maxOutputBytes, streamOpts),
+    ]).then(
+      ([exitedCode, outRes, errRes]) => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        const signal = proc.signalCode
+          ? (proc.signalCode as NodeJS.Signals)
+          : null;
+        const exitCode = signal ? null : (proc.exitCode ?? exitedCode);
+        resolve({
+          exitCode,
+          signal,
+          timedOut,
+          durationMs: Date.now() - startMs,
+          stdout: decodeProcessOutput(outRes.buf, outRes.truncated),
+          stderr: decodeProcessOutput(errRes.buf, errRes.truncated),
+          truncated: abortedForTruncation || outRes.truncated || errRes.truncated,
+        });
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        resolve({
+          exitCode: null,
+          signal: null,
+          timedOut,
+          durationMs: Date.now() - startMs,
+          stdout: "",
+          stderr: "",
+          truncated: abortedForTruncation,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      },
+    );
+  });
+}
+
 export function execBinaryAsync(
   bin: string,
   args: string[],
   options: ExecOptions,
 ): Promise<ExecResult> {
+  if (isBunRuntime) {
+    return bunSpawnAndCollect(bin, args, options);
+  }
   return spawnAndCollect(bin, args, false, options);
 }
 
@@ -960,6 +1196,8 @@ function spawnAndCollect(
 
     let settleFallbackTimer: NodeJS.Timeout | null = null;
     let sigkillTimer: NodeJS.Timeout | null = null;
+    let abortedForTruncation = false;
+    const abortOnTruncate = options.abortOnTruncate === true;
     const timer = setTimeout(() => {
       timedOut = true;
       sigkillTimer = killChildTree(child.pid, detached);
@@ -989,14 +1227,31 @@ function spawnAndCollect(
         durationMs: Date.now() - startMs,
         stdout: decodeProcessOutput(Buffer.concat(stdoutChunks), stdoutTruncated),
         stderr: decodeProcessOutput(Buffer.concat(stderrChunks), stderrTruncated),
-        truncated: stdoutTruncated || stderrTruncated,
+        truncated: abortedForTruncation || stdoutTruncated || stderrTruncated,
         error,
       });
+    };
+
+    const abortForTruncation = (): void => {
+      if (abortedForTruncation || settled) return;
+      abortedForTruncation = true;
+      if (!sigkillTimer) {
+        sigkillTimer = killChildTree(child.pid, detached);
+      }
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      if (!settleFallbackTimer) {
+        settleFallbackTimer = setTimeout(() => {
+          finish(null, "SIGKILL");
+        }, 1500);
+        settleFallbackTimer.unref();
+      }
     };
 
     child.stdout?.on("data", (chunk: Buffer) => {
       if (stdoutBytes >= maxOutputBytes) {
         stdoutTruncated = true;
+        if (abortOnTruncate) abortForTruncation();
         return;
       }
       const remaining = maxOutputBytes - stdoutBytes;
@@ -1004,6 +1259,7 @@ function spawnAndCollect(
         stdoutChunks.push(chunk.subarray(0, remaining));
         stdoutBytes += remaining;
         stdoutTruncated = true;
+        if (abortOnTruncate) abortForTruncation();
       } else {
         stdoutChunks.push(chunk);
         stdoutBytes += chunk.length;
@@ -1013,6 +1269,7 @@ function spawnAndCollect(
     child.stderr?.on("data", (chunk: Buffer) => {
       if (stderrBytes >= maxOutputBytes) {
         stderrTruncated = true;
+        if (abortOnTruncate) abortForTruncation();
         return;
       }
       const remaining = maxOutputBytes - stderrBytes;
@@ -1020,6 +1277,7 @@ function spawnAndCollect(
         stderrChunks.push(chunk.subarray(0, remaining));
         stderrBytes += remaining;
         stderrTruncated = true;
+        if (abortOnTruncate) abortForTruncation();
       } else {
         stderrChunks.push(chunk);
         stderrBytes += chunk.length;
@@ -1037,7 +1295,62 @@ function spawnAndCollect(
 }
 
 let cachedRgAvailable: boolean | null = null;
+let cachedRgBinaryPath: string | null = null;
+let cachedGitBinaryPath: string | null = null;
 let pendingRgProbe: Promise<boolean> | null = null;
+
+function resolveBinaryFromPathSync(binName: string): string | null {
+  const rawPath = process.env.PATH || "";
+  const dirs = rawPath.split(path.delimiter).filter(Boolean);
+  const exts =
+    process.platform === "win32"
+      ? (process.env.PATHEXT || ".EXE;.CMD;.BAT;.COM")
+          .split(";")
+          .filter(Boolean)
+      : [""];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const cand = path.join(dir, binName.endsWith(ext) ? binName : `${binName}${ext}`);
+      try {
+        const st = fs.statSync(cand);
+        if (st.isFile()) return cand;
+      } catch {
+        // ignore missing candidate
+      }
+    }
+  }
+  return null;
+}
+
+export function getGitBinary(): string {
+  if (cachedGitBinaryPath) return cachedGitBinaryPath;
+  const whichGit = bunWhich("git");
+  if (whichGit) {
+    cachedGitBinaryPath = whichGit;
+    return whichGit;
+  }
+  const resolved = resolveBinaryFromPathSync("git");
+  if (resolved) {
+    cachedGitBinaryPath = resolved;
+    return resolved;
+  }
+  return "git";
+}
+
+export function getRipgrepBinary(): string {
+  if (cachedRgBinaryPath) return cachedRgBinaryPath;
+  const whichRg = bunWhich("rg");
+  if (whichRg) {
+    cachedRgBinaryPath = whichRg;
+    return whichRg;
+  }
+  const resolved = resolveBinaryFromPathSync("rg");
+  if (resolved) {
+    cachedRgBinaryPath = resolved;
+    return resolved;
+  }
+  return "rg";
+}
 
 export async function isRipgrepAvailable(): Promise<boolean> {
   if (cachedRgAvailable !== null) return cachedRgAvailable;
@@ -1046,7 +1359,8 @@ export async function isRipgrepAvailable(): Promise<boolean> {
   let probe: Promise<boolean> | null = null;
   probe = (async () => {
     try {
-      const res = await execBinaryAsync("rg", ["--version"], {
+      const rgBin = getRipgrepBinary();
+      const res = await execBinaryAsync(rgBin, ["--version"], {
         cwd: os.tmpdir(),
         timeoutMs: 2000,
         maxOutputBytes: 4096,
@@ -1069,5 +1383,6 @@ export async function isRipgrepAvailable(): Promise<boolean> {
 
 export function resetRipgrepCache(): void {
   cachedRgAvailable = null;
+  cachedRgBinaryPath = null;
   pendingRgProbe = null;
 }
