@@ -1883,10 +1883,7 @@ async function runConfig(opts) {
 }
 
 function invokeUpdaterJson(updaterPath, args) {
-  const res = spawnSync(
-    process.execPath,
-    [...bunIsolationArgs(updaterPath), updaterPath, ...args, "--json"],
-    {
+  const res = spawnSync(process.execPath, [...bunIsolationArgs(updaterPath), updaterPath, ...args, "--json"], {
     encoding: "utf8",
     timeout: 60_000,
     windowsHide: true,
