@@ -2303,7 +2303,7 @@ function renderMcpConfigHint(host, mcpEntryPosix) {
     case "opencode":
       return [
         "OpenCode V2: merge into opencode.json(c) (project, .opencode/, or ~/.config/opencode/).",
-        'Plugin install (registers the server and adds the snapshot): { "plugins": ["batch-fast"] }',
+        'Plugin install (registers the server and adds the snapshot): { "plugins": ["/path/to/batch-fast"] } with a clone of the repository',
       ];
     case "pi":
       return [

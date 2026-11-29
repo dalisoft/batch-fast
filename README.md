@@ -51,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.sh
 irm https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.ps1 | iex
 ```
 
-**Any OS (via npm / `npx`):**
+**Any OS (via `npx`, straight from GitHub):**
 ```bash
 npx -y github:dalisoft/batch-fast install
 ```
@@ -94,7 +94,7 @@ These hosts get a full port, not just the bare server: host-specific routing gui
 | **Claude Code** (CLI, IDE, Desktop *Code* tab) | `claude plugin marketplace add dalisoft/batch-fast` then `claude plugin install batch-fast@batch-fast` |
 | **Claude Desktop** (Cowork, Chat) | `npx @anthropic-ai/mcpb pack . batch-fast.mcpb`, or `npx -y github:dalisoft/batch-fast mcp-config --host claude-desktop` |
 | **Codex CLI / ChatGPT desktop** | `codex plugin marketplace add dalisoft/batch-fast` then `codex plugin add batch-fast@batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host codex` |
-| **OpenCode V2** | `opencode plugin add batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host opencode` |
+| **OpenCode V2** | `"plugins": ["/path/to/batch-fast"]` in `opencode.json` (after cloning), or `npx -y github:dalisoft/batch-fast mcp-config --host opencode` |
 | **Pi** | `pi install git:github.com/dalisoft/batch-fast`, or `npx -y github:dalisoft/batch-fast mcp-config --host pi` |
 
 #### Local Clone (Any OS)

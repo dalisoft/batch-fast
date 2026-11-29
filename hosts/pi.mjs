@@ -1,6 +1,6 @@
 // batch-fast extension for Pi (https://pi.dev), zero dependencies.
 //
-// Install:  pi install git:github.com/dalisoft/batch-fast          (or `pi install git:github.com/dalisoft/batch-fast`)
+// Install:  pi install git:github.com/dalisoft/batch-fast   (or `pi install /path/to/batch-fast`)
 // Try once: pi -e ./hosts/pi.mjs
 //
 // What it does:

@@ -1,7 +1,6 @@
 // batch-fast server plugin for OpenCode V2 (https://opencode.ai), zero dependencies.
 //
-// Install:  opencode plugin add batch-fast
-//      or:  { "plugins": ["batch-fast"] } / { "plugins": ["/path/to/batch-fast"] } in opencode.json(c)
+// Install:  clone the repository, then { "plugins": ["/path/to/batch-fast"] } in opencode.json(c)
 //
 // What it does:
 // - Registers the bundled MCP stdio server as `batch-fast` with `codemode: false`, so the five batch
@@ -11,7 +10,7 @@
 //   per session, so the text stays byte-identical across requests and remains cacheable.
 // Routing guidance needs no plugin code: OpenCode shows the server's MCP `instructions` itself.
 //
-// Options ({ "package": "batch-fast", "options": { ... } }):
+// Options ({ "package": "/path/to/batch-fast", "options": { ... } }):
 //   mcp: false          do not register the MCP server (you configured it yourself)
 //   snapshot: false     do not add the workspace snapshot
 //   tools: ["batch_search", ...]   expose a subset of the tools

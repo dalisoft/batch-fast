@@ -17,7 +17,7 @@ The background auto-updater and the Antigravity compatibility notice only run in
 **Requirements:** Node.js >= 20 on `PATH`. `ripgrep` is optional.
 
 > [!NOTE]
-> Commands below that fetch `batch-fast` from npm (`npx -y github:dalisoft/batch-fast …`, `pi install git:github.com/dalisoft/batch-fast`, `opencode plugin add batch-fast`) need a published release that contains the host adapters. From a checkout, use the *From a checkout* variants: they work with any revision.
+> `batch-fast` is not published on npm. The commands below run it straight from GitHub (`npx -y github:dalisoft/batch-fast …`, `pi install git:github.com/dalisoft/batch-fast`), which needs `git` on `PATH`. From a clone, use the *From a checkout* variants, or replace `npx -y github:dalisoft/batch-fast` with `node /path/to/batch-fast/scripts/install.mjs`.
 
 ---
 
@@ -109,23 +109,21 @@ npx -y github:dalisoft/batch-fast mcp-config --host codex --hooks
 
 **Server plugin (tools + snapshot):**
 
-```bash
-opencode plugin add batch-fast
-```
+Clone the repository, then point `opencode.json` / `opencode.jsonc` at the checkout:
 
-or in `opencode.json` / `opencode.jsonc`:
+```bash
+git clone https://github.com/dalisoft/batch-fast.git
+```
 
 ```json
 {
-  "plugins": ["batch-fast"]
+  "plugins": ["/path/to/batch-fast"]
 }
 ```
 
-*From a checkout:* `"plugins": ["/path/to/batch-fast"]`.
-
 The plugin registers the server with `codemode: false`. Code Mode, the V2 default, only reaches MCP tools through `execute`; with it off the model calls `batch-fast_batch_search` and the others directly. A server you configured yourself under the name `batch-fast` is left alone.
 
-Options, as `{ "package": "batch-fast", "options": { … } }`:
+Options, as `{ "package": "/path/to/batch-fast", "options": { … } }`:
 
 | Option | Effect |
 | :--- | :--- |
