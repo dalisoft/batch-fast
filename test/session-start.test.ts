@@ -20,6 +20,7 @@ const HOOK_SCRIPT = path.resolve(process.cwd(), "dist", "session-start.mjs");
 function runHook(
   stdinText: string,
   extraEnv: Record<string, string | undefined> = {},
+  args: string[] = [],
 ): Promise<{ code: number | null; stdout: string; stderr: string; durationMs: number }> {
   const start = Date.now();
   return new Promise((resolve, reject) => {
@@ -34,7 +35,7 @@ function runHook(
       if (v === undefined) delete env[k];
       else env[k] = v;
     }
-    const child = spawn(process.execPath, [HOOK_SCRIPT], {
+    const child = spawn(process.execPath, [HOOK_SCRIPT, ...args], {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
       env,
@@ -127,6 +128,51 @@ describe("session-start hook", () => {
     assert.match(msg, /package\.json \(demo-app\) scripts: build, test, lint/);
     assert.match(msg, /Makefile targets: build, test/);
     assert.doesNotMatch(msg, /node_modules/);
+  });
+
+  it("emits the Claude Code / Codex hook envelope and bare text via --format, without updater or compat notices", async () => {
+    const payload = JSON.stringify({
+      session_id: "s1",
+      transcript_path: path.join(gitDir, ".gemini", "antigravity-cli", "t.jsonl"),
+      cwd: gitDir,
+      hook_event_name: "SessionStart",
+      source: "startup",
+    });
+    // An Antigravity CLI 1.5.x signal would add the compat notice in the default format
+    const agyEnv = { ANTIGRAVITY_LS_VERSION: "cli/1.5.3", AGY_FAST_AUTO_UPDATE: "auto" };
+
+    for (const flag of [["--format=claude"], ["--format", "codex"], ["--format=hook-context"]]) {
+      const res = await runHook(payload, agyEnv, flag);
+      assert.equal(res.code, 0);
+      assert.equal(res.stderr, "");
+      const parsed = JSON.parse(res.stdout);
+      assert.deepEqual(Object.keys(parsed), ["hookSpecificOutput"]);
+      assert.equal(parsed.hookSpecificOutput.hookEventName, "SessionStart");
+      const ctx: string = parsed.hookSpecificOutput.additionalContext;
+      assert.match(ctx, /Git: branch/);
+      assert.match(ctx, /package\.json \(demo-app\)/);
+      assert.doesNotMatch(ctx, /\[agy-fast compat\]/);
+      assert.ok(Buffer.byteLength(ctx, "utf8") <= 1500);
+    }
+
+    const text = await runHook(JSON.stringify({ cwd: gitDir }), agyEnv, ["--format=text"]);
+    assert.equal(text.code, 0);
+    assert.match(text.stdout, /^\[agy-fast startup snapshot\] Workspace: /);
+    assert.doesNotMatch(text.stdout, /injectSteps|hookSpecificOutput|\[agy-fast compat\]/);
+    assert.ok(text.stdout.endsWith("\n"));
+
+    // Fail-open shapes: JSON hosts get {}, text adapters get nothing
+    assert.equal((await runHook("", {}, ["--format=claude"])).stdout.trim(), "{}");
+    assert.equal((await runHook("not json", {}, ["--format=text"])).stdout, "");
+    assert.equal(
+      (await runHook(JSON.stringify({ cwd: path.join(gitDir, "missing-dir") }), {}, ["--format=text"]))
+        .stdout,
+      "",
+    );
+
+    // Unknown or missing --format keeps the Antigravity envelope
+    const fallback = await runHook(payload, {}, ["--format=bogus"]);
+    assert.equal(typeof JSON.parse(fallback.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage, "string");
   });
 
   it("works cleanly in non-git directories", async () => {

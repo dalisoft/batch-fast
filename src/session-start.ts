@@ -38,6 +38,66 @@ interface SessionStartPayload {
 const MAX_STDIN_BYTES = 256 * 1024;
 const MAX_SNAPSHOT_BYTES = 1500;
 
+/**
+ * Output envelope for the snapshot:
+ * - `antigravity` (default): `{ injectSteps: [{ systemMessage }] }` for Antigravity `SessionStart`.
+ * - `hook-context`: `{ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } }`,
+ *   the shape shared by Claude Code and Codex CLI `SessionStart` command hooks.
+ * - `text`: the bare snapshot, for in-process adapters (Pi extension, OpenCode plugin).
+ */
+type OutputFormat = "antigravity" | "hook-context" | "text";
+
+function resolveOutputFormat(argv: readonly string[]): OutputFormat {
+  let raw = "";
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg.startsWith("--format=")) {
+      raw = arg.slice("--format=".length);
+    } else if (arg === "--format" && typeof argv[i + 1] === "string") {
+      raw = argv[++i]!;
+    }
+  }
+  switch (raw.trim().toLowerCase()) {
+    case "hook-context":
+    case "claude":
+    case "claude-code":
+    case "codex":
+      return "hook-context";
+    case "text":
+    case "plain":
+    case "pi":
+    case "opencode":
+      return "text";
+    default:
+      return "antigravity";
+  }
+}
+
+function emptyOutput(format: OutputFormat): string {
+  return format === "text" ? "" : "{}\n";
+}
+
+function renderOutput(format: OutputFormat, messageText: string): string {
+  if (format === "text") return `${messageText}\n`;
+  if (format === "hook-context") {
+    return `${JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "SessionStart",
+        additionalContext: messageText,
+      },
+    })}\n`;
+  }
+  return `${JSON.stringify({
+    injectSteps: [
+      {
+        systemMessage: {
+          systemMessage: messageText,
+        },
+      },
+    ],
+  })}\n`;
+}
+
 async function readStdin(timeoutMs = 1500): Promise<string> {
   return new Promise<string>((resolve) => {
     const chunks: Buffer[] = [];
@@ -139,10 +199,26 @@ function writeAndExit(payload: string): void {
 }
 
 async function main(): Promise<void> {
+  const format = resolveOutputFormat(process.argv.slice(2));
+  const empty = emptyOutput(format);
+  // The self-updater and the edits-format notice only apply to Antigravity plugin installs;
+  // other hosts update through their own package manager (plugin marketplace, npm, pi install).
+  const isAntigravity = format === "antigravity";
   try {
+    // AGY_FAST_SNAPSHOT=off|0|false turns the snapshot off on every host
+    const snapshotSwitch = process.env.AGY_FAST_SNAPSHOT?.trim().toLowerCase();
+    if (
+      snapshotSwitch === "off" ||
+      snapshotSwitch === "0" ||
+      snapshotSwitch === "false" ||
+      snapshotSwitch === "no"
+    ) {
+      writeAndExit(empty);
+      return;
+    }
     const raw = (await readStdin()).trim();
     if (!raw) {
-      writeAndExit("{}\n");
+      writeAndExit(empty);
       return;
     }
 
@@ -150,7 +226,7 @@ async function main(): Promise<void> {
     try {
       payload = JSON.parse(raw) as SessionStartPayload;
     } catch {
-      writeAndExit("{}\n");
+      writeAndExit(empty);
       return;
     }
 
@@ -165,7 +241,7 @@ async function main(): Promise<void> {
     );
 
     if (!workspaceDir) {
-      writeAndExit("{}\n");
+      writeAndExit(empty);
       return;
     }
 
@@ -176,14 +252,14 @@ async function main(): Promise<void> {
     });
 
     if (!snapshot) {
-      writeAndExit("{}\n");
+      writeAndExit(empty);
       return;
     }
 
     let updateNotice: string | null = null;
     try {
-      const settings = await resolveUpdaterSettings();
-      if (settings.mode !== "off") {
+      const settings = isAntigravity ? await resolveUpdaterSettings() : null;
+      if (settings && settings.mode !== "off") {
         const [currentVersion, state] = await Promise.all([
           readInstalledVersion(pluginDir),
           readUpdateState(process.env, pluginDir),
@@ -216,33 +292,35 @@ async function main(): Promise<void> {
     }
 
     let compatNotice: string | null = null;
-    try {
-      const configEditsFormat = await readSavedEditsFormat(process.env);
-      const hostCompat = resolveHostCompat({
-        transcriptPath:
-          typeof payload.transcriptPath === "string"
-            ? payload.transcriptPath
-            : typeof payload.transcript_path === "string"
-              ? payload.transcript_path
-              : undefined,
-        artifactDirectoryPath:
-          typeof payload.artifactDirectoryPath === "string"
-            ? payload.artifactDirectoryPath
-            : typeof payload.artifact_directory_path === "string"
-              ? payload.artifact_directory_path
-              : undefined,
-        modelName:
-          typeof payload.modelName === "string"
-            ? payload.modelName
-            : typeof payload.model_name === "string"
-              ? payload.model_name
-              : undefined,
-        env: process.env,
-        configEditsFormat,
-      });
-      compatNotice = formatSessionStartCompatNotice(hostCompat);
-    } catch {
-      // Never block SessionStart on host-compat inspection
+    if (isAntigravity) {
+      try {
+        const configEditsFormat = await readSavedEditsFormat(process.env);
+        const hostCompat = resolveHostCompat({
+          transcriptPath:
+            typeof payload.transcriptPath === "string"
+              ? payload.transcriptPath
+              : typeof payload.transcript_path === "string"
+                ? payload.transcript_path
+                : undefined,
+          artifactDirectoryPath:
+            typeof payload.artifactDirectoryPath === "string"
+              ? payload.artifactDirectoryPath
+              : typeof payload.artifact_directory_path === "string"
+                ? payload.artifact_directory_path
+                : undefined,
+          modelName:
+            typeof payload.modelName === "string"
+              ? payload.modelName
+              : typeof payload.model_name === "string"
+                ? payload.model_name
+                : undefined,
+          env: process.env,
+          configEditsFormat,
+        });
+        compatNotice = formatSessionStartCompatNotice(hostCompat);
+      } catch {
+        // Never block SessionStart on host-compat inspection
+      }
     }
 
     const trailingNotices = [compatNotice, updateNotice].filter(
@@ -264,19 +342,10 @@ async function main(): Promise<void> {
       }
     }
 
-    const response = {
-      injectSteps: [
-        {
-          systemMessage: {
-            systemMessage: messageText,
-          },
-        },
-      ],
-    };
-    writeAndExit(`${JSON.stringify(response)}\n`);
+    writeAndExit(renderOutput(format, messageText));
   } catch {
     // Always fail open so session startup is never blocked
-    writeAndExit("{}\n");
+    writeAndExit(empty);
   }
 }
 
