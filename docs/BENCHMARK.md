@@ -36,8 +36,8 @@ This document compares the original **`agy-fast` / `agy-port`** Node.js runtime 
 
 | Metric | Original `agy-fast` (Node `v26.13.1`) | Bun `1.4.6` AoT+trim (2-pass `rg`) | Bun `1.4.6` AoT+trim (1-pass `rg`) | Change vs. Original |
 | --- | ---: | ---: | ---: | ---: |
-| **Idle RSS** (`initialize` + `tools/list`) | 47.9 MB | — | **28.8 MB** | **-39.9%** |
-| **Idle Peak Footprint** | 18.8 MB | — | **14.8 MB** | **-21.3%** |
+| **Idle RSS** (`initialize` + `tools/list`) | 47.9 MB | 29.0 MB | **28.8 MB** | **-39.9%** |
+| **Idle Peak Footprint** | 18.8 MB | 15.1 MB | **14.8 MB** | **-21.3%** |
 | **Load Peak RSS** (20x `mixed 4-query`) | 111.5 MB | 75.0 MB | **69.8 MB** | **-37.4%** |
 | **Load Peak Footprint** (20x `mixed 4-query`) | 83.5 MB | 57.6 MB | **52.9 MB** | **-36.6%** |
 | **Total CPU Time (`user + sys`)** (20x `mixed 4-query`) | 1520 ms (`820u + 700s`) | 990 ms (`470u + 520s`) | **680 ms (`330u + 350s`)** | **-55.3%** |
