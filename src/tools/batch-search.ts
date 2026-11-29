@@ -604,7 +604,21 @@ const RG_SINGLE_PASS_SLOW_MS = 20;
 const RG_SINGLE_PASS_MAX_OUTPUT_BYTES = 256 * 1024;
 /** How long a slow search root skips the single-pass attempt. */
 const RG_SLOW_ROOT_TTL_MS = 5 * 60_000;
+/** The same for a time limit hit while other queries were running (see `soloProbe`). */
+const BUSY_ROOT_TTL_MS = 10_000;
 const RG_SLOW_ROOTS_MAX = 256;
+
+// Queries of one call run side by side and delay each other, so the time one of them took says
+// little about its search root. A timing only counts in full when the query ran alone.
+let activeQueries = 0;
+let queryStarts = 0;
+
+/** Returns a check that no other query ran since this call (to be made inside a query). */
+function soloProbe(): () => boolean {
+  const alone = activeQueries <= 1;
+  const starts = queryStarts;
+  return () => alone && queryStarts === starts;
+}
 const rgSlowRoots = new Map<string, number>();
 
 function isSlowRgRoot(key: string): boolean {
@@ -615,9 +629,9 @@ function isSlowRgRoot(key: string): boolean {
   return false;
 }
 
-function markSlowRgRoot(key: string): void {
+function markSlowRgRoot(key: string, ttlMs: number): void {
   if (rgSlowRoots.size >= RG_SLOW_ROOTS_MAX) rgSlowRoots.clear();
-  rgSlowRoots.set(key, Date.now() + RG_SLOW_ROOT_TTL_MS);
+  rgSlowRoots.set(key, Date.now() + ttlMs);
 }
 
 /** Test hook: forget which search roots were too slow for the single-pass attempt. */
@@ -959,6 +973,7 @@ async function runTextOrRegexWithRg(
     const slowRootKey = `${baseCwd}\0${searchRoot}`;
     if (budget.rgSinglePass !== false && !isSlowRgRoot(slowRootKey)) {
       const attemptBudgetMs = getRemainingMs(budget.callDeadline);
+      const ranAlone = soloProbe();
       const attempt = await runRg(
         [
           ...args,
@@ -979,13 +994,16 @@ async function runTextOrRegexWithRg(
           deferTimeoutFlag: true,
         },
       );
-      if (
-        (attempt.timedOut && attemptBudgetMs > RG_SINGLE_PASS_TIMEOUT_MS) ||
-        (!cutShort(attempt) && attempt.durationMs > RG_SINGLE_PASS_SLOW_MS)
+      // A tree this slow to scan on one thread goes straight to the parallel count pass for a
+      // while (a complete answer is still used); only briefly when other queries were running
+      if (attempt.timedOut && attemptBudgetMs > RG_SINGLE_PASS_TIMEOUT_MS) {
+        markSlowRgRoot(slowRootKey, ranAlone() ? RG_SLOW_ROOT_TTL_MS : BUSY_ROOT_TTL_MS);
+      } else if (
+        !cutShort(attempt) &&
+        attempt.durationMs > RG_SINGLE_PASS_SLOW_MS &&
+        ranAlone()
       ) {
-        // A tree this slow to scan on one thread goes straight to the parallel count pass
-        // for a while (a complete answer is still used)
-        markSlowRgRoot(slowRootKey);
+        markSlowRgRoot(slowRootKey, RG_SLOW_ROOT_TTL_MS);
       }
       const stats: JsonPassStats = {
         matchEvents: new Map(),
@@ -3004,6 +3022,8 @@ async function executeSingleQuery(
   budget: QueryBudgetContext,
 ): Promise<ExecutedQuerySection> {
   const header = `## Query ${index + 1} [${query.type}] ${query.pattern}${query.path ? ` (in ${query.path})` : ""}`;
+  activeQueries += 1;
+  queryStarts += 1;
   try {
     if (!query.pattern || typeof query.pattern !== "string") {
       throw new Error(
@@ -3114,6 +3134,8 @@ async function executeSingleQuery(
     );
   } catch (err) {
     return { header, text: `${header}\nERROR: ${err instanceof Error ? err.message : String(err)}` };
+  } finally {
+    activeQueries -= 1;
   }
 }
 
