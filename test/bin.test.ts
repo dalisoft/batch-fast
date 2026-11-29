@@ -9,9 +9,12 @@ const ROOT = process.cwd();
 const BUILD_SCRIPT = path.join(ROOT, "scripts", "build-bin.mjs");
 const TOOL_NAMES = ["apply_edits", "batch_search", "quick_outline", "read_slices", "run_checks"];
 
-// The standalone binary is built with Bun; without Bun on PATH only the source checks run
-const BUN = process.env.BATCH_FAST_TEST_BUN || "bun";
+// The standalone binary is built with Bun; without Bun on PATH only the source checks run.
+// BUN_BINARY selects another Bun, e.g. a canary build with the ahead-of-time compiler.
+const BUN = process.env.BUN_BINARY || "bun";
 const HAS_BUN = spawnSync(BUN, ["--revision"], { stdio: "ignore" }).status === 0;
+const bunBuildHelp = HAS_BUN ? spawnSync(BUN, ["build", "--help"], { encoding: "utf8" }) : null;
+const HAS_AOT = /(^|\s)--aot(\s|$)/m.test(`${bunBuildHelp?.stdout ?? ""}${bunBuildHelp?.stderr ?? ""}`);
 
 function cleanEnv(extra: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
@@ -160,7 +163,13 @@ describe("standalone binary", { skip: HAS_BUN ? false : "bun is not installed" }
   });
 
   it("builds one executable and leaves no temporary file in the repository", async () => {
-    assert.match(buildLog, /Built .+ MB, (?:ahead-of-time|JIT with bytecode cache)/);
+    // A Bun with the ahead-of-time compiler must produce the trimmed AoT executable
+    assert.match(
+      buildLog,
+      HAS_AOT
+        ? /Built .+ MB, ahead-of-time \(machine code, no JIT\), trimmed, code generation from strings disabled/
+        : /Built .+ MB, JIT with bytecode cache/,
+    );
     assert.ok((await fs.stat(bin)).size > 1024 * 1024);
     const leftovers = (await fs.readdir(ROOT)).filter((name) => name.endsWith(".bun-build"));
     assert.deepEqual(leftovers, []);

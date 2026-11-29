@@ -121,5 +121,5 @@ if (build.error || build.status !== 0) {
 
 const stat = await fs.stat(outfile);
 console.log(
-  `Built ${path.relative(rootDir, outfile) || outfile} (${(stat.size / 1024 / 1024).toFixed(1)} MB, ${mode}, Bun ${bunVersion}, ${((Date.now() - started) / 1000).toFixed(1)}s)`,
+  `Built ${outfile.startsWith(rootDir + path.sep) ? path.relative(rootDir, outfile) : outfile} (${(stat.size / 1024 / 1024).toFixed(1)} MB, ${mode}, Bun ${bunVersion}, ${((Date.now() - started) / 1000).toFixed(1)}s)`,
 );
