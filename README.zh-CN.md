@@ -3,30 +3,27 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-light.svg" />
   <source media="(prefers-color-scheme: light)" srcset="assets/logo-dark.svg" />
-  <img src="assets/logo.svg" alt="agy-fast logo" width="80" />
+  <img src="assets/logo.svg" alt="batch-fast logo" width="80" />
 </picture>
 
-# agy-fast
+# batch-fast
 
-**面向 Google Antigravity 的合规延迟、Token 额度与工具调用加速插件**
+**面向多 AI Agent 的无侵入式 MCP 加速插件：减少 LLM 轮次 (-34%)、Token 额度 (-31%) 与上传流量 (-40%)，不影响原生 UI 与 Diff。**
 
-[![版本](https://img.shields.io/github/v/tag/INK-Q/agy-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
-[![npm](https://img.shields.io/npm/v/agy-fast?style=flat-square&logo=npm&logoColor=white&color=CB3837&labelColor=0F172A)](https://www.npmjs.com/package/agy-fast)
-[![GitHub Stars](https://img.shields.io/github/stars/INK-Q/agy-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/INK-Q/agy-fast/stargazers)
+[![版本](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
+[![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A)](#快速开始)
 [![零运行期依赖](https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A)](#工作原理)
 [![支持平台](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-64748B?style=flat-square&labelColor=0F172A)](#快速开始)
 [![MIT 协议](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)
-[![Glama MCP Server](https://glama.ai/mcp/servers/INK-Q/agy-fast/badges/score.svg)](https://glama.ai/mcp/servers/INK-Q/agy-fast)
-[![HOL Guard Verified](https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3Dink-q%252Fagy-fast%26metric%3Dscore&style=flat-square&labelColor=0F172A)](https://hol.org/registry/plugins/ink-q%2Fagy-fast?utm_source=hol_marketplace&utm_medium=plugins_badge&utm_campaign=plugins&utm_content=ink-q%2Fagy-fast&ref=plugin-author-5dc88d78)
 
-[English](README.md) · 简体中文 · [繁體中文](README.zh-TW.md) · [快速开始](#快速开始) · [实测数据](#实测数据) · [MCP 工具](#5-个核心-mcp-工具) · [性能分析报告](docs/ANALYSIS_REPORT.zh-CN.md) · [更新日志](CHANGELOG.md)
+[English](README.md) · 简体中文 · [繁體中文](README.zh-TW.md) · [快速开始](#快速开始) · [多宿主适配](docs/PORTS.md) · [实测数据](#实测数据) · [MCP 工具](#5-个核心-mcp-工具) · [性能分析报告](docs/ANALYSIS_REPORT.zh-CN.md) · [更新日志](CHANGELOG.md)
 
 </div>
 
 <br />
 
-**`agy-fast`** 是一款面向 **Google Antigravity**（CLI `agy`、Desktop 2.0 与 IDE）的零依赖、合规本地 [MCP](https://modelcontextprotocol.io/) 加速插件。它通过将高频代码搜索、多语言符号大纲提取、跨文件原子编辑与并发构建/测试合并为单次本地调用，并在会话启动时一次性注入 `<50 ms` 的工作区快照，显著降低任务耗时、Token 折算额度与上传流量——同时**完全无侵入**，不影响 Antigravity 原生界面、Diff 差异对比窗口、文件修改列表、检查点或安全校验。
+**`batch-fast`** 是一款面向**多个 AI Agent**（**Pi (`pi.dev`)**、**OpenCode V2**、**Claude Code & Claude Desktop**、**Codex CLI & ChatGPT Desktop** 以及 **Google Antigravity** CLI/Desktop/IDE）的零依赖本地 [MCP](https://modelcontextprotocol.io/) 与原生扩展加速插件。它通过将高频代码搜索、符号定义/引用检索、多语言大纲提取、跨文件原子编辑与并发构建/测试合并为单次本地调用，并在会话启动时一次性注入 `<50 ms` 的工作区快照，显著降低任务耗时、Token 额度与上传流量——同时**完全无侵入**，不影响宿主原生界面、Diff 视图或安全校验。
 
 | 每 10 操作模型轮次 | 综合折算 Token 额度 | 工具返回上传字节 | 溢盘与原生 UI 影响 |
 | :---: | :---: | :---: | :---: |
@@ -46,12 +43,12 @@
 
 **macOS / Linux：**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/INK-Q/agy-fast/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.sh | sh
 ```
 
 **Windows（PowerShell）：**
 ```powershell
-irm https://raw.githubusercontent.com/INK-Q/agy-fast/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 | iex
 ```
 
 **全平台通用（通过 npm / `npx`）：**
@@ -89,11 +86,16 @@ npx -y agy-fast install
 
 可选参数：传入 `"--tools", "batch_search,quick_outline,run_checks"` 按需暴露工具子集，传入 `"--schema-compat=minimal"` 适配严格 JSON Schema 子集宿主，或运行 `npx -y agy-fast mcp-config --rules` 输出宿主无关的精简路由规则。
 
-#### 本地克隆安装（全平台通用）
+#### 本地克隆安装（全平台 / 多宿主通用）
 ```bash
-git clone https://github.com/INK-Q/agy-fast.git
-cd agy-fast
-node scripts/install.mjs install
+git clone https://github.com/dalisoft/batch-fast.git
+cd batch-fast
+node scripts/install.mjs install --host pi              # Pi (pi.dev)
+node scripts/install.mjs install --host opencode        # OpenCode V2
+node scripts/install.mjs install --host claude-code     # Claude Code
+node scripts/install.mjs install --host claude-desktop  # Claude Desktop
+node scripts/install.mjs install --host codex           # Codex CLI / ChatGPT Desktop
+node scripts/install.mjs install                        # Google Antigravity
 ```
 
 #### 直接克隆到 Antigravity 插件目录（无需脚本）
@@ -101,12 +103,12 @@ Antigravity 会自动发现 `~/.gemini/config/plugins/` 下的插件：
 
 ```bash
 # macOS / Linux
-git clone https://github.com/INK-Q/agy-fast.git ~/.gemini/config/plugins/agy-fast
+git clone https://github.com/dalisoft/batch-fast.git ~/.gemini/config/plugins/agy-fast
 ```
 
 ```powershell
 # Windows (PowerShell)
-git clone https://github.com/INK-Q/agy-fast.git "$env:USERPROFILE\.gemini\config\plugins\agy-fast"
+git clone https://github.com/dalisoft/batch-fast.git "$env:USERPROFILE\.gemini\config\plugins\agy-fast"
 ```
 
 #### 使用 `agy` 官方 CLI 安装
@@ -417,22 +419,27 @@ npm run bench:stress # 运行 11 场景端到端压测与性能基准套件（�
 npm run validate    # 运行 `agy plugin validate --strict .`
 ```
 
-## MCP 目录收录
-
-<a href="https://glama.ai/mcp/servers/INK-Q/agy-fast">
-  <img width="380" src="https://glama.ai/mcp/servers/INK-Q/agy-fast/badge" alt="agy-fast MCP server on Glama" />
-</a>
-
 ## Star History
 
-<a href="https://www.star-history.com/#INK-Q/agy-fast&Date">
+<a href="https://www.star-history.com/#dalisoft/batch-fast&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=INK-Q/agy-fast&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=INK-Q/agy-fast&type=Date" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=INK-Q/agy-fast&type=Date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=dalisoft/batch-fast&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=dalisoft/batch-fast&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=dalisoft/batch-fast&type=Date" />
   </picture>
 </a>
 
 ## 开源协议
 
 [MIT](LICENSE)
+
+## 致谢与原项目
+
+`batch-fast` 是 [**`INK-Q/agy-fast`**](https://github.com/INK-Q/agy-fast) 的多宿主分支，原项目由 [**`inkwhite`**](https://github.com/INK-Q) 创建。
+
+感谢上游贡献者以及以下社区分支的功能灵感与实现：
+- [**`INK-Q/agy-fast`**](https://github.com/INK-Q/agy-fast) — 原项目架构、MCP 服务器、`SessionStart` 快照钩子与基准测试
+- [**`kokoroX`**](https://github.com/kokoroX/agy-fast) — 溢盘可追溯性与分层 `[header L1-LN]` 文件大纲
+- [**`iazrael`**](https://github.com/iazrael/agy-fast) — 可操作的批量编辑诊断与行号漂移自愈
+- [**`haukist`**](https://github.com/haukist/agy-fast) — 工作区边界校验（`--workspace-boundary`、`--allowed-roots`）与 `--disable-verify`
+- [**`NyeowsZ`**](https://github.com/NyeowsZ/agy-fast) — 符号搜索（`symbol`/`def`/`refs`）、`*.tsbuildinfo` 排除、原子 `delete`/`moveTo` 与锚点范围编辑

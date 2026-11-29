@@ -43,12 +43,12 @@ Installs runtime files to `~/.gemini/config/plugins/agy-fast`, runs `agy plugin 
 
 **macOS / Linux:**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/INK-Q/agy-fast/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.sh | sh
 ```
 
 **Windows (PowerShell):**
 ```powershell
-irm https://raw.githubusercontent.com/INK-Q/agy-fast/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 | iex
 ```
 
 **Any OS (via npm / `npx`):**
@@ -104,12 +104,12 @@ Antigravity automatically discovers plugins placed in `~/.gemini/config/plugins/
 
 ```bash
 # macOS / Linux
-git clone https://github.com/INK-Q/agy-fast.git ~/.gemini/config/plugins/agy-fast
+git clone https://github.com/dalisoft/batch-fast.git ~/.gemini/config/plugins/agy-fast
 ```
 
 ```powershell
 # Windows (PowerShell)
-git clone https://github.com/INK-Q/agy-fast.git "$env:USERPROFILE\.gemini\config\plugins\agy-fast"
+git clone https://github.com/dalisoft/batch-fast.git "$env:USERPROFILE\.gemini\config\plugins\agy-fast"
 ```
 
 #### Native Antigravity CLI (`agy`)
@@ -370,14 +370,14 @@ trigger: always_on
 Override Rule 3: Always allow direct image reads in the main session for UI/design review.
 ```
 
-### Which Antigravity editions and operating systems are supported?
-`agy-fast` supports **Antigravity CLI (`agy`)**, **Antigravity Desktop 2.0**, and **Antigravity IDE** across **macOS, Linux, and Windows**. It requires **Node.js >= 20** with zero runtime dependencies (optional `ripgrep`/`rg` with automatic pure-Node.js fallback).
+### Which AI agents and operating systems are supported?
+`batch-fast` supports **Pi (`pi.dev`)**, **OpenCode (V2)**, **Claude Code & Claude Desktop**, **Codex CLI & ChatGPT Desktop**, and **Google Antigravity** (CLI `agy`, Desktop 2.0, IDE) across **macOS, Linux, and Windows**. It requires **Node.js >= 20** with zero runtime dependencies (optional `ripgrep`/`rg` with automatic pure-Node.js fallback).
 
-### Does `agy-fast` send any code or transcript data to external servers?
-No. All MCP tools, the `SessionStart` snapshot hook, and the transcript benchmark CLI operate 100% locally. The only optional network request is the background update checker checking public GitHub release tags once every 4 hours, which can be switched to `notify` or disabled completely via `config --auto-update off` or `AGY_FAST_AUTO_UPDATE=off`.
+### Does `batch-fast` send any code or transcript data to external servers?
+No. All MCP tools, host extensions, the `SessionStart` snapshot hook, and the transcript benchmark CLI operate 100% locally. The only optional network request is the background update checker checking public GitHub release tags once every 4 hours, which can be switched to `notify` or disabled completely via `config --auto-update off` or `AGY_FAST_AUTO_UPDATE=off`.
 
-### How do I verify the speedup or uninstall `agy-fast` cleanly?
-Run `node dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `agy-fast` at any time, run `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall`.
+### How do I verify the speedup or uninstall `batch-fast` cleanly?
+Run `node dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `batch-fast` at any time, run `node scripts/install.mjs uninstall --host <host>` (or `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall` for Antigravity).
 
 ### Why do long turns (`>60s–120s`) hit `unexpected EOF` / `broken pipe` / `stream interrupted` behind a proxy?
 Long thinking or multi-file coding turns keep a single SSE stream open for 1–5 minutes. Auto-switching proxy groups (`url-test` / `fallback`), UDP/QUIC idle drops, or short proxy read timeouts frequently cut those streams mid-flight (`benchmark.mjs` surfaces these under `Network/SSE disconnect errors`). `agy-fast` never reads or modifies third-party proxy configs; instead, pin the Antigravity API domains to a **static, low-loss TCP node** (not `url-test`) and enable TCP KeepAlive in your proxy client:
