@@ -1,0 +1,45 @@
+{
+  "name": "agy-fast",
+  "displayName": "agy-fast",
+  "version": "0.3.3",
+  "description": "Cut agent turns and tokens with batched search, symbol outlines, atomic multi-file edits, concurrent checks, and a fast session snapshot over one local MCP server.",
+  "author": {
+    "name": "inkwhite",
+    "url": "https://github.com/INK-Q"
+  },
+  "homepage": "https://github.com/INK-Q/agy-fast",
+  "repository": "https://github.com/INK-Q/agy-fast",
+  "license": "MIT",
+  "keywords": [
+    "performance",
+    "latency",
+    "batch",
+    "search",
+    "edit",
+    "mcp",
+    "productivity"
+  ],
+  "mcpServers": {
+    "fast": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.mjs"
+      ],
+      "alwaysLoad": true
+    }
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/session-start.mjs\" --format=claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
