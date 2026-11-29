@@ -30,8 +30,17 @@ import {
   sliceSafeChars,
 } from "../utils/output-filter.js";
 import { reserveSpill } from "../utils/spill.js";
+import { extractSymbolsFromLines, type SymbolEntry } from "./read-slices.js";
 
-export type SearchQueryType = "text" | "regex" | "glob" | "fuzzy" | "git";
+export type SearchQueryType =
+  | "symbol"
+  | "def"
+  | "refs"
+  | "text"
+  | "regex"
+  | "glob"
+  | "fuzzy"
+  | "git";
 
 export interface SearchQuery {
   type: SearchQueryType;
@@ -45,6 +54,7 @@ export interface SearchQuery {
   caseSensitive?: boolean;
   contextLines?: number;
   maxResults?: number;
+  includeBody?: boolean;
 }
 
 export interface BatchSearchInput {
@@ -655,6 +665,9 @@ async function runTextOrRegexWithRg(
       args.push(`--glob=!**/${dir}/**`);
     }
   }
+  if (!positiveGlob || !positiveGlob.includes("tsbuildinfo")) {
+    args.push("--glob=!**/*.tsbuildinfo");
+  }
 
   let rgTimedOut = false;
   const runRg = async (
@@ -1079,7 +1092,9 @@ async function runTextOrRegexWithNode(
   const globNegated = Boolean(query.glob && query.glob.startsWith("!"));
   const rawGlob = query.glob ? (globNegated ? query.glob.slice(1) : query.glob) : null;
   const globRegex = rawGlob ? globToRegExp(rawGlob) : null;
+  const skipTsBuildInfo = !rawGlob || !rawGlob.includes("tsbuildinfo");
   const globMatchesFile = (relPosix: string): boolean => {
+    if (skipTsBuildInfo && relPosix.endsWith(".tsbuildinfo")) return false;
     if (!matchesType(relPosix)) return false;
     if (!globRegex) return true;
     let matched = globRegex.test(relPosix);
@@ -2337,6 +2352,165 @@ interface ExecutedQuerySection {
   };
 }
 
+function escapeRegexLiteral(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+interface DefHit {
+  relPath: string;
+  symbol: SymbolEntry;
+  bodyLines?: string[];
+}
+
+async function runTextOrRegexQueryAuto(
+  query: SearchQuery,
+  searchRoot: string,
+  baseCwd: string,
+  budget: QueryBudgetContext,
+  useRg: boolean,
+) {
+  if (useRg) {
+    try {
+      return await runTextOrRegexWithRg(query, searchRoot, baseCwd, budget);
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith("rg spawn error:")) {
+        return await runTextOrRegexWithNode(query, searchRoot, baseCwd, budget);
+      }
+      throw err;
+    }
+  }
+  return await runTextOrRegexWithNode(query, searchRoot, baseCwd, budget);
+}
+
+async function findDefHits(
+  query: SearchQuery,
+  searchRoot: string,
+  baseCwd: string,
+  budget: QueryBudgetContext,
+  useRg: boolean,
+): Promise<{ hits: DefHit[]; defLinesByFile: Map<string, Set<number>> }> {
+  const maxResults = clampInt(query.maxResults, 1, 200, 40);
+  const candidateQuery: SearchQuery = {
+    ...query,
+    type: "text",
+    outputMode: "files_with_matches",
+    caseSensitive: query.caseSensitive ?? true,
+    maxResults: Math.min(200, Math.max(40, maxResults * 2)),
+  };
+  const candidateRes = await runTextOrRegexQueryAuto(
+    candidateQuery,
+    searchRoot,
+    baseCwd,
+    budget,
+    useRg,
+  );
+
+  const pat = query.pattern.trim();
+  const patLower = pat.toLowerCase();
+  const exactHits: DefHit[] = [];
+  const ciHits: DefHit[] = [];
+  const subHits: DefHit[] = [];
+  const defLinesByFile = new Map<string, Set<number>>();
+
+  for (const fileEntry of candidateRes.files) {
+    if (fileEntry.file.endsWith(".tsbuildinfo")) continue;
+    const absFile = resolvePath(fileEntry.file, baseCwd);
+    let raw: string;
+    try {
+      raw = await fs.readFile(absFile, "utf8");
+    } catch {
+      continue;
+    }
+    const lines = raw.split(/\r?\n/);
+    const symbols = extractSymbolsFromLines(absFile, lines);
+    for (const sym of symbols) {
+      const symName = sym.name.trim();
+      const symLower = symName.toLowerCase();
+      let bucket: DefHit[] | null = null;
+      if (symName === pat) {
+        bucket = exactHits;
+      } else if (symLower === patLower) {
+        bucket = ciHits;
+      } else if (symLower.includes(patLower)) {
+        bucket = subHits;
+      }
+      if (!bucket) continue;
+
+      let lineSet = defLinesByFile.get(fileEntry.file);
+      if (!lineSet) {
+        lineSet = new Set<number>();
+        defLinesByFile.set(fileEntry.file, lineSet);
+      }
+      lineSet.add(sym.startLine);
+
+      let bodyLines: string[] | undefined;
+      if (query.includeBody) {
+        const startIdx = Math.max(0, sym.startLine - 1);
+        const endIdx = Math.min(lines.length, sym.endLine, startIdx + 30);
+        bodyLines = lines.slice(startIdx, endIdx).map((l, idx) => `${startIdx + idx + 1}: ${l}`);
+      }
+      bucket.push({ relPath: fileEntry.file, symbol: sym, bodyLines });
+    }
+  }
+
+  const combined = [...exactHits, ...ciHits, ...subHits].slice(0, maxResults);
+  return { hits: combined, defLinesByFile };
+}
+
+function formatDefHits(hits: DefHit[]): string {
+  if (hits.length === 0) return "(no definitions found)";
+  const lines: string[] = [];
+  for (const h of hits) {
+    lines.push(
+      `${h.relPath}:${h.symbol.startLine}-${h.symbol.endLine} [${h.symbol.kind}] ${h.symbol.name}`,
+    );
+    if (h.bodyLines && h.bodyLines.length > 0) {
+      for (const bl of h.bodyLines) {
+        lines.push(`  ${bl}`);
+      }
+    }
+  }
+  return lines.join("\n");
+}
+
+async function findRefsBody(
+  query: SearchQuery,
+  searchRoot: string,
+  baseCwd: string,
+  budget: QueryBudgetContext,
+  useRg: boolean,
+  defLinesByFile?: Map<string, Set<number>>,
+): Promise<string> {
+  const escaped = escapeRegexLiteral(query.pattern.trim());
+  const wordRegex = /^\w+$/.test(query.pattern.trim())
+    ? `\\b${escaped}\\b`
+    : escaped;
+  const refsQuery: SearchQuery = {
+    ...query,
+    type: "regex",
+    pattern: wordRegex,
+    outputMode: "content",
+  };
+  const res = await runTextOrRegexQueryAuto(
+    refsQuery,
+    searchRoot,
+    baseCwd,
+    budget,
+    useRg,
+  );
+  const filteredFiles = res.files
+    .map((f) => {
+      const defLines = defLinesByFile?.get(f.file);
+      if (!defLines || defLines.size === 0) return f;
+      const lines = f.lines.filter((l) => !defLines.has(l.lineNumber));
+      return { ...f, lines, count: lines.length };
+    })
+    .filter((f) => f.lines.length > 0);
+  if (filteredFiles.length === 0) return "(no references found)";
+  const total = filteredFiles.reduce((sum, f) => sum + f.lines.length, 0);
+  return formatFileMatches(filteredFiles, total, res.truncated);
+}
+
 async function executeSingleQuery(
   query: SearchQuery,
   index: number,
@@ -2400,6 +2574,46 @@ async function executeSingleQuery(
     if (query.type === "fuzzy") {
       const out = await runFuzzyQuery(query, searchRoot, baseCwd, targetStat.isFile(), budget);
       return { header, text: `${header}\n${out}` };
+    }
+
+    if (query.type === "def") {
+      const { hits } = await findDefHits(query, searchRoot, baseCwd, budget, useRg);
+      return { header, text: `${header}\n${formatDefHits(hits)}` };
+    }
+
+    if (query.type === "refs") {
+      const { defLinesByFile } = await findDefHits(query, searchRoot, baseCwd, budget, useRg);
+      const refsBody = await findRefsBody(
+        query,
+        searchRoot,
+        baseCwd,
+        budget,
+        useRg,
+        defLinesByFile,
+      );
+      return { header, text: `${header}\n${refsBody}` };
+    }
+
+    if (query.type === "symbol") {
+      const { hits, defLinesByFile } = await findDefHits(
+        query,
+        searchRoot,
+        baseCwd,
+        budget,
+        useRg,
+      );
+      const refsBody = await findRefsBody(
+        query,
+        searchRoot,
+        baseCwd,
+        budget,
+        useRg,
+        defLinesByFile,
+      );
+      return {
+        header,
+        text: `${header}\nDefs:\n${formatDefHits(hits)}\n\nRefs:\n${refsBody}`,
+      };
     }
 
     if (query.type === "text" || query.type === "regex") {
