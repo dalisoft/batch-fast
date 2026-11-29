@@ -11,14 +11,11 @@
 **面向多種 AI Agent 的無侵入 MCP 加速外掛：減少 LLM 輪次（-34%）、Token 額度（-31%）與上傳流量（-40%），不影響原生 UI 與 diff。**
 
 [![版本](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
-[![npm](https://img.shields.io/npm/v/batch-fast?style=flat-square&logo=npm&logoColor=white&color=CB3837&labelColor=0F172A)](https://www.npmjs.com/package/batch-fast)
 [![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A)](#快速開始)
 [![零執行階段依賴](https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A)](#工作原理)
 [![支援平台](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-64748B?style=flat-square&labelColor=0F172A)](#快速開始)
 [![MIT 協議](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)
-[![Glama MCP Server](https://glama.ai/mcp/servers/dalisoft/batch-fast/badges/score.svg)](https://glama.ai/mcp/servers/dalisoft/batch-fast)
-[![HOL Guard Verified](https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3Dink-q%252Fbatch-fast%26metric%3Dscore&style=flat-square&labelColor=0F172A)](https://hol.org/registry/plugins/ink-q%2Fbatch-fast?utm_source=hol_marketplace&utm_medium=plugins_badge&utm_campaign=plugins&utm_content=ink-q%2Fbatch-fast&ref=plugin-author-5dc88d78)
 
 [English](README.md) · [簡體中文](README.zh-CN.md) · 繁體中文 · [快速開始](#快速開始) · [實測資料](#實測資料) · [MCP 工具](#5-個核心-mcp-工具) · [效能分析報告](docs/ANALYSIS_REPORT.zh-CN.md) · [更新日誌](CHANGELOG.md)
 
@@ -420,12 +417,6 @@ npm run bench:stress # 執行 11 場景端對端壓測與效能基準套件（�
 npm run validate    # 執行 `agy plugin validate --strict .`
 ```
 
-## MCP 目錄收錄
-
-<a href="https://glama.ai/mcp/servers/dalisoft/batch-fast">
-  <img width="380" src="https://glama.ai/mcp/servers/dalisoft/batch-fast/badge" alt="batch-fast MCP server on Glama" />
-</a>
-
 ## Star History
 
 <a href="https://www.star-history.com/#dalisoft/batch-fast&Date">
@@ -439,3 +430,13 @@ npm run validate    # 執行 `agy plugin validate --strict .`
 ## 開源協議
 
 [MIT](LICENSE)
+
+## 致謝
+
+`batch-fast` 是 **[agy-fast](https://github.com/INK-Q/agy-fast)** 的分支（fork），原專案由 [inkwhite (@INK-Q)](https://github.com/INK-Q) 及 agy-fast 貢獻者開發。5 個 MCP 工具、Antigravity 外掛、基準測試以及[更新日誌](CHANGELOG.md)中 `0.3.3` 及之前的全部版本均為原專案成果，沿用同一 [MIT 協議](LICENSE)。
+
+本分支更改了專案名稱，並新增對 Claude Code、Claude Desktop、Codex CLI / ChatGPT 桌面版、OpenCode V2 與 Pi 的移植，同時吸收了其他 agy-fast 分支的思路：
+
+- [@haukist](https://github.com/haukist/agy-fast)：嚴格的更新倉庫 URL 驗證、加固的 `SessionStart` 外掛解析、`--disable-verify` 開關與 `git --no-index` 攔截。
+- [@NyeowsZ](https://github.com/NyeowsZ/agy-fast)：容忍縮排差異的編輯回退、帶錨點的行範圍編輯、符號搜尋與失敗輸出摺疊。
+- [@kokoroX](https://github.com/kokoroX/agy-fast)：大綱中的檔頭範圍標註。

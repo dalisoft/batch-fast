@@ -11,14 +11,11 @@
 **Non-invasive MCP accelerator plugin for multiple AI Agents: cuts LLM turns (-34%), token quota (-31%), and upload traffic (-40%) without affecting native UI or diffs.**
 
 [![Version](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
-[![npm](https://img.shields.io/npm/v/batch-fast?style=flat-square&logo=npm&logoColor=white&color=CB3837&labelColor=0F172A)](https://www.npmjs.com/package/batch-fast)
 [![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A)](#quick-start)
 [![Runtime Dependencies: 0](https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A)](#how-it-works)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-64748B?style=flat-square&labelColor=0F172A)](#quick-start)
 [![MIT License](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)
-[![Glama MCP Server](https://glama.ai/mcp/servers/dalisoft/batch-fast/badges/score.svg)](https://glama.ai/mcp/servers/dalisoft/batch-fast)
-[![HOL Guard Verified](https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3Dink-q%252Fbatch-fast%26metric%3Dscore&style=flat-square&labelColor=0F172A)](https://hol.org/registry/plugins/ink-q%2Fbatch-fast?utm_source=hol_marketplace&utm_medium=plugins_badge&utm_campaign=plugins&utm_content=ink-q%2Fbatch-fast&ref=plugin-author-5dc88d78)
 
 English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Quick Start](#quick-start) · [Benchmarks](#real-world-benchmarks) · [MCP Tools](#the-5-mcp-tools) · [Analysis Report](docs/ANALYSIS_REPORT.md) · [Changelog](CHANGELOG.md)
 
@@ -430,12 +427,6 @@ npm run bench:stress # Run 11-scenario end-to-end stress & performance benchmark
 npm run validate    # Run `agy plugin validate --strict .`
 ```
 
-## MCP Directory
-
-<a href="https://glama.ai/mcp/servers/dalisoft/batch-fast">
-  <img width="380" src="https://glama.ai/mcp/servers/dalisoft/batch-fast/badge" alt="batch-fast MCP server on Glama" />
-</a>
-
 ## Star History
 
 <a href="https://www.star-history.com/#dalisoft/batch-fast&Date">
@@ -449,3 +440,13 @@ npm run validate    # Run `agy plugin validate --strict .`
 ## License
 
 [MIT](LICENSE)
+
+## Credits
+
+`batch-fast` is a fork of **[agy-fast](https://github.com/INK-Q/agy-fast)** by [inkwhite (@INK-Q)](https://github.com/INK-Q) and the agy-fast contributors. The five MCP tools, the Antigravity plugin, the benchmarks and every release up to `0.3.3` in the [changelog](CHANGELOG.md) are their work, under the same [MIT license](LICENSE).
+
+This fork renames the project and adds the ports for Claude Code, Claude Desktop, Codex CLI / ChatGPT desktop, OpenCode V2 and Pi. It also carries ideas from other agy-fast forks:
+
+- [@haukist](https://github.com/haukist/agy-fast): strict update repository URLs, hardened `SessionStart` plugin resolution, the `--disable-verify` switch and the `git --no-index` block.
+- [@NyeowsZ](https://github.com/NyeowsZ/agy-fast): the indent-tolerant edit fallback, guarded range edits, symbol search and failure-output folding.
+- [@kokoroX](https://github.com/kokoroX/agy-fast): header ranges in outlines.
