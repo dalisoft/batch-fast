@@ -1,5 +1,7 @@
 # Supported agents
 
+English · [简体中文](HOSTS.zh-CN.md) · [繁體中文](HOSTS.zh-TW.md)
+
 `batch-fast` runs the same five tools (`batch_search`, `quick_outline`, `read_slices`, `apply_edits`, `run_checks`) in every agent it supports. Google Antigravity setup is covered in the [README](../README.md#quick-start); this page covers the others. Each host gets three things, delivered the way that host expects them:
 
 | Host | Tools | Routing guidance | Workspace snapshot | Model sees tools as |
