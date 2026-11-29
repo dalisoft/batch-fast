@@ -36,6 +36,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Renamed the project to `batch-fast` (fork of `agy-fast`)**
   - Package, plugin and MCP server names, the `bin` commands, the install directory and every `AGY_FAST_*` switch (now `BATCH_FAST_*`) use the new name; repository URLs and the updater point at `dalisoft/batch-fast`. The `agy` CLI and Antigravity's own variables are unchanged.
   - `batch-fast` is not published on npm: commands run the package from GitHub (`npx -y github:dalisoft/batch-fast`, `pi install git:github.com/dalisoft/batch-fast`).
+- **One ripgrep launch instead of two for small directory searches (`src/tools/batch-search.ts`, `src/utils/exec-utils.ts`)**
+  - A `text` / `regex` search of a directory used to launch ripgrep twice (a count pass, then a line pass), and on a small tree the launches cost more than the search. `batch_search` now first tries one `rg --json --sort path` run and uses it when its output is complete; results are identical to the two passes (`forceTwoPassRg` in the tests compares both routes for every query shape).
+  - The attempt is stopped at 256 KB of output or 40 ms. A cut-short attempt still spares the line pass when the kept files arrived whole, and a tree that one thread scans in more than 20 ms skips the attempt for 5 minutes, so larger trees keep the parallel scan.
+  - Measured on macOS arm64 in this repository: one targeted search 16.5 → 6.5 ms, a batch of six 24 → 12 ms. A broad content search (a common word in the default output mode) costs one extra launch, about 5 ms; `files_with_matches` and `count` modes are unchanged.
 - **Documentation for multiple agents (`README*.md`, `docs/HOSTS*.md`, `SECURITY.md`, `CONTRIBUTING.md`, `docs/ANALYSIS_REPORT*.md`)**
   - The three READMEs describe the project as a plugin for multiple AI agents, list every supported agent in Quick Start, and credit the original project and the forks whose ideas were ported. `docs/HOSTS.md` gained Simplified and Traditional Chinese versions. The analysis reports are marked as Antigravity measurements.
 
