@@ -31,6 +31,16 @@ const entrypoints = [
     banner: "#!/usr/bin/env node\n// agy-fast Background & CLI Auto-Updater (zero-dependency ESM)\n",
     executable: true,
   },
+  {
+    in: path.join(rootDir, "src", "adapters", "pi-extension.ts"),
+    out: path.join(distDir, "pi-extension.mjs"),
+    banner: "// agy-fast Pi (pi.dev) Extension (bundled zero-dependency ESM)\n",
+  },
+  {
+    in: path.join(rootDir, "src", "adapters", "opencode-plugin.ts"),
+    out: path.join(distDir, "opencode-plugin.mjs"),
+    banner: "// agy-fast OpenCode V2 Plugin (bundled zero-dependency ESM)\n",
+  },
 ];
 
 await fs.mkdir(distDir, { recursive: true });
