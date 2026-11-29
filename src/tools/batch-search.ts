@@ -592,6 +592,9 @@ interface MatchedLineInfo {
   lineIndex: number;
   matchStart?: number;
   matchEnd?: number;
+  /** Byte range of the line in the file (without its line feed), set by the byte matcher. */
+  byteStart?: number;
+  byteEnd?: number;
 }
 
 interface FileMatches {
@@ -1576,6 +1579,118 @@ async function runTextOrRegexWithNode(
   let totalMatches = 0;
   let truncated = false;
 
+  // The same from file bytes: only the lines that are shown are decoded
+  const buildFileMatchesFromBytes = (
+    relFile: string,
+    buf: Buffer,
+    keptMatches: MatchedLineInfo[],
+  ): FileMatches => {
+    const lineMap = new Map<number, SearchLine>();
+    // A line ends before its line feed, and before the carriage return in front of that
+    const decodeLine = (start: number, end: number): string =>
+      buf.toString("utf8", start, end < buf.length && end > start && buf[end - 1] === 0x0d ? end - 1 : end);
+    for (const match of keptMatches) {
+      const ln = match.lineIndex + 1;
+      const matchLineStart = match.byteStart ?? 0;
+      const matchLineEnd = match.byteEnd ?? 0;
+      if (!lineMap.get(ln)?.isMatch) {
+        lineMap.set(ln, {
+          lineNumber: ln,
+          text: decodeLine(matchLineStart, matchLineEnd),
+          isMatch: true,
+          ...(match.matchStart !== undefined
+            ? { matchStart: match.matchStart, matchEnd: match.matchEnd }
+            : {}),
+        });
+      }
+      let start = matchLineStart;
+      for (let k = 1; k <= contextLines && start > 0; k++) {
+        const end = start - 1;
+        start = end === 0 ? 0 : buf.lastIndexOf(0x0a, end - 1) + 1;
+        if (!lineMap.has(ln - k)) {
+          lineMap.set(ln - k, { lineNumber: ln - k, text: decodeLine(start, end), isMatch: false });
+        }
+      }
+      let end = matchLineEnd;
+      for (let k = 1; k <= contextLines; k++) {
+        const next = end + 1;
+        // No line after the last line feed
+        if (next >= buf.length) break;
+        const lf = buf.indexOf(0x0a, next);
+        end = lf === -1 ? buf.length : lf;
+        if (!lineMap.has(ln + k)) {
+          lineMap.set(ln + k, { lineNumber: ln + k, text: decodeLine(next, end), isMatch: false });
+        }
+      }
+    }
+    return {
+      file: relFile,
+      lines: [...lineMap.values()].sort((a, b) => a.lineNumber - b.lineNumber),
+    };
+  };
+
+  // Fixed strings are matched on the bytes of a file, without decoding it or splitting it
+  // into lines (megabytes of garbage per search otherwise): a case-sensitive one with the
+  // byte search, an ASCII one of any case with a regex on the bytes read as Latin-1. Byte
+  // offsets are the same in both, and a UTF-8 sequence never contains a line feed.
+  const lineBreakInPattern = /[\r\n]/.test(query.pattern);
+  const byteLiteral =
+    patternBuf && !lineBreakInPattern && patternBuf.toString("utf8") === query.pattern
+      ? patternBuf
+      : null;
+  const byteFoldRegex =
+    !byteLiteral && canLatin1CaseInsensitivePrecheck && !lineBreakInPattern
+      ? new RegExp(regex.source, "gi")
+      : null;
+  const matchLinesInBytes = (
+    buf: Buffer,
+    latin1: string | null,
+  ): { matchedLines: MatchedLineInfo[]; fileTruncated: boolean } => {
+    const matchedLines: MatchedLineInfo[] = [];
+    let fileTruncated = false;
+    let from = 0;
+    let lineIndex = 0;
+    let counted = 0;
+    for (;;) {
+      let pos: number;
+      if (byteLiteral) {
+        pos = buf.indexOf(byteLiteral, from);
+      } else {
+        byteFoldRegex!.lastIndex = from;
+        pos = byteFoldRegex!.exec(latin1!)?.index ?? -1;
+      }
+      if (pos === -1) break;
+      if (!summary && matchedLines.length >= perFileCap) {
+        fileTruncated = true;
+        break;
+      }
+      const lineStart = pos === 0 ? 0 : buf.lastIndexOf(0x0a, pos - 1) + 1;
+      const lf = buf.indexOf(0x0a, pos);
+      for (let i = counted; i < lineStart; i++) {
+        if (buf[i] === 0x0a) lineIndex++;
+      }
+      counted = lineStart;
+      if (summary) {
+        matchedLines.push({ lineIndex, matchStart: 0, matchEnd: 0 });
+        if (query.outputMode === "files_with_matches") break;
+      } else {
+        // Columns count UTF-16 units of the decoded line, as the line matcher does
+        const matchStart = pos === lineStart ? 0 : buf.toString("utf8", lineStart, pos).length;
+        matchedLines.push({
+          lineIndex,
+          matchStart,
+          matchEnd: matchStart + query.pattern.length,
+          byteStart: lineStart,
+          byteEnd: lf === -1 ? buf.length : lf,
+        });
+      }
+      // The first match of a line is the one reported; go on with the next line
+      if (lf === -1) break;
+      from = lf + 1;
+    }
+    return { matchedLines, fileTruncated };
+  };
+
   const buildFileMatches = (
     relFile: string,
     allLines: string[],
@@ -1652,7 +1767,7 @@ async function runTextOrRegexWithNode(
     }
     const batch = targetFiles.slice(i, i + batchSize);
     const results = await Promise.all(
-      batch.map(async ({ abs: absFile, rel: relFile }): Promise<{ relFile: string; lines: string[]; matchedLines: MatchedLineInfo[]; count: number; fileTruncated: boolean } | null> => {
+      batch.map(async ({ abs: absFile, rel: relFile }): Promise<{ relFile: string; lines: string[]; bytes?: Buffer; matchedLines: MatchedLineInfo[]; count: number; fileTruncated: boolean } | null> => {
         try {
           let cached: InProcessFile | null | undefined;
           if (inProcess) {
@@ -1675,15 +1790,30 @@ async function runTextOrRegexWithNode(
             return null;
           }
           if (patternBuf && buf.indexOf(patternBuf) === -1) return null;
+          const latin1 =
+            caseFold || canLatin1CaseInsensitivePrecheck ? buf.toString("latin1") : null;
           if (caseFold) {
             // No match under ripgrep's case folding: nothing to report. A match in a file
             // with one of the two specially folded letters is left to ripgrep.
-            if (!caseFold.regex.test(buf.toString("latin1"))) return null;
+            if (!caseFold.regex.test(latin1!)) return null;
             if (caseFold.special && (buf.includes("\u017f") || buf.includes("\u212a"))) {
               throw new InProcessBail("a matching file has letters with a special case folding");
             }
-          } else if (canLatin1CaseInsensitivePrecheck && !regex.test(buf.toString("latin1"))) {
+          } else if (canLatin1CaseInsensitivePrecheck && !regex.test(latin1!)) {
             return null;
+          }
+          if (byteLiteral || byteFoldRegex) {
+            const found = matchLinesInBytes(buf, latin1);
+            if (found.matchedLines.length === 0) return null;
+            if (inProcess) verifyMatchedLikeRipgrep(buf);
+            return {
+              relFile,
+              lines: [],
+              bytes: summary ? undefined : buf,
+              matchedLines: found.matchedLines,
+              count: found.matchedLines.length,
+              fileTruncated: found.fileTruncated,
+            };
           }
 
           const content = (cached.text ??= buf.toString("utf8"));
@@ -1788,13 +1918,21 @@ async function runTextOrRegexWithNode(
         const remaining = maxResults - totalMatches;
         if (remaining > 0) {
           const kept = item.matchedLines.slice(0, remaining);
-          files.push(buildFileMatches(item.relFile, item.lines, kept));
+          files.push(
+            item.bytes
+              ? buildFileMatchesFromBytes(item.relFile, item.bytes, kept)
+              : buildFileMatches(item.relFile, item.lines, kept),
+          );
           totalMatches += kept.length;
         }
         truncated = true;
         break;
       }
-      files.push(buildFileMatches(item.relFile, item.lines, item.matchedLines));
+      files.push(
+        item.bytes
+          ? buildFileMatchesFromBytes(item.relFile, item.bytes, item.matchedLines)
+          : buildFileMatches(item.relFile, item.lines, item.matchedLines),
+      );
       totalMatches += item.matchedLines.length;
     }
   }

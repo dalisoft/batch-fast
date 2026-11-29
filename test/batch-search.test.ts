@@ -2202,6 +2202,16 @@ describe("batch_search ripgrep single pass", () => {
       Array.from({ length: 30 }, (_, j) => `needle ${j} ${"q".repeat(20_000)}`).join("\n") + "\n",
     );
     await write("long/b.txt", "needle in the second file\n");
+    // Columns and line ends: wide characters in front of a match on a long line, blank
+    // lines and CRLF around matches, a lone carriage return, a file ending in blank lines
+    await write(
+      "cols/wide.txt",
+      `${"\u65e5\u672c\u8a9e\u{1f600}".repeat(120)} needle ${"\u00e9".repeat(500)}\n\nkelvin Needle s\n`,
+    );
+    await write("cols/crlf.txt", "one\r\n\r\nneedle 5 k\r\nfour s\r\n\r\nexport const needle\r\n");
+    await write("cols/cr.txt", "before\rneedle after a lone carriage return\nlast needle\r");
+    await write("cols/blank-end.txt", "needle\n\n\n");
+    await write("cols/first.txt", "needle on the first line\nsecond\nthird\nneedle 5\n");
     // A tree with ignore files of every kind, hidden files and a nested repository
     await write("plain/.gitignore", "*.log\n!keep.log\n/gen/\nsub/skip.ts\n");
     await write("plain/.ignore", "local.ts\n");
@@ -2326,8 +2336,9 @@ describe("batch_search ripgrep single pass", () => {
       { fileType: "js" },
       { caseSensitive: false },
       { caseSensitive: false, contextLines: 1 },
+      { contextLines: 3, maxResults: 200 },
     ];
-    const roots = [undefined, "src", "src/deep", "pkg", "docs", "wide", "long", "plain", "plain/sub", "odd", "fold"];
+    const roots = [undefined, "src", "src/deep", "pkg", "docs", "wide", "long", "plain", "plain/sub", "odd", "fold", "cols"];
     const patterns = ["needle", "NEEDLE", "Needle", "no-such-text-anywhere", "needle 5", "export const", "k", "s", "measure", "Kelvin", "elvin"];
     let compared = 0;
     let answeredInProcess = 0;
@@ -2410,7 +2421,7 @@ describe("batch_search ripgrep single pass", () => {
     ];
     // Overlapping roots, so later queries find files that earlier ones read; `src` and `odd`
     // go back to ripgrep for some patterns in the middle of the call
-    const roots = [undefined, "pkg", "plain", "plain/sub", "src", "docs", "odd", "wide"];
+    const roots = [undefined, "pkg", "plain", "plain/sub", "src", "docs", "odd", "wide", "cols"];
     const patterns = ["needle", "Needle", "no-such-text-anywhere", "export const", "s"];
     const queries: Query[] = [];
     for (const pattern of patterns) {
