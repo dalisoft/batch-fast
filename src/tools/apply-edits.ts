@@ -114,6 +114,7 @@ interface PlannedWrite {
   created: boolean;
   isNoOp: boolean;
   shiftedHunks?: string[];
+  hunkNotes?: string[];
   diffText?: string;
 }
 
@@ -396,6 +397,168 @@ function findClosestRegionSnippet(
   return `\n  Closest match near line ${bestStart + 1} (lines ${from}-${to}):\n${snippet.join("\n")}`;
 }
 
+// Indent-tolerant fallback: a target needs this much non-whitespace text before a
+// trimmed-line match is trusted, so `}` / `return;` style targets never take the fallback.
+const MIN_INDENT_FALLBACK_CHARS = 8;
+const MAX_INDENT_FALLBACK_CANDIDATES = 10;
+
+function countNonWhitespaceChars(text: string): number {
+  let count = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code !== 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) count++;
+  }
+  return count;
+}
+
+function leadingIndent(line: string): string {
+  let i = 0;
+  while (i < line.length && (line[i] === " " || line[i] === "\t")) i++;
+  return line.slice(0, i);
+}
+
+/** 0-based line accessors over LF-normalized content (`lineStarts` without the EOF marker). */
+function lineContentEnd(content: string, lineStarts: number[], lineIdx: number): number {
+  const next = lineStarts[lineIdx + 1];
+  if (next !== undefined) return next - 1;
+  return content.endsWith("\n") && content.length > lineStarts[lineIdx]!
+    ? content.length - 1
+    : content.length;
+}
+
+function lineTextAt(content: string, lineStarts: number[], lineIdx: number): string {
+  return content.slice(lineStarts[lineIdx]!, lineContentEnd(content, lineStarts, lineIdx));
+}
+
+/**
+ * Re-indents `replacement` from the target's indentation to the file's. Indents seen on the
+ * matched lines map one-to-one (first occurrence wins, so tabs<->spaces survive at every
+ * depth the target shows); deeper lines keep their extra indentation on top of the longest
+ * known prefix.
+ */
+function reindentReplacement(
+  replacement: string,
+  indentPairs: ReadonlyArray<readonly [string, string]>,
+): string {
+  if (indentPairs.every(([from, to]) => from === to)) return replacement;
+  const mapping = new Map<string, string>();
+  for (const [from, to] of indentPairs) {
+    if (!mapping.has(from)) mapping.set(from, to);
+  }
+  const prefixes = [...mapping.keys()].sort((a, b) => b.length - a.length);
+  return replacement
+    .split("\n")
+    .map((line) => {
+      if (line.trim().length === 0) return line;
+      const indent = leadingIndent(line);
+      const exact = mapping.get(indent);
+      if (exact !== undefined) return `${exact}${line.slice(indent.length)}`;
+      for (const prefix of prefixes) {
+        if (indent.startsWith(prefix)) {
+          return `${mapping.get(prefix)!}${line.slice(prefix.length)}`;
+        }
+      }
+      return line;
+    })
+    .join("\n");
+}
+
+type IndentFallbackResult =
+  | { status: "none" }
+  | { status: "ambiguous"; lines: number[] }
+  | {
+      status: "unique";
+      start: number;
+      end: number;
+      replacement: string;
+      startLine: number;
+      endLine: number;
+    };
+
+/**
+ * Whole-line match that ignores leading/trailing whitespace on every line, used only when the
+ * exact target is missing. Blank target lines must line up with blank file lines.
+ */
+function findIndentNormalizedMatch(
+  content: string,
+  lineStarts: number[],
+  trimmedFileLines: string[],
+  normTarget: string,
+  normReplacement: string,
+  startLine: number | undefined,
+  endLine: number | undefined,
+): IndentFallbackResult {
+  if (countNonWhitespaceChars(normTarget) < MIN_INDENT_FALLBACK_CHARS) {
+    return { status: "none" };
+  }
+  const targetHasTrailingNl = normTarget.endsWith("\n");
+  const targetLines = (targetHasTrailingNl ? normTarget.slice(0, -1) : normTarget).split("\n");
+  const trimmedTarget = targetLines.map((line) => line.trim());
+  // A target that starts or ends on a blank line has no stable edge to anchor the match
+  if (trimmedTarget[0] === "" || trimmedTarget[trimmedTarget.length - 1] === "") {
+    return { status: "none" };
+  }
+
+  const totalLines = trimmedFileLines.length;
+  const winStartIdx = Math.max(0, (startLine !== undefined ? Math.trunc(startLine) : 1) - 1);
+  const winEndIdx = Math.min(
+    totalLines - 1,
+    (endLine !== undefined ? Math.trunc(endLine) : totalLines) - 1,
+  );
+  const maxStartIdx = winEndIdx - trimmedTarget.length + 1;
+  if (maxStartIdx < winStartIdx) return { status: "none" };
+
+  const candidates: number[] = [];
+  for (let i = winStartIdx; i <= maxStartIdx; i++) {
+    let matches = true;
+    for (let k = 0; k < trimmedTarget.length; k++) {
+      if (trimmedFileLines[i + k] !== trimmedTarget[k]) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) {
+      candidates.push(i);
+      if (candidates.length > MAX_INDENT_FALLBACK_CANDIDATES) break;
+    }
+  }
+  if (candidates.length === 0) return { status: "none" };
+  if (candidates.length > 1) {
+    return { status: "ambiguous", lines: candidates.map((idx) => idx + 1) };
+  }
+
+  const matchIdx = candidates[0]!;
+  const lastIdx = matchIdx + trimmedTarget.length - 1;
+  const indentPairs: Array<readonly [string, string]> = [];
+  for (let k = 0; k < targetLines.length; k++) {
+    if (trimmedTarget[k] === "") continue;
+    indentPairs.push([
+      leadingIndent(targetLines[k]!),
+      leadingIndent(lineTextAt(content, lineStarts, matchIdx + k)),
+    ]);
+  }
+
+  const start = lineStarts[matchIdx]!;
+  let end = lineContentEnd(content, lineStarts, lastIdx);
+  let replacement = reindentReplacement(normReplacement, indentPairs);
+  if (targetHasTrailingNl) {
+    if (content[end] === "\n") {
+      end += 1;
+    } else if (replacement.endsWith("\n")) {
+      // Target carried a newline the final line does not have: keep the file's EOF as is
+      replacement = replacement.slice(0, -1);
+    }
+  }
+  return {
+    status: "unique",
+    start,
+    end,
+    replacement,
+    startLine: matchIdx + 1,
+    endLine: lastIdx + 1,
+  };
+}
+
 function planHunksForContent(
   normalizedContent: string,
   hunks: EditHunk[],
@@ -405,6 +568,7 @@ function planHunksForContent(
   appliedMatches: number;
   spans: MatchSpan[];
   shiftedHunks: string[];
+  hunkNotes: string[];
   errors: string[];
 } {
   const lineStarts = computeLineStarts(normalizedContent);
@@ -418,7 +582,18 @@ function planHunksForContent(
   }
   const spans: MatchSpan[] = [];
   const shiftedHunks: string[] = [];
+  const hunkNotes: string[] = [];
   const errors: string[] = [];
+  // Built on first use: only the indent fallback needs per-line text
+  let trimmedLinesCache: string[] | undefined;
+  const getTrimmedFileLines = (): string[] => {
+    if (!trimmedLinesCache) {
+      trimmedLinesCache = lineStarts.map((_, lineIdx) =>
+        lineTextAt(normalizedContent, lineStarts, lineIdx).trim(),
+      );
+    }
+    return trimmedLinesCache;
+  };
 
   for (let idx = 0; idx < hunks.length; idx++) {
     const hunk = hunks[idx];
@@ -470,6 +645,41 @@ function planHunksForContent(
       const rangeNote = hasRange
         ? ` within lines ${hunk.startLine ?? 1}-${hunk.endLine ?? lineStarts.length}`
         : "";
+      // Indent-tolerant fallback: only when the exact text exists nowhere in the file (an exact
+      // match outside the requested window keeps the drift handling below), never for replaceAll.
+      if (!hunk.replaceAll && normalizedContent.indexOf(normTarget) === -1) {
+        const fallback = findIndentNormalizedMatch(
+          normalizedContent,
+          lineStarts,
+          getTrimmedFileLines(),
+          normTarget,
+          normReplacement,
+          hunk.startLine,
+          hunk.endLine,
+        );
+        if (fallback.status === "unique") {
+          spans.push({
+            start: fallback.start,
+            end: fallback.end,
+            replacement: fallback.replacement,
+            hunkIndex: idx,
+          });
+          hunkNotes.push(
+            fallback.startLine === fallback.endLine
+              ? `indent-normalized at L${fallback.startLine}`
+              : `indent-normalized at L${fallback.startLine}-L${fallback.endLine}`,
+          );
+          continue;
+        }
+        if (fallback.status === "ambiguous") {
+          const shown = fallback.lines.slice(0, MAX_INDENT_FALLBACK_CANDIDATES);
+          const more = fallback.lines.length > shown.length;
+          errors.push(
+            `${displayPath} hunk #${idx + 1}: target text not found${rangeNote}; ignoring indentation it matches ${shown.length}${more ? "+" : ""} places (starting at lines: ${shown.join(", ")}${more ? ", ..." : ""}). Narrow startLine/endLine to one of them or copy the exact current text.`,
+          );
+          continue;
+        }
+      }
       let hint = " Re-read the file and copy the exact current target, including whitespace, or correct 'path'.";
       if (hasRange) {
         // Check if exact target exists outside the provided line window (line drift)
@@ -602,6 +812,7 @@ function planHunksForContent(
       appliedMatches: 0,
       spans: [],
       shiftedHunks: [],
+      hunkNotes: [],
       errors,
     };
   }
@@ -624,6 +835,7 @@ function planHunksForContent(
       appliedMatches: 0,
       spans: [],
       shiftedHunks: [],
+      hunkNotes: [],
       errors,
     };
   }
@@ -642,6 +854,7 @@ function planHunksForContent(
     appliedMatches: spans.length,
     spans,
     shiftedHunks,
+    hunkNotes,
     errors: [],
   };
 }
@@ -2158,6 +2371,7 @@ export async function runApplyEdits(
       created: false,
       isNoOp,
       ...(planned.shiftedHunks.length > 0 ? { shiftedHunks: planned.shiftedHunks } : {}),
+      ...(planned.hunkNotes.length > 0 ? { hunkNotes: planned.hunkNotes } : {}),
       diffText,
     });
   }
@@ -2215,9 +2429,10 @@ export async function runApplyEdits(
       p.shiftedHunks && p.shiftedHunks.length > 0
         ? `; auto-shifted ${p.shiftedHunks.join(", ")}`
         : "";
+    const hunkNote = p.hunkNotes && p.hunkNotes.length > 0 ? `; ${p.hunkNotes.join(", ")}` : "";
     const action = p.created
       ? "created"
-      : `updated (${p.hunkCount} match${p.hunkCount === 1 ? "" : "es"}${shiftedNote})`;
+      : `updated (${p.hunkCount} match${p.hunkCount === 1 ? "" : "es"}${shiftedNote}${hunkNote})`;
     return `- ${p.relPath}: ${action}, lines ${deltaStr}`;
   });
   const noOpCount = plans.filter((p) => p.isNoOp).length;

@@ -2755,6 +2755,266 @@ describe("apply_edits", () => {
     }
   });
 
+  it("falls back to a unique indent-normalized match, re-indents the replacement, and keeps CRLF and EOF intact", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-indent-ok-"));
+    try {
+      // 1. Tab-indented file, space-indented target: every depth the target shows maps to tabs
+      const tabFile = path.join(dir, "tabs.go");
+      await fs.writeFile(
+        tabFile,
+        "package main\n\nfunc run() {\n\tif ready {\n\t\tstart(1)\n\t}\n}\n",
+        "utf8",
+      );
+      const tabRes = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "tabs.go",
+            hunks: [
+              {
+                target: "    if ready {\n        start(1)\n    }",
+                replacement: "    if ready {\n        start(2)\n        log()\n    }",
+              },
+            ],
+          },
+        ],
+      });
+      assert.equal(tabRes.isError, false, tabRes.text);
+      assert.match(tabRes.text, /tabs\.go: updated \(1 match; indent-normalized at L4-L6\)/);
+      assert.equal(
+        await fs.readFile(tabFile, "utf8"),
+        "package main\n\nfunc run() {\n\tif ready {\n\t\tstart(2)\n\t\tlog()\n\t}\n}\n",
+      );
+
+      // 2. Target copied one level too shallow: lines deeper than any target line keep their
+      //    extra indentation on top of the shifted base
+      const nestedFile = path.join(dir, "nested.ts");
+      await fs.writeFile(
+        nestedFile,
+        "class A {\n    method() {\n        return compute(1);\n    }\n}\n",
+        "utf8",
+      );
+      const nestedRes = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "nested.ts",
+            hunks: [
+              {
+                target: "method() {\n    return compute(1);\n}",
+                replacement: "method() {\n    if (x) {\n        return compute(2);\n    }\n}",
+              },
+            ],
+          },
+        ],
+      });
+      assert.equal(nestedRes.isError, false, nestedRes.text);
+      assert.match(nestedRes.text, /indent-normalized at L2-L4/);
+      assert.equal(
+        await fs.readFile(nestedFile, "utf8"),
+        "class A {\n    method() {\n        if (x) {\n            return compute(2);\n        }\n    }\n}\n",
+      );
+
+      // 3. Windows CRLF content: LF and CRLF targets both match, CRLF stays on every line
+      const crlfFile = path.join(dir, "win.ts");
+      await fs.writeFile(crlfFile, "function a() {\r\n\treturn value + 1;\r\n}\r\n", "utf8");
+      const crlfSingle = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "win.ts",
+            hunks: [{ target: "  return value + 1;", replacement: "  return value + 2;" }],
+          },
+        ],
+      });
+      assert.equal(crlfSingle.isError, false, crlfSingle.text);
+      assert.match(crlfSingle.text, /win\.ts: updated \(1 match; indent-normalized at L2\)/);
+      assert.equal(
+        await fs.readFile(crlfFile, "utf8"),
+        "function a() {\r\n\treturn value + 2;\r\n}\r\n",
+      );
+      const crlfMulti = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "win.ts",
+            hunks: [
+              {
+                target: "function a() {\r\n    return value + 2;\r\n}",
+                replacement: "function a() {\r\n    const next = value + 3;\r\n    return next;\r\n}",
+              },
+            ],
+          },
+        ],
+      });
+      assert.equal(crlfMulti.isError, false, crlfMulti.text);
+      assert.match(crlfMulti.text, /indent-normalized at L1-L3/);
+      assert.equal(
+        await fs.readFile(crlfFile, "utf8"),
+        "function a() {\r\n\tconst next = value + 3;\r\n\treturn next;\r\n}\r\n",
+      );
+
+      // 4. Target ends with a newline the last line does not have: EOF stays without one
+      const eofFile = path.join(dir, "eof.ts");
+      await fs.writeFile(eofFile, "alpha();\n\tbeta_call(1);", "utf8");
+      const eofRes = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "eof.ts",
+            hunks: [{ target: "    beta_call(1);\n", replacement: "    beta_call(2);\n" }],
+          },
+        ],
+      });
+      assert.equal(eofRes.isError, false, eofRes.text);
+      assert.match(eofRes.text, /indent-normalized at L2/);
+      assert.equal(await fs.readFile(eofFile, "utf8"), "alpha();\n\tbeta_call(2);");
+
+      // 5. An exact match never reports the fallback note (existing output stays byte-identical)
+      const exactRes = await runApplyEdits({
+        cwd: dir,
+        edits: [{ path: "eof.ts", hunks: [{ target: "\tbeta_call(2);", replacement: "\tbeta_call(3);" }] }],
+      });
+      assert.equal(exactRes.isError, false, exactRes.text);
+      assert.match(exactRes.text, /eof\.ts: updated \(1 match\), lines/);
+      assert.doesNotMatch(exactRes.text, /indent-normalized/);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects ambiguous, weak, replaceAll and drifted targets instead of taking the indent fallback", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-indent-no-"));
+    try {
+      const dupFile = path.join(dir, "dup.ts");
+      const dupOriginal = "if (a) {\n  doWork(alpha);\n}\nif (b) {\n    doWork(alpha);\n}\n";
+      await fs.writeFile(dupFile, dupOriginal, "utf8");
+
+      // 1. Two indent-insensitive candidates: rejected with both line numbers, nothing written
+      const ambiguous = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          { path: "dup.ts", hunks: [{ target: "\tdoWork(alpha);", replacement: "\tdoWork(beta);" }] },
+        ],
+      });
+      assert.equal(ambiguous.isError, true);
+      assert.match(
+        ambiguous.text,
+        /target text not found; ignoring indentation it matches 2 places \(starting at lines: 2, 5\)/,
+      );
+      assert.equal(await fs.readFile(dupFile, "utf8"), dupOriginal);
+
+      // 2. replaceAll never uses the fallback, even though the candidates are known
+      const replaceAllRes = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "dup.ts",
+            hunks: [{ target: "\tdoWork(alpha);", replacement: "\tdoWork(beta);", replaceAll: true }],
+          },
+        ],
+      });
+      assert.equal(replaceAllRes.isError, true);
+      assert.match(replaceAllRes.text, /target text not found/);
+      assert.doesNotMatch(replaceAllRes.text, /ignoring indentation/);
+      assert.equal(await fs.readFile(dupFile, "utf8"), dupOriginal);
+
+      // 3. The line window restricts the fallback: one candidate inside L4-L6 applies
+      const windowed = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "dup.ts",
+            hunks: [
+              { startLine: 4, endLine: 6, target: "\tdoWork(alpha);", replacement: "\tdoWork(beta);" },
+            ],
+          },
+        ],
+      });
+      assert.equal(windowed.isError, false, windowed.text);
+      assert.match(windowed.text, /dup\.ts: updated \(1 match; indent-normalized at L5\)/);
+      assert.equal(
+        await fs.readFile(dupFile, "utf8"),
+        "if (a) {\n  doWork(alpha);\n}\nif (b) {\n    doWork(beta);\n}\n",
+      );
+      // ...and a window without a candidate still fails
+      const emptyWindow = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "dup.ts",
+            hunks: [
+              { startLine: 3, endLine: 4, target: "\tdoWork(alpha);", replacement: "\tdoWork(gamma);" },
+            ],
+          },
+        ],
+      });
+      assert.equal(emptyWindow.isError, true);
+      assert.match(emptyWindow.text, /target text not found within lines 3-4/);
+
+      // 4. Short or blank targets (`}`, `return;`, whitespace) are never matched loosely
+      const weakFile = path.join(dir, "weak.ts");
+      const weakOriginal = "function f() {\n    return;\n    }\n\nconst tail = 1;\n";
+      await fs.writeFile(weakFile, weakOriginal, "utf8");
+      for (const weakTarget of ["\t}", "\treturn;", "\n\t\n", "\t\n"]) {
+        const weakRes = await runApplyEdits({
+          cwd: dir,
+          edits: [{ path: "weak.ts", hunks: [{ target: weakTarget, replacement: "\tchanged();" }] }],
+        });
+        assert.equal(weakRes.isError, true, `target ${JSON.stringify(weakTarget)} must be rejected`);
+        assert.match(weakRes.text, /target text not found/);
+        assert.doesNotMatch(weakRes.text, /indent-normalized|ignoring indentation/);
+      }
+      assert.equal(await fs.readFile(weakFile, "utf8"), weakOriginal);
+
+      // 5. An exact match outside the requested range keeps the drift diagnostics: the
+      //    indent-only candidate inside the range is not picked instead
+      const driftFile = path.join(dir, "drift.ts");
+      const driftLines = ["function near() {", "\t\treturn compute(far);", "}"];
+      for (let i = 4; i <= 79; i++) driftLines.push(`// filler ${i}`);
+      driftLines.push("  return compute(far);");
+      const driftOriginal = `${driftLines.join("\n")}\n`;
+      await fs.writeFile(driftFile, driftOriginal, "utf8");
+      const driftRes = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "drift.ts",
+            hunks: [
+              { startLine: 1, endLine: 5, target: "  return compute(far);", replacement: "  return 0;" },
+            ],
+          },
+        ],
+      });
+      assert.equal(driftRes.isError, true);
+      assert.match(driftRes.text, /Exact match found outside range at L80/);
+      assert.doesNotMatch(driftRes.text, /indent-normalized/);
+      assert.equal(await fs.readFile(driftFile, "utf8"), driftOriginal);
+
+      // 6. Overlap validation still covers fallback matches
+      const overlapFile = path.join(dir, "overlap.go");
+      const overlapOriginal = "func run() {\n\tif ready {\n\t\tstart(1)\n\t}\n}\n";
+      await fs.writeFile(overlapFile, overlapOriginal, "utf8");
+      const overlapRes = await runApplyEdits({
+        cwd: dir,
+        edits: [
+          {
+            path: "overlap.go",
+            hunks: [
+              { target: "    if ready {\n        start(1)\n    }", replacement: "    stop()" },
+              { target: "start(1)", replacement: "start(9)" },
+            ],
+          },
+        ],
+      });
+      assert.equal(overlapRes.isError, true);
+      assert.match(overlapRes.text, /hunk #1 and hunk #2 overlap near line 3/);
+      assert.equal(await fs.readFile(overlapFile, "utf8"), overlapOriginal);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects verify before any write when verify is disabled and parses the switch strictly", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-noverify-"));
     try {
