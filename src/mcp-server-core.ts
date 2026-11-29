@@ -24,6 +24,13 @@ import {
   detectPluginInstallDir,
   isFullAbsolutePath,
 } from "./utils/session-workspace.js";
+import {
+  assertPathWithinRoots,
+  parseAllowedRootsList,
+  parseBooleanFlagEnvStrict,
+  parseWorkspaceBoundaryMode,
+  type WorkspaceBoundaryMode,
+} from "./utils/path-boundary.js";
 
 const SERVER_VERSION = "0.3.3";
 const DEFAULT_PLUGIN_ROOT = path.resolve(
@@ -51,6 +58,9 @@ export interface AgyFastServerOptions {
   processCwd?: () => string;
   pluginRoot?: string;
   tools?: readonly AgyFastToolName[] | ReadonlySet<AgyFastToolName>;
+  workspaceBoundary?: WorkspaceBoundaryMode;
+  allowedRoots?: readonly string[];
+  disableVerify?: boolean;
 }
 
 export function parseToolFilter(
@@ -169,6 +179,9 @@ type ParsedServerCliArgs =
       help: false;
       schemaCompat?: SchemaCompatMode;
       tools?: Set<AgyFastToolName>;
+      workspaceBoundary?: WorkspaceBoundaryMode;
+      allowedRoots?: string[];
+      disableVerify?: boolean;
     }
   | { ok: false; error: string };
 
@@ -178,6 +191,9 @@ export function parseMcpServerCliArgs(
 ): ParsedServerCliArgs {
   let schemaCompat: SchemaCompatMode | undefined;
   let tools: Set<AgyFastToolName> | undefined;
+  let workspaceBoundary: WorkspaceBoundaryMode | undefined;
+  let allowedRoots: string[] | undefined;
+  let disableVerify: boolean | undefined;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg === "-h" || arg === "--help") {
@@ -228,6 +244,50 @@ export function parseMcpServerCliArgs(
       schemaCompat = parsed;
       continue;
     }
+    if (arg === "--workspace-boundary" || arg.startsWith("--workspace-boundary=")) {
+      const rawValue = arg.startsWith("--workspace-boundary=")
+        ? arg.slice("--workspace-boundary=".length)
+        : argv[++i];
+      if (rawValue === undefined || !rawValue.trim()) {
+        return {
+          ok: false,
+          error: "Missing value for --workspace-boundary (expected: auto | strict | off).",
+        };
+      }
+      const parsed = parseWorkspaceBoundaryMode(rawValue);
+      if (!parsed) {
+        return {
+          ok: false,
+          error: `Invalid --workspace-boundary value ${JSON.stringify(rawValue)} (expected: auto | strict | off).`,
+        };
+      }
+      workspaceBoundary = parsed;
+      continue;
+    }
+    if (arg === "--allowed-roots" || arg.startsWith("--allowed-roots=")) {
+      const rawValue = arg.startsWith("--allowed-roots=")
+        ? arg.slice("--allowed-roots=".length)
+        : argv[++i];
+      if (rawValue === undefined || !rawValue.trim()) {
+        return {
+          ok: false,
+          error: "Missing value for --allowed-roots.",
+        };
+      }
+      try {
+        allowedRoots = parseAllowedRootsList(rawValue);
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+      continue;
+    }
+    if (arg === "--disable-verify") {
+      disableVerify = true;
+      continue;
+    }
     return {
       ok: false,
       error: `Unknown argument ${JSON.stringify(arg)}. Run with --help for usage.`,
@@ -246,7 +306,45 @@ export function parseMcpServerCliArgs(
       }
     }
   }
-  return { ok: true, help: false, schemaCompat, tools };
+  if (workspaceBoundary === undefined && env.AGY_FAST_WORKSPACE_BOUNDARY?.trim()) {
+    const parsedBoundary = parseWorkspaceBoundaryMode(env.AGY_FAST_WORKSPACE_BOUNDARY);
+    if (!parsedBoundary) {
+      return {
+        ok: false,
+        error: `Invalid AGY_FAST_WORKSPACE_BOUNDARY value ${JSON.stringify(env.AGY_FAST_WORKSPACE_BOUNDARY)} (expected: auto | strict | off).`,
+      };
+    }
+    workspaceBoundary = parsedBoundary;
+  }
+  if (allowedRoots === undefined && env.AGY_FAST_ALLOWED_ROOTS?.trim()) {
+    try {
+      allowedRoots = parseAllowedRootsList(env.AGY_FAST_ALLOWED_ROOTS);
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+  if (disableVerify === undefined && env.AGY_FAST_DISABLE_VERIFY?.trim()) {
+    const parsedDisable = parseBooleanFlagEnvStrict(env.AGY_FAST_DISABLE_VERIFY);
+    if (parsedDisable === null) {
+      return {
+        ok: false,
+        error: `Invalid AGY_FAST_DISABLE_VERIFY value ${JSON.stringify(env.AGY_FAST_DISABLE_VERIFY)} (expected boolean).`,
+      };
+    }
+    disableVerify = parsedDisable;
+  }
+  return {
+    ok: true,
+    help: false,
+    schemaCompat,
+    tools,
+    ...(workspaceBoundary !== undefined ? { workspaceBoundary } : {}),
+    ...(allowedRoots !== undefined ? { allowedRoots } : {}),
+    ...(disableVerify !== undefined ? { disableVerify } : {}),
+  };
 }
 
 export function parseServerCliArgs(
@@ -285,6 +383,12 @@ export function printMcpServerHelp(): void {
       "      Schema keyword profile for tools/list (env: AGY_FAST_SCHEMA_COMPAT).",
       "      'minimal' strips numeric/array range keywords (minimum/maximum/minItems/maxItems)",
       "      for strict JSON Schema subset hosts while keeping all runtime checks intact.",
+      "  --workspace-boundary <auto|strict|off>",
+      "      Enforce workspace boundary checks on tool paths (env: AGY_FAST_WORKSPACE_BOUNDARY).",
+      "  --allowed-roots <paths>",
+      "      Delimiter-separated absolute workspace roots (env: AGY_FAST_ALLOWED_ROOTS).",
+      "  --disable-verify",
+      "      Disable apply_edits.verify shell execution (env: AGY_FAST_DISABLE_VERIFY).",
       "  -h, --help",
       "      Show this help message.",
       "",
@@ -496,13 +600,14 @@ function inferCwdFromExplicitAbsoluteTargets(
 
 function buildApplyEditsToolDefinition(
   compat: ResolvedHostCompat,
+  disableVerify = false,
 ): McpToolDefinition {
   const preferStringEdits = compat.editsFormat === "string";
   const editsSchema = preferStringEdits
     ? {
         type: "string",
         description:
-          'JSON array string (1-50 files): [{"path","hunks"?:[{"target","replacement","startLine"?,"endLine"?,"replaceAll"?}],"create"?,"overwrite"?}]. Exact target in 1-based window (all if replaceAll). Nonempty hunks XOR full-file create. overwrite allows replacing via create. Native arrays also work, but call_mcp_tool can turn long ones into [].',
+          'JSON array string (1-50 files): [{"path","hunks"?:[{"target"?,"replacement","startLine"?,"endLine"?,"anchorStart"?,"anchorEnd"?,"replaceAll"?}],"create"?,"overwrite"?,"delete"?,"moveTo"?}]. Exact target or guarded startLine/endLine+anchor. Mutually exclusive create/hunks/delete/moveTo. Native arrays also work, but call_mcp_tool can turn long ones into [].',
       }
     : {
         type: "array",
@@ -521,48 +626,248 @@ function buildApplyEditsToolDefinition(
                   replacement: { type: "string" },
                   startLine: { type: "integer", minimum: 1 },
                   endLine: { type: "integer", minimum: 1 },
+                  anchorStart: { type: "string" },
+                  anchorEnd: { type: "string" },
                   replaceAll: { type: "boolean" },
                 },
-                required: ["target", "replacement"],
+                required: ["replacement"],
               },
             },
             create: { type: "string" },
             overwrite: { type: "boolean" },
+            delete: { type: "boolean" },
+            moveTo: { type: "string" },
           },
           required: ["path"],
         },
       };
 
-  const baseDesc = `Atomic multi-file edits. One edits entry per file; copy exact current target text. Omit line bounds for a unique target; 1-based bounds. bestEffort writes valid files per file. dryRun validates only. verify cmd in cwd after writes (60s/4000 chars, ${MCP_CALL_BUDGET_SEC}s max). diff shows +-2 lines. 8800B UTF-8 max. Absolute cwd if no roots/list (Desktop 2.0 Hub).`;
+  const verifyClause = disableVerify
+    ? ""
+    : ` verify cmd in cwd (${MCP_CALL_BUDGET_SEC}s max).`;
+  const baseDesc = `Atomic multi-file edits. One edits entry per file; copy target or line bounds+anchor. Omit line bounds for a unique target. bestEffort commits valid files. dryRun validates.${verifyClause} diff=+-2 lines. 8800B max.`;
+
+  const properties: Record<string, unknown> = {
+    cwd: { type: "string" },
+    edits: editsSchema,
+    dryRun: { type: "boolean" },
+    bestEffort: { type: "boolean" },
+    diff: { type: "boolean" },
+  };
+  if (!disableVerify) {
+    properties.verify = { type: "string" };
+    properties.verifyTimeoutSec = {
+      type: "integer",
+      minimum: 1,
+      maximum: MCP_CALL_BUDGET_SEC,
+    };
+    properties.maxVerifyChars = {
+      type: "integer",
+      minimum: 300,
+      maximum: 7500,
+    };
+  }
 
   return {
     name: "apply_edits",
     description: preferStringEdits
       ? baseDesc
-      : `${baseDesc} Use create XOR hunks; overwrite replaces files; replaceAll covers scope.`,
+      : `${baseDesc} create/hunks/delete/moveTo are mutually exclusive; overwrite replaces; replaceAll covers scope.`,
     inputSchema: {
       type: "object",
-      properties: {
-        cwd: { type: "string" },
-        edits: editsSchema,
-        dryRun: { type: "boolean" },
-        bestEffort: { type: "boolean" },
-        diff: { type: "boolean" },
-        verify: { type: "string" },
-        verifyTimeoutSec: {
-          type: "integer",
-          minimum: 1,
-          maximum: MCP_CALL_BUDGET_SEC,
-        },
-        maxVerifyChars: {
-          type: "integer",
-          minimum: 300,
-          maximum: 7500,
-        },
-      },
+      properties,
       required: ["edits"],
     },
   };
+}
+
+export function getCoreToolDefinitions(options?: {
+  schemaCompat?: SchemaCompatMode;
+  tools?: ReadonlySet<AgyFastToolName>;
+}): McpToolDefinition[] {
+  const schemaCompat = options?.schemaCompat ?? "standard";
+  const applySchemaCompat = (def: McpToolDefinition): McpToolDefinition =>
+    schemaCompat === "minimal"
+      ? { ...def, inputSchema: sanitizeSchemaToMinimalSubset(def.inputSchema) }
+      : def;
+  const shouldInclude = (name: AgyFastToolName): boolean =>
+    !options?.tools || options.tools.has(name);
+
+  const defs: McpToolDefinition[] = [];
+  if (shouldInclude("batch_search")) {
+    defs.push(
+      applySchemaCompat({
+        name: "batch_search",
+        description:
+          "Parallel search: symbol/def/refs, text, regex, fuzzy, glob (*/{a,b}), read-only git. Absolute cwd if no roots/list. path rel/abs; glob/fileType filter; multiline spans lines. Defaults: outputMode=content, caseSensitive=true, contextLines=0, maxResults=40, maxChars=8500 (8800B max); glob sortBy=path.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            cwd: { type: "string" },
+            queries: {
+              type: "array",
+              minItems: 1,
+              maxItems: 20,
+              items: {
+                type: "object",
+                properties: {
+                  type: {
+                    type: "string",
+                    enum: ["symbol", "def", "refs", "text", "regex", "glob", "fuzzy", "git"],
+                  },
+                  pattern: { type: "string" },
+                  path: { type: "string" },
+                  glob: { type: "string" },
+                  multiline: { type: "boolean" },
+                  outputMode: {
+                    type: "string",
+                    enum: ["content", "files_with_matches", "count"],
+                  },
+                  fileType: { type: "string" },
+                  sortBy: { type: "string", enum: ["path", "mtime"] },
+                  caseSensitive: { type: "boolean" },
+                  contextLines: { type: "integer", minimum: 0, maximum: 10 },
+                  maxResults: { type: "integer", minimum: 1, maximum: 200 },
+                  includeBody: { type: "boolean" },
+                },
+                required: ["type", "pattern"],
+              },
+            },
+            maxChars: { type: "integer", minimum: 500, maximum: 8800 },
+          },
+          required: ["queries"],
+        },
+      }),
+    );
+  }
+  if (shouldInclude("apply_edits")) {
+    defs.push(
+      applySchemaCompat(
+        buildApplyEditsToolDefinition({
+          identity: { surface: "unknown", version: null, source: "unknown" },
+          editsFormat: "array",
+          editsFormatSource: "token-saving-default",
+          callBudgetSec: MCP_CALL_BUDGET_SEC,
+          inlineMaxBytes: 8800,
+          matchedRuleIds: [],
+          reason: "",
+        }),
+      ),
+    );
+  }
+  if (shouldInclude("read_slices")) {
+    defs.push(
+      applySchemaCompat({
+        name: "read_slices",
+        description:
+          "Batch outlines (TS/JS/HTML/Vue/Svelte/CSS/Py/GDScript/Go/Rust/Java/MD/JSON/YAML; prefer 10-20, max 40) + tiny <=120-line slices. For >150 known lines total, prefer parallel read_file(StartLine, EndLine) if available (agy: 46KB/call, no remote check). Absolute cwd if no roots/list (Desktop 2.0 Hub). slices: 1-based inclusive [start,end]; lineRanges: 'path:start-end,s2-e2'. maxChars default 8500; 8800 UTF-8 bytes total.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            cwd: { type: "string" },
+            outlines: {
+              type: "array",
+              maxItems: 40,
+              items: { type: "string" },
+            },
+            slices: {
+              type: "array",
+              maxItems: 30,
+              items: {
+                type: "object",
+                properties: {
+                  path: { type: "string" },
+                  ranges: {
+                    type: "array",
+                    minItems: 1,
+                    items: {
+                      type: "array",
+                      minItems: 2,
+                      maxItems: 2,
+                      items: { type: "integer", minimum: 1 },
+                    },
+                  },
+                },
+                required: ["path", "ranges"],
+              },
+            },
+            lineRanges: {
+              type: "array",
+              maxItems: 30,
+              items: { type: "string" },
+            },
+            maxChars: { type: "integer", minimum: 1000, maximum: 8800 },
+          },
+        },
+      }),
+    );
+  }
+  if (shouldInclude("quick_outline")) {
+    defs.push(
+      applySchemaCompat({
+        name: "quick_outline",
+        description:
+          "Fast symbol/section line-range outlines for large files (TS/JS/HTML/Vue/Svelte/CSS/Py/GDScript/Go/Rust/Java/MD/JSON/YAML; prefer 10-20, max 40) before parallel ranged read_file(StartLine, EndLine). Flat paths-only schema. Absolute cwd if no roots/list (Desktop 2.0 Hub). maxChars default 8500; 8800 UTF-8 bytes total.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            cwd: { type: "string" },
+            paths: {
+              type: "array",
+              minItems: 1,
+              maxItems: 40,
+              items: { type: "string" },
+            },
+            maxChars: { type: "integer", minimum: 1000, maximum: 8800 },
+          },
+          required: ["paths"],
+        },
+      }),
+    );
+  }
+  if (shouldInclude("run_checks")) {
+    defs.push(
+      applySchemaCompat({
+        name: "run_checks",
+        description: `Batch >=2 independent non-interactive shell commands concurrently (for 1 lightweight command, prefer run_command). outputMode 'compact' (default) hides pass logs, keeps failures; 'full' keeps passing stdout. concurrency default 4. Per-cmd timeoutSec default 60; shared ${MCP_CALL_BUDGET_SEC}s budget (agy drops results at 180s; commands that cannot start are marked not run). Absolute cwd if no roots/list (Desktop 2.0 Hub); command.cwd overrides; name is label. maxChars default 8000; 8800 UTF-8 bytes total.`,
+        inputSchema: {
+          type: "object",
+          properties: {
+            cwd: { type: "string" },
+            commands: {
+              type: "array",
+              minItems: 1,
+              maxItems: 12,
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string" },
+                  command: { type: "string" },
+                  cwd: { type: "string" },
+                  timeoutSec: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: MCP_CALL_BUDGET_SEC,
+                  },
+                },
+                required: ["command"],
+              },
+            },
+            concurrency: { type: "integer", minimum: 1, maximum: 8 },
+            timeoutSec: {
+              type: "integer",
+              minimum: 1,
+              maximum: MCP_CALL_BUDGET_SEC,
+            },
+            outputMode: { type: "string", enum: ["compact", "full"] },
+            maxChars: { type: "integer", minimum: 500, maximum: 8800 },
+          },
+          required: ["commands"],
+        },
+      }),
+    );
+  }
+  return defs;
 }
 
 export function createAgyFastServer(
@@ -590,11 +895,124 @@ export function createAgyFastServer(
     configEditsFormat: savedEditsFormat,
   });
 
+  const explicitAllowedRoots: string[] = options.allowedRoots
+    ? options.allowedRoots.map((r) => path.resolve(r))
+    : env.AGY_FAST_ALLOWED_ROOTS?.trim()
+      ? parseAllowedRootsList(env.AGY_FAST_ALLOWED_ROOTS)
+      : [];
+  const boundaryMode: WorkspaceBoundaryMode =
+    options.workspaceBoundary ??
+    parseWorkspaceBoundaryMode(env.AGY_FAST_WORKSPACE_BOUNDARY) ??
+    (explicitAllowedRoots.length > 0 ? "auto" : "off");
+  const disableVerify =
+    options.disableVerify ??
+    (env.AGY_FAST_DISABLE_VERIFY?.trim()
+      ? parseBooleanFlagEnvStrict(env.AGY_FAST_DISABLE_VERIFY) === true
+      : false);
+  const trustedMcpRoots: string[] = [];
+
   // agy starts plugin servers in the plugin directory; resolve omitted or relative
   // tool `cwd` values against the first valid workspace root without mutating process.cwd().
   // Never silently fall back to the installed plugin directory, the filesystem root or the
   // home directory when roots/list is unavailable.
-  let defaultCwd: string | undefined;
+  let defaultCwd: string | undefined = explicitAllowedRoots[0];
+
+  const collectToolTargetPaths = (
+    toolName: AgyFastToolName,
+    args: Record<string, unknown>,
+  ): Array<{ path: string; label: string }> => {
+    const out: Array<{ path: string; label: string }> = [];
+    if (toolName === "batch_search") {
+      for (const q of parseMaybeArrayForCwdCheck(args.queries, false) ?? []) {
+        if (q && typeof q === "object" && !Array.isArray(q)) {
+          const p = (q as Record<string, unknown>).path;
+          if (typeof p === "string" && p.trim()) out.push({ path: p, label: "queries[].path" });
+        }
+      }
+    } else if (toolName === "apply_edits") {
+      for (const e of parseMaybeArrayForCwdCheck(args.edits, false) ?? []) {
+        if (e && typeof e === "object" && !Array.isArray(e)) {
+          const rec = e as Record<string, unknown>;
+          if (typeof rec.path === "string" && rec.path.trim()) {
+            out.push({ path: rec.path, label: "edits[].path" });
+          }
+          if (typeof rec.moveTo === "string" && rec.moveTo.trim()) {
+            out.push({ path: rec.moveTo, label: "edits[].moveTo" });
+          }
+        }
+      }
+      if (args.verify && typeof args.verify === "object" && !Array.isArray(args.verify)) {
+        const vCwd = (args.verify as Record<string, unknown>).cwd;
+        if (typeof vCwd === "string" && vCwd.trim()) {
+          out.push({ path: vCwd, label: "verify.cwd" });
+        }
+      }
+    } else if (toolName === "quick_outline") {
+      for (const p of parseMaybeArrayForCwdCheck(args.paths, true) ?? []) {
+        if (typeof p === "string" && p.trim()) out.push({ path: p, label: "paths[]" });
+      }
+    } else if (toolName === "read_slices") {
+      for (const p of parseMaybeArrayForCwdCheck(args.outlines, true) ?? []) {
+        if (typeof p === "string" && p.trim()) out.push({ path: p, label: "outlines[]" });
+      }
+      for (const s of parseMaybeArrayForCwdCheck(args.slices, false) ?? []) {
+        if (s && typeof s === "object" && !Array.isArray(s)) {
+          const p = (s as Record<string, unknown>).path;
+          if (typeof p === "string" && p.trim()) out.push({ path: p, label: "slices[].path" });
+        }
+      }
+      for (const lr of parseMaybeArrayForCwdCheck(args.lineRanges, true) ?? []) {
+        if (typeof lr === "string" && lr.trim()) {
+          const p = extractLineRangePathPrefix(lr);
+          if (p) out.push({ path: p, label: "lineRanges[]" });
+        }
+      }
+    } else if (toolName === "run_checks") {
+      for (const c of parseMaybeArrayForCwdCheck(args.commands, false) ?? []) {
+        if (c && typeof c === "object" && !Array.isArray(c)) {
+          const cCwd = (c as Record<string, unknown>).cwd;
+          if (typeof cCwd === "string" && cCwd.trim()) {
+            out.push({ path: cCwd, label: "commands[].cwd" });
+          }
+        }
+      }
+    }
+    return out;
+  };
+
+  const enforceWorkspaceBoundary = (
+    toolName: AgyFastToolName,
+    resolvedArgs: Record<string, unknown>,
+  ): { ok: true } | { ok: false; error: string } => {
+    if (boundaryMode === "off") return { ok: true };
+    const activeRoots = [...explicitAllowedRoots, ...trustedMcpRoots];
+    if (activeRoots.length === 0) {
+      if (boundaryMode === "strict") {
+        return {
+          ok: false,
+          error:
+            "Error: Workspace boundary is in 'strict' mode, but no trusted roots were provided via MCP roots/list or --allowed-roots / AGY_FAST_ALLOWED_ROOTS.",
+        };
+      }
+      return { ok: true };
+    }
+    const baseCwd =
+      typeof resolvedArgs.cwd === "string" && resolvedArgs.cwd.trim()
+        ? resolvedArgs.cwd.trim()
+        : getProcessCwd();
+    try {
+      assertPathWithinRoots(baseCwd, activeRoots, "cwd", getProcessCwd());
+      for (const item of collectToolTargetPaths(toolName, resolvedArgs)) {
+        assertPathWithinRoots(item.path, activeRoots, item.label, baseCwd);
+      }
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: `Error: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  };
 
   const resolveToolArgs = <T extends { cwd?: string }>(
     toolName: AgyFastToolName,
@@ -704,11 +1122,16 @@ export function createAgyFastServer(
       return !path.isAbsolute(trimmed) && !isHome;
     },
     onWorkspaceRoots: (paths) => {
+      trustedMcpRoots.length = 0;
+      let updatedDefault = false;
       for (const candidate of paths) {
         try {
           if (fs.statSync(candidate).isDirectory()) {
-            defaultCwd = candidate;
-            return;
+            trustedMcpRoots.push(candidate);
+            if (!updatedDefault) {
+              defaultCwd = candidate;
+              updatedDefault = true;
+            }
           }
         } catch {
           // Ignore nonexistent or inaccessible root paths
@@ -717,189 +1140,67 @@ export function createAgyFastServer(
     },
   });
 
+  const coreDefs = new Map(
+    getCoreToolDefinitions({ schemaCompat }).map((def) => [def.name, def]),
+  );
+
   if (shouldRegister("batch_search")) {
-    server.registerTool(
-    applySchemaCompat({
-      name: "batch_search",
-      description:
-        "Parallel search: literal text, regex, fuzzy paths, glob (*/{a,b}, no |), read-only git. Absolute cwd if no roots/list (Desktop 2.0 Hub). path rel/abs file/dir; glob filters text/regex; fileType lang/ext (text/regex/fuzzy). multiline spans lines (dot too); count/file=lines or multiline occurrences. Defaults: outputMode=content, caseSensitive=true, contextLines=0, maxResults=40, maxChars=8500 (8800B UTF-8 max); glob sortBy=path (mtime newest).",
-      inputSchema: {
-        type: "object",
-        properties: {
-          cwd: { type: "string" },
-          queries: {
-            type: "array",
-            minItems: 1,
-            maxItems: 20,
-            items: {
-              type: "object",
-              properties: {
-                type: {
-                  type: "string",
-                  enum: ["text", "regex", "glob", "fuzzy", "git"],
-                },
-                pattern: { type: "string" },
-                path: { type: "string" },
-                glob: { type: "string" },
-                multiline: { type: "boolean" },
-                outputMode: {
-                  type: "string",
-                  enum: ["content", "files_with_matches", "count"],
-                },
-                fileType: { type: "string" },
-                sortBy: { type: "string", enum: ["path", "mtime"] },
-                caseSensitive: { type: "boolean" },
-                contextLines: { type: "integer", minimum: 0, maximum: 10 },
-                maxResults: { type: "integer", minimum: 1, maximum: 200 },
-              },
-              required: ["type", "pattern"],
-            },
-          },
-          maxChars: { type: "integer", minimum: 500, maximum: 8800 },
-        },
-        required: ["queries"],
-      },
-    }),
-    async (args) => {
+    server.registerTool(coreDefs.get("batch_search")!, async (args) => {
       const resolved = resolveToolArgs<BatchSearchInput>("batch_search", args);
       if (!resolved.ok) return { text: resolved.error, isError: true };
+      const boundary = enforceWorkspaceBoundary("batch_search", resolved.value as unknown as Record<string, unknown>);
+      if (!boundary.ok) return { text: boundary.error, isError: true };
       return runBatchSearch(resolved.value);
-    },
-  );
+    });
   }
 
   if (shouldRegister("apply_edits")) {
     server.registerTool(
-    () => applySchemaCompat(buildApplyEditsToolDefinition(hostCompat)),
-    async (args) => {
-      const resolved = resolveToolArgs<ApplyEditsInput>("apply_edits", args);
-      if (!resolved.ok) return { text: resolved.error, isError: true };
-      return runApplyEdits(resolved.value);
-    },
-  );
+      () => applySchemaCompat(buildApplyEditsToolDefinition(hostCompat, disableVerify)),
+      async (args) => {
+        if (disableVerify && args.verify !== undefined) {
+          return {
+            text: "Error: verify is disabled by server policy (--disable-verify).",
+            isError: true,
+          };
+        }
+        const resolved = resolveToolArgs<ApplyEditsInput>("apply_edits", args);
+        if (!resolved.ok) return { text: resolved.error, isError: true };
+        const boundary = enforceWorkspaceBoundary("apply_edits", resolved.value as unknown as Record<string, unknown>);
+        if (!boundary.ok) return { text: boundary.error, isError: true };
+        return runApplyEdits(resolved.value);
+      },
+    );
   }
 
   if (shouldRegister("read_slices")) {
-    server.registerTool(
-    applySchemaCompat({
-      name: "read_slices",
-      description:
-        "Batch outlines (TS/JS/HTML/Vue/Svelte/CSS/Py/GDScript/Go/Rust/Java/MD/JSON/YAML; prefer 10-20, max 40) + tiny <=120-line slices. For >150 known lines total, prefer parallel read_file(StartLine, EndLine) if available (agy: 46KB/call, no remote check). Absolute cwd if no roots/list (Desktop 2.0 Hub). slices: 1-based inclusive [start,end]; lineRanges: 'path:start-end,s2-e2'. maxChars default 8500; 8800 UTF-8 bytes total.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          cwd: { type: "string" },
-          outlines: {
-            type: "array",
-            maxItems: 40,
-            items: { type: "string" },
-          },
-          slices: {
-            type: "array",
-            maxItems: 30,
-            items: {
-              type: "object",
-              properties: {
-                path: { type: "string" },
-                ranges: {
-                  type: "array",
-                  minItems: 1,
-                  items: {
-                    type: "array",
-                    minItems: 2,
-                    maxItems: 2,
-                    items: { type: "integer", minimum: 1 },
-                  },
-                },
-              },
-              required: ["path", "ranges"],
-            },
-          },
-          lineRanges: {
-            type: "array",
-            maxItems: 30,
-            items: { type: "string" },
-          },
-          maxChars: { type: "integer", minimum: 1000, maximum: 8800 },
-        },
-      },
-    }),
-    async (args) => {
+    server.registerTool(coreDefs.get("read_slices")!, async (args) => {
       const resolved = resolveToolArgs<ReadSlicesInput>("read_slices", args);
       if (!resolved.ok) return { text: resolved.error, isError: true };
+      const boundary = enforceWorkspaceBoundary("read_slices", resolved.value as unknown as Record<string, unknown>);
+      if (!boundary.ok) return { text: boundary.error, isError: true };
       return runReadSlices(resolved.value);
-    },
-  );
+    });
   }
 
   if (shouldRegister("quick_outline")) {
-    server.registerTool(
-    applySchemaCompat({
-      name: "quick_outline",
-      description:
-        "Fast symbol/section line-range outlines for large files (TS/JS/HTML/Vue/Svelte/CSS/Py/GDScript/Go/Rust/Java/MD/JSON/YAML; prefer 10-20, max 40) before parallel ranged read_file(StartLine, EndLine). Flat paths-only schema. Absolute cwd if no roots/list (Desktop 2.0 Hub). maxChars default 8500; 8800 UTF-8 bytes total.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          cwd: { type: "string" },
-          paths: {
-            type: "array",
-            minItems: 1,
-            maxItems: 40,
-            items: { type: "string" },
-          },
-          maxChars: { type: "integer", minimum: 1000, maximum: 8800 },
-        },
-        required: ["paths"],
-      },
-    }),
-    async (args) => {
+    server.registerTool(coreDefs.get("quick_outline")!, async (args) => {
       const resolved = resolveToolArgs<QuickOutlineInput>("quick_outline", args);
       if (!resolved.ok) return { text: resolved.error, isError: true };
+      const boundary = enforceWorkspaceBoundary("quick_outline", resolved.value as unknown as Record<string, unknown>);
+      if (!boundary.ok) return { text: boundary.error, isError: true };
       return runQuickOutline(resolved.value);
-    },
-  );
+    });
   }
 
   if (shouldRegister("run_checks")) {
-    server.registerTool(
-    applySchemaCompat({
-      name: "run_checks",
-      description:
-        `Batch >=2 independent non-interactive shell commands concurrently (for 1 lightweight command, prefer run_command). outputMode 'compact' (default) hides pass logs, keeps failures; 'full' keeps passing stdout. concurrency default 4. Per-cmd timeoutSec default 60; shared ${MCP_CALL_BUDGET_SEC}s budget (agy drops results at 180s; commands that cannot start are marked not run). Absolute cwd if no roots/list (Desktop 2.0 Hub); command.cwd overrides; name is label. maxChars default 8000; 8800 UTF-8 bytes total.`,
-      inputSchema: {
-        type: "object",
-        properties: {
-          cwd: { type: "string" },
-          commands: {
-            type: "array",
-            minItems: 1,
-            maxItems: 12,
-            items: {
-              type: "object",
-              properties: {
-                name: { type: "string" },
-                command: { type: "string" },
-                cwd: { type: "string" },
-                timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC },
-              },
-              required: ["command"],
-            },
-          },
-          concurrency: { type: "integer", minimum: 1, maximum: 8 },
-          timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC },
-          outputMode: { type: "string", enum: ["compact", "full"] },
-          maxChars: { type: "integer", minimum: 500, maximum: 8800 },
-        },
-        required: ["commands"],
-      },
-    }),
-    async (args) => {
+    server.registerTool(coreDefs.get("run_checks")!, async (args) => {
       const resolved = resolveToolArgs<RunChecksInput>("run_checks", args);
       if (!resolved.ok) return { text: resolved.error, isError: true };
+      const boundary = enforceWorkspaceBoundary("run_checks", resolved.value as unknown as Record<string, unknown>);
+      if (!boundary.ok) return { text: boundary.error, isError: true };
       return runChecks(resolved.value);
-    },
-  );
+    });
   }
 
   return server;

@@ -48,6 +48,9 @@ function main(): void {
   const server = createAgyFastServer({
     schemaCompat: cliParsed.schemaCompat,
     tools: cliParsed.tools,
+    workspaceBoundary: cliParsed.workspaceBoundary,
+    allowedRoots: cliParsed.allowedRoots,
+    disableVerify: cliParsed.disableVerify,
   });
   let flushing = false;
   const exitImmediately = () => {
