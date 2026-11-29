@@ -1,6 +1,6 @@
 // batch-fast single-binary entry point (zero dependencies).
 //
-// The Node.js distribution ships one script per job (dist/mcp-server.mjs, dist/session-start.mjs,
+// The script distribution ships one file per job (dist/mcp-server.mjs, dist/session-start.mjs,
 // ...). A standalone executable cannot be handed a script path, so this entry point exposes the
 // same jobs as subcommands of one program. It is the input of `scripts/build-bin.mjs`
 // (`bun build --compile`, with `--aot --trim` when the Bun in use supports them).
@@ -78,7 +78,7 @@ async function run(): Promise<void> {
       return;
     default:
       if (command.startsWith("-")) {
-        // Same flags as `node dist/mcp-server.mjs` (--tools, --cli, --host-rules, ...)
+        // Same flags as `bun dist/mcp-server.mjs` (--tools, --cli, --host-rules, ...)
         await import("./mcp-server.js");
         return;
       }

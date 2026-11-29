@@ -60,7 +60,7 @@ export function formatCliUsage(): string {
     "batch-fast direct CLI mode (for Swarm workers, scripts, and non-MCP environments)",
     "",
     "Usage:",
-    "  node <plugin>/dist/mcp-server.mjs --cli <command> [options] [args...]",
+    "  bun <plugin>/dist/mcp-server.mjs --cli <command> [options] [args...]",
     "",
     "Commands (aliases):",
     "  outline | quick_outline <file...> [--cwd <dir>] [--max-chars <N>]",
