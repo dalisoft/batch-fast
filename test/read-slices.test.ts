@@ -6,6 +6,8 @@ import { after, before, describe, it } from "node:test";
 import {
   detectHeaderEndLine,
   extractSymbols,
+  getFileOutline,
+  resetOutlineCache,
   runQuickOutline,
   runReadSlices,
 } from "../src/tools/read-slices.js";
@@ -1445,6 +1447,62 @@ describe("read_slices", () => {
       assert.equal(detectHeaderEndLine("imports.md", importLines, symbols), null);
     } finally {
       await fs.rm(hdrDir, { recursive: true, force: true });
+    }
+  });
+
+  it("reuses a cached outline only for the same file content", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-outline-cache-"));
+    try {
+      const file = path.join(dir, "mod.ts");
+      const first = "import x from \"x\";\n\nexport function alpha(): number {\n  return 1;\n}\n";
+      // Same size and same number of lines as `first`: only the bytes differ
+      const second = first.replace("alpha", "gamma");
+      const longer = `${first}\nexport class Beta {\n  run(): void {}\n}\n`;
+      resetOutlineCache();
+
+      const outline = async (): Promise<string> =>
+        (await runQuickOutline({ cwd: dir, paths: ["mod.ts"] })).text;
+      await fs.writeFile(file, first);
+      const a1 = await outline();
+      assert.match(a1, /\[function\] alpha/);
+      // Unchanged file: the same text again (served from the cache)
+      assert.equal(await outline(), a1);
+
+      await fs.writeFile(file, second);
+      const b = await outline();
+      assert.match(b, /\[function\] gamma/);
+      assert.doesNotMatch(b, /alpha/);
+
+      await fs.writeFile(file, longer);
+      const c = await outline();
+      assert.match(c, /\[function\] alpha/);
+      assert.match(c, /\[class\] Beta/);
+      assert.match(c, /\(10 lines\)/);
+
+      // Back to the first content: identical to the first answer
+      await fs.writeFile(file, first);
+      assert.equal(await outline(), a1);
+
+      // read_slices outlines and the cache-less extractor agree with it
+      const viaSlices = await runReadSlices({ cwd: dir, outlines: ["mod.ts"] });
+      assert.match(viaSlices.text, /\[function\] alpha/);
+      assert.deepEqual(
+        getFileOutline(file, Buffer.from(first), () => first.split("\n")).symbols,
+        extractSymbols(file, first),
+      );
+
+      // More files than the cache holds: every answer still matches its file
+      for (let i = 0; i < 80; i++) {
+        await fs.writeFile(path.join(dir, `f${i}.ts`), `export function fn${i}(): void {}\n`);
+      }
+      for (let round = 0; round < 2; round++) {
+        for (let i = 0; i < 80; i++) {
+          const res = await runQuickOutline({ cwd: dir, paths: [`f${i}.ts`] });
+          assert.match(res.text, new RegExp(`\\[function\\] fn${i}\\b`));
+        }
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 });

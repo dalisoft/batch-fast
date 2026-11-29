@@ -32,7 +32,7 @@ import {
   sliceSafeChars,
 } from "../utils/output-filter.js";
 import { reserveSpill } from "../utils/spill.js";
-import { extractSymbols, type SymbolEntry } from "./read-slices.js";
+import { getFileOutline, type SymbolEntry } from "./read-slices.js";
 
 export type SearchQueryType = "text" | "regex" | "glob" | "fuzzy" | "git" | "def" | "refs";
 
@@ -3031,10 +3031,8 @@ function loadSymbolFile(absPath: string, budget: QueryBudgetContext): Promise<Sy
         if (isLikelyBinary(buf)) return null;
         const raw = buf.toString("utf8");
         const content = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
-        return {
-          lines: content.replace(/\r\n/g, "\n").split("\n"),
-          symbols: extractSymbols(absPath, content),
-        };
+        const lines = content.replace(/\r\n/g, "\n").split("\n");
+        return { lines, symbols: getFileOutline(absPath, buf, () => lines).symbols };
       } catch {
         return null;
       }

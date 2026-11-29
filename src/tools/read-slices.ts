@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import path from "node:path";
 import {
   formatCorruptedArrayError,
@@ -2565,6 +2566,73 @@ function extractSymbolsFromLines(filePath: string, lines: string[]): SymbolEntry
   }
 }
 
+// Outlines of files seen recently. An entry is only used for the same bytes (SHA-1 of the
+// file), so an unchanged file is not parsed again and a changed one always is. Hashing a file
+// costs a few percent of parsing it; the cache holds symbol lists, never file contents.
+const OUTLINE_CACHE_MAX_FILES = 64;
+const OUTLINE_CACHE_MAX_SYMBOLS = 8000;
+
+export interface FileOutline {
+  symbols: SymbolEntry[];
+  lineCount: number;
+  headerEnd: number | null;
+}
+
+const outlineCache = new Map<string, { digest: string; outline: FileOutline }>();
+let outlineCacheSymbols = 0;
+
+/** Test hook: forget every cached outline. */
+export function resetOutlineCache(): void {
+  outlineCache.clear();
+  outlineCacheSymbols = 0;
+}
+
+/**
+ * Symbols, line count and header range of a file, parsed once per content. `bytes` is the
+ * file as read from disk; `getLines` returns its lines (BOM stripped, `\r\n` as `\n`) and
+ * is only called when the file has to be parsed.
+ */
+export function getFileOutline(
+  filePath: string,
+  bytes: Uint8Array,
+  getLines: () => string[],
+): FileOutline {
+  const digest = createHash("sha1").update(bytes).digest("base64");
+  const hit = outlineCache.get(filePath);
+  if (hit && hit.digest === digest) {
+    // Most recently used last
+    outlineCache.delete(filePath);
+    outlineCache.set(filePath, hit);
+    return hit.outline;
+  }
+  const lines = getLines();
+  const symbols = extractSymbolsFromLines(filePath, lines);
+  const outline: FileOutline = {
+    symbols,
+    lineCount: lines.length,
+    headerEnd: detectHeaderEndLine(filePath, lines, symbols),
+  };
+  if (hit) {
+    outlineCacheSymbols -= hit.outline.symbols.length;
+    outlineCache.delete(filePath);
+  }
+  if (symbols.length <= OUTLINE_CACHE_MAX_SYMBOLS / 4) {
+    outlineCache.set(filePath, { digest, outline });
+    outlineCacheSymbols += symbols.length;
+    for (const [oldest, entry] of outlineCache) {
+      if (
+        outlineCache.size <= OUTLINE_CACHE_MAX_FILES &&
+        outlineCacheSymbols <= OUTLINE_CACHE_MAX_SYMBOLS
+      ) {
+        break;
+      }
+      outlineCache.delete(oldest);
+      outlineCacheSymbols -= entry.outline.symbols.length;
+    }
+  }
+  return outline;
+}
+
 export function extractSymbols(filePath: string, content: string): SymbolEntry[] {
   const normalized = content.startsWith("\uFEFF") ? content.slice(1) : content;
   const lines = normalized.replace(/\r\n/g, "\n").split("\n");
@@ -3156,15 +3224,30 @@ export async function runReadSlices(
     : 8_500;
   const maxBytes = DEFAULT_INLINE_MAX_BYTES;
 
-  const fileCache = new Map<string, { lines: string[]; size: number }>();
+  // Files of this call: the text as read, and its lines once something needs them
+  const fileCache = new Map<
+    string,
+    { content: string; bytes: Uint8Array; size: number; lines?: string[] }
+  >();
+  async function loadFile(
+    absPath: string,
+  ): Promise<{ bytes: Uint8Array; size: number; getLines: () => string[] }> {
+    let entry = fileCache.get(absPath);
+    if (!entry) {
+      const data = await readTextFile(absPath);
+      entry = { content: data.content, bytes: data.rawBuffer, size: data.size };
+      fileCache.set(absPath, entry);
+    }
+    const loaded = entry;
+    return {
+      bytes: loaded.bytes,
+      size: loaded.size,
+      getLines: () => (loaded.lines ??= loaded.content.replace(/\r\n/g, "\n").split("\n")),
+    };
+  }
   async function loadLines(absPath: string): Promise<{ lines: string[]; size: number }> {
-    const cached = fileCache.get(absPath);
-    if (cached) return cached;
-    const data = await readTextFile(absPath);
-    const lines = data.content.replace(/\r\n/g, "\n").split("\n");
-    const entry = { lines, size: data.size };
-    fileCache.set(absPath, entry);
-    return entry;
+    const file = await loadFile(absPath);
+    return { lines: file.getLines(), size: file.size };
   }
 
   type RenderedSection =
@@ -3181,13 +3264,16 @@ export async function runReadSlices(
         const relPath =
           toPosixPath(path.relative(baseCwd, absPath)) || path.basename(absPath);
         try {
-          const { lines } = await loadLines(absPath);
-          const symbols = extractSymbolsFromLines(absPath, lines);
-          const headerEnd = detectHeaderEndLine(absPath, lines, symbols);
+          const file = await loadFile(absPath);
+          const { symbols, lineCount, headerEnd } = getFileOutline(
+            absPath,
+            file.bytes,
+            file.getLines,
+          );
           const header =
             headerEnd !== null
-              ? `## Outline: ${relPath} (${lines.length} lines) [header L1-L${headerEnd}]`
-              : `## Outline: ${relPath} (${lines.length} lines)`;
+              ? `## Outline: ${relPath} (${lineCount} lines) [header L1-L${headerEnd}]`
+              : `## Outline: ${relPath} (${lineCount} lines)`;
           if (symbols.length === 0) {
             return {
               kind: "static",
