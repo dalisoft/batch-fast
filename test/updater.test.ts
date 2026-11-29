@@ -96,8 +96,12 @@ describe("auto-updater", () => {
   let originRepoDir: string;
   let originRepoUrl: string;
   let workRepoDir: string;
+  let prevAllowCustomRepo: string | undefined;
 
   before(async () => {
+    prevAllowCustomRepo = process.env.AGY_FAST_ALLOW_CUSTOM_REPO;
+    // Allow local bare file:// git test fixtures inside this suite
+    process.env.AGY_FAST_ALLOW_CUSTOM_REPO = "1";
     rootTmp = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-updater-"));
     originRepoDir = path.join(rootTmp, "origin.git");
     workRepoDir = path.join(rootTmp, "work");
@@ -127,6 +131,11 @@ describe("auto-updater", () => {
   });
 
   after(async () => {
+    if (prevAllowCustomRepo === undefined) {
+      delete process.env.AGY_FAST_ALLOW_CUSTOM_REPO;
+    } else {
+      process.env.AGY_FAST_ALLOW_CUSTOM_REPO = prevAllowCustomRepo;
+    }
     await fs.rm(rootTmp, { recursive: true, force: true });
   });
 
@@ -581,6 +590,36 @@ describe("auto-updater", () => {
         /Invalid update repository URL/,
       );
     }
+
+    // 1b. Only canonical https://github.com/<owner>/<repo> URLs pass unless custom repos are allowed
+    for (const bad of [
+      "http://github.com/INK-Q/agy-fast",
+      "https://user:pw@github.com/INK-Q/agy-fast",
+      "https://github.com:8443/INK-Q/agy-fast",
+      "https://github.com.evil.example/INK-Q/agy-fast",
+      "https://github.com/INK-Q/agy-fast?x=1",
+      "https://github.com/INK-Q/agy-fast#frag",
+      "https://gitlab.com/INK-Q/agy-fast",
+      "https://github.com\\INK-Q\\agy-fast",
+      "file:///tmp/repo.git",
+      "ext::sh -c id",
+    ]) {
+      assert.throws(() => validateRepoUrl(bad), /Invalid update repository URL/, bad);
+    }
+    assert.equal(
+      validateRepoUrl("https://github.com/INK-Q/agy-fast.git"),
+      "https://github.com/INK-Q/agy-fast.git",
+    );
+    assert.equal(validateRepoUrl(" https://github.com/INK-Q/agy-fast "), "https://github.com/INK-Q/agy-fast");
+    assert.equal(
+      validateRepoUrl("file:///tmp/repo.git", { allowCustomRepo: true }),
+      "file:///tmp/repo.git",
+    );
+    // Option injection stays blocked even when custom repos are allowed
+    assert.throws(
+      () => validateRepoUrl("--upload-pack=evil", { allowCustomRepo: true }),
+      /Invalid update repository URL/,
+    );
 
     // 2. Transient/unreachable release remote throws immediately instead of falling through to main
     await assert.rejects(
