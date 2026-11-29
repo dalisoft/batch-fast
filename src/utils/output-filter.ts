@@ -669,6 +669,200 @@ function foldGreenBuildPhaseLines(lines: string[]): {
   return { lines: out, collapsedLines };
 }
 
+// Failure output this short is shown verbatim: folding it would save little and hide context
+const SMALL_FAILURE_VERBATIM_LINES = 25;
+const MIN_STACK_FOLD_FRAMES = 3;
+
+const EXTERNAL_JS_FRAME_PATTERN =
+  /^\s+at\s+.*(?:[(/\\]node_modules[/\\]|\(?node:|\(internal\/)/;
+const EXTERNAL_PY_FRAME_PATTERN =
+  /^\s+File\s+"[^"]*(?:site-packages|dist-packages|[/\\]lib[/\\]python[\d.]*[/\\])[^"]*"/i;
+const EXTERNAL_JVM_FRAME_PATTERN =
+  /^\s+at\s+(?:java\.|javax\.|sun\.|jdk\.|kotlin\.|scala\.|org\.junit\.|org\.springframework\.|org\.gradle\.)/;
+const ANY_STACK_FRAME_PATTERN = /^\s+(?:at\s+\S|File\s+")/;
+
+function isExternalStackFrameLine(line: string): boolean {
+  return (
+    EXTERNAL_JS_FRAME_PATTERN.test(line) ||
+    EXTERNAL_PY_FRAME_PATTERN.test(line) ||
+    EXTERNAL_JVM_FRAME_PATTERN.test(line)
+  );
+}
+
+/**
+ * Collapses runs of >=3 dependency/runtime stack frames (node_modules, node:internal,
+ * site-packages, JDK/test-framework packages) into one placeholder line. Project frames are
+ * never folded; when a trace has no project frame at all, the first external frame of each
+ * run stays so the failure location remains visible.
+ */
+function foldExternalStackFrames(lines: string[]): {
+  lines: string[];
+  collapsedLines: number;
+} {
+  if (lines.length <= SMALL_FAILURE_VERBATIM_LINES) {
+    return { lines, collapsedLines: 0 };
+  }
+  const hasProjectFrame = lines.some(
+    (line) => ANY_STACK_FRAME_PATTERN.test(line) && !isExternalStackFrameLine(line),
+  );
+
+  const out: string[] = [];
+  let collapsedLines = 0;
+  let i = 0;
+  while (i < lines.length) {
+    if (!isExternalStackFrameLine(lines[i]!)) {
+      out.push(lines[i]!);
+      i++;
+      continue;
+    }
+
+    // Each entry is one frame: the frame line plus, for Python, its indented source preview
+    const frames: Array<[start: number, end: number]> = [];
+    while (i < lines.length && isExternalStackFrameLine(lines[i]!)) {
+      const start = i;
+      const isPython = EXTERNAL_PY_FRAME_PATTERN.test(lines[i]!);
+      i++;
+      if (
+        isPython &&
+        i < lines.length &&
+        /^\s+\S/.test(lines[i]!) &&
+        !ANY_STACK_FRAME_PATTERN.test(lines[i]!) &&
+        !ROOT_CAUSE_HEADER_PATTERN.test(lines[i]!) &&
+        !isErrorLine(lines[i]!)
+      ) {
+        i++;
+      }
+      frames.push([start, i]);
+    }
+
+    const keptFrames = hasProjectFrame ? 0 : 1;
+    const foldable = frames.slice(keptFrames);
+    for (const [start, end] of frames.slice(0, keptFrames)) {
+      for (let k = start; k < end; k++) out.push(lines[k]!);
+    }
+    if (foldable.length === 0) continue;
+    const foldStart = foldable[0]![0];
+    const foldLineCount = i - foldStart;
+    if (foldable.length >= MIN_STACK_FOLD_FRAMES) {
+      out.push(`    ... (${foldable.length} framework/external stack frames folded)`);
+      collapsedLines += foldLineCount;
+    } else {
+      for (let k = foldStart; k < i; k++) out.push(lines[k]!);
+    }
+  }
+  return { lines: out, collapsedLines };
+}
+
+interface ParsedCompilerError {
+  file: string;
+  lineNum: string;
+  code: string;
+}
+
+// file.ts(12,5): error TS2322: ...   (tsc, msbuild/C#)
+const PAREN_CODED_ERROR_PATTERN = /^([^\s(][^(]*?)\((\d+),\d+\):\s*error\s+([A-Z]{2,4}\d+):/;
+// file.ts:12:5 - error TS2322: ...   (tsc --pretty)
+const DASH_CODED_ERROR_PATTERN = /^([^\s:][^:]*?):(\d+):\d+\s*-\s*error\s+([A-Z]{2,4}\d+):/;
+// file.py:12: error: ...  [arg-type]   (mypy)
+const BRACKET_CODED_ERROR_PATTERN =
+  /^([^\s:][^:]*?):(\d+)(?::\d+)?:\s*error:.*\[([a-z][a-z0-9-]*)\]\s*$/;
+
+function parseCompilerErrorLine(line: string): ParsedCompilerError | null {
+  const m =
+    PAREN_CODED_ERROR_PATTERN.exec(line) ||
+    DASH_CODED_ERROR_PATTERN.exec(line) ||
+    BRACKET_CODED_ERROR_PATTERN.exec(line);
+  return m ? { file: m[1]!, lineNum: m[2]!, code: m[3]! } : null;
+}
+
+const CASCADE_MIN_TOTAL_ERRORS = 16;
+const CASCADE_MIN_REPEATS = 4;
+const CASCADE_KEEP_PER_KEY = 2;
+const CASCADE_MAX_LISTED_LINES = 8;
+
+/**
+ * Folds cascading compiler errors: when a failing build prints >=16 coded errors and the same
+ * error code repeats >=4 times in one file, the first 2 stay verbatim and the rest shrink to
+ * one `file: ... (+N more CODE errors at L.., L..)` line. Distinct errors are never dropped.
+ */
+function foldCascadingCompilerErrors(lines: string[]): {
+  lines: string[];
+  collapsedLines: number;
+} {
+  if (lines.length <= SMALL_FAILURE_VERBATIM_LINES) {
+    return { lines, collapsedLines: 0 };
+  }
+  const parsed = lines.map(parseCompilerErrorLine);
+  const totalByKey = new Map<string, number>();
+  let totalErrors = 0;
+  for (const p of parsed) {
+    if (!p) continue;
+    totalErrors++;
+    const key = `${p.file}\0${p.code}`;
+    totalByKey.set(key, (totalByKey.get(key) ?? 0) + 1);
+  }
+  if (
+    totalErrors < CASCADE_MIN_TOTAL_ERRORS ||
+    ![...totalByKey.values()].some((count) => count >= CASCADE_MIN_REPEATS)
+  ) {
+    return { lines, collapsedLines: 0 };
+  }
+
+  const seenByKey = new Map<string, number>();
+  const summaryByKey = new Map<string, { outIndex: number; lineNums: string[] }>();
+  const out: string[] = [];
+  let foldedBlockLines = 0;
+  let i = 0;
+  while (i < lines.length) {
+    const p = parsed[i];
+    if (!p) {
+      out.push(lines[i]!);
+      i++;
+      continue;
+    }
+    const key = `${p.file}\0${p.code}`;
+    const seen = (seenByKey.get(key) ?? 0) + 1;
+    seenByKey.set(key, seen);
+
+    // An error owns the indented continuation lines printed right below it
+    const blockStart = i;
+    i++;
+    while (
+      i < lines.length &&
+      parsed[i] === null &&
+      /^(?: {2}|\t)/.test(lines[i]!) &&
+      !ROOT_CAUSE_HEADER_PATTERN.test(lines[i]!)
+    ) {
+      i++;
+    }
+
+    if ((totalByKey.get(key) ?? 0) < CASCADE_MIN_REPEATS || seen <= CASCADE_KEEP_PER_KEY) {
+      for (let k = blockStart; k < i; k++) out.push(lines[k]!);
+      continue;
+    }
+    let summary = summaryByKey.get(key);
+    if (!summary) {
+      summary = { outIndex: out.length, lineNums: [] };
+      summaryByKey.set(key, summary);
+      out.push("");
+    }
+    summary.lineNums.push(`L${p.lineNum}`);
+    foldedBlockLines += i - blockStart;
+  }
+
+  for (const [key, summary] of summaryByKey) {
+    const [file, code] = key.split("\0") as [string, string];
+    const listed =
+      summary.lineNums.length <= CASCADE_MAX_LISTED_LINES
+        ? summary.lineNums.join(", ")
+        : `${summary.lineNums.slice(0, CASCADE_MAX_LISTED_LINES).join(", ")}, ...`;
+    out[summary.outIndex] =
+      `${file}: ... (+${summary.lineNums.length} more ${code} errors at ${listed})`;
+  }
+  // Each summary line takes the place of one folded line
+  return { lines: out, collapsedLines: Math.max(0, foldedBlockLines - summaryByKey.size) };
+}
+
 function formatOmittedLinesMarker(omitted: number, markTruncated: boolean): string {
   return markTruncated
     ? `... [truncated: ${omitted} lines omitted] ...`
@@ -1164,7 +1358,12 @@ export function prepareCompactCommandOutput(
   const filteredLines = splitLines.filter((line) => !isFailureNoiseLine(line));
   const cleanedLines = filteredLines.length > 0 ? filteredLines : splitLines;
 
-  const { lines: foldedLines, collapsedLines } = foldGreenBuildPhaseLines(cleanedLines);
+  const greenFolded = foldGreenBuildPhaseLines(cleanedLines);
+  const stackFolded = foldExternalStackFrames(greenFolded.lines);
+  const errorFolded = foldCascadingCompilerErrors(stackFolded.lines);
+  const foldedLines = errorFolded.lines;
+  const collapsedLines =
+    greenFolded.collapsedLines + stackFolded.collapsedLines + errorFolded.collapsedLines;
   return {
     kind: "fail-lines",
     bodyText: foldedLines.join("\n"),

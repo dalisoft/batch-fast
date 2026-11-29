@@ -567,6 +567,121 @@ describe("output-filter", () => {
     assert.match(meta.text, /ℹ fail 1/);
   });
 
+  it("folds dependency stack frames and cascading compiler errors in long failures, never project frames or distinct errors", () => {
+    // 1. Node.js trace: project frames stay, the node_modules / node:internal run collapses
+    const jsTrace = [
+      "FAIL test/cart.test.ts",
+      "TypeError: Cannot read properties of undefined (reading 'total')",
+      "    at computeTotal (/app/src/cart.ts:42:17)",
+      "    at Object.<anonymous> (/app/test/cart.test.ts:12:5)",
+      "    at Promise.then.completed (/app/node_modules/jest-circus/build/utils.js:298:28)",
+      "    at new Promise (<anonymous>)",
+      "    at callAsyncCircusFn (/app/node_modules/jest-circus/build/utils.js:231:10)",
+      "    at _callCircusTest (/app/node_modules/jest-circus/build/run.js:316:40)",
+      "    at _runTest (/app/node_modules/jest-circus/build/run.js:252:3)",
+      "    at _runTestsForDescribeBlock (/app/node_modules/jest-circus/build/run.js:126:9)",
+      "    at run (/app/node_modules/jest-circus/build/run.js:71:3)",
+      "    at node:internal/process/task_queues:95:5",
+      ...Array.from({ length: 20 }, (_, i) => `context line ${i}`),
+    ];
+    const jsMeta = formatCompactCommandOutputWithMeta({
+      stdout: jsTrace.join("\n"),
+      stderr: "",
+      exitCode: 1,
+      timedOut: false,
+      maxChars: 8000,
+    });
+    assert.match(jsMeta.text, /at computeTotal \(\/app\/src\/cart\.ts:42:17\)/);
+    assert.match(jsMeta.text, /at Object\.<anonymous> \(\/app\/test\/cart\.test\.ts:12:5\)/);
+    assert.match(jsMeta.text, /\.\.\. \(6 framework\/external stack frames folded\)/);
+    assert.doesNotMatch(jsMeta.text, /_runTestsForDescribeBlock|task_queues/);
+    // A run of fewer than 3 external frames is left alone
+    assert.match(jsMeta.text, /Promise\.then\.completed/);
+    assert.ok(jsMeta.collapsedLines >= 6);
+
+    // 2. Python trace with no project frame: the first external frame (and its source line) stays
+    const pyTrace = [
+      "Traceback (most recent call last):",
+      ...Array.from({ length: 5 }, (_, i) => [
+        `  File "/venv/lib/python3.12/site-packages/pkg/mod${i}.py", line ${10 + i}, in fn${i}`,
+        `    call_${i}()`,
+      ]).flat(),
+      "ValueError: bad input",
+      ...Array.from({ length: 20 }, (_, i) => `log line ${i}`),
+    ];
+    const pyText = formatCompactCommandOutput({
+      stdout: "",
+      stderr: pyTrace.join("\n"),
+      exitCode: 1,
+      timedOut: false,
+      maxChars: 8000,
+    });
+    assert.match(pyText, /site-packages\/pkg\/mod0\.py", line 10, in fn0\n\s+call_0\(\)/);
+    assert.match(pyText, /\.\.\. \(4 framework\/external stack frames folded\)/);
+    assert.doesNotMatch(pyText, /mod3\.py/);
+    assert.match(pyText, /ValueError: bad input/);
+
+    // 3. Cascading tsc errors: first 2 per (file, code) stay, the rest become one summary line;
+    //    a different code in the same file and errors in other files are untouched
+    const tscLines = [
+      ...Array.from(
+        { length: 14 },
+        (_, i) => `src/models.ts(${10 + i},5): error TS2322: Type 'string' is not assignable to type 'number'.`,
+      ),
+      "src/models.ts(90,1): error TS2304: Cannot find name 'Foo'.",
+      "src/api.ts(3,9): error TS2345: Argument of type 'X' is not assignable to parameter of type 'Y'.",
+      "src/api.ts(8,2): error TS2345: Argument of type 'X' is not assignable to parameter of type 'Y'.",
+      ...Array.from({ length: 12 }, (_, i) => `note ${i}`),
+      "Found 17 errors in 2 files.",
+    ];
+    const tscMeta = formatCompactCommandOutputWithMeta({
+      stdout: tscLines.join("\n"),
+      stderr: "",
+      exitCode: 2,
+      timedOut: false,
+      maxChars: 8000,
+    });
+    assert.match(tscMeta.text, /src\/models\.ts\(10,5\): error TS2322/);
+    assert.match(tscMeta.text, /src\/models\.ts\(11,5\): error TS2322/);
+    assert.doesNotMatch(tscMeta.text, /src\/models\.ts\(12,5\)/);
+    assert.match(
+      tscMeta.text,
+      /src\/models\.ts: \.\.\. \(\+12 more TS2322 errors at L12, L13, L14, L15, L16, L17, L18, L19, \.\.\.\)/,
+    );
+    assert.match(tscMeta.text, /src\/models\.ts\(90,1\): error TS2304/);
+    assert.match(tscMeta.text, /src\/api\.ts\(3,9\): error TS2345/);
+    assert.match(tscMeta.text, /src\/api\.ts\(8,2\): error TS2345/);
+    assert.match(tscMeta.text, /Found 17 errors in 2 files\./);
+    assert.equal(tscMeta.collapsedLines, 11);
+
+    // 4. Short failures (<=25 lines) and builds without a repeating (file, code) stay verbatim
+    const shortTrace = jsTrace.slice(0, 12).join("\n");
+    assert.equal(
+      formatCompactCommandOutput({
+        stdout: shortTrace,
+        stderr: "",
+        exitCode: 1,
+        timedOut: false,
+        maxChars: 8000,
+      }),
+      shortTrace,
+    );
+    const distinct = Array.from(
+      { length: 30 },
+      (_, i) => `src/f${i}.ts(1,1): error TS${2300 + i}: distinct problem ${i}.`,
+    ).join("\n");
+    assert.equal(
+      formatCompactCommandOutput({
+        stdout: distinct,
+        stderr: "",
+        exitCode: 2,
+        timedOut: false,
+        maxChars: 8000,
+      }),
+      distinct,
+    );
+  });
+
   it("formats fatal signal names and shell 128+N exit diagnostics cleanly", () => {
     assert.equal(formatExitFailureLabel(null, "SIGKILL"), "SIGKILL - possible OOM");
     assert.equal(formatExitFailureLabel(null, "SIGSEGV"), "SIGSEGV - segmentation fault");
