@@ -256,7 +256,7 @@ describe("standalone binary", { skip: HAS_BUN ? false : "bun is not installed" }
             name: "run_checks",
             arguments: {
               cwd: workspace,
-              commands: [{ name: "ok", command: `${JSON.stringify(process.execPath)} -e "console.log('ran')"` }],
+              commands: [{ name: "ok", command: "echo ran" }],
             },
           },
         },
