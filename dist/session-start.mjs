@@ -1,4 +1,4 @@
-// agy-fast SessionStart Hook (bundled zero-dependency ESM)
+// batch-fast SessionStart Hook (bundled zero-dependency ESM)
 
 
 // src/session-start.ts
@@ -380,10 +380,10 @@ var HOST_COMPAT_RULES = [
     surface: "cli",
     minVersion: "1.5.0",
     // Antigravity CLI >= 1.5.8 supports `"eager": true` in mcp_config.json,
-    // which registers typed native mcp_agy-fast_fast_* tools and bypasses
+    // which registers typed native mcp_batch-fast_fast_* tools and bypasses
     // lazy call_mcp_tool altogether (keeping token-saving native array edits).
     // Pre-eager CLI 1.5.0-1.5.7 keeps the JSON-string workaround automatically;
-    // any lazy/custom setup can still opt in via AGY_FAST_EDITS_FORMAT=string.
+    // any lazy/custom setup can still opt in via BATCH_FAST_EDITS_FORMAT=string.
     maxVersionExclusive: "1.5.8",
     editsFormat: "string",
     reason: "Pre-eager Antigravity CLI 1.5.0-1.5.7 loads tools lazily via call_mcp_tool where long native edits arrays can drop to []; JSON array string avoids payload loss"
@@ -461,7 +461,7 @@ function parseHostOverride(raw) {
   }
   return { surface, version: null };
 }
-var EXPLICIT_THIRD_PARTY_CLIENT_RE = /^(?:claude(?:[-_\s]|$)|cursor(?:[-_\s]|$)|windsurf(?:[-_\s]|$)|vscode(?:[-_\s]|$)|visual[\s_-]+studio[\s_-]+code|codex(?:[-_\s]|$)|zed(?:[-_\s]|$)|cline(?:[-_\s]|$)|roo[-_\s]?code|continue(?:[-_\s]|$)|opencode(?:[-_\s]|$)|aider(?:[-_\s]|$)|goose(?:[-_\s]|$)|jetbrains(?:[-_\s]|$)|neovim(?:[-_\s]|$)|nvim(?:[-_\s]|$)|emacs(?:[-_\s]|$)|mcp[-_\s]?inspector(?:[-_\s]|$))/i;
+var EXPLICIT_THIRD_PARTY_CLIENT_RE = /^(?:claude(?:[-_\s]|$)|cursor(?:[-_\s]|$)|windsurf(?:[-_\s]|$)|vscode(?:[-_\s]|$)|visual[\s_-]+studio[\s_-]+code|codex(?:[-_\s]|$)|zed(?:[-_\s]|$)|cline(?:[-_\s]|$)|roo[-_\s]?code|continue(?:[-_\s]|$)|opencode(?:[-_\s]|$)|aider(?:[-_\s]|$)|goose(?:[-_\s]|$)|jetbrains(?:[-_\s]|$)|neovim(?:[-_\s]|$)|nvim(?:[-_\s]|$)|emacs(?:[-_\s]|$)|mcp[-_\s]?inspector(?:[-_\s]|$)|pi(?:[-_\s]|$)|chatgpt(?:[-_\s]|$)|local[-_\s]agent[-_\s]mode(?:[-_\s]|$))/i;
 function isExplicitThirdPartyClient(rawName) {
   if (typeof rawName !== "string") return false;
   return EXPLICIT_THIRD_PARTY_CLIENT_RE.test(rawName.trim());
@@ -469,7 +469,7 @@ function isExplicitThirdPartyClient(rawName) {
 function parseSurfaceFromClientName(rawName) {
   if (typeof rawName !== "string") return null;
   const s = rawName.trim().toLowerCase();
-  if (!s || s.startsWith("agy-fast")) return null;
+  if (!s || s.startsWith("batch-fast")) return null;
   if (/^(?:google[-_\s]?)?antigravity[-_\s]?cli$/.test(s) || /^agy(?:[-_\s]?cli)?$/.test(s)) {
     return "cli";
   }
@@ -527,7 +527,7 @@ function detectHostIdentity(signals = {}) {
   const rawClientName = typeof signals.clientInfo?.name === "string" && signals.clientInfo.name.trim() ? signals.clientInfo.name.trim() : void 0;
   const rawClientVersion = typeof signals.clientInfo?.version === "string" && signals.clientInfo.version.trim() ? signals.clientInfo.version.trim() : void 0;
   const modelName = typeof signals.modelName === "string" && signals.modelName.trim() ? signals.modelName.trim() : void 0;
-  const override = parseHostOverride(env.AGY_FAST_HOST);
+  const override = parseHostOverride(env.BATCH_FAST_HOST);
   if (override) {
     return {
       surface: override.surface,
@@ -613,7 +613,7 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
     if (rule.inlineMaxBytes !== void 0) inlineMaxBytes = rule.inlineMaxBytes;
     if (rule.reason) reasons.push(rule.reason);
   }
-  const envMode = parseEditsFormatMode(env.AGY_FAST_EDITS_FORMAT);
+  const envMode = parseEditsFormatMode(env.BATCH_FAST_EDITS_FORMAT);
   const cfgMode = parseEditsFormatMode(signals.configEditsFormat);
   let editsFormat = "array";
   let editsFormatSource = "token-saving-default";
@@ -621,11 +621,11 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
   if (envMode === "array" || envMode === "string") {
     editsFormat = envMode;
     editsFormatSource = "env-override";
-    reason = `Forced by AGY_FAST_EDITS_FORMAT=${envMode}`;
+    reason = `Forced by BATCH_FAST_EDITS_FORMAT=${envMode}`;
   } else if (envMode !== "auto" && (cfgMode === "array" || cfgMode === "string")) {
     editsFormat = cfgMode;
     editsFormatSource = "config-override";
-    reason = `Configured in agy-fast config.json (editsFormat=${cfgMode})`;
+    reason = `Configured in batch-fast config.json (editsFormat=${cfgMode})`;
   } else if (ruleEditsFormat !== void 0) {
     editsFormat = ruleEditsFormat;
     editsFormatSource = "compat-rule";
@@ -646,12 +646,12 @@ function formatHostLabel(identity) {
 function formatSessionStartCompatNotice(compat) {
   if (compat.editsFormat !== "string") return null;
   const hostLabel = formatHostLabel(compat.identity);
-  return `[agy-fast compat] host=${hostLabel} | apply_edits.edits (lazy call_mcp_tool mode): pass as JSON array string (not native array) to avoid call_mcp_tool [] drops.`;
+  return `[batch-fast compat] host=${hostLabel} | apply_edits.edits (lazy call_mcp_tool mode): pass as JSON array string (not native array) to avoid call_mcp_tool [] drops.`;
 }
 function getConfigPath(env = process.env) {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = env.BATCH_FAST_CACHE_DIR?.trim();
   const home = process.platform === "win32" ? env.USERPROFILE || env.HOME || os.homedir() : env.HOME || env.USERPROFILE || os.homedir();
-  const cacheDir = custom ? path2.resolve(custom) : path2.join(home, ".gemini", "cache", "agy-fast");
+  const cacheDir = custom ? path2.resolve(custom) : path2.join(home, ".gemini", "cache", "batch-fast");
   return path2.join(cacheDir, "config.json");
 }
 async function readSavedEditsFormat(env = process.env) {
@@ -1526,7 +1526,7 @@ async function buildWorkspaceSnapshot(workspaceDir, options = {}) {
     getTwoLevelTree(workspaceDir, topRes, isHomeRoot, scanDeadline),
     getProjectManifestSummary(workspaceDir, topRes, isHomeRoot, scanDeadline)
   ]);
-  const header = `[agy-fast startup snapshot] Workspace: ${workspaceDir}`;
+  const header = `[batch-fast startup snapshot] Workspace: ${workspaceDir}`;
   const sections = [header, gitSummary, projectSummary, treeSummary].filter(
     (s) => Boolean(s)
   );
@@ -1755,7 +1755,8 @@ import { spawn as spawn2 } from "node:child_process";
 import { promises as fs3, realpathSync } from "node:fs";
 import os4 from "node:os";
 import path5 from "node:path";
-var DEFAULT_REPO_URL = "https://github.com/INK-Q/agy-fast.git";
+var DEFAULT_REPO_URL = "https://github.com/dalisoft/batch-fast.git";
+var DEFAULT_AUTO_UPDATE_MODE = "auto";
 var DEFAULT_CHECK_INTERVAL_HOURS = 4;
 var LOCK_STALE_MS = 10 * 60 * 1e3;
 function getHomeDir(env = process.env, platform = process.platform) {
@@ -1799,8 +1800,8 @@ function canonicalizePathForStateKey(targetPath, platform = process.platform) {
   return platform === "win32" || platform === "darwin" ? normalized.toLowerCase() : normalized;
 }
 function getUpdaterPaths(env = process.env, pluginDir) {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
-  const cacheDir = custom ? path5.resolve(custom) : path5.join(getHomeDir(env), ".gemini", "cache", "agy-fast");
+  const custom = env.BATCH_FAST_CACHE_DIR?.trim();
+  const cacheDir = custom ? path5.resolve(custom) : path5.join(getHomeDir(env), ".gemini", "cache", "batch-fast");
   let stateDir = cacheDir;
   if (!custom && pluginDir && pluginDir.trim()) {
     const defaultGlobalPluginDir = path5.join(
@@ -1808,7 +1809,7 @@ function getUpdaterPaths(env = process.env, pluginDir) {
       ".gemini",
       "config",
       "plugins",
-      "agy-fast"
+      "batch-fast"
     );
     const canonPlugin = canonicalizePathForStateKey(pluginDir);
     const canonDefault = canonicalizePathForStateKey(defaultGlobalPluginDir);
@@ -1914,19 +1915,19 @@ function parseToolLoadingMode(raw) {
 }
 async function resolveUpdaterSettings(env = process.env) {
   const cfg = await readUpdaterConfig(env);
-  const envMode = parseAutoUpdateMode(env.AGY_FAST_AUTO_UPDATE);
+  const envMode = parseAutoUpdateMode(env.BATCH_FAST_AUTO_UPDATE);
   const cfgMode = parseAutoUpdateMode(cfg.autoUpdate);
-  const mode = envMode ?? cfgMode ?? "auto";
-  const envHours = Number.parseFloat(env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? "");
+  const mode = envMode ?? cfgMode ?? DEFAULT_AUTO_UPDATE_MODE;
+  const envHours = Number.parseFloat(env.BATCH_FAST_UPDATE_INTERVAL_HOURS ?? "");
   const rawHours = Number.isFinite(envHours) && envHours >= 0.01 ? envHours : typeof cfg.checkIntervalHours === "number" && cfg.checkIntervalHours >= 0.01 ? cfg.checkIntervalHours : DEFAULT_CHECK_INTERVAL_HOURS;
   const checkIntervalHours = Math.max(0.01, Math.min(24 * 30, rawHours));
-  const envChan = parseUpdateChannel(env.AGY_FAST_UPDATE_CHANNEL);
+  const envChan = parseUpdateChannel(env.BATCH_FAST_UPDATE_CHANNEL);
   const cfgChan = parseUpdateChannel(cfg.channel);
   const channel = envChan ?? cfgChan ?? "release";
-  const envToolLoading = parseToolLoadingMode(env.AGY_FAST_TOOL_LOADING);
+  const envToolLoading = parseToolLoadingMode(env.BATCH_FAST_TOOL_LOADING);
   const cfgToolLoading = parseToolLoadingMode(cfg.toolLoading);
   const toolLoading = envToolLoading ?? cfgToolLoading ?? "eager";
-  const repoUrl = env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
+  const repoUrl = env.BATCH_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
   return {
     mode,
     checkIntervalHours,
@@ -1963,7 +1964,7 @@ async function consumeSnapshotUpdateNotice(pluginDir, currentVersion, env = proc
       () => {
       }
     );
-    return `[agy-fast] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
+    return `[batch-fast] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
   }
   const installerPath = path5.join(pluginDir, "scripts", "install.mjs");
   const isManualInstall = state.availableInstallKind === "symlink" || state.availableInstallKind === "dev-source" || state.availableInstallKind === "git-dirty";
@@ -1981,9 +1982,9 @@ async function consumeSnapshotUpdateNotice(pluginDir, currentVersion, env = proc
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[agy-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
+      return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
     }
-    return `[agy-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
+    return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
   }
   if (!state.availableVersion && state.availableCommit && state.availableCommit !== state.lastAppliedCommit && state.notifiedAvailableCommit !== state.availableCommit) {
     await writeUpdateState(
@@ -1997,9 +1998,9 @@ async function consumeSnapshotUpdateNotice(pluginDir, currentVersion, env = proc
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[agy-fast] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
+      return `[batch-fast] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
     }
-    return `[agy-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
+    return `[batch-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
   }
   return null;
 }
@@ -2026,6 +2027,57 @@ function spawnBackgroundUpdateCheck(pluginDir, env = process.env) {
 // src/session-start.ts
 var MAX_STDIN_BYTES = 256 * 1024;
 var MAX_SNAPSHOT_BYTES = 1500;
+function resolveOutputFormat(argv) {
+  let raw = "";
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg.startsWith("--format=")) {
+      raw = arg.slice("--format=".length);
+    } else if (arg === "--format" && typeof argv[i + 1] === "string") {
+      raw = argv[++i];
+    }
+  }
+  switch (raw.trim().toLowerCase()) {
+    case "hook-context":
+    case "claude":
+    case "claude-code":
+    case "codex":
+      return "hook-context";
+    case "text":
+    case "plain":
+    case "pi":
+    case "opencode":
+      return "text";
+    default:
+      return "antigravity";
+  }
+}
+function emptyOutput(format) {
+  return format === "text" ? "" : "{}\n";
+}
+function renderOutput(format, messageText) {
+  if (format === "text") return `${messageText}
+`;
+  if (format === "hook-context") {
+    return `${JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "SessionStart",
+        additionalContext: messageText
+      }
+    })}
+`;
+  }
+  return `${JSON.stringify({
+    injectSteps: [
+      {
+        systemMessage: {
+          systemMessage: messageText
+        }
+      }
+    ]
+  })}
+`;
+}
 async function readStdin(timeoutMs = 1500) {
   return new Promise((resolve) => {
     const chunks = [];
@@ -2113,17 +2165,25 @@ function writeAndExit(payload) {
   }
 }
 async function main() {
+  const format = resolveOutputFormat(process.argv.slice(2));
+  const empty = emptyOutput(format);
+  const isAntigravity = format === "antigravity";
   try {
+    const snapshotSwitch = process.env.BATCH_FAST_SNAPSHOT?.trim().toLowerCase();
+    if (snapshotSwitch === "off" || snapshotSwitch === "0" || snapshotSwitch === "false" || snapshotSwitch === "no") {
+      writeAndExit(empty);
+      return;
+    }
     const raw = (await readStdin()).trim();
     if (!raw) {
-      writeAndExit("{}\n");
+      writeAndExit(empty);
       return;
     }
     let payload;
     try {
       payload = JSON.parse(raw);
     } catch {
-      writeAndExit("{}\n");
+      writeAndExit(empty);
       return;
     }
     const pluginDir = path6.resolve(
@@ -2136,7 +2196,7 @@ async function main() {
       process.env
     );
     if (!workspaceDir) {
-      writeAndExit("{}\n");
+      writeAndExit(empty);
       return;
     }
     const snapshot = await buildWorkspaceSnapshot(workspaceDir, {
@@ -2145,13 +2205,13 @@ async function main() {
       gitTimeoutMs: 800
     });
     if (!snapshot) {
-      writeAndExit("{}\n");
+      writeAndExit(empty);
       return;
     }
     let updateNotice = null;
     try {
-      const settings = await resolveUpdaterSettings();
-      if (settings.mode !== "off") {
+      const settings = isAntigravity ? await resolveUpdaterSettings() : null;
+      if (settings && settings.mode !== "off") {
         const [currentVersion, state] = await Promise.all([
           readInstalledVersion(pluginDir),
           readUpdateState(process.env, pluginDir)
@@ -2180,17 +2240,19 @@ async function main() {
     } catch {
     }
     let compatNotice = null;
-    try {
-      const configEditsFormat = await readSavedEditsFormat(process.env);
-      const hostCompat = resolveHostCompat({
-        transcriptPath: typeof payload.transcriptPath === "string" ? payload.transcriptPath : typeof payload.transcript_path === "string" ? payload.transcript_path : void 0,
-        artifactDirectoryPath: typeof payload.artifactDirectoryPath === "string" ? payload.artifactDirectoryPath : typeof payload.artifact_directory_path === "string" ? payload.artifact_directory_path : void 0,
-        modelName: typeof payload.modelName === "string" ? payload.modelName : typeof payload.model_name === "string" ? payload.model_name : void 0,
-        env: process.env,
-        configEditsFormat
-      });
-      compatNotice = formatSessionStartCompatNotice(hostCompat);
-    } catch {
+    if (isAntigravity) {
+      try {
+        const configEditsFormat = await readSavedEditsFormat(process.env);
+        const hostCompat = resolveHostCompat({
+          transcriptPath: typeof payload.transcriptPath === "string" ? payload.transcriptPath : typeof payload.transcript_path === "string" ? payload.transcript_path : void 0,
+          artifactDirectoryPath: typeof payload.artifactDirectoryPath === "string" ? payload.artifactDirectoryPath : typeof payload.artifact_directory_path === "string" ? payload.artifact_directory_path : void 0,
+          modelName: typeof payload.modelName === "string" ? payload.modelName : typeof payload.model_name === "string" ? payload.model_name : void 0,
+          env: process.env,
+          configEditsFormat
+        });
+        compatNotice = formatSessionStartCompatNotice(hostCompat);
+      } catch {
+      }
     }
     const trailingNotices = [compatNotice, updateNotice].filter(
       (n) => Boolean(n)
@@ -2209,19 +2271,9 @@ ${suffix}`;
 ${suffix}` : truncateWithByteNotice(combined, MAX_SNAPSHOT_BYTES);
       }
     }
-    const response = {
-      injectSteps: [
-        {
-          systemMessage: {
-            systemMessage: messageText
-          }
-        }
-      ]
-    };
-    writeAndExit(`${JSON.stringify(response)}
-`);
+    writeAndExit(renderOutput(format, messageText));
   } catch {
-    writeAndExit("{}\n");
+    writeAndExit(empty);
   }
 }
 void main();
