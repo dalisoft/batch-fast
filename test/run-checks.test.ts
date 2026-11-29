@@ -1158,3 +1158,31 @@ describe("run_checks", () => {
     }
   });
 });
+
+describe("execBinaryAsync limits", () => {
+  it("stops a process at the output limit with killOnTruncate and honours minTimeoutMs", async () => {
+    const endless = "setInterval(() => process.stdout.write('x'.repeat(65536)), 1);";
+    const capped = await execBinaryAsync(process.execPath, ["-e", endless], {
+      cwd: process.cwd(),
+      timeoutMs: 20_000,
+      maxOutputBytes: 100_000,
+      killOnTruncate: true,
+    });
+    // Without killOnTruncate this command would run until the 20 s timeout
+    assert.equal(capped.truncated, true);
+    assert.equal(capped.timedOut, false);
+    assert.equal(capped.exitCode, null);
+    assert.ok(capped.durationMs < 10_000, `took ${capped.durationMs} ms`);
+    assert.ok(Buffer.byteLength(capped.stdout, "utf8") <= 100_000);
+
+    const idle = "setInterval(() => {}, 1000);";
+    const started = Date.now();
+    const short = await execBinaryAsync(process.execPath, ["-e", idle], {
+      cwd: process.cwd(),
+      timeoutMs: 5,
+      minTimeoutMs: 1,
+    });
+    assert.equal(short.timedOut, true);
+    assert.ok(Date.now() - started < 10_000);
+  });
+});

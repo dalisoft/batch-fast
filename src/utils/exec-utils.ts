@@ -16,7 +16,15 @@ export interface ExecResult {
 export interface ExecOptions {
   cwd: string;
   timeoutMs: number;
+  /** Lower bound applied to `timeoutMs` (default 100 ms). */
+  minTimeoutMs?: number;
   maxOutputBytes?: number;
+  /**
+   * Stop the process as soon as stdout exceeds `maxOutputBytes` instead of draining it. Only
+   * for read-only commands with nothing to clean up; the result has `truncated: true` and
+   * `exitCode: null`.
+   */
+  killOnTruncate?: boolean;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -969,7 +977,7 @@ function spawnAndCollect(
         finish(null, "SIGKILL");
       }, 1500);
       settleFallbackTimer.unref();
-    }, Math.max(100, options.timeoutMs));
+    }, Math.max(options.minTimeoutMs ?? 100, options.timeoutMs));
     timer.unref();
 
     const finish = (
@@ -994,9 +1002,22 @@ function spawnAndCollect(
       });
     };
 
+    const stopAtOutputLimit = (): void => {
+      if (!options.killOnTruncate || settled) return;
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        // Already exited
+      }
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      finish(null, "SIGKILL");
+    };
+
     child.stdout?.on("data", (chunk: Buffer) => {
       if (stdoutBytes >= maxOutputBytes) {
         stdoutTruncated = true;
+        stopAtOutputLimit();
         return;
       }
       const remaining = maxOutputBytes - stdoutBytes;
@@ -1004,6 +1025,7 @@ function spawnAndCollect(
         stdoutChunks.push(chunk.subarray(0, remaining));
         stdoutBytes += remaining;
         stdoutTruncated = true;
+        stopAtOutputLimit();
       } else {
         stdoutChunks.push(chunk);
         stdoutBytes += chunk.length;
