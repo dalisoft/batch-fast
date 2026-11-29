@@ -9,6 +9,7 @@ import {
   tokenizeArgs,
   validateReadonlyGitArgs,
 } from "../src/tools/batch-search.js";
+import { execBinaryAsync } from "../src/utils/exec-utils.js";
 import { globToRegExp, resolvePath, walkFiles } from "../src/utils/fs-utils.js";
 
 describe("batch_search", () => {
@@ -1701,6 +1702,62 @@ describe("batch_search", () => {
       assert.match(literalRes.text, /\.\.\. \[tip: for broad scans, use outputMode: "files_with_matches" or "count"\]/);
     } finally {
       await fs.rm(tipDir, { recursive: true, force: true });
+    }
+  });
+
+  it("aborts single-pass rg early on maxOutputBytes overflow and falls back to deterministic 2-pass search", async () => {
+    const abortRes = await execBinaryAsync(
+      process.execPath,
+      [
+        "-e",
+        'const chunk = "x".repeat(200) + "\\n"; for (let i = 0; i < 50000; i++) process.stdout.write(chunk);',
+      ],
+      {
+        cwd: os.tmpdir(),
+        timeoutMs: 5000,
+        maxOutputBytes: 1024,
+        abortOnTruncate: true,
+      },
+    );
+    assert.equal(abortRes.truncated, true);
+    assert.equal(abortRes.timedOut, false);
+    assert.equal(abortRes.error, undefined);
+    assert.ok(Buffer.byteLength(abortRes.stdout, "utf8") <= 1024);
+    assert.ok(abortRes.durationMs < 3000, `Expected early abort, took ${abortRes.durationMs}ms`);
+
+    const overflowDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-2pass-fallback-"));
+    try {
+      const pad = "z".repeat(120);
+      for (let f = 1; f <= 12; f++) {
+        const name = `a${String(f).padStart(2, "0")}.ts`;
+        const lines = Array.from(
+          { length: 5 },
+          (_, i) => `export const ${name.replace(".ts", "")}_${i} = "OVERFLOW_TOKEN_${f}_${i}_${pad}";`,
+        ).join("\n") + "\n";
+        await fs.writeFile(path.join(overflowDir, name), lines, "utf8");
+      }
+
+      const fallbackRes = await runBatchSearch(
+        {
+          cwd: overflowDir,
+          queries: [{ type: "text", pattern: "OVERFLOW_TOKEN_", maxResults: 7 }],
+        },
+        { singlePassMaxOutputBytes: 512 },
+      );
+      const singlePassRes = await runBatchSearch({
+        cwd: overflowDir,
+        queries: [{ type: "text", pattern: "OVERFLOW_TOKEN_", maxResults: 7 }],
+      });
+
+      assert.equal(fallbackRes.isError, false);
+      assert.equal(singlePassRes.isError, false);
+      assert.equal(fallbackRes.text, singlePassRes.text);
+      assert.match(fallbackRes.text, /a01\.ts/);
+      assert.match(fallbackRes.text, /a02\.ts/);
+      assert.match(fallbackRes.text, /\.\.\. \[truncated at 7 matches\]/);
+      assert.ok(fallbackRes.text.indexOf("a01.ts") < fallbackRes.text.indexOf("a02.ts"));
+    } finally {
+      await fs.rm(overflowDir, { recursive: true, force: true });
     }
   });
 });
