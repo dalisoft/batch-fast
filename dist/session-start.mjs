@@ -461,7 +461,7 @@ function parseHostOverride(raw) {
   }
   return { surface, version: null };
 }
-var EXPLICIT_THIRD_PARTY_CLIENT_RE = /^(?:claude(?:[-_\s]|$)|cursor(?:[-_\s]|$)|windsurf(?:[-_\s]|$)|vscode(?:[-_\s]|$)|visual[\s_-]+studio[\s_-]+code|codex(?:[-_\s]|$)|zed(?:[-_\s]|$)|cline(?:[-_\s]|$)|roo[-_\s]?code|continue(?:[-_\s]|$)|opencode(?:[-_\s]|$)|aider(?:[-_\s]|$)|goose(?:[-_\s]|$)|jetbrains(?:[-_\s]|$)|neovim(?:[-_\s]|$)|nvim(?:[-_\s]|$)|emacs(?:[-_\s]|$)|mcp[-_\s]?inspector(?:[-_\s]|$))/i;
+var EXPLICIT_THIRD_PARTY_CLIENT_RE = /^(?:claude(?:[-_\s]|$)|cursor(?:[-_\s]|$)|windsurf(?:[-_\s]|$)|vscode(?:[-_\s]|$)|visual[\s_-]+studio[\s_-]+code|codex(?:[-_\s]|$)|chatgpt(?:[-_\s]|$)|pi(?:[-_\s]|$)|zed(?:[-_\s]|$)|cline(?:[-_\s]|$)|roo[-_\s]?code|continue(?:[-_\s]|$)|opencode(?:[-_\s]|$)|aider(?:[-_\s]|$)|goose(?:[-_\s]|$)|jetbrains(?:[-_\s]|$)|neovim(?:[-_\s]|$)|nvim(?:[-_\s]|$)|emacs(?:[-_\s]|$)|mcp[-_\s]?inspector(?:[-_\s]|$))/i;
 function isExplicitThirdPartyClient(rawName) {
   if (typeof rawName !== "string") return false;
   return EXPLICIT_THIRD_PARTY_CLIENT_RE.test(rawName.trim());
@@ -1616,7 +1616,7 @@ function detectPluginInstallDir(candidateDir, scriptPluginRoot, env = process.en
   const allowLinkedDevCheckout = options.allowLinkedDevCheckout === true;
   const resolvedCandidate = path4.resolve(candidateDir);
   const canonCandidate = canonicalizeDirSync(resolvedCandidate);
-  for (const envRoot of [env.PLUGIN_ROOT, env.AGY_PLUGIN_ROOT]) {
+  for (const envRoot of [env.PLUGIN_ROOT, env.AGY_PLUGIN_ROOT, env.CLAUDE_PLUGIN_ROOT]) {
     if (typeof envRoot === "string" && envRoot.trim()) {
       const trimmedEnvRoot = envRoot.trim();
       const resolvedEnvRoot = path4.resolve(trimmedEnvRoot);
@@ -2026,6 +2026,51 @@ function spawnBackgroundUpdateCheck(pluginDir, env = process.env) {
 // src/session-start.ts
 var MAX_STDIN_BYTES = 256 * 1024;
 var MAX_SNAPSHOT_BYTES = 1500;
+function parseHookFormat(argv, env) {
+  let raw;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--format" && i + 1 < argv.length) {
+      raw = argv[i + 1];
+      i++;
+    } else if (arg.startsWith("--format=")) {
+      raw = arg.slice("--format=".length);
+    }
+  }
+  const candidate = (raw ?? env.AGY_FAST_HOOK_FORMAT ?? "antigravity").trim().toLowerCase();
+  if (candidate === "claude" || candidate === "codex" || candidate === "hook-context" || candidate === "text" || candidate === "antigravity") {
+    return candidate;
+  }
+  return "antigravity";
+}
+function formatHookOutput(format, messageText) {
+  if (format === "text") {
+    return `${messageText}
+`;
+  }
+  if (format === "claude" || format === "codex" || format === "hook-context") {
+    return `${JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "SessionStart",
+        additionalContext: messageText
+      }
+    })}
+`;
+  }
+  return `${JSON.stringify({
+    injectSteps: [
+      {
+        systemMessage: {
+          systemMessage: messageText
+        }
+      }
+    ]
+  })}
+`;
+}
+function emptyHookOutput(format) {
+  return format === "text" ? "" : "{}\n";
+}
 async function readStdin(timeoutMs = 1500) {
   return new Promise((resolve) => {
     const chunks = [];
@@ -2113,18 +2158,27 @@ function writeAndExit(payload) {
   }
 }
 async function main() {
+  const format = parseHookFormat(process.argv.slice(2), process.env);
   try {
     const raw = (await readStdin()).trim();
-    if (!raw) {
-      writeAndExit("{}\n");
+    const envProjectDir = process.env.CLAUDE_PROJECT_DIR?.trim() || process.env.CODEX_PROJECT_DIR?.trim() || "";
+    if (!raw && !envProjectDir) {
+      writeAndExit(emptyHookOutput(format));
       return;
     }
     let payload;
-    try {
-      payload = JSON.parse(raw);
-    } catch {
-      writeAndExit("{}\n");
-      return;
+    if (!raw) {
+      payload = { cwd: envProjectDir };
+    } else {
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        writeAndExit(emptyHookOutput(format));
+        return;
+      }
+      if (envProjectDir && !payload.cwd && !payload.workspacePaths?.length && !payload.workspace_paths?.length && !payload.workspaceRoots?.length && !payload.workspace_roots?.length) {
+        payload = { ...payload, cwd: envProjectDir };
+      }
     }
     const pluginDir = path6.resolve(
       path6.dirname(fileURLToPath(import.meta.url)),
@@ -2136,7 +2190,7 @@ async function main() {
       process.env
     );
     if (!workspaceDir) {
-      writeAndExit("{}\n");
+      writeAndExit(emptyHookOutput(format));
       return;
     }
     const snapshot = await buildWorkspaceSnapshot(workspaceDir, {
@@ -2145,7 +2199,7 @@ async function main() {
       gitTimeoutMs: 800
     });
     if (!snapshot) {
-      writeAndExit("{}\n");
+      writeAndExit(emptyHookOutput(format));
       return;
     }
     let updateNotice = null;
@@ -2180,17 +2234,19 @@ async function main() {
     } catch {
     }
     let compatNotice = null;
-    try {
-      const configEditsFormat = await readSavedEditsFormat(process.env);
-      const hostCompat = resolveHostCompat({
-        transcriptPath: typeof payload.transcriptPath === "string" ? payload.transcriptPath : typeof payload.transcript_path === "string" ? payload.transcript_path : void 0,
-        artifactDirectoryPath: typeof payload.artifactDirectoryPath === "string" ? payload.artifactDirectoryPath : typeof payload.artifact_directory_path === "string" ? payload.artifact_directory_path : void 0,
-        modelName: typeof payload.modelName === "string" ? payload.modelName : typeof payload.model_name === "string" ? payload.model_name : void 0,
-        env: process.env,
-        configEditsFormat
-      });
-      compatNotice = formatSessionStartCompatNotice(hostCompat);
-    } catch {
+    if (format === "antigravity") {
+      try {
+        const configEditsFormat = await readSavedEditsFormat(process.env);
+        const hostCompat = resolveHostCompat({
+          transcriptPath: typeof payload.transcriptPath === "string" ? payload.transcriptPath : typeof payload.transcript_path === "string" ? payload.transcript_path : void 0,
+          artifactDirectoryPath: typeof payload.artifactDirectoryPath === "string" ? payload.artifactDirectoryPath : typeof payload.artifact_directory_path === "string" ? payload.artifact_directory_path : void 0,
+          modelName: typeof payload.modelName === "string" ? payload.modelName : typeof payload.model_name === "string" ? payload.model_name : void 0,
+          env: process.env,
+          configEditsFormat
+        });
+        compatNotice = formatSessionStartCompatNotice(hostCompat);
+      } catch {
+      }
     }
     const trailingNotices = [compatNotice, updateNotice].filter(
       (n) => Boolean(n)
@@ -2209,19 +2265,9 @@ ${suffix}`;
 ${suffix}` : truncateWithByteNotice(combined, MAX_SNAPSHOT_BYTES);
       }
     }
-    const response = {
-      injectSteps: [
-        {
-          systemMessage: {
-            systemMessage: messageText
-          }
-        }
-      ]
-    };
-    writeAndExit(`${JSON.stringify(response)}
-`);
+    writeAndExit(formatHookOutput(format, messageText));
   } catch {
-    writeAndExit("{}\n");
+    writeAndExit(emptyHookOutput(format));
   }
 }
 void main();
