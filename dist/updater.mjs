@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // batch-fast Background & CLI Auto-Updater (zero-dependency ESM)
 
 
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 // src/utils/updater-core.ts
 import crypto from "node:crypto";
 import { spawn as spawn2 } from "node:child_process";
-import { promises as fs, realpathSync } from "node:fs";
+import { existsSync, promises as fs, realpathSync } from "node:fs";
 import os from "node:os";
 import path2 from "node:path";
 
@@ -325,6 +325,11 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
 }
 
 // src/utils/updater-core.ts
+function bunIsolationArgs(pluginDir) {
+  if (typeof process.versions.bun !== "string") return [];
+  const config = path2.join(pluginDir, "bunfig.toml");
+  return existsSync(config) ? ["--no-env-file", `--config=${config}`] : ["--no-env-file"];
+}
 var DEFAULT_REPO_URL = "https://github.com/dalisoft/batch-fast.git";
 var DEFAULT_AUTO_UPDATE_MODE = "auto";
 var DEFAULT_CHECK_INTERVAL_HOURS = 4;
@@ -333,6 +338,7 @@ var UPDATER_RUNTIME_FILES = [
   "plugin.json",
   "mcp_config.json",
   "hooks.json",
+  "bunfig.toml",
   "rules/AGENTS.md",
   "assets/logo.svg",
   "dist/mcp-server.mjs",
@@ -932,7 +938,7 @@ async function verifyStagedPlugin(stagingDir) {
   const cleanMcpEnv = { ...process.env };
   delete cleanMcpEnv.BATCH_FAST_TOOLS;
   const smokeOk = await new Promise((resolve) => {
-    const child = spawn2(process.execPath, [mcpPath], {
+    const child = spawn2(process.execPath, [...bunIsolationArgs(stagingDir), mcpPath], {
       stdio: ["pipe", "pipe", "ignore"],
       windowsHide: true,
       env: cleanMcpEnv

@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // batch-fast MCP Stdio Server (bundled zero-dependency ESM)
 
 
@@ -1059,13 +1059,10 @@ async function readTextFile(filePath, maxBytes = 10 * 1024 * 1024) {
   const hasBom = hasUtf8Bom(buf);
   const rawContent = (hasBom ? buf.subarray(3) : buf).toString("utf8");
   let crlfCount = 0;
-  let lfOnlyCount = 0;
-  for (let i = 0; i < rawContent.length; i++) {
-    if (rawContent[i] === "\n") {
-      if (i > 0 && rawContent[i - 1] === "\r") crlfCount++;
-      else lfOnlyCount++;
-    }
-  }
+  let lfCount = 0;
+  for (let i = rawContent.indexOf("\n"); i !== -1; i = rawContent.indexOf("\n", i + 1)) lfCount++;
+  for (let i = rawContent.indexOf("\r\n"); i !== -1; i = rawContent.indexOf("\r\n", i + 2)) crlfCount++;
+  const lfOnlyCount = lfCount - crlfCount;
   const eol = crlfCount > lfOnlyCount ? "\r\n" : "\n";
   const mixedEol = crlfCount > 0 && lfOnlyCount > 0;
   return {
@@ -4980,7 +4977,7 @@ ${packedDiff}`,
 
 // src/tools/batch-search.ts
 import { isUtf8 as isUtf83 } from "node:buffer";
-import { promises as fs5 } from "node:fs";
+import { closeSync, fstatSync, openSync, promises as fs5, readSync } from "node:fs";
 import path7 from "node:path";
 
 // src/utils/fuzzy-match.ts
@@ -5479,6 +5476,7 @@ async function listFiles(options) {
 }
 
 // src/tools/read-slices.ts
+import { createHash } from "node:crypto";
 import path6 from "node:path";
 function isRegexStartContext(line, slashIdx) {
   let j = slashIdx - 1;
@@ -5567,6 +5565,12 @@ function scanBracesOnLine(line, state, lang, ignoreBracesInParensBeforeOpen = fa
       }
       continue;
     }
+    const code = line.charCodeAt(i);
+    if (code === 32 || code === 9) continue;
+    if (code >= 97 && code <= 122 || code >= 65 && code <= 90 || code >= 48 && code <= 57 || code === 95 || code === 36) {
+      lastCodeChar = ch;
+      continue;
+    }
     if (lang === "shell" && ch === "#" && (i === 0 || /[\s;&|()]/.test(line[i - 1]))) {
       break;
     }
@@ -5628,7 +5632,7 @@ function scanBracesOnLine(line, state, lang, ignoreBracesInParensBeforeOpen = fa
       closeParen++;
       parenDepth = Math.max(0, parenDepth - 1);
       lastCodeChar = ")";
-    } else if (!/\s/.test(ch)) {
+    } else if (code > 32 && (code < 128 || !/\s/.test(ch))) {
       lastCodeChar = ch;
     }
   }
@@ -7556,10 +7560,41 @@ function extractSymbolsFromLines(filePath, lines) {
       return extractTsJsSymbols(lines);
   }
 }
-function extractSymbols(filePath, content) {
-  const normalized = content.startsWith("\uFEFF") ? content.slice(1) : content;
-  const lines = normalized.replace(/\r\n/g, "\n").split("\n");
-  return extractSymbolsFromLines(filePath, lines);
+var OUTLINE_CACHE_MAX_FILES = 64;
+var OUTLINE_CACHE_MAX_SYMBOLS = 8e3;
+var outlineCache = /* @__PURE__ */ new Map();
+var outlineCacheSymbols = 0;
+function getFileOutline(filePath, bytes, getLines) {
+  const digest = createHash("sha1").update(bytes).digest("base64");
+  const hit = outlineCache.get(filePath);
+  if (hit && hit.digest === digest) {
+    outlineCache.delete(filePath);
+    outlineCache.set(filePath, hit);
+    return hit.outline;
+  }
+  const lines = getLines();
+  const symbols = extractSymbolsFromLines(filePath, lines);
+  const outline = {
+    symbols,
+    lineCount: lines.length,
+    headerEnd: detectHeaderEndLine(filePath, lines, symbols)
+  };
+  if (hit) {
+    outlineCacheSymbols -= hit.outline.symbols.length;
+    outlineCache.delete(filePath);
+  }
+  if (symbols.length <= OUTLINE_CACHE_MAX_SYMBOLS / 4) {
+    outlineCache.set(filePath, { digest, outline });
+    outlineCacheSymbols += symbols.length;
+    for (const [oldest, entry] of outlineCache) {
+      if (outlineCache.size <= OUTLINE_CACHE_MAX_FILES && outlineCacheSymbols <= OUTLINE_CACHE_MAX_SYMBOLS) {
+        break;
+      }
+      outlineCache.delete(oldest);
+      outlineCacheSymbols -= entry.outline.symbols.length;
+    }
+  }
+  return outline;
 }
 var MAX_OUTLINES = 40;
 var MAX_SLICE_FILES = 30;
@@ -8037,14 +8072,23 @@ async function runReadSlices(input) {
   const maxChars = Number.isFinite(rawMaxChars) ? Math.max(1e3, Math.min(DEFAULT_INLINE_MAX_BYTES, Math.trunc(rawMaxChars))) : 8500;
   const maxBytes = DEFAULT_INLINE_MAX_BYTES;
   const fileCache = /* @__PURE__ */ new Map();
+  async function loadFile(absPath) {
+    let entry = fileCache.get(absPath);
+    if (!entry) {
+      const data = await readTextFile(absPath);
+      entry = { content: data.content, bytes: data.rawBuffer, size: data.size };
+      fileCache.set(absPath, entry);
+    }
+    const loaded = entry;
+    return {
+      bytes: loaded.bytes,
+      size: loaded.size,
+      getLines: () => loaded.lines ??= loaded.content.replace(/\r\n/g, "\n").split("\n")
+    };
+  }
   async function loadLines(absPath) {
-    const cached = fileCache.get(absPath);
-    if (cached) return cached;
-    const data = await readTextFile(absPath);
-    const lines = data.content.replace(/\r\n/g, "\n").split("\n");
-    const entry = { lines, size: data.size };
-    fileCache.set(absPath, entry);
-    return entry;
+    const file = await loadFile(absPath);
+    return { lines: file.getLines(), size: file.size };
   }
   const sectionEntries = [];
   if (outlines.length > 0) {
@@ -8053,10 +8097,13 @@ async function runReadSlices(input) {
         const absPath = resolvePath(rawPath, baseCwd);
         const relPath = toPosixPath(path6.relative(baseCwd, absPath)) || path6.basename(absPath);
         try {
-          const { lines } = await loadLines(absPath);
-          const symbols = extractSymbolsFromLines(absPath, lines);
-          const headerEnd = detectHeaderEndLine(absPath, lines, symbols);
-          const header = headerEnd !== null ? `## Outline: ${relPath} (${lines.length} lines) [header L1-L${headerEnd}]` : `## Outline: ${relPath} (${lines.length} lines)`;
+          const file = await loadFile(absPath);
+          const { symbols, lineCount, headerEnd } = getFileOutline(
+            absPath,
+            file.bytes,
+            file.getLines
+          );
+          const header = headerEnd !== null ? `## Outline: ${relPath} (${lineCount} lines) [header L1-L${headerEnd}]` : `## Outline: ${relPath} (${lineCount} lines)`;
           if (symbols.length === 0) {
             return {
               kind: "static",
@@ -9215,6 +9262,81 @@ function ripgrepCaseFoldRegex(pattern) {
   }
   return { regex: new RegExp(source), special };
 }
+var IN_PROCESS_ARENA_BYTES = 9 * 1024 * 1024;
+var IN_PROCESS_ARENA_IDLE_MS = 3e4;
+var inProcessArena = null;
+var inProcessArenaLent = false;
+var inProcessArenaTimer = null;
+function newInProcessCallCache() {
+  let arena = null;
+  if (!inProcessArenaLent) {
+    inProcessArenaLent = true;
+    if (inProcessArenaTimer) {
+      clearTimeout(inProcessArenaTimer);
+      inProcessArenaTimer = null;
+    }
+    arena = inProcessArena ??= Buffer.allocUnsafeSlow(IN_PROCESS_ARENA_BYTES);
+  }
+  return { listings: /* @__PURE__ */ new Map(), files: /* @__PURE__ */ new Map(), bytes: 0, arena, arenaUsed: 0 };
+}
+function releaseInProcessCallCache(cache) {
+  if (!cache) return;
+  cache.files.clear();
+  if (!cache.arena) return;
+  cache.arena = null;
+  inProcessArenaLent = false;
+  inProcessArenaTimer = setTimeout(() => {
+    inProcessArenaTimer = null;
+    if (!inProcessArenaLent) inProcessArena = null;
+  }, IN_PROCESS_ARENA_IDLE_MS);
+  inProcessArenaTimer.unref();
+}
+var SEARCH_MAX_FILE_BYTES = 2 * 1024 * 1024;
+function readInProcessFile(cache, absFile) {
+  const fd = openSync(absFile, "r");
+  try {
+    const arena = cache.arena;
+    const want = SEARCH_MAX_FILE_BYTES + 1;
+    if (arena !== null && cache.arenaUsed + want <= arena.length) {
+      const start = cache.arenaUsed;
+      let got2 = 0;
+      while (got2 < want) {
+        const n = readSync(fd, arena, start + got2, want - got2, null);
+        if (n === 0) break;
+        got2 += n;
+      }
+      if (got2 >= want) {
+        cache.files.set(absFile, null);
+        return null;
+      }
+      cache.arenaUsed += got2;
+      const file2 = { buf: arena.subarray(start, start + got2) };
+      cache.files.set(absFile, file2);
+      return file2;
+    }
+    const size = fstatSync(fd).size;
+    if (size > SEARCH_MAX_FILE_BYTES) {
+      cache.files.set(absFile, null);
+      return null;
+    }
+    let buf = Buffer.allocUnsafeSlow(size);
+    let got = 0;
+    while (got < size) {
+      const n = readSync(fd, buf, got, size - got, null);
+      if (n === 0) break;
+      got += n;
+    }
+    if (got < size) buf = buf.subarray(0, got);
+    const file = { buf };
+    if (cache.bytes < IN_PROCESS_CACHE_MAX_BYTES) {
+      cache.bytes += got;
+      cache.files.set(absFile, file);
+    }
+    return file;
+  } finally {
+    closeSync(fd);
+  }
+}
 async function runTextOrRegexWithNode(query, searchRoot, baseCwd, budget, inProcess) {
   const maxResults = clampInt(query.maxResults, 1, 200, 40);
   const contextLines = clampInt(query.contextLines, 0, MAX_CONTEXT_LINES, 0);
@@ -9332,6 +9454,91 @@ async function runTextOrRegexWithNode(query, searchRoot, baseCwd, budget, inProc
   const files = [];
   let totalMatches = 0;
   let truncated = false;
+  const buildFileMatchesFromBytes = (relFile, buf, keptMatches) => {
+    const lineMap = /* @__PURE__ */ new Map();
+    const decodeLine = (start, end) => buf.toString("utf8", start, end < buf.length && end > start && buf[end - 1] === 13 ? end - 1 : end);
+    for (const match of keptMatches) {
+      const ln = match.lineIndex + 1;
+      const matchLineStart = match.byteStart ?? 0;
+      const matchLineEnd = match.byteEnd ?? 0;
+      if (!lineMap.get(ln)?.isMatch) {
+        lineMap.set(ln, {
+          lineNumber: ln,
+          text: decodeLine(matchLineStart, matchLineEnd),
+          isMatch: true,
+          ...match.matchStart !== void 0 ? { matchStart: match.matchStart, matchEnd: match.matchEnd } : {}
+        });
+      }
+      let start = matchLineStart;
+      for (let k = 1; k <= contextLines && start > 0; k++) {
+        const end2 = start - 1;
+        start = end2 === 0 ? 0 : buf.lastIndexOf(10, end2 - 1) + 1;
+        if (!lineMap.has(ln - k)) {
+          lineMap.set(ln - k, { lineNumber: ln - k, text: decodeLine(start, end2), isMatch: false });
+        }
+      }
+      let end = matchLineEnd;
+      for (let k = 1; k <= contextLines; k++) {
+        const next = end + 1;
+        if (next >= buf.length) break;
+        const lf = buf.indexOf(10, next);
+        end = lf === -1 ? buf.length : lf;
+        if (!lineMap.has(ln + k)) {
+          lineMap.set(ln + k, { lineNumber: ln + k, text: decodeLine(next, end), isMatch: false });
+        }
+      }
+    }
+    return {
+      file: relFile,
+      lines: [...lineMap.values()].sort((a, b) => a.lineNumber - b.lineNumber)
+    };
+  };
+  const lineBreakInPattern = /[\r\n]/.test(query.pattern);
+  const byteLiteral = patternBuf && !lineBreakInPattern && patternBuf.toString("utf8") === query.pattern ? patternBuf : null;
+  const byteFoldRegex = !byteLiteral && canLatin1CaseInsensitivePrecheck && !lineBreakInPattern ? new RegExp(regex.source, "gi") : null;
+  const matchLinesInBytes = (buf, latin1) => {
+    const matchedLines = [];
+    let fileTruncated = false;
+    let from = 0;
+    let lineIndex = 0;
+    let counted = 0;
+    for (; ; ) {
+      let pos;
+      if (byteLiteral) {
+        pos = buf.indexOf(byteLiteral, from);
+      } else {
+        byteFoldRegex.lastIndex = from;
+        pos = byteFoldRegex.exec(latin1)?.index ?? -1;
+      }
+      if (pos === -1) break;
+      if (!summary && matchedLines.length >= perFileCap) {
+        fileTruncated = true;
+        break;
+      }
+      const lineStart = pos === 0 ? 0 : buf.lastIndexOf(10, pos - 1) + 1;
+      const lf = buf.indexOf(10, pos);
+      for (let i = counted; i < lineStart; i++) {
+        if (buf[i] === 10) lineIndex++;
+      }
+      counted = lineStart;
+      if (summary) {
+        matchedLines.push({ lineIndex, matchStart: 0, matchEnd: 0 });
+        if (query.outputMode === "files_with_matches") break;
+      } else {
+        const matchStart = pos === lineStart ? 0 : buf.toString("utf8", lineStart, pos).length;
+        matchedLines.push({
+          lineIndex,
+          matchStart,
+          matchEnd: matchStart + query.pattern.length,
+          byteStart: lineStart,
+          byteEnd: lf === -1 ? buf.length : lf
+        });
+      }
+      if (lf === -1) break;
+      from = lf + 1;
+    }
+    return { matchedLines, fileTruncated };
+  };
   const buildFileMatches = (relFile, allLines, keptMatches) => {
     const lineMap = /* @__PURE__ */ new Map();
     for (const match of keptMatches) {
@@ -9364,7 +9571,7 @@ async function runTextOrRegexWithNode(query, searchRoot, baseCwd, budget, inProc
       lines: [...lineMap.values()].sort((a, b) => a.lineNumber - b.lineNumber)
     };
   };
-  const batchSize = 16;
+  const batchSize = inProcess ? 1 : 16;
   let anyFileTruncated = false;
   let scanTimedOut = false;
   let inProcessBytes = 0;
@@ -9394,14 +9601,13 @@ async function runTextOrRegexWithNode(query, searchRoot, baseCwd, budget, inProc
     const results = await Promise.all(
       batch.map(async ({ abs: absFile, rel: relFile }) => {
         try {
-          let cached = inProcess?.cache.files.get(absFile);
-          if (cached === void 0) {
+          let cached;
+          if (inProcess) {
+            cached = inProcess.cache.files.get(absFile);
+            if (cached === void 0) cached = readInProcessFile(inProcess.cache, absFile);
+          } else {
             const st = await fs5.stat(absFile);
             cached = st.size > 2 * 1024 * 1024 ? null : { buf: await fs5.readFile(absFile) };
-            if (inProcess && inProcess.cache.bytes < IN_PROCESS_CACHE_MAX_BYTES) {
-              inProcess.cache.bytes += cached?.buf.length ?? 0;
-              inProcess.cache.files.set(absFile, cached);
-            }
           }
           if (!cached) return null;
           const buf = cached.buf;
@@ -9416,13 +9622,27 @@ async function runTextOrRegexWithNode(query, searchRoot, baseCwd, budget, inProc
             return null;
           }
           if (patternBuf && buf.indexOf(patternBuf) === -1) return null;
+          const latin1 = caseFold || canLatin1CaseInsensitivePrecheck ? buf.toString("latin1") : null;
           if (caseFold) {
-            if (!caseFold.regex.test(buf.toString("latin1"))) return null;
+            if (!caseFold.regex.test(latin1)) return null;
             if (caseFold.special && (buf.includes("\u017F") || buf.includes("\u212A"))) {
               throw new InProcessBail("a matching file has letters with a special case folding");
             }
-          } else if (canLatin1CaseInsensitivePrecheck && !regex.test(buf.toString("latin1"))) {
+          } else if (canLatin1CaseInsensitivePrecheck && !regex.test(latin1)) {
             return null;
+          }
+          if (byteLiteral || byteFoldRegex) {
+            const found = matchLinesInBytes(buf, latin1);
+            if (found.matchedLines.length === 0) return null;
+            if (inProcess) verifyMatchedLikeRipgrep(buf);
+            return {
+              relFile,
+              lines: [],
+              bytes: summary ? void 0 : buf,
+              matchedLines: found.matchedLines,
+              count: found.matchedLines.length,
+              fileTruncated: found.fileTruncated
+            };
           }
           const content = cached.text ??= buf.toString("utf8");
           if (canTextCaseInsensitivePrecheck && !canLatin1CaseInsensitivePrecheck && !regex.test(content)) {
@@ -9519,13 +9739,17 @@ async function runTextOrRegexWithNode(query, searchRoot, baseCwd, budget, inProc
         const remaining = maxResults - totalMatches;
         if (remaining > 0) {
           const kept = item.matchedLines.slice(0, remaining);
-          files.push(buildFileMatches(item.relFile, item.lines, kept));
+          files.push(
+            item.bytes ? buildFileMatchesFromBytes(item.relFile, item.bytes, kept) : buildFileMatches(item.relFile, item.lines, kept)
+          );
           totalMatches += kept.length;
         }
         truncated = true;
         break;
       }
-      files.push(buildFileMatches(item.relFile, item.lines, item.matchedLines));
+      files.push(
+        item.bytes ? buildFileMatchesFromBytes(item.relFile, item.bytes, item.matchedLines) : buildFileMatches(item.relFile, item.lines, item.matchedLines)
+      );
       totalMatches += item.matchedLines.length;
     }
   }
@@ -10295,7 +10519,7 @@ ${line.formatted}`);
 var IN_PROCESS_MAX_FILES = 400;
 var IN_PROCESS_MAX_DIRS = 200;
 var IN_PROCESS_MAX_BYTES = 6 * 1024 * 1024;
-var IN_PROCESS_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+var IN_PROCESS_CACHE_MAX_BYTES = 8 * 1024 * 1024;
 var IN_PROCESS_TIMEOUT_MS = 15;
 var IN_PROCESS_SLOW_MS = 8;
 var IN_PROCESS_LARGE_TTL_MS = 5 * 6e4;
@@ -10386,7 +10610,7 @@ async function tryInProcessTextSearch(query, searchRoot, baseCwd, budget) {
     const startedAt = performance.now();
     const timeoutMs = budget.inProcessTimeoutMs ?? IN_PROCESS_TIMEOUT_MS;
     const deadline = Date.now() + timeoutMs;
-    const cache = budget.inProcessCache ??= { listings: /* @__PURE__ */ new Map(), files: /* @__PURE__ */ new Map(), bytes: 0 };
+    const cache = budget.inProcessCache ??= newInProcessCallCache();
     const listingKey = `${searchRoot}\0${typeGlobs ? query.fileType ?? "" : ""}`;
     let listed = cache.listings.get(listingKey);
     if (!listed) {
@@ -10518,10 +10742,8 @@ function loadSymbolFile(absPath, budget) {
         if (isLikelyBinary(buf)) return null;
         const raw = buf.toString("utf8");
         const content = raw.charCodeAt(0) === 65279 ? raw.slice(1) : raw;
-        return {
-          lines: content.replace(/\r\n/g, "\n").split("\n"),
-          symbols: extractSymbols(absPath, content)
-        };
+        const lines = content.replace(/\r\n/g, "\n").split("\n");
+        return { lines, symbols: getFileOutline(absPath, buf, () => lines).symbols };
       } catch {
         return null;
       }
@@ -10980,9 +11202,14 @@ async function runBatchSearch(input, options = {}) {
     inProcessSearch: !options.forceTwoPassRg && !options.disableInProcessSearch && !/^(?:off|0|false|no)$/i.test((process.env.BATCH_FAST_INPROCESS_SEARCH ?? "").trim()),
     inProcessTimeoutMs: options.inProcessTimeoutMs !== void 0 && options.inProcessTimeoutMs > 0 ? options.inProcessTimeoutMs : void 0
   };
-  const executed = await Promise.all(
-    queries.map((q, idx) => executeSingleQuery(q, idx, baseCwd, useRg, budget))
-  );
+  let executed;
+  try {
+    executed = await Promise.all(
+      queries.map((q, idx) => executeSingleQuery(q, idx, baseCwd, useRg, budget))
+    );
+  } finally {
+    releaseInProcessCallCache(budget.inProcessCache);
+  }
   const separator = "\n\n";
   const rawSections = executed.map((e) => e.text);
   const joined = rawSections.join(separator);
@@ -11771,7 +11998,7 @@ function formatCliUsage() {
     "batch-fast direct CLI mode (for Swarm workers, scripts, and non-MCP environments)",
     "",
     "Usage:",
-    "  node <plugin>/dist/mcp-server.mjs --cli <command> [options] [args...]",
+    "  bun <plugin>/dist/mcp-server.mjs --cli <command> [options] [args...]",
     "",
     "Commands (aliases):",
     "  outline | quick_outline <file...> [--cwd <dir>] [--max-chars <N>]",

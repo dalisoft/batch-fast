@@ -1764,9 +1764,14 @@ async function resolveSessionWorkspaceDir(payload, scriptPluginRoot, env = proce
 // src/utils/updater-core.ts
 import crypto from "node:crypto";
 import { spawn as spawn2 } from "node:child_process";
-import { promises as fs3, realpathSync } from "node:fs";
+import { existsSync, promises as fs3, realpathSync } from "node:fs";
 import os4 from "node:os";
 import path5 from "node:path";
+function bunIsolationArgs(pluginDir) {
+  if (typeof process.versions.bun !== "string") return [];
+  const config = path5.join(pluginDir, "bunfig.toml");
+  return existsSync(config) ? ["--no-env-file", `--config=${config}`] : ["--no-env-file"];
+}
 var DEFAULT_REPO_URL = "https://github.com/dalisoft/batch-fast.git";
 var DEFAULT_AUTO_UPDATE_MODE = "auto";
 var DEFAULT_CHECK_INTERVAL_HOURS = 4;
@@ -1994,9 +1999,9 @@ async function consumeSnapshotUpdateNotice(pluginDir, currentVersion, env = proc
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
+      return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: bun "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
     }
-    return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
+    return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: bun "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
   }
   if (!state.availableVersion && state.availableCommit && state.availableCommit !== state.lastAppliedCommit && state.notifiedAvailableCommit !== state.availableCommit) {
     await writeUpdateState(
@@ -2012,7 +2017,7 @@ async function consumeSnapshotUpdateNotice(pluginDir, currentVersion, env = proc
     if (isManualInstall) {
       return `[batch-fast] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
     }
-    return `[batch-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
+    return `[batch-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: bun "${installerPath}" update --prompt${urlSuffix}`;
   }
   return null;
 }
@@ -2021,7 +2026,7 @@ function spawnBackgroundUpdateCheck(pluginDir, env = process.env) {
   try {
     const child = spawn2(
       process.execPath,
-      [updaterPath, "--background", "--plugin-dir", pluginDir],
+      [...bunIsolationArgs(pluginDir), updaterPath, "--background", "--plugin-dir", pluginDir],
       {
         detached: true,
         stdio: "ignore",
