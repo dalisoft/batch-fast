@@ -22,7 +22,21 @@ const SUPPORTED_MCP_CONFIG_HOSTS = [
   "json",
   "generic",
   "antigravity",
+  "pi",
+  "opencode",
+  "claude-code",
+  "claude-desktop",
+  "codex",
+  "chatgpt-desktop",
 ];
+const EXTERNAL_INSTALL_HOSTS = new Set([
+  "pi",
+  "opencode",
+  "claude-code",
+  "claude-desktop",
+  "codex",
+  "chatgpt-desktop",
+]);
 const MAX_LOCAL_RULE_BYTES = 256 * 1024;
 
 const RUNTIME_FILES = [
@@ -35,6 +49,8 @@ const RUNTIME_FILES = [
   "dist/session-start.mjs",
   "dist/benchmark.mjs",
   "dist/updater.mjs",
+  "dist/pi-extension.mjs",
+  "dist/opencode-plugin.mjs",
   "scripts/install.mjs",
   "LICENSE",
 ];
@@ -315,6 +331,7 @@ function parseArgs(argv) {
   return {
     command,
     targetDir,
+    projectDir,
     isProject: Boolean(projectDir),
     isCustomTarget,
     useLink,
@@ -372,7 +389,9 @@ Options:
   --edits-format auto|array|string
                                 Configure apply_edits.edits schema preference (default auto)
   --tool-loading eager|lazy     Configure MCP tool loading mode in mcp_config.json (default eager)
-  --host <target>               (mcp-config) Target JSON format: mcp-only | json | generic | antigravity
+  --host <target>               (install/uninstall/mcp-config) Target host:
+                                mcp-only | json | generic | antigravity | pi | opencode |
+                                claude-code | claude-desktop | codex | chatgpt-desktop
   --schema-compat standard|minimal
                                 (mcp-config) Include --schema-compat=minimal in emitted args
   --tools <list>                (mcp-config) Comma-separated tool subset for server args and rules
@@ -1752,6 +1771,18 @@ async function runInstall(opts) {
     throw new Error("Post-install health check failed.");
   }
 
+  if (opts.mcpHost && EXTERNAL_INSTALL_HOSTS.has(opts.mcpHost)) {
+    const installedPaths = await installExternalHost(opts.mcpHost, resolvedDst, opts);
+    if (!opts.quiet) {
+      console.log("");
+      console.log(`Configured host '${opts.mcpHost}':`);
+      for (const p of installedPaths) {
+        console.log(`  - ${p}`);
+      }
+    }
+    return;
+  }
+
   if (!opts.quiet) {
     console.log("");
     console.log("Installation complete. Next steps:");
@@ -2053,6 +2084,19 @@ async function runUpdate(opts) {
 }
 
 async function runUninstall(opts) {
+  if (opts.mcpHost && EXTERNAL_INSTALL_HOSTS.has(opts.mcpHost)) {
+    const removedPaths = await uninstallExternalHost(opts.mcpHost, opts);
+    if (!opts.quiet) {
+      if (removedPaths.length > 0) {
+        for (const p of removedPaths) {
+          console.log(`Removed agy-fast from ${opts.mcpHost} config: ${p}`);
+        }
+      } else {
+        console.log(`No agy-fast entries found for host '${opts.mcpHost}'.`);
+      }
+    }
+  }
+
   const resolvedDst = path.resolve(opts.targetDir);
   const dstStat = await lstatSafe(resolvedDst);
   const isGlobalTarget = !opts.isProject && !opts.isCustomTarget;
@@ -2173,6 +2217,21 @@ async function resolveMcpEntryPosix(opts) {
   return { posix: chosen.split(path.sep).join("/"), exists };
 }
 
+function renderTomlString(value) {
+  return JSON.stringify(String(value));
+}
+
+function renderCodexTomlSnippet(args) {
+  const argsList = args.map((a) => renderTomlString(a)).join(", ");
+  return `[mcp_servers.agy-fast]\ncommand = "node"\nargs = [${argsList}]\n`;
+}
+
+function toOpencodePluginPosix(mcpEntryPosix) {
+  return mcpEntryPosix.endsWith("/dist/mcp-server.mjs")
+    ? `${mcpEntryPosix.slice(0, -"/dist/mcp-server.mjs".length)}/dist/opencode-plugin.mjs`
+    : mcpEntryPosix;
+}
+
 function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null) {
   const args = [mcpEntryPosix];
   if (selectedTools !== null) {
@@ -2202,6 +2261,41 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
       2,
     )}\n`;
   }
+  if (host === "pi") {
+    return `${JSON.stringify(
+      {
+        mcpServers: {
+          "agy-fast": {
+            type: "local",
+            command: ["node", ...args],
+            enabled: true,
+          },
+        },
+      },
+      null,
+      2,
+    )}\n`;
+  }
+  if (host === "opencode") {
+    return `${JSON.stringify(
+      {
+        $schema: "https://opencode.ai/config.json",
+        mcp: {
+          "agy-fast": {
+            type: "local",
+            command: ["node", ...args],
+            enabled: true,
+          },
+        },
+        plugins: [toOpencodePluginPosix(mcpEntryPosix)],
+      },
+      null,
+      2,
+    )}\n`;
+  }
+  if (host === "codex" || host === "chatgpt-desktop") {
+    return renderCodexTomlSnippet(args);
+  }
   return `${JSON.stringify(
     {
       mcpServers: {
@@ -2220,8 +2314,42 @@ function escapePosixDoubleQuoted(str) {
   return str.replace(/(["\\$`])/g, "\\$1");
 }
 
-function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
+const HOST_RULES_META = {
+  pi: {
+    label: "Pi (pi.dev)",
+    nativeNote:
+      "- **Keep single simple ops on Pi's built-in tools**: Use `read`, `write`, `edit`, and `bash` for single small files or single commands; batch `>=2` ops into `agy-fast`.",
+  },
+  opencode: {
+    label: "OpenCode V2",
+    nativeNote:
+      "- **Keep single simple ops on OpenCode's built-in tools**: Use `read`, `write`, `edit`, and `bash` for single small files or single commands; batch `>=2` ops into `agy-fast`.",
+  },
+  "claude-code": {
+    label: "Claude Code",
+    nativeNote:
+      "- **Keep single simple ops on Claude Code's built-in tools**: Use `Read`, `Edit`, `Write`, `Grep`, `Glob`, and `Bash` for single small files/queries/commands; batch `>=2` ops into `agy-fast`.",
+  },
+  "claude-desktop": {
+    label: "Claude Desktop",
+    nativeNote:
+      "- **Batch multi-step workspace ops**: Use `agy-fast` tools to inspect, search, edit, and verify across multiple files in a single tool turn.",
+  },
+  codex: {
+    label: "Codex CLI",
+    nativeNote:
+      "- **Keep single lightweight ops on Codex's native tools**: Use single shell/read calls for 1 short op; batch `>=2` searches, outlines, multi-file edits, or checks into `agy-fast`.",
+  },
+  "chatgpt-desktop": {
+    label: "ChatGPT Desktop",
+    nativeNote:
+      "- **Keep single lightweight ops on native tools**: Batch `>=2` searches, outlines, multi-file edits, or checks into `agy-fast`.",
+  },
+};
+
+function renderGenericRulesTemplate(selectedTools, mcpEntryPosix, host = "generic") {
   const enabled = new Set(selectedTools || EXPECTED_MCP_TOOLS);
+  const hostMeta = HOST_RULES_META[host];
   const rows = [];
   if (enabled.has("quick_outline")) {
     rows.push(
@@ -2250,6 +2378,7 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
   }
 
   const bullets = [
+    ...(hostMeta ? [hostMeta.nativeNote] : []),
     "- **Pass explicit `cwd` when `roots/list` is unavailable**: Provide an absolute workspace `cwd` on tool calls when running in hosts without MCP `roots/list` (or pass explicit full absolute target paths).",
   ];
   if (enabled.has("quick_outline")) {
@@ -2304,8 +2433,12 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
     );
   }
 
+  const title = hostMeta
+    ? `# agy-fast Tool Routing Rules (${hostMeta.label})`
+    : "# agy-fast Tool Routing Rules";
+
   return [
-    "# agy-fast Tool Routing Rules",
+    title,
     "",
     "Batch independent operations into one `agy-fast` MCP call whenever possible (output hard-capped at <=8.8 KB UTF-8):",
     "",
@@ -2320,10 +2453,399 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
   ].join("\n");
 }
 
+async function writeJsonAtomic(filePath, data) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+  await fs.writeFile(tmpPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+  try {
+    await fs.rename(tmpPath, filePath);
+  } catch {
+    try {
+      await fs.copyFile(tmpPath, filePath);
+    } finally {
+      await fs.rm(tmpPath, { force: true }).catch(() => {});
+    }
+  }
+}
+
+async function writeTextAtomic(filePath, text) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+  await fs.writeFile(tmpPath, text, "utf8");
+  try {
+    await fs.rename(tmpPath, filePath);
+  } catch {
+    try {
+      await fs.copyFile(tmpPath, filePath);
+    } finally {
+      await fs.rm(tmpPath, { force: true }).catch(() => {});
+    }
+  }
+}
+
+function getClaudeDesktopConfigPath() {
+  const home = getHomeDir();
+  if (process.platform === "darwin") {
+    return path.join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json");
+  }
+  if (process.platform === "win32") {
+    const appData = process.env.APPDATA || path.join(home, "AppData", "Roaming");
+    return path.join(appData, "Claude", "claude_desktop_config.json");
+  }
+  const xdgConfig = process.env.XDG_CONFIG_HOME || path.join(home, ".config");
+  return path.join(xdgConfig, "Claude", "claude_desktop_config.json");
+}
+
+function getOpenCodeConfigPath(opts) {
+  if (opts.isProject) {
+    return path.join(opts.projectDir, "opencode.json");
+  }
+  const xdgConfig = process.env.XDG_CONFIG_HOME || path.join(getHomeDir(), ".config");
+  return path.join(xdgConfig, "opencode", "opencode.json");
+}
+
+function getPiExtensionPath(opts) {
+  return opts.isProject
+    ? path.join(opts.projectDir, ".pi", "extensions", "agy-fast.mjs")
+    : path.join(getHomeDir(), ".pi", "agent", "extensions", "agy-fast.mjs");
+}
+
+function getClaudeCodePaths(opts) {
+  if (opts.isProject) {
+    return {
+      mcpPath: path.join(opts.projectDir, ".mcp.json"),
+      settingsPath: path.join(opts.projectDir, ".claude", "settings.json"),
+    };
+  }
+  const home = getHomeDir();
+  return {
+    mcpPath: path.join(home, ".claude.json"),
+    settingsPath: path.join(home, ".claude", "settings.json"),
+  };
+}
+
+function getCodexPaths(opts) {
+  const base = opts.isProject
+    ? path.join(opts.projectDir, ".codex")
+    : path.join(getHomeDir(), ".codex");
+  return {
+    tomlPath: path.join(base, "config.toml"),
+    hooksPath: path.join(base, "hooks.json"),
+  };
+}
+
+function isAgyFastHookCommand(cmd) {
+  return typeof cmd === "string" && cmd.includes("session-start.mjs") && cmd.includes("agy-fast");
+}
+
+function mergeSessionStartHook(existingObj, command) {
+  const root = existingObj && typeof existingObj === "object" ? { ...existingObj } : {};
+  const hooks = root.hooks && typeof root.hooks === "object" ? { ...root.hooks } : {};
+  const list = Array.isArray(hooks.SessionStart) ? [...hooks.SessionStart] : [];
+  const filtered = list.filter((entry) => {
+    if (!entry || typeof entry !== "object") return true;
+    if (Array.isArray(entry.hooks)) {
+      return !entry.hooks.some((h) => isAgyFastHookCommand(h?.command));
+    }
+    return !isAgyFastHookCommand(entry.command);
+  });
+  filtered.push({
+    matcher: "startup",
+    hooks: [
+      {
+        type: "command",
+        command,
+        timeout: 5,
+      },
+    ],
+  });
+  hooks.SessionStart = filtered;
+  root.hooks = hooks;
+  return root;
+}
+
+function removeSessionStartHook(existingObj) {
+  if (!existingObj || typeof existingObj !== "object") return { changed: false, data: existingObj };
+  const hooks = existingObj.hooks;
+  if (!hooks || typeof hooks !== "object" || !Array.isArray(hooks.SessionStart)) {
+    return { changed: false, data: existingObj };
+  }
+  const filtered = hooks.SessionStart.filter((entry) => {
+    if (!entry || typeof entry !== "object") return true;
+    if (Array.isArray(entry.hooks)) {
+      return !entry.hooks.some((h) => isAgyFastHookCommand(h?.command));
+    }
+    return !isAgyFastHookCommand(entry.command);
+  });
+  if (filtered.length === hooks.SessionStart.length) {
+    return { changed: false, data: existingObj };
+  }
+  const nextHooks = { ...hooks };
+  if (filtered.length > 0) {
+    nextHooks.SessionStart = filtered;
+  } else {
+    delete nextHooks.SessionStart;
+  }
+  const nextRoot = { ...existingObj };
+  if (Object.keys(nextHooks).length > 0) {
+    nextRoot.hooks = nextHooks;
+  } else {
+    delete nextRoot.hooks;
+  }
+  return { changed: true, data: nextRoot };
+}
+
+function removeTomlSection(content, sectionPattern) {
+  const lines = content.split(/\r?\n/);
+  const out = [];
+  let skipping = false;
+  let removed = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("[")) {
+      if (sectionPattern.test(trimmed)) {
+        skipping = true;
+        removed = true;
+        continue;
+      }
+      skipping = false;
+    }
+    if (!skipping) {
+      out.push(line);
+    }
+  }
+  while (out.length > 0 && out[out.length - 1] === "") {
+    out.pop();
+  }
+  return { removed, content: out.length > 0 ? `${out.join("\n")}\n` : "" };
+}
+
+function upsertTomlMcpServer(content, sectionBlock) {
+  const { content: cleaned } = removeTomlSection(
+    content,
+    /^\[mcp_servers\.(?:agy-fast|"agy-fast"|'agy-fast')\]$/,
+  );
+  const sep = cleaned && !cleaned.endsWith("\n\n") ? "\n" : "";
+  return `${cleaned}${sep}${sectionBlock}`;
+}
+
+async function installExternalHost(host, resolvedDst, opts) {
+  const mcpEntry = path.join(resolvedDst, "dist", "mcp-server.mjs");
+  const mcpPosix = mcpEntry.split(path.sep).join("/");
+  const sessionStartEntry = path.join(resolvedDst, "dist", "session-start.mjs");
+  const sessionStartPosix = sessionStartEntry.split(path.sep).join("/");
+  const written = [];
+
+  if (host === "pi") {
+    const piExtDst = getPiExtensionPath(opts);
+    const piExtensionTarget = path.join(resolvedDst, "dist", "pi-extension.mjs");
+    const shim = [
+      "// Auto-generated by agy-fast installer",
+      `import agyFastExtension from ${JSON.stringify(pathToFileURL(piExtensionTarget).href)};`,
+      "export default agyFastExtension;",
+      "",
+    ].join("\n");
+    await writeTextAtomic(piExtDst, shim);
+    written.push(piExtDst);
+    return written;
+  }
+
+  if (host === "opencode") {
+    const ocPath = getOpenCodeConfigPath(opts);
+    const existing = (await readJsonSafe(ocPath)) || {};
+    const opencodePluginPosix = path
+      .join(resolvedDst, "dist", "opencode-plugin.mjs")
+      .split(path.sep)
+      .join("/");
+    const prevMcp = existing.mcp && typeof existing.mcp === "object" ? { ...existing.mcp } : {};
+    prevMcp["agy-fast"] = {
+      type: "local",
+      command: ["node", mcpPosix],
+      enabled: true,
+    };
+    const prevPlugins = Array.isArray(existing.plugins) ? [...existing.plugins] : [];
+    const filteredPlugins = prevPlugins.filter(
+      (p) => !(typeof p === "string" && p.includes("opencode-plugin.mjs")),
+    );
+    filteredPlugins.push(opencodePluginPosix);
+    const merged = {
+      $schema: existing.$schema || "https://opencode.ai/config.json",
+      ...existing,
+      mcp: prevMcp,
+      plugins: filteredPlugins,
+    };
+    await writeJsonAtomic(ocPath, merged);
+    written.push(ocPath);
+    return written;
+  }
+
+  if (host === "claude-code") {
+    const { mcpPath, settingsPath } = getClaudeCodePaths(opts);
+    const existingMcp = (await readJsonSafe(mcpPath)) || {};
+    const servers =
+      existingMcp.mcpServers && typeof existingMcp.mcpServers === "object"
+        ? { ...existingMcp.mcpServers }
+        : {};
+    servers["agy-fast"] = { command: "node", args: [mcpPosix] };
+    await writeJsonAtomic(mcpPath, { ...existingMcp, mcpServers: servers });
+    written.push(mcpPath);
+
+    const existingSettings = (await readJsonSafe(settingsPath)) || {};
+    const hookCmd = `node ${JSON.stringify(sessionStartPosix)} --format claude`;
+    await writeJsonAtomic(settingsPath, mergeSessionStartHook(existingSettings, hookCmd));
+    written.push(settingsPath);
+    return written;
+  }
+
+  if (host === "claude-desktop") {
+    const cfgPath = getClaudeDesktopConfigPath();
+    const existing = (await readJsonSafe(cfgPath)) || {};
+    const servers =
+      existing.mcpServers && typeof existing.mcpServers === "object"
+        ? { ...existing.mcpServers }
+        : {};
+    servers["agy-fast"] = { command: "node", args: [mcpPosix] };
+    await writeJsonAtomic(cfgPath, { ...existing, mcpServers: servers });
+    written.push(cfgPath);
+    return written;
+  }
+
+  if (host === "codex" || host === "chatgpt-desktop") {
+    const { tomlPath, hooksPath } = getCodexPaths(opts);
+    let existingToml = "";
+    try {
+      existingToml = await fs.readFile(tomlPath, "utf8");
+    } catch {
+      existingToml = "";
+    }
+    const nextToml = upsertTomlMcpServer(existingToml, renderCodexTomlSnippet([mcpPosix]));
+    await writeTextAtomic(tomlPath, nextToml);
+    written.push(tomlPath);
+
+    const existingHooks = (await readJsonSafe(hooksPath)) || {};
+    const hookCmd = `node ${JSON.stringify(sessionStartPosix)} --format codex`;
+    await writeJsonAtomic(hooksPath, mergeSessionStartHook(existingHooks, hookCmd));
+    written.push(hooksPath);
+    return written;
+  }
+
+  return written;
+}
+
+async function uninstallExternalHost(host, opts) {
+  const removed = [];
+
+  if (host === "pi") {
+    const piExtDst = getPiExtensionPath(opts);
+    if (await pathExists(piExtDst)) {
+      await fs.rm(piExtDst, { force: true });
+      removed.push(piExtDst);
+    }
+    return removed;
+  }
+
+  if (host === "opencode") {
+    const ocPath = getOpenCodeConfigPath(opts);
+    const existing = await readJsonSafe(ocPath);
+    if (!existing) return removed;
+    let changed = false;
+    const next = { ...existing };
+    if (next.mcp && typeof next.mcp === "object" && "agy-fast" in next.mcp) {
+      const mcp = { ...next.mcp };
+      delete mcp["agy-fast"];
+      next.mcp = mcp;
+      changed = true;
+    }
+    if (Array.isArray(next.plugins)) {
+      const filtered = next.plugins.filter(
+        (p) => !(typeof p === "string" && p.includes("opencode-plugin.mjs")),
+      );
+      if (filtered.length !== next.plugins.length) {
+        next.plugins = filtered;
+        changed = true;
+      }
+    }
+    if (changed) {
+      await writeJsonAtomic(ocPath, next);
+      removed.push(ocPath);
+    }
+    return removed;
+  }
+
+  if (host === "claude-code") {
+    const { mcpPath, settingsPath } = getClaudeCodePaths(opts);
+    const existingMcp = await readJsonSafe(mcpPath);
+    if (
+      existingMcp?.mcpServers &&
+      typeof existingMcp.mcpServers === "object" &&
+      "agy-fast" in existingMcp.mcpServers
+    ) {
+      const servers = { ...existingMcp.mcpServers };
+      delete servers["agy-fast"];
+      await writeJsonAtomic(mcpPath, { ...existingMcp, mcpServers: servers });
+      removed.push(mcpPath);
+    }
+    const existingSettings = await readJsonSafe(settingsPath);
+    const hookRes = removeSessionStartHook(existingSettings);
+    if (hookRes.changed) {
+      await writeJsonAtomic(settingsPath, hookRes.data);
+      removed.push(settingsPath);
+    }
+    return removed;
+  }
+
+  if (host === "claude-desktop") {
+    const cfgPath = getClaudeDesktopConfigPath();
+    const existing = await readJsonSafe(cfgPath);
+    if (
+      existing?.mcpServers &&
+      typeof existing.mcpServers === "object" &&
+      "agy-fast" in existing.mcpServers
+    ) {
+      const servers = { ...existing.mcpServers };
+      delete servers["agy-fast"];
+      await writeJsonAtomic(cfgPath, { ...existing, mcpServers: servers });
+      removed.push(cfgPath);
+    }
+    return removed;
+  }
+
+  if (host === "codex" || host === "chatgpt-desktop") {
+    const { tomlPath, hooksPath } = getCodexPaths(opts);
+    try {
+      const existingToml = await fs.readFile(tomlPath, "utf8");
+      const res = removeTomlSection(
+        existingToml,
+        /^\[mcp_servers\.(?:agy-fast|"agy-fast"|'agy-fast')\]$/,
+      );
+      if (res.removed) {
+        await writeTextAtomic(tomlPath, res.content);
+        removed.push(tomlPath);
+      }
+    } catch {
+      // ignore missing config.toml
+    }
+    const existingHooks = await readJsonSafe(hooksPath);
+    const hookRes = removeSessionStartHook(existingHooks);
+    if (hookRes.changed) {
+      await writeJsonAtomic(hooksPath, hookRes.data);
+      removed.push(hooksPath);
+    }
+    return removed;
+  }
+
+  return removed;
+}
+
 async function runMcpConfig(opts) {
   const host = opts.mcpHost || "mcp-only";
   const tools = parseMcpConfigTools(opts.mcpToolsRaw);
-  if (opts.printRules && opts.mcpHost && !opts.quiet) {
+  if (
+    opts.printRules &&
+    opts.mcpHost &&
+    !EXTERNAL_INSTALL_HOSTS.has(opts.mcpHost) &&
+    !opts.quiet
+  ) {
     console.error(`Warning: --host '${opts.mcpHost}' is ignored when --rules is set.`);
   }
   const entry = await resolveMcpEntryPosix(opts);
@@ -2333,7 +2855,7 @@ async function runMcpConfig(opts) {
     );
   }
   if (opts.printRules) {
-    process.stdout.write(renderGenericRulesTemplate(tools, entry.posix));
+    process.stdout.write(renderGenericRulesTemplate(tools, entry.posix, host));
     return;
   }
   process.stdout.write(renderMcpConfigSnippet(host, entry.posix, opts, tools));
@@ -2360,10 +2882,20 @@ async function main() {
 
   if (
     opts.command !== "mcp-config" &&
-    (opts.mcpHost || opts.mcpToolsRaw !== null || opts.schemaCompat || opts.printRules)
+    (opts.mcpToolsRaw !== null || opts.schemaCompat || opts.printRules)
   ) {
     throw new Error(
-      "--host, --tools, --schema-compat, and --rules are only supported with the 'mcp-config' command.",
+      "--tools, --schema-compat, and --rules are only supported with the 'mcp-config' command.",
+    );
+  }
+  if (
+    opts.mcpHost &&
+    opts.command !== "mcp-config" &&
+    opts.command !== "install" &&
+    opts.command !== "uninstall"
+  ) {
+    throw new Error(
+      "--host is only supported with 'mcp-config', 'install', or 'uninstall'.",
     );
   }
 
