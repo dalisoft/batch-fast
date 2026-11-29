@@ -205,33 +205,4 @@ describe("multi-host ports", () => {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
   });
-
-  it("ships valid Claude Code plugin manifest, .mcp.json, hooks/hooks.json, and SKILL.md", async () => {
-    const claudePluginDir = path.join(REPO_ROOT, "ports", "claude-code");
-    const pluginJson = JSON.parse(
-      await fs.readFile(path.join(claudePluginDir, ".claude-plugin", "plugin.json"), "utf8"),
-    );
-    assert.equal(pluginJson.name, "batch-fast");
-
-    const mcpJson = JSON.parse(
-      await fs.readFile(path.join(claudePluginDir, ".mcp.json"), "utf8"),
-    );
-    assert.deepEqual(mcpJson.mcpServers["agy-fast"].args, [
-      "${CLAUDE_PLUGIN_ROOT}/../../dist/mcp-server.mjs",
-    ]);
-
-    const hooksJson = JSON.parse(
-      await fs.readFile(path.join(claudePluginDir, "hooks", "hooks.json"), "utf8"),
-    );
-    assert.match(
-      hooksJson.hooks.SessionStart[0].hooks[0].command,
-      /session-start\.mjs.*--format claude/,
-    );
-
-    const skillMd = await fs.readFile(
-      path.join(claudePluginDir, "skills", "batch-fast", "SKILL.md"),
-      "utf8",
-    );
-    assert.match(skillMd, /^---\nname: batch-fast\n/);
-  });
 });

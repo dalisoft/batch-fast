@@ -4,7 +4,7 @@
 
 - **Pi (`pi.dev`)** — Native Pi extension (`dist/pi-extension.mjs`) + built-in stdio MCP (`pi mcp add`)
 - **OpenCode (V2)** — `opencode.json` MCP server + V2 `experimental.chat.system.transform` plugin (`dist/opencode-plugin.mjs`)
-- **Claude Code & Claude Desktop** — Native `ports/claude-code/` plugin (`.claude-plugin/plugin.json`, `.mcp.json`, `hooks/hooks.json`, `skills/batch-fast/SKILL.md`) + `claude_desktop_config.json`
+- **Claude Code & Claude Desktop** — `install --host claude-code` (`.mcp.json` / `~/.claude.json` + `SessionStart --format claude` in `settings.json`) and `claude_desktop_config.json`
 - **Codex CLI & ChatGPT Desktop** — `~/.codex/config.toml` (`[mcp_servers.agy-fast]`) + `~/.codex/hooks.json` (`SessionStart --format codex`)
 - **Google Antigravity** — Native `plugin.json`, `mcp_config.json`, `hooks.json`, `rules/AGENTS.md`
 
@@ -77,14 +77,8 @@ node scripts/install.mjs uninstall --host opencode
 
 ## 3. Claude Code & Claude Desktop
 
-### Claude Code (Native Plugin Layout + Installer)
-This repository ships a Claude Code plugin bundle at `ports/claude-code/`:
-- `ports/claude-code/.claude-plugin/plugin.json` — Plugin manifest
-- `ports/claude-code/.mcp.json` — MCP server (`${CLAUDE_PLUGIN_ROOT}/../../dist/mcp-server.mjs`)
-- `ports/claude-code/hooks/hooks.json` — `SessionStart` hook (`--format claude`, emitting `hookSpecificOutput.additionalContext`)
-- `ports/claude-code/skills/batch-fast/SKILL.md` — Claude Code routing skill
-
-**Install automatically:**
+### Claude Code (Installer & CLI)
+Configure Claude Code MCP + `SessionStart` (`--format claude`, emitting `hookSpecificOutput.additionalContext`) directly:
 ```bash
 # Global (~/.claude.json + ~/.claude/settings.json)
 node scripts/install.mjs install --host claude-code
