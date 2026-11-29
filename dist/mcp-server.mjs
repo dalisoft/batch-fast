@@ -14823,6 +14823,7 @@ function printHostRules(argv) {
   }
 }
 function main() {
+  if (typeof process.versions.bun === "string") delete process.env.BUN_JSC_useJIT;
   if (process.argv[2] === "--cli") {
     void runBatchFastCli(process.argv.slice(3)).then((code) => {
       process.exitCode = code;
