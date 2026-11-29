@@ -3,15 +3,17 @@
 // tool calls: latency per call, CPU time and memory. No model is involved; every server gets
 // the same JSON-RPC requests over stdio against the same repository.
 //
-//   bun scripts/bench-compare.mjs [--repo <dir>] [--rounds <n>] [--only <text>] [--json <file>]
-//       [--markdown] <name>::<command>[::<arg>...] ...
+//   bun scripts/bench-compare.mjs [--repo <dir>] [--rounds <n>] [--passes <n>] [--only <text>]
+//       [--json <file>] [--markdown] <name>::<command>[::<arg>...] ...
 //
 //   bun scripts/bench-compare.mjs "agy-fast 0.3.3::node::/path/to/agy-fast/dist/mcp-server.mjs" \
 //       "batch-fast::bun::dist/mcp-server.mjs" "batch-fast AoT::dist-bin/batch-fast-darwin-arm64"
 //
 // Needs Bun: `Bun.spawn` reports, for each server, the CPU time including the processes it
 // started (ripgrep, checks) and its peak memory. Idle memory is read with `ps` after the
-// handshake and again after the calls.
+// handshake and again after the calls. With `--passes <n>` every server is measured n times,
+// starting with a different server each pass, and the median of the passes is reported: other
+// work on the machine then moves all servers alike instead of the one that ran during it.
 import { spawnSync } from "node:child_process";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -22,11 +24,12 @@ import { fileURLToPath } from "node:url";
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function parseArgs(argv) {
-  const opts = { repo: rootDir, rounds: 60, json: "", markdown: false, only: "", specs: [] };
+  const opts = { repo: rootDir, rounds: 60, passes: 1, json: "", markdown: false, only: "", specs: [] };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--repo") opts.repo = path.resolve(argv[++i]);
     else if (arg === "--rounds") opts.rounds = Math.max(5, Number(argv[++i]) || 60);
+    else if (arg === "--passes") opts.passes = Math.max(1, Math.floor(Number(argv[++i])) || 1);
     else if (arg === "--json") opts.json = argv[++i];
     else if (arg === "--markdown") opts.markdown = true;
     else if (arg === "--only") opts.only = argv[++i];
@@ -39,7 +42,7 @@ function parseArgs(argv) {
     }
   }
   if (opts.specs.length === 0) {
-    console.error("Usage: bench-compare.mjs [--repo <dir>] [--rounds <n>] [--json <file>] [--markdown] <name>::<command>[::<arg>...] ...");
+    console.error("Usage: bench-compare.mjs [--repo <dir>] [--rounds <n>] [--passes <n>] [--only <text>] [--json <file>] [--markdown] <name>::<command>[::<arg>...] ...");
     process.exit(1);
   }
   return opts;
@@ -176,8 +179,7 @@ const scenarios = allScenarios.filter(([label]) => label.includes(opts.only));
 const initialize = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "bench-compare", version: "1" } };
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const results = [];
-for (const spec of opts.specs) {
+async function measure(spec) {
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (/^(?:BATCH|AGY)_FAST_/.test(key)) delete env[key];
   // Version checks and background updates are not what is measured
@@ -225,12 +227,33 @@ for (const spec of opts.specs) {
   await pause(300);
   row.idleAfterRssMb = rssMb(client.pid);
   Object.assign(row, await client.close());
-  results.push(row);
-  process.stderr.write(`done: ${spec.name}\n`);
+  return row;
 }
+
+/** One row per server: the median over the passes of every number that was measured. */
+function combine(passRows) {
+  const merge = (values) => {
+    if (typeof values[0] === "number") return median(values);
+    if (values[0] && typeof values[0] === "object") {
+      return Object.fromEntries(Object.keys(values[0]).map((key) => [key, merge(values.map((v) => v[key]))]));
+    }
+    return values[0];
+  };
+  return merge(passRows);
+}
+
+const passes = opts.specs.map(() => []);
+for (let pass = 0; pass < opts.passes; pass++) {
+  for (let k = 0; k < opts.specs.length; k++) {
+    const index = (k + pass) % opts.specs.length;
+    passes[index].push(await measure(opts.specs[index]));
+    process.stderr.write(`done: ${opts.specs[index].name}${opts.passes > 1 ? ` (pass ${pass + 1}/${opts.passes})` : ""}\n`);
+  }
+}
+const results = passes.map(combine);
 await fs.rm(scratch, { recursive: true, force: true });
 
-if (opts.json) await fs.writeFile(opts.json, JSON.stringify({ repo, rounds: opts.rounds, platform: `${process.platform} ${process.arch}`, results }, null, 1));
+if (opts.json) await fs.writeFile(opts.json, JSON.stringify({ repo, rounds: opts.rounds, passes: opts.passes, platform: `${process.platform} ${process.arch}`, results }, null, 1));
 
 const f1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : "n/a");
 const f0 = (x) => (Number.isFinite(x) ? x.toFixed(0) : "n/a");
