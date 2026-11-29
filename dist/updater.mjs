@@ -254,7 +254,7 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
         finish(null, "SIGKILL");
       }, 1500);
       settleFallbackTimer.unref();
-    }, Math.max(100, options.timeoutMs));
+    }, Math.max(options.minTimeoutMs ?? 100, options.timeoutMs));
     timer.unref();
     const finish = (exitCode, signal, error) => {
       if (settled) return;
@@ -273,9 +273,20 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
         error
       });
     };
+    const stopAtOutputLimit = () => {
+      if (!options.killOnTruncate || settled) return;
+      try {
+        child.kill("SIGKILL");
+      } catch {
+      }
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      finish(null, "SIGKILL");
+    };
     child.stdout?.on("data", (chunk) => {
       if (stdoutBytes >= maxOutputBytes) {
         stdoutTruncated = true;
+        stopAtOutputLimit();
         return;
       }
       const remaining = maxOutputBytes - stdoutBytes;
@@ -283,6 +294,7 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
         stdoutChunks.push(chunk.subarray(0, remaining));
         stdoutBytes += remaining;
         stdoutTruncated = true;
+        stopAtOutputLimit();
       } else {
         stdoutChunks.push(chunk);
         stdoutBytes += chunk.length;
