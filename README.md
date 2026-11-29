@@ -12,7 +12,7 @@
 
 [![Version](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
 [![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)
-[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A)](#quick-start)
+[![Bun >= 1.2](https://img.shields.io/badge/bun-%3E%3D1.2-F472B6?style=flat-square&logo=bun&logoColor=white&labelColor=0F172A)](#quick-start)
 [![Runtime Dependencies: 0](https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A)](#how-it-works)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-64748B?style=flat-square&labelColor=0F172A)](#quick-start)
 [![MIT License](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)
@@ -35,7 +35,7 @@ English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 
 ## Quick Start
 
-**Requirements:** **Node.js >= 20** (no `npm install` needed — pre-built, unminified zero-dependency ESM bundles are included in `dist/`). Optional: [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) for faster code search (automatically falls back to pure Node.js when absent).
+**Requirements:** **Bun >= 1.2** (no `bun install` needed — pre-built, unminified zero-dependency ESM bundles are included in `dist/`, or build a standalone binary with `bun run build:bin`). Optional: [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) for faster code search (automatically falls back to in-process search when absent).
 
 ### One-Command Install (Recommended)
 
@@ -51,9 +51,9 @@ curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/instal
 irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 | iex
 ```
 
-**Any OS (via npm / `npx`):**
+**Any OS (via Bun / `bunx`):**
 ```bash
-npx -y agy-fast install
+bunx agy-fast install
 ```
 
 > [!TIP]
@@ -195,6 +195,22 @@ Across **10 days of sanitized real coding transcripts** (**14 baseline main sess
 
 </details>
 
+### Runtime & Single-Binary Benchmarks (Bun Canary `--aot --trim`)
+
+Compiled as a standalone zero-dependency binary (`41.32 MB`, `15.5 MB` trimmed) with Bun `1.4.6` Canary (`--compile --aot --minify --trim`) and Bun-native `spawn`/`which`/`file` + single-pass `rg` optimizations, compared against original `agy-fast` on Node `v26.13.1` (see [docs/BENCHMARK.md](docs/BENCHMARK.md) for full methodology, resource metrics, and reproduction steps):
+
+| Operation | Original `agy-fast` (Node `v26.13.1`) | `batch-fast` (Bun `1.4.6` `--aot --trim`) | Delta |
+| :--- | ---: | ---: | :--- |
+| **Cold MCP startup** (`initialize` + `tools/list`) | 69.1 ms | **12.3 ms** | **5.6x faster** |
+| **Cold `session-start` hook** | 87.1 ms | **20.1 ms** | **4.3x faster** |
+| **`batch_search`: `text` / `regex`** | 16.0 / 16.3 ms | **7.7 / 7.9 ms** | **2.1x faster** |
+| **`batch_search`: `symbol` / `refs`** | 15.5 / 14.7 ms | **6.6 / 6.8 ms** | **2.2x–2.3x faster** |
+| **`batch_search`: single-file `text`** | 4.3 ms | **0.2 ms** | **21.7x faster** |
+| **`batch_search`: mixed 4-query** (`text+regex+symbol+git`) | 37.8 ms | **13.3 ms** | **2.8x faster** |
+| **`read_slices` / `quick_outline`** | 1.0 / 7.8 ms | **0.4 / 3.8 ms** | **2.1x–2.5x faster** |
+| **Idle / Load Peak RSS** (20x `mixed 4-query`) | 47.9 / 111.5 MB | **28.8 / 69.8 MB** | **-39.9% / -37.4%** |
+| **Total CPU time** (20x `mixed 4-query`) | 1520 ms | **680 ms** | **-55.3% CPU** |
+
 ### Verify on Your Own Transcripts (100% Offline)
 
 Measure your own Antigravity sessions locally — nothing ever leaves your machine:
@@ -280,7 +296,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
     { "path": "src/b.ts", "hunks": [{ "target": "v1", "replacement": "v2", "startLine": 10, "endLine": 25 }] }
   ],
   "bestEffort": true,
-  "verify": "npm run typecheck"
+  "verify": "bun run typecheck"
 }
 ```
 
@@ -371,7 +387,7 @@ Override Rule 3: Always allow direct image reads in the main session for UI/desi
 ```
 
 ### Which AI agents and operating systems are supported?
-`batch-fast` supports **Pi (`pi.dev`)**, **OpenCode (V2)**, **Claude Code & Claude Desktop**, **Codex CLI & ChatGPT Desktop**, and **Google Antigravity** (CLI `agy`, Desktop 2.0, IDE) across **macOS, Linux, and Windows**. It requires **Node.js >= 20** with zero runtime dependencies (optional `ripgrep`/`rg` with automatic pure-Node.js fallback).
+`batch-fast` supports **Pi (`pi.dev`)**, **OpenCode (V2)**, **Claude Code & Claude Desktop**, **Codex CLI & ChatGPT Desktop**, and **Google Antigravity** (CLI `agy`, Desktop 2.0, IDE) across **macOS, Linux, and Windows**. It requires **Bun >= 1.2** with zero runtime dependencies (optional `ripgrep`/`rg` with automatic in-process fallback).
 
 ### Does `batch-fast` send any code or transcript data to external servers?
 No. All MCP tools, host extensions, the `SessionStart` snapshot hook, and the transcript benchmark CLI operate 100% locally. The only optional network request is the background update checker checking public GitHub release tags once every 4 hours, which can be switched to `notify` or disabled completely via `config --auto-update off` or `AGY_FAST_AUTO_UPDATE=off`.
@@ -424,12 +440,13 @@ DOMAIN,aicode.googleapis.com,Static-TCP-Node
 ## Development
 
 ```bash
-npm install
-npm run typecheck   # Strict TypeScript check
-npm run build       # Bundle src/*.ts -> dist/*.mjs with esbuild
-npm test            # Run unit, MCP protocol, hook, benchmark, and installer tests
-npm run bench:stress # Run 11-scenario end-to-end stress & performance benchmark (+ optional --real-repo=<path> scenario 12)
-npm run validate    # Run `agy plugin validate --strict .`
+bun install
+bun run typecheck   # Strict TypeScript check
+bun run build       # Bundle src/*.ts -> dist/*.mjs with esbuild
+bun run build:bin   # Compile standalone single-binary executable -> bin-dist/
+bun run test        # Run unit, MCP protocol, hook, benchmark, and installer tests
+bun run bench:stress # Run 11-scenario end-to-end stress & performance benchmark (+ optional --real-repo=<path> scenario 12)
+bun run validate    # Run `agy plugin validate --strict .`
 ```
 
 ## Star History

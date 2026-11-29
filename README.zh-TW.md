@@ -12,7 +12,7 @@
 
 [![版本](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
 [![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)
-[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A)](#快速開始)
+[![Bun >= 1.2](https://img.shields.io/badge/bun-%3E%3D1.2-F472B6?style=flat-square&logo=bun&logoColor=white&labelColor=0F172A)](#快速開始)
 [![零執行階段依賴](https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A)](#工作原理)
 [![支援平台](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-64748B?style=flat-square&labelColor=0F172A)](#快速開始)
 [![MIT 協議](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)
@@ -35,7 +35,7 @@
 
 ## 快速開始
 
-**環境要求：Node.js >= 20**（無需執行 `npm install`，儲存庫已附帶未混淆的零依賴單一檔案 ESM 產物 `dist/*.mjs`）。可選安裝 [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) 進一步加速程式碼搜尋（未安裝時自動回退至純 Node.js 並行遍歷）。
+**環境要求：Bun >= 1.2**（無需執行 `bun install`，儲存庫已附帶未混淆的零依賴單一檔案 ESM 產物 `dist/*.mjs`，或可透過 `bun run build:bin` 編譯獨立可執行檔）。可選安裝 [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) 進一步加速程式碼搜尋（未安裝時自動回退至處理程序內並行遍歷）。
 
 ### 一行指令安裝（推薦）
 
@@ -51,9 +51,9 @@ curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/instal
 irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 | iex
 ```
 
-**跨平台通用（透過 npm / `npx`）：**
+**跨平台通用（透過 Bun / `bunx`）：**
 ```bash
-npx -y agy-fast install
+bunx agy-fast install
 ```
 
 > [!TIP]
@@ -267,7 +267,7 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
     { "path": "src/b.ts", "hunks": [{ "target": "v1", "replacement": "v2", "startLine": 10, "endLine": 25 }] }
   ],
   "bestEffort": true,
-  "verify": "npm run typecheck"
+  "verify": "bun run typecheck"
 }
 ```
 
@@ -358,7 +358,7 @@ Override Rule 3: Always allow direct image reads in the main session for UI/desi
 ```
 
 ### 支援哪些 Antigravity 用戶端與作業系統？
-同時支援 **Antigravity CLI（`agy`）**、**Antigravity Desktop 2.0** 與 **Antigravity IDE**，相容 **macOS、Linux 與 Windows**。僅需 **Node.js >= 20** 且零執行階段依賴（可選安裝 `ripgrep`/`rg`，缺失時自動回退純 Node.js）。
+同時支援 **Antigravity CLI（`agy`）**、**Antigravity Desktop 2.0** 與 **Antigravity IDE**，相容 **macOS、Linux 與 Windows**。僅需 **Bun >= 1.2** 且零執行階段依賴（可選安裝 `ripgrep`/`rg`，缺失時自動回退處理程序內搜尋）。
 
 ### `agy-fast` 會向外部上傳程式碼或工作階段日誌嗎？
 不會。全部 5 個 MCP 工具、`SessionStart` 快照以及離線基準測試均 100% 在本機執行。唯一的可選外網動作是每 4 小時檢查一次 GitHub 公開 Release 標籤以支援自動更新，可隨時透過 `config --auto-update off` 或 `AGY_FAST_AUTO_UPDATE=off` 完全關閉。
@@ -411,12 +411,13 @@ DOMAIN,aicode.googleapis.com,Static-TCP-Node
 ## 本機開發與測試
 
 ```bash
-npm install
-npm run typecheck   # TypeScript 嚴格型別檢查
-npm run build       # 使用 esbuild 打包 src/*.ts -> dist/*.mjs
-npm test            # 執行單元測試、MCP 協議測試、Hook 測試、基準測試與安裝器測試
-npm run bench:stress # 執行 11 場景端對端壓測與效能基準套件（傳入 --real-repo=<path> 可啟用第 12 實倉場景）
-npm run validate    # 執行 `agy plugin validate --strict .`
+bun install
+bun run typecheck   # TypeScript 嚴格型別檢查
+bun run build       # 使用 esbuild 打包 src/*.ts -> dist/*.mjs
+bun run build:bin   # 編譯獨立單一檔案可執行檔 -> bin-dist/
+bun run test        # 執行單元測試、MCP 協議測試、Hook 測試、基準測試與安裝器測試
+bun run bench:stress # 執行 11 場景端對端壓測與效能基準套件（傳入 --real-repo=<path> 可啟用第 12 實倉場景）
+bun run validate    # 執行 `agy plugin validate --strict .`
 ```
 
 ## Star History
