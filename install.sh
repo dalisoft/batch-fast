@@ -18,16 +18,33 @@ else
   DEFAULT_TARGET=""
 fi
 
-if ! command -v node >/dev/null 2>&1; then
-  echo "Error: Node.js >= 20 is required. Install Node.js first: https://nodejs.org/" >&2
+if ! command -v bun >/dev/null 2>&1; then
+  echo "Error: Bun >= 1.4.0 is required. Install Bun first: https://bun.com/" >&2
   exit 1
 fi
 
-NODE_MAJOR="$(node -p "process.versions.node.split('.')[0]")"
-if [ "${NODE_MAJOR}" -lt 20 ]; then
-  echo "Error: Node.js >= 20 is required (found $(node -v))." >&2
+BUN_VERSION="$(bun --version 2>/dev/null || true)"
+BUN_MAJOR="${BUN_VERSION%%.*}"
+BUN_REST="${BUN_VERSION#*.}"
+BUN_MINOR="${BUN_REST%%.*}"
+case "${BUN_MAJOR}${BUN_MINOR}" in
+  ''|*[!0-9]*) BUN_MAJOR=0; BUN_MINOR=0 ;;
+esac
+if [ "${BUN_MAJOR}" -lt 1 ] || { [ "${BUN_MAJOR}" -eq 1 ] && [ "${BUN_MINOR}" -lt 4 ]; }; then
+  echo "Error: Bun >= 1.4.0 is required (found ${BUN_VERSION:-unknown})." >&2
   exit 1
 fi
+
+# Bun reads .env and bunfig.toml (which can preload code) from the working directory. The
+# installer is started with --no-env-file and the plugin's own, empty bunfig.toml instead.
+# A checkout from before that file existed gets --no-env-file alone.
+bun_config_arg() {
+  if [ -f "$1/bunfig.toml" ]; then
+    BUN_CONFIG_ARG="--config=$1/bunfig.toml"
+  else
+    BUN_CONFIG_ARG="--no-env-file"
+  fi
+}
 
 HAS_SUBCMD=0
 case "${1:-}" in
@@ -57,17 +74,19 @@ esac
 if [ -n "$SCRIPT_DIR" ] &&
    [ -f "${SCRIPT_DIR}/plugin.json" ] &&
    [ -f "${SCRIPT_DIR}/scripts/install.mjs" ] &&
-   node -e 'const fs = require("node:fs"); try { if (JSON.parse(fs.readFileSync(process.argv[1], "utf8")).name !== "batch-fast") process.exit(1); } catch { process.exit(1); }' "${SCRIPT_DIR}/plugin.json"; then
+   bun --no-env-file --cwd=/ -e 'const fs = require("node:fs"); try { if (JSON.parse(fs.readFileSync(process.argv[1], "utf8")).name !== "batch-fast") process.exit(1); } catch { process.exit(1); }' "${SCRIPT_DIR}/plugin.json"; then
+  bun_config_arg "${SCRIPT_DIR}"
   if [ "${HAS_SUBCMD}" -eq 1 ]; then
-    exec node "${SCRIPT_DIR}/scripts/install.mjs" "$@"
+    exec bun --no-env-file "${BUN_CONFIG_ARG}" "${SCRIPT_DIR}/scripts/install.mjs" "$@"
   else
-    exec node "${SCRIPT_DIR}/scripts/install.mjs" install "$@"
+    exec bun --no-env-file "${BUN_CONFIG_ARG}" "${SCRIPT_DIR}/scripts/install.mjs" install "$@"
   fi
 fi
 
 # Allow running doctor/status/uninstall directly against an existing install
 if [ "${HAS_SUBCMD}" -eq 1 ] && [ "${1:-}" != "install" ] && [ -n "${DEFAULT_TARGET}" ] && [ -f "${DEFAULT_TARGET}/scripts/install.mjs" ]; then
-  exec node "${DEFAULT_TARGET}/scripts/install.mjs" "$@"
+  bun_config_arg "${DEFAULT_TARGET}"
+  exec bun --no-env-file "${BUN_CONFIG_ARG}" "${DEFAULT_TARGET}/scripts/install.mjs" "$@"
 fi
 
 # Remote clone mode when executed via pipe (e.g. curl -fsSL ... | sh)
@@ -87,8 +106,9 @@ trap cleanup EXIT INT TERM
 echo "Cloning batch-fast from ${REPO_URL}..."
 git clone --depth 1 "${REPO_URL}" "${TMP_CLONE}"
 
+bun_config_arg "${TMP_CLONE}"
 if [ "${HAS_SUBCMD}" -eq 1 ]; then
-  node "${TMP_CLONE}/scripts/install.mjs" "$@"
+  bun --no-env-file "${BUN_CONFIG_ARG}" "${TMP_CLONE}/scripts/install.mjs" "$@"
 else
-  node "${TMP_CLONE}/scripts/install.mjs" install "$@"
+  bun --no-env-file "${BUN_CONFIG_ARG}" "${TMP_CLONE}/scripts/install.mjs" install "$@"
 fi

@@ -35,8 +35,8 @@ $__batchFastState = @{ ExitCode = 0 }
   $ErrorActionPreference = "Stop"
   $defaultRepo = "https://github.com/dalisoft/batch-fast.git"
 
-  if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    Write-Error "Node.js >= 20 is required. Install Node.js first: https://nodejs.org/"
+  if (-not (Get-Command bun -ErrorAction SilentlyContinue)) {
+    Write-Error "Bun >= 1.4.0 is required. Install Bun first: https://bun.com/"
     $State.ExitCode = 1
     return
   }
@@ -44,15 +44,15 @@ $__batchFastState = @{ ExitCode = 0 }
   $prevEap = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
   try {
-    $nodeMajorRaw = (& node -p "process.versions.node.split('.')[0]" | Out-String).Trim()
-    $nodeCheckExit = $LASTEXITCODE
+    $bunVersionRaw = (& bun --version | Out-String).Trim()
+    $bunCheckExit = $LASTEXITCODE
   } finally {
     $ErrorActionPreference = $prevEap
   }
-  $nodeMajor = 0
-  if ($nodeCheckExit -ne 0 -or -not [int]::TryParse($nodeMajorRaw, [ref]$nodeMajor) -or $nodeMajor -lt 20) {
-    $nodeVer = (& node -v 2>$null | Out-String).Trim()
-    Write-Error "Node.js >= 20 is required (found $nodeVer)."
+  $bunVersion = $null
+  $bunVersionCore = ($bunVersionRaw -split '[-+]')[0]
+  if ($bunCheckExit -ne 0 -or -not [version]::TryParse($bunVersionCore, [ref]$bunVersion) -or $bunVersion -lt [version]"1.4.0") {
+    Write-Error "Bun >= 1.4.0 is required (found $bunVersionRaw)."
     $State.ExitCode = 1
     return
   }
@@ -69,7 +69,7 @@ $__batchFastState = @{ ExitCode = 0 }
   }
   [string[]]$forwardArgs = $forwardList.ToArray()
 
-  function Invoke-NodeInstaller {
+  function Invoke-BunInstaller {
     param(
       [string]$InstallerPath,
       [string[]]$ForwardArgs,
@@ -79,16 +79,24 @@ $__batchFastState = @{ ExitCode = 0 }
     # unwraps a 1-element array to a scalar [string] and splats it char-by-char
     # (e.g. "install" -> 'i' 'n' 's' 't' 'a' 'l' 'l').
     $argList = New-Object 'System.Collections.Generic.List[string]'
+    # Bun reads .env and bunfig.toml (which can preload code) from the working directory.
+    # Start the installer with the plugin's own, empty bunfig.toml instead; a checkout from
+    # before that file existed gets --no-env-file alone.
+    $argList.Add("--no-env-file")
+    $bunConfig = Join-Path (Split-Path -Parent (Split-Path -Parent $InstallerPath)) "bunfig.toml"
+    if (Test-Path -LiteralPath $bunConfig) {
+      $argList.Add("--config=$bunConfig")
+    }
     $argList.Add($InstallerPath)
     foreach ($fa in $ForwardArgs) {
       $argList.Add([string]$fa)
     }
-    [string[]]$nodeArgs = $argList.ToArray()
+    [string[]]$bunArgs = $argList.ToArray()
 
     $savedEap = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
-      & node @nodeArgs
+      & bun @bunArgs
       $RunState.ExitCode = $LASTEXITCODE
     } finally {
       $ErrorActionPreference = $savedEap
@@ -111,7 +119,7 @@ $__batchFastState = @{ ExitCode = 0 }
         $isBatchFast = $false
       }
       if ($isBatchFast) {
-        Invoke-NodeInstaller -InstallerPath $localInstaller -ForwardArgs $forwardArgs -RunState $State
+        Invoke-BunInstaller -InstallerPath $localInstaller -ForwardArgs $forwardArgs -RunState $State
         return
       }
     }
@@ -128,7 +136,7 @@ $__batchFastState = @{ ExitCode = 0 }
     $defaultTarget = Join-Path $homeDir ".gemini\config\plugins\batch-fast"
     $installedInstaller = Join-Path $defaultTarget "scripts\install.mjs"
     if (Test-Path -LiteralPath $installedInstaller) {
-      Invoke-NodeInstaller -InstallerPath $installedInstaller -ForwardArgs $forwardArgs -RunState $State
+      Invoke-BunInstaller -InstallerPath $installedInstaller -ForwardArgs $forwardArgs -RunState $State
       return
     }
   }
@@ -159,7 +167,7 @@ $__batchFastState = @{ ExitCode = 0 }
     }
 
     $clonedInstaller = Join-Path $tmpClone "scripts\install.mjs"
-    Invoke-NodeInstaller -InstallerPath $clonedInstaller -ForwardArgs $forwardArgs -RunState $State
+    Invoke-BunInstaller -InstallerPath $clonedInstaller -ForwardArgs $forwardArgs -RunState $State
   } finally {
     if (Test-Path $tmpClone) {
       Remove-Item -Path $tmpClone -Recurse -Force -ErrorAction SilentlyContinue
