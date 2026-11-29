@@ -1,15 +1,15 @@
 {
   "name": "agy-fast",
-  "displayName": "agy-fast",
+  "displayName": "batch-fast",
   "version": "0.3.3",
-  "description": "Reduce Antigravity task latency with batched search, atomic multi-hunk edits, symbol-aware slice reading, concurrent checks, and fast session snapshots.",
+  "description": "Non-invasive MCP accelerator plugin for multiple AI Agents: cuts LLM turns (-34%), token quota (-31%), and upload traffic (-40%) without affecting native UI or diffs.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "inkwhite",
     "url": "https://github.com/INK-Q"
   },
-  "homepage": "https://github.com/INK-Q/agy-fast",
-  "repository": "https://github.com/INK-Q/agy-fast",
+  "homepage": "https://github.com/dalisoft/batch-fast",
+  "repository": "https://github.com/dalisoft/batch-fast",
   "license": "MIT",
   "keywords": [
     "performance",

@@ -1,21 +1,28 @@
 {
-  "name": "agy-fast",
+  "name": "batch-fast",
   "version": "0.3.3",
-  "description": "Policy-compliant latency and tool-call accelerator plugin for Google Antigravity",
+  "description": "Non-invasive MCP accelerator plugin for multiple AI Agents: cuts LLM turns (-34%), token quota (-31%), and upload traffic (-40%) without affecting native UI or diffs.",
   "type": "module",
   "author": "inkwhite <714395048@qq.com>",
-  "homepage": "https://github.com/INK-Q/agy-fast#readme",
+  "homepage": "https://github.com/dalisoft/batch-fast#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/INK-Q/agy-fast.git"
+    "url": "https://github.com/dalisoft/batch-fast.git"
   },
   "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
   },
   "bin": {
+    "batch-fast": "./scripts/install.mjs",
+    "batch-fast-mcp": "./dist/mcp-server.mjs",
     "agy-fast": "./scripts/install.mjs",
     "agy-fast-mcp": "./dist/mcp-server.mjs"
+  },
+  "pi": {
+    "extensions": [
+      "./dist/pi-extension.mjs"
+    ]
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
@@ -25,6 +32,10 @@
     "plugin.json",
     "mcp_config.json",
     "hooks.json",
+    "ports/claude-code/.claude-plugin/plugin.json",
+    "ports/claude-code/.mcp.json",
+    "ports/claude-code/hooks/hooks.json",
+    "ports/claude-code/skills/agy-fast/SKILL.md",
     "rules/AGENTS.md",
     "assets/*.svg",
     "dist/*.mjs",
