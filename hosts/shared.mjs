@@ -19,6 +19,16 @@ export const BUN_ISOLATION_ARGS = Object.freeze([
   `--config=${path.join(PACKAGE_ROOT, "bunfig.toml")}`,
 ]);
 
+/**
+ * Environment for the server process. Without its JIT compiler Bun holds about a third of the
+ * memory at the peak and uses about a third more CPU time (docs/BENCHMARK.md). The server
+ * removes the variable again, so the commands it starts are not affected. A value that is
+ * already set in the host's environment is left alone and reaches the server as it is.
+ */
+export function bunServerEnv(env = process.env) {
+  return typeof env.BUN_JSC_useJIT === "string" ? {} : { BUN_JSC_useJIT: "false" };
+}
+
 const DEFAULT_TIMEOUT_MS = 3000;
 const MAX_OUTPUT_BYTES = 64 * 1024;
 

@@ -17,6 +17,7 @@ import {
   MCP_SERVER_PATH,
   buildSnapshot,
   bunCommand,
+  bunServerEnv,
   loadHostRules,
 } from "./shared.mjs";
 
@@ -52,6 +53,7 @@ export default function batchFastPiExtension(pi) {
     pi.registerMcpServer(SERVER_NAME, {
       command: bunCommand(),
       args: [...BUN_ISOLATION_ARGS, MCP_SERVER_PATH],
+      env: bunServerEnv(),
       exposure: "direct",
       description:
         "Batched search, symbol outlines, atomic multi-file edits and concurrent checks in single calls",

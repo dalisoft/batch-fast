@@ -13,4 +13,6 @@ USER bun
 
 # --no-env-file and the image's own empty bunfig.toml: Bun would otherwise read .env and
 # bunfig.toml from the working directory, which is the mounted workspace.
+# Without its JIT compiler Bun holds about a third of the memory at the peak (docs/BENCHMARK.md)
+ENV BUN_JSC_useJIT=false
 ENTRYPOINT ["bun", "--no-env-file", "--config=/app/bunfig.toml", "/app/dist/mcp-server.mjs"]

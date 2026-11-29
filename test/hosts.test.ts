@@ -325,6 +325,11 @@ describe("host adapters", () => {
     assert.equal(pi.servers[0]!.config.exposure, "direct");
     assert.match(path.basename(pi.servers[0]!.config.command), /^bun(?:\.exe)?$/);
     assert.deepEqual(pi.servers[0]!.config.args, [...BUN_ISOLATION_ARGS, MCP_SERVER_SCRIPT]);
+    // The server runs without Bun's JIT unless the host's environment already decides it
+    assert.deepEqual(
+      pi.servers[0]!.config.env,
+      typeof process.env.BUN_JSC_useJIT === "string" ? {} : { BUN_JSC_useJIT: "false" },
+    );
     assert.equal(typeof pi.servers[0]!.config.description, "string");
 
     const sessionStart = pi.handlers.get("session_start")!;
@@ -444,8 +449,17 @@ describe("host adapters", () => {
     assert.equal(server.codemode, false);
     assert.match(path.basename(server.command[0]), /^bun(?:\.exe)?$/);
     assert.deepEqual(server.command.slice(1), [...BUN_ISOLATION_ARGS, MCP_SERVER_SCRIPT]);
-    // V2 schema: no V1 `enabled` flag
-    assert.deepEqual(Object.keys(server).sort(), ["codemode", "command", "type"]);
+    // V2 schema: no V1 `enabled` flag. `environment` turns Bun's JIT off for the server unless
+    // the host's environment already decides it
+    if (typeof process.env.BUN_JSC_useJIT === "string") {
+      assert.deepEqual(Object.keys(server).sort(), ["codemode", "command", "type"]);
+    } else {
+      assert.deepEqual(Object.keys(server).sort(), ["codemode", "command", "environment", "type"]);
+      assert.deepEqual(server.environment, { BUN_JSC_useJIT: "false" });
+    }
+    const shared = await importHostModule("shared.mjs");
+    assert.deepEqual(shared.bunServerEnv({}), { BUN_JSC_useJIT: "false" });
+    assert.deepEqual(shared.bunServerEnv({ BUN_JSC_useJIT: "true" }), {});
 
     const contextHook = oc.hooks.get("context")!;
     const eventA = { sessionID: "ses_a", system: [{ type: "text", text: "base" }] };
@@ -514,11 +528,16 @@ describe("host packaging", () => {
     assert.deepEqual(claude.mcpServers["batch-fast"], {
       command: "bun",
       args: [...isolation, entry],
+      env: { BUN_JSC_useJIT: "false" },
       alwaysLoad: true,
     });
 
     const desktop = JSON.parse(runMcpConfig("--host=claude-desktop"));
-    assert.deepEqual(desktop.mcpServers["batch-fast"], { command: "bun", args: [...isolation, entry] });
+    assert.deepEqual(desktop.mcpServers["batch-fast"], {
+      command: "bun",
+      args: [...isolation, entry],
+      env: { BUN_JSC_useJIT: "false" },
+    });
 
     // Codex CLI and the ChatGPT desktop app share ~/.codex/config.toml
     for (const alias of ["codex", "chatgpt-desktop", "chatgpt"]) {
@@ -529,6 +548,7 @@ describe("host packaging", () => {
           "[mcp_servers.batch-fast]",
           'command = "bun"',
           `args = [${[...isolation, entry].map((arg) => JSON.stringify(arg)).join(", ")}, "--tools", "batch_search,run_checks"]`,
+          'env = { BUN_JSC_useJIT = "false" }',
           "startup_timeout_sec = 30",
           "tool_timeout_sec = 180",
           "",
@@ -541,6 +561,7 @@ describe("host packaging", () => {
     assert.deepEqual(opencode.mcp.servers["batch-fast"], {
       type: "local",
       command: ["bun", ...isolation, entry, "--schema-compat=minimal"],
+      environment: { BUN_JSC_useJIT: "false" },
       codemode: false,
     });
 
@@ -548,6 +569,7 @@ describe("host packaging", () => {
     assert.equal(pi.mcpServers["batch-fast"].exposure, "direct");
     assert.equal(pi.mcpServers["batch-fast"].command, "bun");
     assert.deepEqual(pi.mcpServers["batch-fast"].args, [...isolation, entry]);
+    assert.deepEqual(pi.mcpServers["batch-fast"].env, { BUN_JSC_useJIT: "false" });
   });
 
   it("mcp-config prints host rules and SessionStart hook snippets, and rejects unsupported combinations", async () => {
@@ -661,6 +683,7 @@ describe("host packaging", () => {
       "--config=${CLAUDE_PLUGIN_ROOT}/bunfig.toml",
       "${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.mjs",
     ]);
+    assert.deepEqual(claudePlugin.mcpServers.fast.env, { BUN_JSC_useJIT: "false" });
     assert.equal(claudePlugin.mcpServers.fast.alwaysLoad, true);
     const claudeHook = claudePlugin.hooks.SessionStart[0].hooks[0];
     assert.equal(
@@ -689,6 +712,7 @@ describe("host packaging", () => {
     assert.equal(codexPlugin.hooks, "./.codex-plugin/hooks.json");
     assert.equal(codexMcp.mcpServers["batch-fast"].command, "bunx");
     assert.deepEqual(codexMcp.mcpServers["batch-fast"].args, ["github:dalisoft/batch-fast", "mcp"]);
+    assert.deepEqual(codexMcp.mcpServers["batch-fast"].env, { BUN_JSC_useJIT: "false" });
     assert.ok(codexMcp.mcpServers["batch-fast"].tool_timeout_sec >= 150);
     assert.equal(
       codexHooks.hooks.SessionStart[0].hooks[0].command,

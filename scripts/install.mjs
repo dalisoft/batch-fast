@@ -452,6 +452,13 @@ function bunIsolationArgs(scriptPath) {
   return existsSync(config) ? ["--no-env-file", `--config=${config}`] : ["--no-env-file"];
 }
 
+/**
+ * Environment of the server entry in a generated host config: without its JIT compiler Bun
+ * holds about a third of the memory at the peak for about a third more CPU time
+ * (docs/BENCHMARK.md). The server removes the variable again for the commands it starts.
+ */
+const BUN_SERVER_ENV = Object.freeze({ BUN_JSC_useJIT: "false" });
+
 /** The same arguments for a generated host config, from the server entry's POSIX path. */
 function bunConfigPosix(scriptPosix) {
   return `${path.posix.dirname(path.posix.dirname(scriptPosix))}/bunfig.toml`;
@@ -2252,6 +2259,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
     const serverCfg = {
       command: "bun",
       args,
+      env: { ...BUN_SERVER_ENV },
     };
     if (opts.toolLoading !== "lazy") {
       const eagerTools = selectedTools ?? EXPECTED_MCP_TOOLS;
@@ -2276,6 +2284,9 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
       "[mcp_servers.batch-fast]",
       'command = "bun"',
       `args = [${args.map((arg) => JSON.stringify(arg)).join(", ")}]`,
+      `env = { ${Object.entries(BUN_SERVER_ENV)
+        .map(([key, value]) => `${key} = ${JSON.stringify(value)}`)
+        .join(", ")} }`,
       `startup_timeout_sec = ${CODEX_STARTUP_TIMEOUT_SEC}`,
       `tool_timeout_sec = ${CODEX_TOOL_TIMEOUT_SEC}`,
       "",
@@ -2291,6 +2302,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
             "batch-fast": {
               type: "local",
               command: ["bun", ...args],
+              environment: { ...BUN_SERVER_ENV },
               codemode: false,
             },
           },
@@ -2300,7 +2312,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
       2,
     )}\n`;
   }
-  const serverCfg = { command: "bun", args };
+  const serverCfg = { command: "bun", args, env: { ...BUN_SERVER_ENV } };
   if (host === "claude-code") {
     // Keep the five tools loaded up front instead of deferring them behind tool search
     serverCfg.alwaysLoad = true;
@@ -2327,7 +2339,7 @@ function renderMcpConfigHint(host, mcpEntryPosix) {
     case "claude-code":
       return [
         "Claude Code: save as .mcp.json in a project, or register for every project with:",
-        `  claude mcp add -s user batch-fast -- bun ${entry}`,
+        `  claude mcp add -s user batch-fast -e BUN_JSC_useJIT=false -- bun ${entry}`,
         "Plugin install (adds the SessionStart snapshot): /plugin marketplace add dalisoft/batch-fast, then /plugin install batch-fast@batch-fast",
       ];
     case "claude-desktop":
@@ -2348,7 +2360,7 @@ function renderMcpConfigHint(host, mcpEntryPosix) {
     case "pi":
       return [
         "Pi: merge into ~/.pi/agent/mcp.json or a trusted project's .pi/mcp.json, or run:",
-        `  pi mcp add batch-fast --exposure direct -- bun ${entry}`,
+        `  pi mcp add batch-fast --exposure direct --env BUN_JSC_useJIT=false -- bun ${entry}`,
         "Extension install (adds routing guidelines and the snapshot): pi install git:github.com/dalisoft/batch-fast",
       ];
     default:

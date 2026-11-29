@@ -15,7 +15,13 @@
 //   snapshot: false     do not add the workspace snapshot
 //   tools: ["batch_search", ...]   expose a subset of the tools
 //   codemode: true      keep the server in Code Mode instead of listing its tools directly
-import { BUN_ISOLATION_ARGS, MCP_SERVER_PATH, buildSnapshot, bunCommand } from "./shared.mjs";
+import {
+  BUN_ISOLATION_ARGS,
+  MCP_SERVER_PATH,
+  buildSnapshot,
+  bunCommand,
+  bunServerEnv,
+} from "./shared.mjs";
 
 export const PLUGIN_ID = "batch-fast";
 export const SERVER_NAME = "batch-fast";
@@ -40,9 +46,11 @@ export function buildServerConfig(options = {}) {
     ? [...new Set(options.tools.filter((name) => VALID_TOOLS.has(name)))]
     : [];
   if (tools.length > 0) command.push("--tools", tools.join(","));
+  const environment = bunServerEnv();
   return {
     type: "local",
     command,
+    ...(Object.keys(environment).length > 0 ? { environment } : {}),
     codemode: options.codemode === true,
   };
 }

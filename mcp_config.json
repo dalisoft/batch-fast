@@ -7,6 +7,9 @@
         "--config=${PLUGIN_ROOT}/bunfig.toml",
         "${PLUGIN_ROOT}/dist/mcp-server.mjs"
       ],
+      "env": {
+        "BUN_JSC_useJIT": "false"
+      },
       "tools": {
         "batch_search": {
           "eager": true

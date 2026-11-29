@@ -27,6 +27,9 @@
         "--config=${CLAUDE_PLUGIN_ROOT}/bunfig.toml",
         "${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.mjs"
       ],
+      "env": {
+        "BUN_JSC_useJIT": "false"
+      },
       "alwaysLoad": true
     }
   },

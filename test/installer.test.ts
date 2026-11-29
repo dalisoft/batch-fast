@@ -73,8 +73,10 @@ describe("installer", () => {
     const installedMcpCfg = JSON.parse(
       await fs.readFile(path.join(expectedDir, "mcp_config.json"), "utf8"),
     ) as {
-      mcpServers?: { fast?: { tools?: Record<string, { eager?: boolean }> } };
+      mcpServers?: { fast?: { env?: Record<string, string>; tools?: Record<string, { eager?: boolean }> } };
     };
+    // The installed server entry starts Bun without its JIT
+    assert.deepEqual(installedMcpCfg.mcpServers?.fast?.env, { BUN_JSC_useJIT: "false" });
     for (const toolName of ["batch_search", "apply_edits", "read_slices", "quick_outline", "run_checks"]) {
       assert.equal(
         installedMcpCfg.mcpServers?.fast?.tools?.[toolName]?.eager,
@@ -895,6 +897,7 @@ describe("installer", () => {
       assert.deepEqual(JSON.parse(jsonOut).mcpServers["batch-fast"], {
         command: "bun",
         args: [...isolation, expectedPosix],
+        env: { BUN_JSC_useJIT: "false" },
       });
 
       const minOut = execFileSync(
@@ -905,6 +908,7 @@ describe("installer", () => {
       assert.deepEqual(JSON.parse(minOut).mcpServers["batch-fast"], {
         command: "bun",
         args: [...isolation, expectedPosix, "--schema-compat=minimal"],
+        env: { BUN_JSC_useJIT: "false" },
       });
 
       // 2. Antigravity mcp_config.json uses tools.<name>.eager (no invalid toolLoading key) and respects --tool-loading lazy
@@ -915,6 +919,7 @@ describe("installer", () => {
       );
       const agyCfg = JSON.parse(agyOut);
       assert.equal(agyCfg.mcpServers.fast.toolLoading, undefined);
+      assert.deepEqual(agyCfg.mcpServers.fast.env, { BUN_JSC_useJIT: "false" });
       assert.equal(agyCfg.mcpServers.fast.tools.batch_search.eager, true);
       assert.equal(agyCfg.mcpServers.fast.tools.run_checks.eager, true);
 
@@ -979,6 +984,7 @@ describe("installer", () => {
       assert.deepEqual(JSON.parse(filteredJsonOut).mcpServers["batch-fast"], {
         command: "bun",
         args: [...isolation, expectedPosix, "--tools", "batch_search,quick_outline", "--schema-compat=minimal"],
+        env: { BUN_JSC_useJIT: "false" },
       });
 
       const filteredAgyOut = execFileSync(
