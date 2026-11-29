@@ -2487,7 +2487,7 @@ function extractSfcSymbols(lines: string[], mode: "vue" | "svelte"): SymbolEntry
   return symbols.length > 0 ? symbols : extractTsJsSymbols(lines);
 }
 
-function extractSymbolsFromLines(filePath: string, lines: string[]): SymbolEntry[] {
+export function extractSymbolsFromLines(filePath: string, lines: string[]): SymbolEntry[] {
   const ext = path.extname(filePath).toLowerCase();
 
   switch (ext) {
@@ -3065,6 +3065,74 @@ export async function runReadSlices(
 
   const sectionEntries: RenderedSection[] = [];
 
+const HEADER_SKIP_EXTS = new Set([".md", ".mdx", ".markdown", ".txt", ".json", ".jsonc"]);
+
+function detectHeaderRange(
+  filePath: string,
+  lines: string[],
+  symbols: SymbolEntry[],
+): { start: number; end: number } | null {
+  if (symbols.length === 0) return null;
+  if (HEADER_SKIP_EXTS.has(path.extname(filePath).toLowerCase())) return null;
+
+  let firstStart = Number.POSITIVE_INFINITY;
+  for (const sym of symbols) {
+    if (sym.startLine < firstStart) firstStart = sym.startLine;
+  }
+  if (!Number.isFinite(firstStart) || firstStart <= 3) return null;
+
+  let inBlockComment = false;
+  let lastCodeLine = 0;
+  const limit = Math.min(firstStart - 1, lines.length);
+
+  for (let i = 0; i < limit; i++) {
+    let line = lines[i]?.trim() ?? "";
+    if (!line) continue;
+    if (i === 0 && line.startsWith("#!")) continue;
+
+    while (line.length > 0) {
+      if (inBlockComment) {
+        const endIdx = line.indexOf("*/");
+        const htmlEndIdx = line.indexOf("-->");
+        if (endIdx >= 0 && (htmlEndIdx < 0 || endIdx <= htmlEndIdx)) {
+          line = line.slice(endIdx + 2).trim();
+          inBlockComment = false;
+          continue;
+        }
+        if (htmlEndIdx >= 0) {
+          line = line.slice(htmlEndIdx + 3).trim();
+          inBlockComment = false;
+          continue;
+        }
+        line = "";
+        break;
+      }
+
+      if (line.startsWith("/*")) {
+        inBlockComment = true;
+        line = line.slice(2).trim();
+        continue;
+      }
+      if (line.startsWith("<!--")) {
+        inBlockComment = true;
+        line = line.slice(4).trim();
+        continue;
+      }
+      if (line.startsWith("//") || line.startsWith("#") || line.startsWith("--")) {
+        line = "";
+        break;
+      }
+      break;
+    }
+
+    if (line.length > 0) {
+      lastCodeLine = i + 1;
+    }
+  }
+
+  return lastCodeLine >= 1 ? { start: 1, end: lastCodeLine } : null;
+}
+
   // Process outlines concurrently (extract full symbols without static per-file pre-cut)
   if (outlines.length > 0) {
     const outlineResults = await Promise.all(
@@ -3075,7 +3143,10 @@ export async function runReadSlices(
         try {
           const { lines } = await loadLines(absPath);
           const symbols = extractSymbolsFromLines(absPath, lines);
-          const header = `## Outline: ${relPath} (${lines.length} lines)`;
+          const headerRange = detectHeaderRange(absPath, lines, symbols);
+          const header = headerRange
+            ? `## Outline: ${relPath} (${lines.length} lines) [header L1-L${headerRange.end}]`
+            : `## Outline: ${relPath} (${lines.length} lines)`;
           if (symbols.length === 0) {
             return {
               kind: "static",
