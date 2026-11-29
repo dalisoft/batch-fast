@@ -38,6 +38,76 @@ interface SessionStartPayload {
 const MAX_STDIN_BYTES = 256 * 1024;
 const MAX_SNAPSHOT_BYTES = 1500;
 
+type SessionStartFormat =
+  | "antigravity"
+  | "claude"
+  | "codex"
+  | "hook-context"
+  | "text";
+
+function parseHookFormat(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+): SessionStartFormat {
+  let raw: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === "--format" && i + 1 < argv.length) {
+      raw = argv[i + 1];
+      i++;
+    } else if (arg.startsWith("--format=")) {
+      raw = arg.slice("--format=".length);
+    }
+  }
+  const candidate = (raw ?? env.AGY_FAST_HOOK_FORMAT ?? "antigravity")
+    .trim()
+    .toLowerCase();
+  if (
+    candidate === "claude" ||
+    candidate === "codex" ||
+    candidate === "hook-context" ||
+    candidate === "text" ||
+    candidate === "antigravity"
+  ) {
+    return candidate;
+  }
+  return "antigravity";
+}
+
+function formatHookOutput(
+  format: SessionStartFormat,
+  messageText: string,
+): string {
+  if (format === "text") {
+    return `${messageText}\n`;
+  }
+  if (
+    format === "claude" ||
+    format === "codex" ||
+    format === "hook-context"
+  ) {
+    return `${JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "SessionStart",
+        additionalContext: messageText,
+      },
+    })}\n`;
+  }
+  return `${JSON.stringify({
+    injectSteps: [
+      {
+        systemMessage: {
+          systemMessage: messageText,
+        },
+      },
+    ],
+  })}\n`;
+}
+
+function emptyHookOutput(format: SessionStartFormat): string {
+  return format === "text" ? "" : "{}\n";
+}
+
 async function readStdin(timeoutMs = 1500): Promise<string> {
   return new Promise<string>((resolve) => {
     const chunks: Buffer[] = [];
@@ -139,19 +209,38 @@ function writeAndExit(payload: string): void {
 }
 
 async function main(): Promise<void> {
+  const format = parseHookFormat(process.argv.slice(2), process.env);
   try {
     const raw = (await readStdin()).trim();
-    if (!raw) {
-      writeAndExit("{}\n");
+    const envProjectDir =
+      process.env.CLAUDE_PROJECT_DIR?.trim() ||
+      process.env.CODEX_PROJECT_DIR?.trim() ||
+      "";
+    if (!raw && !envProjectDir) {
+      writeAndExit(emptyHookOutput(format));
       return;
     }
 
     let payload: SessionStartPayload;
-    try {
-      payload = JSON.parse(raw) as SessionStartPayload;
-    } catch {
-      writeAndExit("{}\n");
-      return;
+    if (!raw) {
+      payload = { cwd: envProjectDir };
+    } else {
+      try {
+        payload = JSON.parse(raw) as SessionStartPayload;
+      } catch {
+        writeAndExit(emptyHookOutput(format));
+        return;
+      }
+      if (
+        envProjectDir &&
+        !payload.cwd &&
+        !payload.workspacePaths?.length &&
+        !payload.workspace_paths?.length &&
+        !payload.workspaceRoots?.length &&
+        !payload.workspace_roots?.length
+      ) {
+        payload = { ...payload, cwd: envProjectDir };
+      }
     }
 
     const pluginDir = path.resolve(
@@ -165,7 +254,7 @@ async function main(): Promise<void> {
     );
 
     if (!workspaceDir) {
-      writeAndExit("{}\n");
+      writeAndExit(emptyHookOutput(format));
       return;
     }
 
@@ -176,7 +265,7 @@ async function main(): Promise<void> {
     });
 
     if (!snapshot) {
-      writeAndExit("{}\n");
+      writeAndExit(emptyHookOutput(format));
       return;
     }
 
@@ -216,33 +305,35 @@ async function main(): Promise<void> {
     }
 
     let compatNotice: string | null = null;
-    try {
-      const configEditsFormat = await readSavedEditsFormat(process.env);
-      const hostCompat = resolveHostCompat({
-        transcriptPath:
-          typeof payload.transcriptPath === "string"
-            ? payload.transcriptPath
-            : typeof payload.transcript_path === "string"
-              ? payload.transcript_path
-              : undefined,
-        artifactDirectoryPath:
-          typeof payload.artifactDirectoryPath === "string"
-            ? payload.artifactDirectoryPath
-            : typeof payload.artifact_directory_path === "string"
-              ? payload.artifact_directory_path
-              : undefined,
-        modelName:
-          typeof payload.modelName === "string"
-            ? payload.modelName
-            : typeof payload.model_name === "string"
-              ? payload.model_name
-              : undefined,
-        env: process.env,
-        configEditsFormat,
-      });
-      compatNotice = formatSessionStartCompatNotice(hostCompat);
-    } catch {
-      // Never block SessionStart on host-compat inspection
+    if (format === "antigravity") {
+      try {
+        const configEditsFormat = await readSavedEditsFormat(process.env);
+        const hostCompat = resolveHostCompat({
+          transcriptPath:
+            typeof payload.transcriptPath === "string"
+              ? payload.transcriptPath
+              : typeof payload.transcript_path === "string"
+                ? payload.transcript_path
+                : undefined,
+          artifactDirectoryPath:
+            typeof payload.artifactDirectoryPath === "string"
+              ? payload.artifactDirectoryPath
+              : typeof payload.artifact_directory_path === "string"
+                ? payload.artifact_directory_path
+                : undefined,
+          modelName:
+            typeof payload.modelName === "string"
+              ? payload.modelName
+              : typeof payload.model_name === "string"
+                ? payload.model_name
+                : undefined,
+          env: process.env,
+          configEditsFormat,
+        });
+        compatNotice = formatSessionStartCompatNotice(hostCompat);
+      } catch {
+        // Never block SessionStart on host-compat inspection
+      }
     }
 
     const trailingNotices = [compatNotice, updateNotice].filter(
@@ -264,19 +355,10 @@ async function main(): Promise<void> {
       }
     }
 
-    const response = {
-      injectSteps: [
-        {
-          systemMessage: {
-            systemMessage: messageText,
-          },
-        },
-      ],
-    };
-    writeAndExit(`${JSON.stringify(response)}\n`);
+    writeAndExit(formatHookOutput(format, messageText));
   } catch {
     // Always fail open so session startup is never blocked
-    writeAndExit("{}\n");
+    writeAndExit(emptyHookOutput(format));
   }
 }
 

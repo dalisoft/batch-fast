@@ -73,7 +73,7 @@ export function detectPluginInstallDir(
   const resolvedCandidate = path.resolve(candidateDir);
   const canonCandidate = canonicalizeDirSync(resolvedCandidate);
 
-  for (const envRoot of [env.PLUGIN_ROOT, env.AGY_PLUGIN_ROOT]) {
+  for (const envRoot of [env.PLUGIN_ROOT, env.AGY_PLUGIN_ROOT, env.CLAUDE_PLUGIN_ROOT]) {
     if (typeof envRoot === "string" && envRoot.trim()) {
       const trimmedEnvRoot = envRoot.trim();
       const resolvedEnvRoot = path.resolve(trimmedEnvRoot);
