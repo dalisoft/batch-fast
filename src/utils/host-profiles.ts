@@ -293,7 +293,7 @@ export function renderHostGuidelineEntries(
     out.push({
       tool: "batch_search",
       text:
-        'agy-fast `batch_search`: pack >=2 text/regex/glob/fuzzy/read-only git queries into one call (max 20; start broad scans with outputMode "files_with_matches" or "count").' +
+        'agy-fast `batch_search`: pack >=2 text/regex/glob/fuzzy/read-only git queries into one call (max 20; `def`/`refs` queries find where a symbol is defined or used; start broad scans with outputMode "files_with_matches" or "count").' +
         (native ? ` Keep a single lookup on ${native.search}.` : ""),
     });
   }
