@@ -59,7 +59,8 @@
     "uninstall:plugin": "bun scripts/install.mjs uninstall",
     "doctor": "bun scripts/install.mjs doctor",
     "benchmark": "bun dist/benchmark.mjs",
-    "bench:stress": "bun run build && bun scripts/stress-benchmark.mjs"
+    "bench:stress": "bun run build && bun scripts/stress-benchmark.mjs",
+    "bench:compare": "bun scripts/bench-compare.mjs"
   },
   "keywords": [
     "antigravity",
