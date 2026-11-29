@@ -32,10 +32,12 @@ import {
 import { reserveSpill } from "../utils/spill.js";
 
 export interface EditHunk {
-  target: string;
+  target?: string;
   replacement: string;
   startLine?: number;
   endLine?: number;
+  anchorStart?: string;
+  anchorEnd?: string;
   replaceAll?: boolean;
 }
 
@@ -44,6 +46,8 @@ export interface FileEdit {
   hunks?: EditHunk[];
   create?: string;
   overwrite?: boolean;
+  delete?: boolean;
+  moveTo?: string;
 }
 
 export interface VerifySpec {
@@ -72,6 +76,7 @@ interface MatchSpan {
 }
 
 interface PlannedWrite {
+  kind?: "write" | "delete" | "move";
   absPath: string;
   writeTargetPath: string;
   relPath: string;
@@ -86,6 +91,11 @@ interface PlannedWrite {
   isNoOp: boolean;
   shiftedHunks?: string[];
   diffText?: string;
+  destWriteTargetPath?: string;
+  destRelPath?: string;
+  destExisted?: boolean;
+  destOriginalBuffer?: Buffer | null;
+  destOriginalMode?: number | null;
 }
 
 function computeLineStarts(text: string): number[] {
@@ -397,7 +407,15 @@ function planHunksForContent(
       errors.push(`${displayPath} hunk #${idx + 1}: must be an object with 'target' and 'replacement'`);
       continue;
     }
-    if (typeof hunk.target !== "string" || hunk.target.length === 0) {
+    const hasAnchorStart = typeof hunk.anchorStart === "string" && hunk.anchorStart.length > 0;
+    const hasAnchorEnd = typeof hunk.anchorEnd === "string" && hunk.anchorEnd.length > 0;
+    const isGuardedRange =
+      (typeof hunk.target !== "string" || hunk.target.length === 0) &&
+      typeof hunk.startLine === "number" &&
+      typeof hunk.endLine === "number" &&
+      (hasAnchorStart || hasAnchorEnd);
+
+    if (!isGuardedRange && (typeof hunk.target !== "string" || hunk.target.length === 0)) {
       errors.push(`${displayPath} hunk #${idx + 1}: 'target' must be a non-empty string`);
       continue;
     }
@@ -406,7 +424,59 @@ function planHunksForContent(
       continue;
     }
 
-    const normTarget = hunk.target.replace(/\r\n/g, "\n");
+    if (isGuardedRange) {
+      const totalLines = lineStarts.length;
+      const sLine = Math.trunc(hunk.startLine!);
+      const eLine = Math.trunc(hunk.endLine!);
+      if (
+        !Number.isInteger(hunk.startLine) ||
+        !Number.isInteger(hunk.endLine) ||
+        sLine < 1 ||
+        eLine < sLine ||
+        eLine > totalLines
+      ) {
+        errors.push(
+          `${displayPath} hunk #${idx + 1}: guarded range [${hunk.startLine}, ${hunk.endLine}] out of bounds (file has ${totalLines} lines)`,
+        );
+        continue;
+      }
+      const getLineText = (lineNum: number): string => {
+        const start = lineStarts[lineNum - 1]!;
+        const nextStart = lineNum < totalLines ? lineStarts[lineNum]! : normalizedContent.length;
+        let end = nextStart;
+        if (end > start && normalizedContent[end - 1] === "\n") end--;
+        return normalizedContent.slice(start, end);
+      };
+      const firstLineText = getLineText(sLine);
+      const lastLineText = getLineText(eLine);
+      if (hasAnchorStart && !firstLineText.includes(hunk.anchorStart!)) {
+        errors.push(
+          `${displayPath} hunk #${idx + 1}: anchorStart ${JSON.stringify(hunk.anchorStart)} did not match L${sLine} (${JSON.stringify(firstLineText)})`,
+        );
+        continue;
+      }
+      if (hasAnchorEnd && !lastLineText.includes(hunk.anchorEnd!)) {
+        errors.push(
+          `${displayPath} hunk #${idx + 1}: anchorEnd ${JSON.stringify(hunk.anchorEnd)} did not match L${eLine} (${JSON.stringify(lastLineText)})`,
+        );
+        continue;
+      }
+      const spanStart = lineStarts[sLine - 1]!;
+      const nextAfterEnd = eLine < totalLines ? lineStarts[eLine]! : normalizedContent.length;
+      const spanEnd =
+        nextAfterEnd > spanStart && normalizedContent[nextAfterEnd - 1] === "\n"
+          ? nextAfterEnd - 1
+          : nextAfterEnd;
+      spans.push({
+        start: spanStart,
+        end: spanEnd,
+        replacement: hunk.replacement.replace(/\r\n/g, "\n"),
+        hunkIndex: idx,
+      });
+      continue;
+    }
+
+    const normTarget = hunk.target!.replace(/\r\n/g, "\n");
     const normReplacement = hunk.replacement.replace(/\r\n/g, "\n");
 
     let windowStart = 0;
@@ -835,6 +905,36 @@ async function commitPlannedWrites(plans: PlannedWrite[]): Promise<void> {
     for (const plan of plans) {
       if (plan.isNoOp) continue;
       const target = plan.writeTargetPath;
+      if (plan.kind === "delete") {
+        await fs.unlink(target);
+        written.push(plan);
+        continue;
+      }
+      if (plan.kind === "move" && plan.destWriteTargetPath) {
+        const destDir = path.dirname(plan.destWriteTargetPath);
+        const missingDirs = await findMissingAncestorDirs(destDir);
+        for (let i = missingDirs.length - 1; i >= 0; i--) {
+          const d = missingDirs[i]!;
+          if (!createdDirSet.has(d)) {
+            createdDirSet.add(d);
+            createdDirs.push(d);
+          }
+        }
+        await fs.mkdir(destDir, { recursive: true });
+        try {
+          await fs.rename(target, plan.destWriteTargetPath);
+        } catch {
+          if (plan.originalBuffer !== null) {
+            await fs.writeFile(plan.destWriteTargetPath, plan.originalBuffer);
+            if (plan.originalMode !== null && process.platform !== "win32") {
+              await fs.chmod(plan.destWriteTargetPath, plan.originalMode).catch(() => {});
+            }
+          }
+          await fs.unlink(target);
+        }
+        written.push(plan);
+        continue;
+      }
       const dir = path.dirname(target);
       const missingDirs = await findMissingAncestorDirs(dir);
       for (let i = missingDirs.length - 1; i >= 0; i--) {
@@ -899,7 +999,23 @@ async function commitPlannedWrites(plans: PlannedWrite[]): Promise<void> {
       const item = written[i]!;
       const target = item.writeTargetPath;
       try {
-        if (item.originalSymlinkTarget) {
+        if (item.kind === "move" && item.destWriteTargetPath) {
+          if (item.originalBuffer !== null) {
+            await fs.mkdir(path.dirname(target), { recursive: true });
+            await fs.writeFile(target, item.originalBuffer);
+            if (item.originalMode !== null && process.platform !== "win32") {
+              await fs.chmod(target, item.originalMode).catch(() => {});
+            }
+          }
+          if (item.destExisted && item.destOriginalBuffer !== undefined && item.destOriginalBuffer !== null) {
+            await fs.writeFile(item.destWriteTargetPath, item.destOriginalBuffer);
+            if (item.destOriginalMode !== undefined && item.destOriginalMode !== null && process.platform !== "win32") {
+              await fs.chmod(item.destWriteTargetPath, item.destOriginalMode).catch(() => {});
+            }
+          } else {
+            await fs.unlink(item.destWriteTargetPath).catch(() => {});
+          }
+        } else if (item.originalSymlinkTarget) {
           await fs.unlink(target).catch(() => {});
           await fs.symlink(item.originalSymlinkTarget, target);
         } else if (item.existed && item.originalBuffer !== null) {
@@ -981,10 +1097,16 @@ function resolveHunkFieldWithAliases(
 function normalizeEditHunk(
   rawHunk: Record<string, unknown>,
 ): { ok: true; hunk: EditHunk } | { ok: false; errors: string[] } {
-  const targetRes = resolveHunkFieldWithAliases(rawHunk, "target", [
-    "oldText",
-    "old_string",
-  ]);
+  const isGuarded =
+    rawHunk.target === undefined &&
+    rawHunk.oldText === undefined &&
+    rawHunk.old_string === undefined &&
+    typeof rawHunk.startLine === "number" &&
+    typeof rawHunk.endLine === "number" &&
+    (typeof rawHunk.anchorStart === "string" || typeof rawHunk.anchorEnd === "string");
+  const targetRes = isGuarded
+    ? { ok: true as const, value: undefined }
+    : resolveHunkFieldWithAliases(rawHunk, "target", ["oldText", "old_string"]);
   const replacementRes = resolveHunkFieldWithAliases(rawHunk, "replacement", [
     "newText",
     "new_string",
@@ -999,7 +1121,7 @@ function normalizeEditHunk(
     ok: true,
     hunk: {
       ...(rawHunk as unknown as EditHunk),
-      target: (targetRes as { ok: true; value: unknown }).value as string,
+      target: (targetRes as { ok: true; value: unknown }).value as string | undefined,
       replacement: (replacementRes as { ok: true; value: unknown }).value as string,
     },
   };
@@ -1741,6 +1863,8 @@ export async function runApplyEdits(
       hunks: normalizedHunks,
       create: rawEntry.create as string | undefined,
       overwrite: rawEntry.overwrite as boolean | undefined,
+      delete: rawEntry.delete as boolean | undefined,
+      moveTo: rawEntry.moveTo as string | undefined,
       ...(hunkAliasErrors.length > 0 ? { hunkAliasErrors } : {}),
     });
   }
@@ -1840,6 +1964,8 @@ export async function runApplyEdits(
       relPath: string;
       create?: string;
       overwrite?: boolean;
+      delete?: boolean;
+      moveTo?: string;
       hunks: EditHunk[];
     }
   >();
@@ -1872,13 +1998,17 @@ export async function runApplyEdits(
     }
     const hasCreate = typeof entry.create === "string";
     const hasHunks = Array.isArray(entry.hunks) && entry.hunks.length > 0;
+    const hasDelete = entry.delete === true;
+    const hasMoveTo = typeof entry.moveTo === "string" && entry.moveTo.trim().length > 0;
+    const modeCount =
+      (hasCreate ? 1 : 0) + (hasHunks ? 1 : 0) + (hasDelete ? 1 : 0) + (hasMoveTo ? 1 : 0);
 
-    if (!hasCreate && !hasHunks) {
-      errors.push(`${relPath}: must specify either non-empty 'hunks' or 'create'`);
+    if (modeCount === 0) {
+      errors.push(`${relPath}: must specify either non-empty 'hunks', 'create', 'delete', or 'moveTo'`);
       continue;
     }
-    if (hasCreate && hasHunks) {
-      errors.push(`${relPath}: cannot specify both 'create' and 'hunks' on the same entry`);
+    if (modeCount > 1) {
+      errors.push(`${relPath}: 'create', 'hunks', 'delete', and 'moveTo' are mutually exclusive`);
       continue;
     }
 
@@ -1890,11 +2020,13 @@ export async function runApplyEdits(
         relPath,
         create: hasCreate ? entry.create : undefined,
         overwrite: entry.overwrite,
+        delete: hasDelete ? true : undefined,
+        moveTo: hasMoveTo ? entry.moveTo!.trim() : undefined,
         hunks: hasHunks ? [...entry.hunks!] : [],
       });
     } else {
-      if (hasCreate || existing.create !== undefined) {
-        errors.push(`${relPath}: duplicate entries cannot mix 'create' with other edits`);
+      if (hasCreate || existing.create !== undefined || hasDelete || existing.delete || hasMoveTo || existing.moveTo) {
+        errors.push(`${relPath}: duplicate entries cannot mix 'create', 'delete', or 'moveTo' with other edits`);
         continue;
       }
       existing.hunks.push(...entry.hunks!);
@@ -1918,6 +2050,156 @@ export async function runApplyEdits(
   // Phase 1: validate and plan every file in memory
   const plans: PlannedWrite[] = [];
   for (const item of mergedByPath.values()) {
+    if (item.delete) {
+      try {
+        const st = await fs.stat(item.writeTargetPath);
+        if (st.isDirectory()) {
+          errors.push(`${item.relPath}: cannot delete a directory`);
+          continue;
+        }
+        const origRes = await readOverwriteOriginal(
+          item.writeTargetPath,
+          st.size,
+          item.relPath,
+        );
+        if (!origRes.ok) {
+          errors.push(origRes.error);
+          continue;
+        }
+        plans.push({
+          kind: "delete",
+          absPath: item.absPath,
+          writeTargetPath: item.writeTargetPath,
+          relPath: item.relPath,
+          existed: true,
+          originalBuffer: origRes.buffer,
+          originalMode: st.mode & 0o7777,
+          newContent: "",
+          hunkCount: 1,
+          lineDelta: -countLines(origRes.buffer.toString("utf8")),
+          created: false,
+          isNoOp: false,
+        });
+      } catch (err) {
+        errors.push(
+          `${item.relPath}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+      continue;
+    }
+
+    if (item.moveTo !== undefined) {
+      const destAbs = resolvePath(item.moveTo, baseCwd);
+      const destWriteTargetPath = await canonicalizeTargetPath(destAbs);
+      const destRelPath =
+        toPosixPath(path.relative(baseCwd, destAbs)) || path.basename(destAbs);
+      if (isGitInternalPath(destAbs) || isGitInternalPath(destWriteTargetPath)) {
+        errors.push(`${destRelPath}: refusing to modify Git internal metadata path (.git)`);
+        continue;
+      }
+      if (destWriteTargetPath === item.writeTargetPath) {
+        plans.push({
+          kind: "move",
+          absPath: item.absPath,
+          writeTargetPath: item.writeTargetPath,
+          relPath: item.relPath,
+          existed: true,
+          originalBuffer: null,
+          originalMode: null,
+          newContent: "",
+          hunkCount: 0,
+          lineDelta: 0,
+          created: false,
+          isNoOp: true,
+          destWriteTargetPath,
+          destRelPath,
+        });
+        continue;
+      }
+      let srcBuffer: Buffer;
+      let srcMode: number;
+      try {
+        const st = await fs.stat(item.writeTargetPath);
+        if (st.isDirectory()) {
+          errors.push(`${item.relPath}: cannot move a directory`);
+          continue;
+        }
+        srcMode = st.mode & 0o7777;
+        const origRes = await readOverwriteOriginal(
+          item.writeTargetPath,
+          st.size,
+          item.relPath,
+        );
+        if (!origRes.ok) {
+          errors.push(origRes.error);
+          continue;
+        }
+        srcBuffer = origRes.buffer;
+      } catch (err) {
+        errors.push(
+          `${item.relPath}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        continue;
+      }
+
+      let destExisted = false;
+      let destOriginalBuffer: Buffer | null = null;
+      let destOriginalMode: number | null = null;
+      try {
+        const destSt = await fs.stat(destWriteTargetPath);
+        if (destSt.isDirectory()) {
+          errors.push(`${destRelPath}: move destination is a directory`);
+          continue;
+        }
+        destExisted = true;
+        if (!item.overwrite) {
+          errors.push(
+            `${destRelPath}: move destination already exists (set overwrite: true to replace it)`,
+          );
+          continue;
+        }
+        destOriginalMode = destSt.mode & 0o7777;
+        const destOrig = await readOverwriteOriginal(
+          destWriteTargetPath,
+          destSt.size,
+          destRelPath,
+        );
+        if (!destOrig.ok) {
+          errors.push(destOrig.error);
+          continue;
+        }
+        destOriginalBuffer = destOrig.buffer;
+      } catch (destErr) {
+        if ((destErr as NodeJS.ErrnoException)?.code !== "ENOENT") {
+          errors.push(
+            `${destRelPath}: ${destErr instanceof Error ? destErr.message : String(destErr)}`,
+          );
+          continue;
+        }
+      }
+
+      plans.push({
+        kind: "move",
+        absPath: item.absPath,
+        writeTargetPath: item.writeTargetPath,
+        relPath: item.relPath,
+        existed: true,
+        originalBuffer: srcBuffer,
+        originalMode: srcMode,
+        newContent: "",
+        hunkCount: 1,
+        lineDelta: 0,
+        created: false,
+        isNoOp: false,
+        destWriteTargetPath,
+        destRelPath,
+        destExisted,
+        destOriginalBuffer,
+        destOriginalMode,
+      });
+      continue;
+    }
+
     if (item.create !== undefined) {
       let exists = false;
       let originalBuffer: Buffer | null = null;
@@ -2171,9 +2453,14 @@ export async function runApplyEdits(
       p.shiftedHunks && p.shiftedHunks.length > 0
         ? `; auto-shifted ${p.shiftedHunks.join(", ")}`
         : "";
-    const action = p.created
-      ? "created"
-      : `updated (${p.hunkCount} match${p.hunkCount === 1 ? "" : "es"}${shiftedNote})`;
+    const action =
+      p.kind === "delete"
+        ? "deleted"
+        : p.kind === "move"
+          ? `moved -> ${p.destRelPath}`
+          : p.created
+            ? "created"
+            : `updated (${p.hunkCount} match${p.hunkCount === 1 ? "" : "es"}${shiftedNote})`;
     return `- ${p.relPath}: ${action}, lines ${deltaStr}`;
   });
   const noOpCount = plans.filter((p) => p.isNoOp).length;
