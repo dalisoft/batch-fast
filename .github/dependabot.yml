@@ -1,6 +1,6 @@
 version: 2
 updates:
-  - package-ecosystem: "npm"
+  - package-ecosystem: "bun"
     directory: "/"
     target-branch: "dev"
     schedule:
@@ -12,7 +12,8 @@ updates:
           - "minor"
           - "patch"
     ignore:
-      # Keep @types/node aligned with engines.node >= 20 LTS and avoid unverified major toolchain jumps
+      # Keep @types/node on its current major (the Claude Desktop bundle still runs on Node.js)
+      # and avoid unverified major toolchain jumps
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
       - dependency-name: "typescript"

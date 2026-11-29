@@ -27,6 +27,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup Bun 1.4.x
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.x"
+
       - name: Verify tag is on main and versions match
         shell: bash
         run: |
@@ -37,7 +42,7 @@ jobs:
             exit 1
           fi
 
-          node -e '
+          bun -e '
             const fs = require("node:fs");
             const tag = process.env.TAG_NAME || "";
             const expected = tag.replace(/^v/, "");
@@ -50,31 +55,25 @@ jobs:
             console.log(`Version verified: ${tag} === package.json (${pkg}) === plugin.json (${plugin})`);
           '
 
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v7
-        with:
-          node-version: 20
-          cache: npm
-
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Typecheck, build, dist sync check, and test
         run: |
-          npm run typecheck
-          npm run build
+          bun run typecheck
+          bun run build
           if ! git diff --exit-code -- dist/; then
             echo "::error::dist/*.mjs bundles are out of sync with src/."
             exit 1
           fi
-          npm test
+          bun run test
 
       - name: Extract release notes from CHANGELOG.md
         id: notes
         shell: bash
         run: |
           set -euo pipefail
-          node -e '
+          bun -e '
             const fs = require("node:fs");
             const tag = process.env.TAG_NAME || "";
             const ver = tag.replace(/^v/, "");
