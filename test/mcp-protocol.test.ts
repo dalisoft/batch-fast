@@ -7,7 +7,7 @@ import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { after, before, describe, it } from "node:test";
 import { MAX_FRAME_BYTES, McpStdioServer } from "../src/protocol/mcp.js";
-import { createAgyFastServer } from "../src/mcp-server-core.js";
+import { createAgyFastServer, parseMcpServerCliArgs } from "../src/mcp-server-core.js";
 
 const MCP_SERVER_SCRIPT = path.resolve(process.cwd(), "dist", "mcp-server.mjs");
 
@@ -21,6 +21,7 @@ function buildCleanServerEnv(
   delete env.AGY_FAST_EDITS_FORMAT;
   delete env.AGY_FAST_SCHEMA_COMPAT;
   delete env.AGY_FAST_TOOLS;
+  delete env.AGY_FAST_DISABLE_VERIFY;
   delete env.AGY_FAST_CACHE_DIR;
   delete env.PLUGIN_ROOT;
   delete env.AGY_PLUGIN_ROOT;
@@ -1736,5 +1737,251 @@ describe("MCP Stdio Server end-to-end", () => {
     } finally {
       await fs.rm(fakeHome, { recursive: true, force: true });
     }
+  });
+
+  type ListedTool = {
+    name: string;
+    description: string;
+    inputSchema: { properties: Record<string, Record<string, unknown>>; required?: string[] };
+  };
+  const initializeFrame = `${JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1.0.0" },
+    },
+  })}\n`;
+  const listToolsWith = async (
+    extraEnv: Record<string, string | undefined> = {},
+    extraArgs: string[] = [],
+  ): Promise<{ rawLine: string; tools: ListedTool[] }> => {
+    const res = await sendMessagesToServer(
+      [initializeFrame, `${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`],
+      extraEnv,
+      extraArgs,
+    );
+    assert.equal(res.code, 0, res.stderr);
+    assert.equal(res.stderr, "");
+    const rawLine = res.stdout
+      .trim()
+      .split("\n")
+      .find((l) => (JSON.parse(l) as { id?: number }).id === 2);
+    assert.ok(rawLine, "tools/list reply missing");
+    return {
+      rawLine,
+      tools: (JSON.parse(rawLine) as { result: { tools: ListedTool[] } }).result.tools,
+    };
+  };
+  const callTools = async (
+    calls: Array<{ id: number; args: Record<string, unknown> }>,
+    extraEnv: Record<string, string | undefined> = {},
+    extraArgs: string[] = [],
+  ): Promise<Map<number, { isError: boolean; text: string }>> => {
+    const res = await sendMessagesToServer(
+      [
+        initializeFrame,
+        ...calls.map(
+          (call) =>
+            `${JSON.stringify({
+              jsonrpc: "2.0",
+              id: call.id,
+              method: "tools/call",
+              params: { name: "apply_edits", arguments: call.args },
+            })}\n`,
+        ),
+      ],
+      extraEnv,
+      extraArgs,
+    );
+    assert.equal(res.code, 0, res.stderr);
+    const out = new Map<number, { isError: boolean; text: string }>();
+    for (const line of res.stdout.trim().split("\n")) {
+      const msg = JSON.parse(line) as {
+        id?: number;
+        result?: { isError?: boolean; content?: Array<{ text?: string }> };
+      };
+      if (typeof msg.id === "number" && msg.id !== 1) {
+        out.set(msg.id, {
+          isError: msg.result?.isError === true,
+          text: msg.result?.content?.[0]?.text ?? "",
+        });
+      }
+    }
+    return out;
+  };
+
+  it("supports --disable-verify and AGY_FAST_DISABLE_VERIFY: verify leaves the schema, calls passing it are rejected, default tools/list is unchanged", async () => {
+    const VERIFY_FIELDS = ["verify", "verifyTimeoutSec", "maxVerifyChars"];
+    const baseline = await listToolsWith();
+    const baselineApply = baseline.tools.find((t) => t.name === "apply_edits")!;
+    for (const field of VERIFY_FIELDS) {
+      assert.ok(field in baselineApply.inputSchema.properties, `default schema keeps '${field}'`);
+    }
+    assert.match(baselineApply.description, /verify cmd in cwd after writes/);
+
+    // Switch off (unset, empty or an explicit "off" value): tools/list is byte-identical
+    for (const off of ["", "0", "false", "off", "no", "OFF"]) {
+      const listed = await listToolsWith({ AGY_FAST_DISABLE_VERIFY: off });
+      assert.equal(listed.rawLine, baseline.rawLine, `AGY_FAST_DISABLE_VERIFY=${JSON.stringify(off)}`);
+    }
+
+    // Switch on by flag or env, in every schema/edits profile
+    const onVariants: Array<{ env: Record<string, string | undefined>; args: string[] }> = [
+      { env: {}, args: ["--disable-verify"] },
+      { env: { AGY_FAST_DISABLE_VERIFY: "1" }, args: [] },
+      { env: { AGY_FAST_DISABLE_VERIFY: "true" }, args: [] },
+      { env: { AGY_FAST_DISABLE_VERIFY: "on" }, args: [] },
+      { env: { AGY_FAST_DISABLE_VERIFY: "YES" }, args: [] },
+      // The flag wins over an env "off"
+      { env: { AGY_FAST_DISABLE_VERIFY: "0" }, args: ["--disable-verify"] },
+      { env: { AGY_FAST_EDITS_FORMAT: "string" }, args: ["--disable-verify"] },
+      { env: { AGY_FAST_DISABLE_VERIFY: "1" }, args: ["--schema-compat=minimal"] },
+    ];
+    let flagOnlyLine = "";
+    for (const variant of onVariants) {
+      const label = JSON.stringify(variant);
+      const listed = await listToolsWith(variant.env, variant.args);
+      const apply = listed.tools.find((t) => t.name === "apply_edits")!;
+      for (const field of VERIFY_FIELDS) {
+        assert.equal(field in apply.inputSchema.properties, false, `${label} must drop '${field}'`);
+      }
+      for (const field of ["cwd", "edits", "dryRun", "bestEffort", "diff"]) {
+        assert.ok(field in apply.inputSchema.properties, `${label} must keep '${field}'`);
+      }
+      assert.doesNotMatch(JSON.stringify(apply), /verify/i, label);
+      assert.match(apply.description, /dryRun validates only\. diff shows \+-2 lines\./, label);
+      assert.equal(listed.tools.length, 5);
+      if (variant.args.length === 1 && variant.args[0] === "--disable-verify" && !("AGY_FAST_EDITS_FORMAT" in variant.env)) {
+        if (!flagOnlyLine) flagOnlyLine = listed.rawLine;
+        assert.equal(listed.rawLine, flagOnlyLine);
+        // Only apply_edits changes
+        assert.deepEqual(
+          listed.tools.filter((t) => t.name !== "apply_edits"),
+          baseline.tools.filter((t) => t.name !== "apply_edits"),
+        );
+      }
+    }
+    assert.equal((await listToolsWith({ AGY_FAST_DISABLE_VERIFY: "1" })).rawLine, flagOnlyLine);
+
+    // Anything else is a startup error that names the variable (never a silent "off")
+    for (const bad of ["maybe", "2", "enable"]) {
+      const badEnv = await sendMessagesToServer([initializeFrame], { AGY_FAST_DISABLE_VERIFY: bad });
+      assert.equal(badEnv.code, 1);
+      assert.equal(badEnv.stdout, "");
+      assert.match(
+        badEnv.stderr,
+        new RegExp(`Error: Invalid AGY_FAST_DISABLE_VERIFY value "${bad}" \\(expected: 1 \\| true \\| on \\| yes \\| 0 \\| false \\| off \\| no\\)`),
+      );
+    }
+    const valueOnFlag = await sendMessagesToServer([], {}, ["--disable-verify=1"]);
+    assert.equal(valueOnFlag.code, 1);
+    assert.match(valueOnFlag.stderr, /Unknown argument/);
+
+    const helpRes = await sendMessagesToServer([], {}, ["--help"]);
+    assert.equal(helpRes.code, 0);
+    assert.match(helpRes.stdout, /\[--disable-verify\]/);
+    assert.match(helpRes.stdout, /^ {2}--disable-verify$/m);
+    assert.match(helpRes.stdout, /env: AGY_FAST_DISABLE_VERIFY=1\|true\|on\|yes/);
+
+    // Calls: verify is rejected before any write; the same edit without verify goes through
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-mcp-noverify-"));
+    try {
+      const blockedFile = path.join(dir, "blocked.ts");
+      const plainFile = path.join(dir, "plain.ts");
+      await fs.writeFile(blockedFile, "export const value = 1;\n", "utf8");
+      await fs.writeFile(plainFile, "export const value = 1;\n", "utf8");
+      const verifyCommand = `${JSON.stringify(process.execPath)} -e "require('fs').writeFileSync('verify-ran.txt','x')"`;
+      const hunks = [{ target: "value = 1", replacement: "value = 2" }];
+      for (const variant of [
+        { env: {}, args: ["--disable-verify"] },
+        { env: { AGY_FAST_DISABLE_VERIFY: "yes" }, args: [] as string[] },
+      ]) {
+        await fs.writeFile(plainFile, "export const value = 1;\n", "utf8");
+        const replies = await callTools(
+          [
+            { id: 2, args: { cwd: dir, edits: [{ path: "blocked.ts", hunks }], verify: verifyCommand } },
+            { id: 3, args: { cwd: dir, edits: [{ path: "plain.ts", hunks }] } },
+          ],
+          variant.env,
+          variant.args,
+        );
+        assert.equal(replies.get(2)?.isError, true);
+        assert.match(replies.get(2)?.text ?? "", /^Validation failed \(0 files modified\):/);
+        assert.match(replies.get(2)?.text ?? "", /'verify' is disabled on this server/);
+        assert.equal(await fs.readFile(blockedFile, "utf8"), "export const value = 1;\n");
+        await assert.rejects(fs.access(path.join(dir, "verify-ran.txt")));
+        assert.equal(replies.get(3)?.isError, false, replies.get(3)?.text);
+        assert.equal(await fs.readFile(plainFile, "utf8"), "export const value = 2;\n");
+      }
+
+      // Default server: the same verify call still runs the command
+      const defaultReplies = await callTools([
+        { id: 2, args: { cwd: dir, edits: [{ path: "blocked.ts", hunks }], verify: verifyCommand } },
+      ]);
+      assert.equal(defaultReplies.get(2)?.isError, false, defaultReplies.get(2)?.text);
+      assert.equal(await fs.readFile(path.join(dir, "verify-ran.txt"), "utf8"), "x");
+
+      // `--cli edit` honors the same env switch (and the same strict parsing)
+      await fs.rm(path.join(dir, "verify-ran.txt"));
+      const cliFile = path.join(dir, "cli.ts");
+      await fs.writeFile(cliFile, "export const value = 1;\n", "utf8");
+      const cliArgs = [
+        "--cli",
+        "edit",
+        "--cwd",
+        dir,
+        "--json",
+        JSON.stringify({ edits: [{ path: "cli.ts", hunks }] }),
+        "--verify",
+        verifyCommand,
+      ];
+      const cliBlocked = await sendMessagesToServer([], { AGY_FAST_DISABLE_VERIFY: "on" }, cliArgs);
+      assert.notEqual(cliBlocked.code, 0);
+      assert.match(`${cliBlocked.stdout}${cliBlocked.stderr}`, /'verify' is disabled on this server/);
+      assert.equal(await fs.readFile(cliFile, "utf8"), "export const value = 1;\n");
+      await assert.rejects(fs.access(path.join(dir, "verify-ran.txt")));
+      const cliBadEnv = await sendMessagesToServer([], { AGY_FAST_DISABLE_VERIFY: "maybe" }, cliArgs);
+      assert.equal(cliBadEnv.code, 1);
+      assert.match(cliBadEnv.stderr, /Invalid AGY_FAST_DISABLE_VERIFY value "maybe"/);
+      assert.equal(await fs.readFile(cliFile, "utf8"), "export const value = 1;\n");
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+
+    // Programmatic entry points share the same strict parsing
+    assert.deepEqual(parseMcpServerCliArgs([], {}), {
+      ok: true,
+      help: false,
+      schemaCompat: undefined,
+      tools: undefined,
+    });
+    assert.deepEqual(parseMcpServerCliArgs(["--disable-verify"], {}), {
+      ok: true,
+      help: false,
+      schemaCompat: undefined,
+      tools: undefined,
+      disableVerify: true,
+    });
+    assert.deepEqual(parseMcpServerCliArgs([], { AGY_FAST_DISABLE_VERIFY: "on" }), {
+      ok: true,
+      help: false,
+      schemaCompat: undefined,
+      tools: undefined,
+      disableVerify: true,
+    });
+    const badParsed = parseMcpServerCliArgs([], { AGY_FAST_DISABLE_VERIFY: "nope" });
+    assert.equal(badParsed.ok, false);
+    assert.match((badParsed as { error: string }).error, /Invalid AGY_FAST_DISABLE_VERIFY value "nope"/);
+    assert.deepEqual(parseMcpServerCliArgs(["--help"], { AGY_FAST_DISABLE_VERIFY: "nope" }), {
+      ok: true,
+      help: true,
+    });
+    assert.throws(
+      () => createAgyFastServer({ env: { ...buildCleanServerEnv(), AGY_FAST_DISABLE_VERIFY: "nope" } }),
+      /Invalid AGY_FAST_DISABLE_VERIFY value "nope"/,
+    );
   });
 });

@@ -3,7 +3,13 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { isGitInternalPath, runApplyEdits, type FileEdit } from "../src/tools/apply-edits.js";
+import {
+  isGitInternalPath,
+  parseStrictBooleanSwitch,
+  resolveDisableVerifyFromEnv,
+  runApplyEdits,
+  type FileEdit,
+} from "../src/tools/apply-edits.js";
 
 describe("apply_edits", () => {
   let tmpDir: string;
@@ -2746,6 +2752,65 @@ describe("apply_edits", () => {
       assert.match(boundary50Res.text, /auto-shifted L1-51->L101-L103/);
     } finally {
       await fs.rm(driftDir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects verify before any write when verify is disabled and parses the switch strictly", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-noverify-"));
+    try {
+      const file = path.join(dir, "app.ts");
+      const marker = path.join(dir, "verify-ran.txt");
+      await fs.writeFile(file, "export const value = 1;\n", "utf8");
+      const edits: FileEdit[] = [
+        { path: "app.ts", hunks: [{ target: "value = 1", replacement: "value = 2" }] },
+      ];
+      const verifyCommand = `${JSON.stringify(process.execPath)} -e "require('fs').writeFileSync('verify-ran.txt','x')"`;
+
+      for (const verify of [verifyCommand, { command: verifyCommand }]) {
+        const blocked = await runApplyEdits(
+          { cwd: dir, edits, verify: verify as never },
+          { disableVerify: true },
+        );
+        assert.equal(blocked.isError, true);
+        assert.match(blocked.text, /^Validation failed \(0 files modified\):/);
+        assert.match(blocked.text, /'verify' is disabled on this server \(--disable-verify \/ AGY_FAST_DISABLE_VERIFY\)/);
+        assert.equal(await fs.readFile(file, "utf8"), "export const value = 1;\n");
+        await assert.rejects(fs.access(marker));
+      }
+
+      // A blank verify is "no verify": the edit goes through
+      const blank = await runApplyEdits({ cwd: dir, edits, verify: "   " }, { disableVerify: true });
+      assert.equal(blank.isError, false, blank.text);
+      assert.equal(await fs.readFile(file, "utf8"), "export const value = 2;\n");
+
+      // Off by default: the same call with verify still runs it
+      const allowed = await runApplyEdits({
+        cwd: dir,
+        edits: [{ path: "app.ts", hunks: [{ target: "value = 2", replacement: "value = 3" }] }],
+        verify: verifyCommand,
+      });
+      assert.equal(allowed.isError, false, allowed.text);
+      assert.equal(await fs.readFile(marker, "utf8"), "x");
+
+      for (const on of ["1", "true", "on", "yes", " ON ", "True"]) {
+        assert.equal(parseStrictBooleanSwitch(on, "AGY_FAST_DISABLE_VERIFY"), true, on);
+        assert.equal(resolveDisableVerifyFromEnv({ AGY_FAST_DISABLE_VERIFY: on }), true, on);
+      }
+      for (const off of ["0", "false", "off", "no", "OFF"]) {
+        assert.equal(parseStrictBooleanSwitch(off, "AGY_FAST_DISABLE_VERIFY"), false, off);
+        assert.equal(resolveDisableVerifyFromEnv({ AGY_FAST_DISABLE_VERIFY: off }), false, off);
+      }
+      assert.equal(parseStrictBooleanSwitch(undefined, "AGY_FAST_DISABLE_VERIFY"), undefined);
+      assert.equal(parseStrictBooleanSwitch("  ", "AGY_FAST_DISABLE_VERIFY"), undefined);
+      assert.equal(resolveDisableVerifyFromEnv({}), false);
+      for (const bad of ["maybe", "2", "enabled", "y"]) {
+        assert.throws(
+          () => resolveDisableVerifyFromEnv({ AGY_FAST_DISABLE_VERIFY: bad }),
+          new RegExp(`Invalid AGY_FAST_DISABLE_VERIFY value "${bad}"`),
+        );
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 });

@@ -52,6 +52,35 @@ export interface VerifySpec {
   timeoutSec?: number;
 }
 
+export interface ApplyEditsOptions {
+  /** Reject calls that pass `verify` (server started with --disable-verify / AGY_FAST_DISABLE_VERIFY). */
+  disableVerify?: boolean;
+}
+
+export const DISABLE_VERIFY_ENV = "AGY_FAST_DISABLE_VERIFY";
+
+/**
+ * Strict boolean switch: 1/true/on/yes and 0/false/off/no (case-insensitive). Unset or empty is
+ * `undefined`; any other value throws so a typo can never silently leave a safety switch off.
+ */
+export function parseStrictBooleanSwitch(
+  raw: string | undefined,
+  name: string,
+): boolean | undefined {
+  if (raw === undefined) return undefined;
+  const value = raw.trim().toLowerCase();
+  if (!value) return undefined;
+  if (value === "1" || value === "true" || value === "on" || value === "yes") return true;
+  if (value === "0" || value === "false" || value === "off" || value === "no") return false;
+  throw new Error(
+    `Invalid ${name} value ${JSON.stringify(raw)} (expected: 1 | true | on | yes | 0 | false | off | no).`,
+  );
+}
+
+export function resolveDisableVerifyFromEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  return parseStrictBooleanSwitch(env[DISABLE_VERIFY_ENV], DISABLE_VERIFY_ENV) === true;
+}
+
 export interface ApplyEditsInput {
   cwd?: string;
   /** A JSON array string of file edits, or the array itself. */
@@ -1641,7 +1670,22 @@ function packCompactDiffsWithinBudget(diffBlocks: string[], maxBytes: number): s
 
 export async function runApplyEdits(
   input: ApplyEditsInput,
+  options: ApplyEditsOptions = {},
 ): Promise<{ text: string; isError: boolean }> {
+  // Checked before anything is parsed or written: a disabled verify must never reach a shell
+  if (options.disableVerify) {
+    const rawVerify: unknown = input?.verify;
+    const wantsVerify =
+      rawVerify !== undefined &&
+      rawVerify !== null &&
+      (typeof rawVerify !== "string" || rawVerify.trim() !== "");
+    if (wantsVerify) {
+      return {
+        text: `Validation failed (0 files modified):\n- 'verify' is disabled on this server (--disable-verify / ${DISABLE_VERIFY_ENV}). Resend the same edits without 'verify' and run the check with the host's own shell tool.`,
+        isError: true,
+      };
+    }
+  }
   const parsedEdits = parseMaybeJsonArray(input?.edits);
   if (!parsedEdits.ok) {
     if (

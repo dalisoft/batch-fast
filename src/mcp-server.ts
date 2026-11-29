@@ -112,6 +112,7 @@ function main(): void {
   const server = createAgyFastServer({
     schemaCompat: cliParsed.schemaCompat,
     tools: cliParsed.tools,
+    disableVerify: cliParsed.disableVerify,
   });
   let flushing = false;
   const exitImmediately = () => {

@@ -10,7 +10,12 @@ import {
   type EditsFormatMode,
   type ResolvedHostCompat,
 } from "./utils/host-compat.js";
-import { runApplyEdits, type ApplyEditsInput } from "./tools/apply-edits.js";
+import {
+  DISABLE_VERIFY_ENV,
+  parseStrictBooleanSwitch,
+  runApplyEdits,
+  type ApplyEditsInput,
+} from "./tools/apply-edits.js";
 import { runBatchSearch, type BatchSearchInput } from "./tools/batch-search.js";
 import {
   runQuickOutline,
@@ -53,6 +58,8 @@ export interface AgyFastServerOptions {
   processCwd?: () => string;
   pluginRoot?: string;
   tools?: readonly AgyFastToolName[] | ReadonlySet<AgyFastToolName>;
+  /** Hide and reject apply_edits `verify` (default: AGY_FAST_DISABLE_VERIFY, off when unset). */
+  disableVerify?: boolean;
 }
 
 export function parseToolFilter(
@@ -171,6 +178,7 @@ type ParsedServerCliArgs =
       help: false;
       schemaCompat?: SchemaCompatMode;
       tools?: Set<AgyFastToolName>;
+      disableVerify?: true;
     }
   | { ok: false; error: string };
 
@@ -180,10 +188,15 @@ export function parseMcpServerCliArgs(
 ): ParsedServerCliArgs {
   let schemaCompat: SchemaCompatMode | undefined;
   let tools: Set<AgyFastToolName> | undefined;
+  let disableVerify = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg === "-h" || arg === "--help") {
       return { ok: true, help: true };
+    }
+    if (arg === "--disable-verify") {
+      disableVerify = true;
+      continue;
     }
     if (arg === "--tools" || arg.startsWith("--tools=")) {
       let rawTools: string;
@@ -248,13 +261,35 @@ export function parseMcpServerCliArgs(
       }
     }
   }
-  return { ok: true, help: false, schemaCompat, tools };
+  // Strict on purpose: a typo in a safety switch must stop startup instead of leaving verify on
+  try {
+    if (parseStrictBooleanSwitch(env[DISABLE_VERIFY_ENV], DISABLE_VERIFY_ENV)) {
+      disableVerify = true;
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+  return {
+    ok: true,
+    help: false,
+    schemaCompat,
+    tools,
+    ...(disableVerify ? { disableVerify: true as const } : {}),
+  };
 }
 
 export function parseServerCliArgs(
   argv: readonly string[],
   env: NodeJS.ProcessEnv = process.env,
-): { help: boolean; schemaCompat?: SchemaCompatMode; tools?: Set<AgyFastToolName> } {
+): {
+  help: boolean;
+  schemaCompat?: SchemaCompatMode;
+  tools?: Set<AgyFastToolName>;
+  disableVerify?: true;
+} {
   const parsed = parseMcpServerCliArgs(argv, env);
   if (!parsed.ok) {
     throw new Error(parsed.error);
@@ -266,6 +301,7 @@ export function parseServerCliArgs(
     help: false,
     schemaCompat: parsed.schemaCompat,
     tools: parsed.tools,
+    ...(parsed.disableVerify ? { disableVerify: true as const } : {}),
   };
 }
 
@@ -275,8 +311,8 @@ export function printMcpServerHelp(): void {
       "agy-fast MCP stdio server",
       "",
       "Usage:",
-      "  agy-fast-mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>]",
-      "  agy-fast mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>]",
+      "  agy-fast-mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>] [--disable-verify]",
+      "  agy-fast mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>] [--disable-verify]",
       "  agy-fast-mcp --cli <search|outline|slice|edit|check> [args...]",
       "",
       "Options:",
@@ -287,6 +323,10 @@ export function printMcpServerHelp(): void {
       "      Schema keyword profile for tools/list (env: AGY_FAST_SCHEMA_COMPAT).",
       "      'minimal' strips numeric/array range keywords (minimum/maximum/minItems/maxItems)",
       "      for strict JSON Schema subset hosts while keeping all runtime checks intact.",
+      "  --disable-verify",
+      "      Remove apply_edits 'verify' (no shell command after writes): the verify fields leave",
+      "      the schema and calls that still pass 'verify' are rejected before any write",
+      `      (env: ${DISABLE_VERIFY_ENV}=1|true|on|yes; 0|false|off|no keeps it).`,
       "  -h, --help",
       "      Show this help message.",
       "",
@@ -505,6 +545,7 @@ function inferCwdFromExplicitAbsoluteTargets(
 
 function buildApplyEditsToolDefinition(
   compat: ResolvedHostCompat,
+  disableVerify = false,
 ): McpToolDefinition {
   const preferStringEdits = compat.editsFormat === "string";
   const editsSchema = preferStringEdits
@@ -542,7 +583,10 @@ function buildApplyEditsToolDefinition(
         },
       };
 
-  const baseDesc = `Atomic multi-file edits. One edits entry per file; copy exact current target text. Omit line bounds for a unique target; 1-based bounds. bestEffort writes valid files per file. dryRun validates only. verify cmd in cwd after writes (60s/4000 chars, ${MCP_CALL_BUDGET_SEC}s max). diff shows +-2 lines. 8800B UTF-8 max. Absolute cwd if no roots/list (Desktop 2.0 Hub).`;
+  const verifyDesc = disableVerify
+    ? ""
+    : ` verify cmd in cwd after writes (60s/4000 chars, ${MCP_CALL_BUDGET_SEC}s max).`;
+  const baseDesc = `Atomic multi-file edits. One edits entry per file; copy exact current target text. Omit line bounds for a unique target; 1-based bounds. bestEffort writes valid files per file. dryRun validates only.${verifyDesc} diff shows +-2 lines. 8800B UTF-8 max. Absolute cwd if no roots/list (Desktop 2.0 Hub).`;
 
   return {
     name: "apply_edits",
@@ -557,17 +601,21 @@ function buildApplyEditsToolDefinition(
         dryRun: { type: "boolean" },
         bestEffort: { type: "boolean" },
         diff: { type: "boolean" },
-        verify: { type: "string" },
-        verifyTimeoutSec: {
-          type: "integer",
-          minimum: 1,
-          maximum: MCP_CALL_BUDGET_SEC,
-        },
-        maxVerifyChars: {
-          type: "integer",
-          minimum: 300,
-          maximum: 7500,
-        },
+        ...(disableVerify
+          ? {}
+          : {
+              verify: { type: "string" },
+              verifyTimeoutSec: {
+                type: "integer",
+                minimum: 1,
+                maximum: MCP_CALL_BUDGET_SEC,
+              },
+              maxVerifyChars: {
+                type: "integer",
+                minimum: 300,
+                maximum: 7500,
+              },
+            }),
       },
       required: ["edits"],
     },
@@ -590,6 +638,10 @@ export function createAgyFastServer(
     options.schemaCompat ??
     parseSchemaCompatMode(env.AGY_FAST_SCHEMA_COMPAT) ??
     "standard";
+  // Throws on an unparseable AGY_FAST_DISABLE_VERIFY, same as the stdio entry point
+  const disableVerify =
+    options.disableVerify ??
+    (parseStrictBooleanSwitch(env[DISABLE_VERIFY_ENV], DISABLE_VERIFY_ENV) === true);
   const applySchemaCompat = (def: McpToolDefinition): McpToolDefinition =>
     schemaCompat === "minimal"
       ? { ...def, inputSchema: sanitizeSchemaToMinimalSubset(def.inputSchema) }
@@ -791,11 +843,11 @@ export function createAgyFastServer(
 
   if (shouldRegister("apply_edits")) {
     server.registerTool(
-    () => applySchemaCompat(buildApplyEditsToolDefinition(hostCompat)),
+    () => applySchemaCompat(buildApplyEditsToolDefinition(hostCompat, disableVerify)),
     async (args) => {
       const resolved = resolveToolArgs<ApplyEditsInput>("apply_edits", args);
       if (!resolved.ok) return { text: resolved.error, isError: true };
-      return runApplyEdits(resolved.value);
+      return runApplyEdits(resolved.value, { disableVerify });
     },
   );
   }

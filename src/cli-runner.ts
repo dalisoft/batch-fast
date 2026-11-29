@@ -1,5 +1,9 @@
 import { promises as fs } from "node:fs";
-import { runApplyEdits, type ApplyEditsInput } from "./tools/apply-edits.js";
+import {
+  resolveDisableVerifyFromEnv,
+  runApplyEdits,
+  type ApplyEditsInput,
+} from "./tools/apply-edits.js";
 import {
   runBatchSearch,
   type BatchSearchInput,
@@ -857,7 +861,14 @@ export async function runAgyFastCli(
         ? { maxVerifyChars: effectiveMaxVerifyChars }
         : {}),
     };
-    result = await runApplyEdits(payload);
+    let disableVerify: boolean;
+    try {
+      disableVerify = resolveDisableVerifyFromEnv(process.env);
+    } catch (err) {
+      stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+      return 1;
+    }
+    result = await runApplyEdits(payload, { disableVerify });
   } else {
     let payload: RunChecksInput;
     if (jsonInput) {
