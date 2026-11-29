@@ -1,7 +1,7 @@
 {
   "name": "batch-fast",
   "version": "0.3.3",
-  "description": "Non-invasive MCP accelerator plugin for multiple AI Agents: cuts LLM turns (-34%), token quota (-31%), and upload traffic (-40%) without affecting native UI or diffs.",
+  "description": "Fork of agy-fast that works across multiple AI agents: batched search, edits and checks over MCP for Antigravity, Claude Code, Claude Desktop, Codex, OpenCode and Pi.",
   "author": {
     "name": "inkwhite",
     "url": "https://github.com/INK-Q"
