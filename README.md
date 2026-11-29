@@ -8,7 +8,7 @@
 
 # batch-fast
 
-**Latency, Token-Quota & Tool-Call Accelerator Plugin for Google Antigravity**
+**Non-invasive MCP accelerator plugin for multiple AI Agents: cuts LLM turns (-34%), token quota (-31%), and upload traffic (-40%) without affecting native UI or diffs.**
 
 [![Version](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
 [![npm](https://img.shields.io/npm/v/batch-fast?style=flat-square&logo=npm&logoColor=white&color=CB3837&labelColor=0F172A)](https://www.npmjs.com/package/batch-fast)

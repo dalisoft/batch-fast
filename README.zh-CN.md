@@ -8,7 +8,7 @@
 
 # batch-fast
 
-**面向 Google Antigravity 的合规延迟、Token 额度与工具调用加速插件**
+**面向多种 AI Agent 的无侵入 MCP 加速插件：减少 LLM 轮次（-34%）、Token 额度（-31%）与上传流量（-40%），不影响原生 UI 与 diff。**
 
 [![版本](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
 [![npm](https://img.shields.io/npm/v/batch-fast?style=flat-square&logo=npm&logoColor=white&color=CB3837&labelColor=0F172A)](https://www.npmjs.com/package/batch-fast)
