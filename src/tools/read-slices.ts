@@ -175,6 +175,21 @@ function scanBracesOnLine(
       continue;
     }
 
+    // Outside strings and comments most characters are part of a word or blank: they open
+    // or close nothing, so they skip the checks below
+    const code = line.charCodeAt(i);
+    if (code === 32 || code === 9) continue;
+    if (
+      (code >= 97 && code <= 122) ||
+      (code >= 65 && code <= 90) ||
+      (code >= 48 && code <= 57) ||
+      code === 95 ||
+      code === 36
+    ) {
+      lastCodeChar = ch;
+      continue;
+    }
+
     // Comments
     if (
       lang === "shell" &&
@@ -254,7 +269,8 @@ function scanBracesOnLine(
       closeParen++;
       parenDepth = Math.max(0, parenDepth - 1);
       lastCodeChar = ")";
-    } else if (!/\s/.test(ch)) {
+    } else if (code > 32 && (code < 0x80 || !/\s/.test(ch))) {
+      // ASCII above the space is never blank; the rest is left to `\s`
       lastCodeChar = ch;
     }
   }
