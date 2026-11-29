@@ -2562,6 +2562,98 @@ const SLICE_TRUNCATION_TIP =
 const OUTLINE_BATCH_TIP =
   "\n[tip: outlining >20 files splits the 8.8KB cap thinly; batch 10-20 files per call for fuller outlines]";
 
+// Files without an import/setup preamble worth pointing at
+const HEADER_SKIP_EXTS = new Set([
+  ".md",
+  ".mdx",
+  ".markdown",
+  ".txt",
+  ".json",
+  ".jsonc",
+  ".yml",
+  ".yaml",
+  ".toml",
+]);
+const HEADER_HASH_COMMENT_EXTS = new Set([
+  ".py",
+  ".pyi",
+  ".rb",
+  ".sh",
+  ".bash",
+  ".zsh",
+  ".gd",
+]);
+const HEADER_MIN_FIRST_SYMBOL_LINE = 4;
+
+/**
+ * Returns the last line of the file preamble (imports, constants, setup) that precedes the
+ * first outlined symbol, ignoring blank lines and comments, or `null` when there is no
+ * preamble to point at. Lets a caller read `L1-L<end>` plus the symbol spans it needs
+ * instead of the whole file.
+ */
+export function detectHeaderEndLine(
+  filePath: string,
+  lines: readonly string[],
+  symbols: readonly SymbolEntry[],
+): number | null {
+  if (symbols.length === 0) return null;
+  const ext = path.extname(filePath).toLowerCase();
+  if (HEADER_SKIP_EXTS.has(ext)) return null;
+
+  let firstStart = Number.POSITIVE_INFINITY;
+  for (const sym of symbols) {
+    if (sym.startLine < firstStart) firstStart = sym.startLine;
+  }
+  if (!Number.isFinite(firstStart) || firstStart < HEADER_MIN_FIRST_SYMBOL_LINE) return null;
+
+  const hashComments = HEADER_HASH_COMMENT_EXTS.has(ext);
+  const limit = Math.min(firstStart - 1, lines.length);
+  let blockEnd: string | null = null;
+  let lastCodeLine = 0;
+
+  for (let i = 0; i < limit; i++) {
+    let rest = (lines[i] ?? "").trim();
+    let hasCode = false;
+    while (rest.length > 0) {
+      if (blockEnd !== null) {
+        const endIdx = rest.indexOf(blockEnd);
+        if (endIdx === -1) break;
+        rest = rest.slice(endIdx + blockEnd.length).trim();
+        blockEnd = null;
+        continue;
+      }
+      if (i === 0 && rest.startsWith("#!")) break;
+      if (hashComments) {
+        if (rest.startsWith("#")) break;
+        const quote = rest.startsWith('"""') ? '"""' : rest.startsWith("'''") ? "'''" : null;
+        if (quote && ext !== ".rb") {
+          // Module docstring
+          blockEnd = quote;
+          rest = rest.slice(quote.length);
+          continue;
+        }
+      } else {
+        if (rest.startsWith("//")) break;
+        if (rest.startsWith("/*")) {
+          blockEnd = "*/";
+          rest = rest.slice(2);
+          continue;
+        }
+        if (rest.startsWith("<!--")) {
+          blockEnd = "-->";
+          rest = rest.slice(4);
+          continue;
+        }
+      }
+      hasCode = true;
+      break;
+    }
+    if (hasCode) lastCodeLine = i + 1;
+  }
+
+  return lastCodeLine > 0 ? lastCodeLine : null;
+}
+
 function formatSymbolLine(s: SymbolEntry): string {
   const indent = "  ".repeat(s.depth);
   const span =
@@ -3075,7 +3167,11 @@ export async function runReadSlices(
         try {
           const { lines } = await loadLines(absPath);
           const symbols = extractSymbolsFromLines(absPath, lines);
-          const header = `## Outline: ${relPath} (${lines.length} lines)`;
+          const headerEnd = detectHeaderEndLine(absPath, lines, symbols);
+          const header =
+            headerEnd !== null
+              ? `## Outline: ${relPath} (${lines.length} lines) [header L1-L${headerEnd}]`
+              : `## Outline: ${relPath} (${lines.length} lines)`;
           if (symbols.length === 0) {
             return {
               kind: "static",

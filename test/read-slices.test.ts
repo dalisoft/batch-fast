@@ -3,7 +3,12 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { extractSymbols, runQuickOutline, runReadSlices } from "../src/tools/read-slices.js";
+import {
+  detectHeaderEndLine,
+  extractSymbols,
+  runQuickOutline,
+  runReadSlices,
+} from "../src/tools/read-slices.js";
 
 describe("read_slices", () => {
   let tmpDir: string;
@@ -1346,6 +1351,100 @@ describe("read_slices", () => {
       assert.ok(Array.isArray(JSON.parse(emptyEx[1]!).outlines));
     } finally {
       await fs.rm(bareDir, { recursive: true, force: true });
+    }
+  });
+
+  it("annotates outline headers with the import/header range before the first symbol", async () => {
+    const hdrDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-outline-header-"));
+    try {
+      const files: Record<string, string[]> = {
+        "imports.ts": [
+          "/**",
+          " * Module doc",
+          " */",
+          'import fs from "node:fs";',
+          'import path from "node:path";',
+          "",
+          "// Adds numbers",
+          "export function add(a: number, b: number): number {",
+          "  return a + b;",
+          "}",
+        ],
+        "tool.py": [
+          "#!/usr/bin/env python3",
+          '"""Module docstring',
+          "spanning lines.",
+          '"""',
+          "import os",
+          "import sys",
+          "",
+          "# helper",
+          "def main():",
+          "    return os.getcwd()",
+        ],
+        "store.go": [
+          "// Package store keeps values.",
+          "package store",
+          "",
+          "import (",
+          '\t"fmt"',
+          ")",
+          "",
+          "// Show prints.",
+          "func Show() {",
+          '\tfmt.Println("x")',
+          "}",
+        ],
+        // First symbol within the first three lines: nothing worth pointing at
+        "early.ts": ['import fs from "node:fs";', "", "export function early(): void {}"],
+        // Only comments and blank lines precede the first symbol
+        "license.ts": [
+          "// Copyright",
+          "// License text",
+          "",
+          "/* more",
+          "   words */",
+          "export function licensed(): void {}",
+        ],
+        // Prose and data formats have no import header
+        "notes.md": ["intro", "", "more intro", "", "# Title", "", "## Section"],
+        "data.json": ["{", '  "a": {', '    "b": 1', "  },", '  "c": 2', "}"],
+        "conf.yaml": ["# comment", "version: 1", "", "", "jobs:", "  build:", "    steps: []"],
+        "plain.ts": ["const a = 1;", "console.log(a);"],
+      };
+      for (const [name, lines] of Object.entries(files)) {
+        await fs.writeFile(path.join(hdrDir, name), lines.join("\n"), "utf8");
+      }
+
+      const res = await runReadSlices({ cwd: hdrDir, outlines: Object.keys(files) });
+      assert.equal(res.isError, false);
+      const headers = res.text.split("\n").filter((line) => line.startsWith("## Outline: "));
+      assert.deepEqual(headers, [
+        "## Outline: imports.ts (10 lines) [header L1-L5]",
+        "## Outline: tool.py (10 lines) [header L1-L6]",
+        "## Outline: store.go (11 lines) [header L1-L6]",
+        "## Outline: early.ts (3 lines)",
+        "## Outline: license.ts (6 lines)",
+        "## Outline: notes.md (7 lines)",
+        "## Outline: data.json (6 lines)",
+        "## Outline: conf.yaml (7 lines)",
+        "## Outline: plain.ts (2 lines)",
+      ]);
+      // The symbol lines below the header are unchanged
+      assert.match(res.text, /\[header L1-L5\]\nL8-L10 \[function\] add\n/);
+
+      const quick = await runQuickOutline({ cwd: hdrDir, paths: ["imports.ts", "early.ts"] });
+      assert.equal(quick.isError, false);
+      assert.match(quick.text, /^## Outline: imports\.ts \(10 lines\) \[header L1-L5\]$/m);
+      assert.match(quick.text, /^## Outline: early\.ts \(3 lines\)$/m);
+
+      const importLines = files["imports.ts"]!;
+      const symbols = extractSymbols("imports.ts", importLines.join("\n"));
+      assert.equal(detectHeaderEndLine("imports.ts", importLines, symbols), 5);
+      assert.equal(detectHeaderEndLine("imports.ts", importLines, []), null);
+      assert.equal(detectHeaderEndLine("imports.md", importLines, symbols), null);
+    } finally {
+      await fs.rm(hdrDir, { recursive: true, force: true });
     }
   });
 });
