@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import {
@@ -15,6 +16,7 @@ import {
   type ExecResult,
 } from "../utils/exec-utils.js";
 import { rankFuzzyPaths } from "../utils/fuzzy-match.js";
+import { listSearchableFiles, type SearchableFilesResult } from "../utils/ignore-walk.js";
 import {
   DEFAULT_IGNORE_DIRS,
   globToRegExp,
@@ -61,8 +63,15 @@ const DEFAULT_WALK_MAX_DIRS = 20_000;
 
 export interface BatchSearchRuntimeOptions {
   forceNodeFallback?: boolean;
-  /** Always use ripgrep's count pass followed by a line pass (disables the single-pass attempt). */
+  /**
+   * Always use ripgrep's count pass followed by a line pass: no single-pass attempt and no
+   * in-process search.
+   */
   forceTwoPassRg?: boolean;
+  /** Keep text searches on ripgrep even where the in-process search would answer them. */
+  disableInProcessSearch?: boolean;
+  /** Time limit of one in-process search (default 15 ms); tests raise it. */
+  inProcessTimeoutMs?: number;
   /** Wall-clock soft budget for the entire batch_search call (default 60_000 ms). */
   callTimeoutMs?: number;
   /** Soft wall-clock budget for each walkFiles scan (default 12_000 ms). */
@@ -77,6 +86,13 @@ interface QueryBudgetContext {
   walkMaxDirs: number;
   /** False keeps directory searches on the count pass + line pass. */
   rgSinglePass?: boolean;
+  /** False keeps text searches on ripgrep. */
+  inProcessSearch?: boolean;
+  inProcessTimeoutMs?: number;
+  /** Per-call cache of the files the in-process text searches listed and read. */
+  inProcessCache?: InProcessCallCache;
+  /** Estimated time of the in-process searches this call has taken on so far. */
+  inProcessPlannedMs?: number;
   /** Per-call cache of parsed files shared by `def` / `refs` queries. */
   symbolFiles?: Map<string, Promise<SymbolFile | null>>;
 }
@@ -584,6 +600,19 @@ interface FileMatches {
   count?: number;
 }
 
+/** Directories whose contents every ripgrep search skips unless the query targets them. */
+const RG_DEFAULT_EXCLUDED_DIRS = [
+  "node_modules",
+  ".git",
+  "dist",
+  "build",
+  "target",
+  "coverage",
+  "__pycache__",
+  ".venv",
+  ".next",
+] as const;
+
 // A directory search needs the matching files in path order (ripgrep reports them in thread
 // order) and then their lines. Two ripgrep runs give that for any result size: a count pass, then
 // a line pass over the chosen files. On a small tree, launching ripgrep costs more than the
@@ -721,17 +750,7 @@ async function runTextOrRegexWithRg(
     : toPosixPath(searchRoot).split("/").filter(Boolean);
   const positiveGlob =
     query.glob && !query.glob.startsWith("!") ? query.glob : null;
-  for (const dir of [
-    "node_modules",
-    ".git",
-    "dist",
-    "build",
-    "target",
-    "coverage",
-    "__pycache__",
-    ".venv",
-    ".next",
-  ]) {
+  for (const dir of RG_DEFAULT_EXCLUDED_DIRS) {
     if (
       !rootSegments.includes(dir) &&
       !(positiveGlob && globTargetsDir(positiveGlob, dir))
@@ -1238,11 +1257,69 @@ function multilineMatchLines(
   return results;
 }
 
+/** Thrown by the in-process search when only ripgrep can answer the query exactly. */
+class InProcessBail extends Error {
+  constructor(
+    reason: string,
+    /** Something ripgrep treats specially, a tree over the size limits, or the time limit. */
+    readonly kind: "unsupported" | "large" | "slow" = "unsupported",
+  ) {
+    super(reason);
+  }
+}
+
+/**
+ * Finds an ASCII fixed string, whatever its case, in file bytes read as Latin-1, the way
+ * ripgrep folds case: U+017F also counts as `s` and U+212A as `k` (`special` when the pattern
+ * has such a letter). No `i` flag: it would pair up the bytes of other characters.
+ */
+function ripgrepCaseFoldRegex(pattern: string): { regex: RegExp; special: boolean } {
+  let source = "";
+  let special = false;
+  for (const ch of pattern) {
+    const lower = ch.toLowerCase();
+    const upper = ch.toUpperCase();
+    if (lower === upper) {
+      source += ch.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
+    } else if (lower === "s") {
+      source += "(?:[sS]|\\xc5\\xbf)";
+      special = true;
+    } else if (lower === "k") {
+      source += "(?:[kK]|\\xe2\\x84\\xaa)";
+      special = true;
+    } else {
+      source += `[${lower}${upper}]`;
+    }
+  }
+  return { regex: new RegExp(source), special };
+}
+
+/** Files read by the in-process searches of one call, shared by its queries. */
+interface InProcessCallCache {
+  listings: Map<string, SearchableFilesResult>;
+  /** By absolute path; `null` is a file over the size limit. */
+  files: Map<string, { buf: Buffer; text?: string; lines?: string[] } | null>;
+  bytes: number;
+}
+
+/** A file list from `listSearchableFiles`, searched under ripgrep's rules or not at all. */
+interface InProcessFiles {
+  /** Paths relative to the search root, `/`-separated. */
+  files: string[];
+  /** `Date.now()` value after which the search is handed to ripgrep. */
+  deadline: number;
+  maxBytes: number;
+  cache: InProcessCallCache;
+  /** Set by the search: the size of the files it went through. */
+  bytesSearched?: number;
+}
+
 async function runTextOrRegexWithNode(
   query: SearchQuery,
   searchRoot: string,
   baseCwd: string,
   budget: QueryBudgetContext,
+  inProcess?: InProcessFiles,
 ): Promise<{ files: FileMatches[]; totalMatches: number; truncated: boolean; budgetExceeded?: boolean }> {
   const maxResults = clampInt(query.maxResults, 1, 200, 40);
   const contextLines = clampInt(query.contextLines, 0, MAX_CONTEXT_LINES, 0);
@@ -1316,18 +1393,23 @@ async function runTextOrRegexWithNode(
         for (const dir of targeted) ignoreDirs.delete(dir);
       }
     }
-    const walkRemainingMs = getEffectiveWalkTimeoutMs(budget);
-    if (walkRemainingMs <= 0) {
-      return { files: [], totalMatches: 0, truncated: true, budgetExceeded: true };
+    let walked: { files: string[]; truncated: boolean; timedOut?: boolean; dirsTruncated?: boolean };
+    if (inProcess) {
+      walked = { files: inProcess.files, truncated: false };
+    } else {
+      const walkRemainingMs = getEffectiveWalkTimeoutMs(budget);
+      if (walkRemainingMs <= 0) {
+        return { files: [], totalMatches: 0, truncated: true, budgetExceeded: true };
+      }
+      walked = await walkFiles(searchRoot, {
+        maxFiles: 8000,
+        includeHidden,
+        ignoreDirs,
+        fileFilter: globMatchesFile,
+        timeoutMs: walkRemainingMs,
+        maxDirs: budget.walkMaxDirs,
+      });
     }
-    const walked = await walkFiles(searchRoot, {
-      maxFiles: 8000,
-      includeHidden,
-      ignoreDirs,
-      fileFilter: globMatchesFile,
-      timeoutMs: walkRemainingMs,
-      maxDirs: budget.walkMaxDirs,
-    });
     discoveryTruncated = walked.truncated;
     if (walked.timedOut || walked.dirsTruncated) {
       discoveryBudgetExceeded = true;
@@ -1437,26 +1519,74 @@ async function runTextOrRegexWithNode(
   const batchSize = 16;
   let anyFileTruncated = false;
   let scanTimedOut = false;
+  let inProcessBytes = 0;
+  // In-process mode: what ripgrep treats specially is not reproduced but handed to ripgrep
+  const caseFold =
+    inProcess && query.caseSensitive === false ? ripgrepCaseFoldRegex(query.pattern) : null;
+  const verifyLikeRipgrep = (buf: Buffer): void => {
+    // UTF-16 and UTF-32 text is transcoded by ripgrep before it is searched
+    if (
+      buf.length >= 2 &&
+      ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff))
+    ) {
+      throw new InProcessBail("a file is UTF-16 text");
+    }
+  };
+  const verifyMatchedLikeRipgrep = (buf: Buffer): void => {
+    // ripgrep stops at a NUL byte (where depends on its read buffer) and strips a BOM
+    if (buf.indexOf(0) !== -1) throw new InProcessBail("a matching file is binary");
+    if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+      throw new InProcessBail("a matching file starts with a byte order mark");
+    }
+    if (!isUtf8(buf)) throw new InProcessBail("a matching file is not UTF-8");
+  };
   for (let i = 0; i < targetFiles.length && !truncated; i += batchSize) {
     if (Date.now() >= budget.callDeadline) {
       scanTimedOut = true;
       truncated = true;
       break;
     }
+    if (inProcess && Date.now() > inProcess.deadline) {
+      throw new InProcessBail("the search takes too long in-process", "slow");
+    }
     const batch = targetFiles.slice(i, i + batchSize);
     const results = await Promise.all(
       batch.map(async ({ abs: absFile, rel: relFile }): Promise<{ relFile: string; lines: string[]; matchedLines: MatchedLineInfo[]; count: number; fileTruncated: boolean } | null> => {
         try {
-          const st = await fs.stat(absFile);
-          if (st.size > 2 * 1024 * 1024) return null;
-          const buf = await fs.readFile(absFile);
-          if (isLikelyBinary(buf)) return null;
+          let cached = inProcess?.cache.files.get(absFile);
+          if (cached === undefined) {
+            const st = await fs.stat(absFile);
+            cached = st.size > 2 * 1024 * 1024 ? null : { buf: await fs.readFile(absFile) };
+            if (inProcess && inProcess.cache.bytes < IN_PROCESS_CACHE_MAX_BYTES) {
+              inProcess.cache.bytes += cached?.buf.length ?? 0;
+              inProcess.cache.files.set(absFile, cached);
+            }
+          }
+          if (!cached) return null;
+          const buf = cached.buf;
+          if (inProcess) {
+            inProcessBytes += buf.length;
+            inProcess.bytesSearched = inProcessBytes;
+            if (inProcessBytes > inProcess.maxBytes) {
+              throw new InProcessBail("too much text to read in-process", "large");
+            }
+            verifyLikeRipgrep(buf);
+          } else if (isLikelyBinary(buf)) {
+            return null;
+          }
           if (patternBuf && buf.indexOf(patternBuf) === -1) return null;
-          if (canLatin1CaseInsensitivePrecheck && !regex.test(buf.toString("latin1"))) {
+          if (caseFold) {
+            // No match under ripgrep's case folding: nothing to report. A match in a file
+            // with one of the two specially folded letters is left to ripgrep.
+            if (!caseFold.regex.test(buf.toString("latin1"))) return null;
+            if (caseFold.special && (buf.includes("\u017f") || buf.includes("\u212a"))) {
+              throw new InProcessBail("a matching file has letters with a special case folding");
+            }
+          } else if (canLatin1CaseInsensitivePrecheck && !regex.test(buf.toString("latin1"))) {
             return null;
           }
 
-          const content = buf.toString("utf8");
+          const content = (cached.text ??= buf.toString("utf8"));
           if (
             canTextCaseInsensitivePrecheck &&
             !canLatin1CaseInsensitivePrecheck &&
@@ -1485,8 +1615,11 @@ async function runTextOrRegexWithNode(
               if (lines.length > 0 && lines.at(-1) === "") lines.pop();
             }
           } else {
-            lines = content.split(/\r?\n/);
-            if (lines.length > 0 && lines.at(-1) === "") lines.pop();
+            if (!cached.lines) {
+              cached.lines = content.split(/\r?\n/);
+              if (cached.lines.length > 0 && cached.lines.at(-1) === "") cached.lines.pop();
+            }
+            lines = cached.lines;
             for (let idx = 0; idx < lines.length; idx++) {
               const line = lines[idx]!;
               let hitIndex = -1;
@@ -1520,6 +1653,7 @@ async function runTextOrRegexWithNode(
             count = matchedLines.length;
           }
           if (!count) return null;
+          if (inProcess) verifyMatchedLikeRipgrep(buf);
           return {
             relFile,
             lines: summary ? [] : lines,
@@ -1527,7 +1661,11 @@ async function runTextOrRegexWithNode(
             count,
             fileTruncated,
           };
-        } catch {
+        } catch (err) {
+          if (inProcess) {
+            // ripgrep reports an unreadable file as an error of the search
+            throw err instanceof InProcessBail ? err : new InProcessBail("cannot read a file");
+          }
           return null;
         }
       }),
@@ -2559,6 +2697,208 @@ function formatBudgetedContentSection(params: {
 
 type TextSearchResult = Awaited<ReturnType<typeof runTextOrRegexWithRg>>;
 
+// A fixed-string search of a small directory tree is answered without launching ripgrep: the
+// files are listed under ripgrep's own rules (`listSearchableFiles`) and read here. Anything
+// that cannot be reproduced exactly - an unsupported ignore pattern, a binary, UTF-16 or
+// BOM-prefixed file with a match, an unreadable file, a tree beyond the limits below - hands
+// the query to ripgrep, so the result is the same text either way (see the tests).
+const IN_PROCESS_MAX_FILES = 400;
+const IN_PROCESS_MAX_DIRS = 200;
+const IN_PROCESS_MAX_BYTES = 6 * 1024 * 1024;
+/** Files read in-process are kept for the other queries of the call up to this size. */
+const IN_PROCESS_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+/** The in-process search is abandoned after this long. */
+const IN_PROCESS_TIMEOUT_MS = 15;
+/** A complete in-process search slower than this is used, but its root goes back to ripgrep. */
+const IN_PROCESS_SLOW_MS = 8;
+/** How long a root that is too large or slow stays on ripgrep. */
+const IN_PROCESS_LARGE_TTL_MS = 5 * 60_000;
+/** How long a root that holds something unsupported stays on ripgrep. */
+const IN_PROCESS_UNSUPPORTED_TTL_MS = 60_000;
+/**
+ * In-process searches run one after the other while ripgrep processes run side by side: a call
+ * only takes on in-process searches estimated to fit in this time, the rest go to ripgrep.
+ */
+const IN_PROCESS_CALL_BUDGET_MS = 12;
+/** Estimate for a search root that has not been searched in-process yet. */
+const IN_PROCESS_UNKNOWN_COST_MS = 1;
+/** Estimate for a known one: a fixed part plus the time to go through its files (Node.js). */
+const IN_PROCESS_BASE_COST_MS = 0.4;
+const IN_PROCESS_COST_MS_PER_MIB = 1;
+/** The first searches of a process run cold; their timings do not send a root to ripgrep. */
+const IN_PROCESS_WARMUP_RUNS = 3;
+const IN_PROCESS_ROOTS_MAX = 256;
+const inProcessSkippedRoots = new Map<string, number>();
+/** Roots whose last in-process search was slow: a second one in a row sends the root back. */
+const inProcessSlowRoots = new Set<string>();
+/** Size of the files the last in-process search of a root (and file type) went through. */
+const inProcessRootBytes = new Map<string, number>();
+let inProcessRuns = 0;
+const inProcessStats = { answered: 0, handedBack: 0 };
+
+/** Test hook: forget which search roots were handed back to ripgrep. */
+export function resetInProcessSearchState(): void {
+  inProcessSkippedRoots.clear();
+  inProcessRootBytes.clear();
+  inProcessSlowRoots.clear();
+  inProcessStats.answered = 0;
+  inProcessStats.handedBack = 0;
+}
+
+/** How many eligible text searches were answered in-process or handed back to ripgrep. */
+export function getInProcessSearchStats(): { answered: number; handedBack: number } {
+  return { ...inProcessStats };
+}
+
+// In-process searches share one thread: they take turns, so that each is timed on its own and
+// the later ones of a call find the files of the earlier ones already read.
+let inProcessTurn: Promise<unknown> = Promise.resolve();
+
+function takeInProcessTurn<T>(run: () => Promise<T>): Promise<T> {
+  const result = inProcessTurn.then(run, run);
+  inProcessTurn = result.catch(() => undefined);
+  return result;
+}
+
+function inProcessEligible(query: SearchQuery, budget: QueryBudgetContext): boolean {
+  if (budget.inProcessSearch === false || process.platform === "win32") return false;
+  if (query.type !== "text" || query.multiline || query.glob) return false;
+  if (typeof query.pattern !== "string" || query.pattern === "") return false;
+  // A fixed string cannot span lines; Unicode case folding is left to ripgrep
+  if (/[\r\n]/.test(query.pattern)) return false;
+  if (query.caseSensitive === false && /[^\x00-\x7f]/.test(query.pattern)) return false;
+  return true;
+}
+
+function inProcessRootSkipped(rootKey: string): boolean {
+  const skipUntil = inProcessSkippedRoots.get(rootKey);
+  if (skipUntil === undefined) return false;
+  if (Date.now() < skipUntil) return true;
+  inProcessSkippedRoots.delete(rootKey);
+  return false;
+}
+
+async function tryInProcessTextSearch(
+  query: SearchQuery,
+  searchRoot: string,
+  baseCwd: string,
+  budget: QueryBudgetContext,
+): Promise<TextSearchResult | null> {
+  if (!inProcessEligible(query, budget)) return null;
+  const rootKey = `${baseCwd}\0${searchRoot}`;
+  if (inProcessRootSkipped(rootKey)) return null;
+
+  let matchesType: (file: string) => boolean;
+  try {
+    // A file target is searched by ripgrep whatever the ignore rules say: left to ripgrep,
+    // as are an invalid fileType and a missing path, so their errors stay the same
+    if (!(await fs.stat(searchRoot)).isDirectory()) return null;
+    matchesType = fileTypeMatcher(query.fileType);
+  } catch {
+    return null;
+  }
+  const relRoot = toPosixPath(path.relative(baseCwd, searchRoot));
+  if (relRoot === ".." || relRoot.startsWith("../") || path.isAbsolute(relRoot)) return null;
+  const rootSegments = relRoot ? relRoot.split("/") : [];
+  const typeGlobs = resolveFileTypeGlobs(query.fileType);
+  const ranAlone = soloProbe();
+
+  // The first in-process search of a call always runs; further ones while they fit the budget
+  const sizeKey = `${rootKey}\0${typeGlobs ? (query.fileType ?? "") : ""}`;
+  const knownBytes = inProcessRootBytes.get(sizeKey);
+  const planned = budget.inProcessPlannedMs ?? 0;
+  const estimate =
+    knownBytes === undefined
+      ? IN_PROCESS_UNKNOWN_COST_MS
+      : IN_PROCESS_BASE_COST_MS + (knownBytes / (1024 * 1024)) * IN_PROCESS_COST_MS_PER_MIB;
+  if (
+    planned > 0 &&
+    budget.inProcessTimeoutMs === undefined &&
+    planned + estimate > IN_PROCESS_CALL_BUDGET_MS
+  ) {
+    return null;
+  }
+  budget.inProcessPlannedMs = planned + estimate;
+
+  return takeInProcessTurn(async () => {
+    // An earlier query of the call may have handed the root back in the meantime
+    if (budget.inProcessSearch === false || inProcessRootSkipped(rootKey)) return null;
+    // Timings of a cold process, or taken while other queries ran, say little about the root
+    const warm = inProcessRuns >= IN_PROCESS_WARMUP_RUNS;
+    inProcessRuns += 1;
+    const timingCounts = (): boolean => warm && ranAlone();
+    const skipRoot = (ttlMs: number): null => {
+      if (inProcessSkippedRoots.size >= IN_PROCESS_ROOTS_MAX) inProcessSkippedRoots.clear();
+      inProcessSkippedRoots.set(rootKey, Date.now() + ttlMs);
+      return null;
+    };
+    /** A slow search that counts sends the root back when the one before it was slow too. */
+    const noteSlow = (): void => {
+      if (!timingCounts()) return;
+      if (inProcessSlowRoots.delete(rootKey)) {
+        skipRoot(IN_PROCESS_LARGE_TTL_MS);
+      } else {
+        if (inProcessSlowRoots.size >= IN_PROCESS_ROOTS_MAX) inProcessSlowRoots.clear();
+        inProcessSlowRoots.add(rootKey);
+      }
+    };
+    const handBack = (kind: "unsupported" | "large" | "slow"): null => {
+      inProcessStats.handedBack += 1;
+      if (kind === "unsupported") return skipRoot(IN_PROCESS_UNSUPPORTED_TTL_MS);
+      if (kind === "large") return skipRoot(IN_PROCESS_LARGE_TTL_MS);
+      // Out of time, perhaps not because of the root: no further attempts in this call
+      noteSlow();
+      budget.inProcessSearch = false;
+      return null;
+    };
+
+    const startedAt = performance.now();
+    const timeoutMs = budget.inProcessTimeoutMs ?? IN_PROCESS_TIMEOUT_MS;
+    const deadline = Date.now() + timeoutMs;
+    const cache = (budget.inProcessCache ??= { listings: new Map(), files: new Map(), bytes: 0 });
+
+    const listingKey = `${searchRoot}\0${typeGlobs ? (query.fileType ?? "") : ""}`;
+    let listed = cache.listings.get(listingKey);
+    if (!listed) {
+      listed = await listSearchableFiles({
+        root: searchRoot,
+        cwd: baseCwd,
+        excludedDirNames: RG_DEFAULT_EXCLUDED_DIRS.filter((dir) => !rootSegments.includes(dir)),
+        typeMatcher: typeGlobs ? matchesType : undefined,
+        maxFiles: IN_PROCESS_MAX_FILES,
+        maxDirs: IN_PROCESS_MAX_DIRS,
+        deadline,
+      });
+      // A listing cut off by the clock is not a property of the tree
+      if (listed.ok || !listed.timedOut) cache.listings.set(listingKey, listed);
+    }
+    if (!listed.ok) {
+      return handBack(listed.timedOut ? "slow" : listed.tooLarge ? "large" : "unsupported");
+    }
+    try {
+      const files: InProcessFiles = {
+        files: listed.files,
+        deadline,
+        maxBytes: IN_PROCESS_MAX_BYTES,
+        cache,
+      };
+      const result = await runTextOrRegexWithNode(query, searchRoot, baseCwd, budget, files);
+      if (inProcessRootBytes.size >= IN_PROCESS_ROOTS_MAX) inProcessRootBytes.clear();
+      inProcessRootBytes.set(sizeKey, files.bytesSearched ?? 0);
+      // A slow answer is used, but the root goes back to ripgrep (not with a raised limit)
+      const slowMs = budget.inProcessTimeoutMs === undefined ? IN_PROCESS_SLOW_MS : timeoutMs;
+      const tookMs = performance.now() - startedAt;
+      if (tookMs > slowMs) noteSlow();
+      else if (timingCounts()) inProcessSlowRoots.delete(rootKey);
+      inProcessStats.answered += 1;
+      return result;
+    } catch (err) {
+      if (err instanceof InProcessBail) return handBack(err.kind);
+      throw err;
+    }
+  });
+}
+
 async function searchTextOrRegex(
   query: SearchQuery,
   searchRoot: string,
@@ -2569,6 +2909,8 @@ async function searchTextOrRegex(
   if (!useRg) {
     return runTextOrRegexWithNode(query, searchRoot, baseCwd, budget);
   }
+  const inProcess = await tryInProcessTextSearch(query, searchRoot, baseCwd, budget);
+  if (inProcess) return inProcess;
   try {
     return await runTextOrRegexWithRg(query, searchRoot, baseCwd, budget);
   } catch (err) {
@@ -3288,6 +3630,14 @@ export async function runBatchSearch(
     walkTimeoutMs,
     walkMaxDirs,
     rgSinglePass: !options.forceTwoPassRg,
+    inProcessSearch:
+      !options.forceTwoPassRg &&
+      !options.disableInProcessSearch &&
+      !/^(?:off|0|false|no)$/i.test((process.env.BATCH_FAST_INPROCESS_SEARCH ?? "").trim()),
+    inProcessTimeoutMs:
+      options.inProcessTimeoutMs !== undefined && options.inProcessTimeoutMs > 0
+        ? options.inProcessTimeoutMs
+        : undefined,
   };
 
   const executed = await Promise.all(

@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
+  getInProcessSearchStats,
+  resetInProcessSearchState,
   resetRgSinglePassState,
   runBatchSearch,
   tokenizeArgs,
@@ -2200,6 +2202,35 @@ describe("batch_search ripgrep single pass", () => {
       Array.from({ length: 30 }, (_, j) => `needle ${j} ${"q".repeat(20_000)}`).join("\n") + "\n",
     );
     await write("long/b.txt", "needle in the second file\n");
+    // A tree with ignore files of every kind, hidden files and a nested repository
+    await write("plain/.gitignore", "*.log\n!keep.log\n/gen/\nsub/skip.ts\n");
+    await write("plain/.ignore", "local.ts\n");
+    await write("plain/a.ts", "export const needle = 1;\nconst other = 2;\n// NEEDLE Needle needle\n");
+    await write("plain/b.py", "needle = 1\n\n\nprint(needle)\n");
+    await write("plain/c.js", "module.exports = 'needle 5';\n");
+    await write("plain/.hidden.js", "// needle in a hidden file\n");
+    await write("plain/.config/x.ts", "// needle in a hidden directory\n");
+    await write("plain/drop.log", "needle in an ignored log\n");
+    await write("plain/keep.log", "needle in a kept log\n");
+    await write("plain/local.ts", "needle ignored by .ignore\n");
+    await write("plain/gen/out.ts", "needle in an ignored directory\n");
+    await write("plain/sub/skip.ts", "needle ignored by path\n");
+    await write("plain/sub/keep.ts", "export const k = 'needle 5';\r\nexport const s = 2;\r\n");
+    await write("plain/sub/gen/deep.ts", "needle: only /gen/ at the top is ignored\n");
+    await write("plain/sub/empty.ts", "");
+    await write("plain/sub/no-newline.ts", "last line needle");
+    await write("plain/dist/bundle.js", "needle in dist\n");
+    await write("plain/inner/.git/HEAD", "ref: refs/heads/main\n");
+    await write("plain/inner/kept.log", "needle: the outer .gitignore stops at a nested repository\n");
+    // Files ripgrep treats specially: UTF-16 text, a byte order mark, special case folding
+    await write("odd/utf16.txt", Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("needle utf16\n", "utf16le")]));
+    await write("odd/bom.ts", Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("needle after a bom\n")]));
+    await write("odd/fold.txt", "long \u017f needle\nKelvin \u212a needle\n");
+    await write("odd/latin1.txt", Buffer.from([0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65, 0x20, 0xe9, 0x0a]));
+    // Letters that ripgrep folds to `s` and `k`, in text and by chance in binary data
+    await write("fold/words.txt", "mea\u017fure the needle\nabsolute \u212aelvin\nplain needle line\n");
+    await write("fold/a.ts", "export const needle = 1;\n// NEEDLE Kelvin measure\n");
+    await write("fold/image.bin", Buffer.from([0x89, 0x50, 0x00, 0xc5, 0xbf, 0xe2, 0x84, 0xaa, 0x01, 0xc5, 0xe5, 0x0a]));
     await write("lib/z.ts", "export const z = 'needle outside';\nneedle again\n", outside);
   });
 
@@ -2255,7 +2286,7 @@ describe("batch_search ripgrep single pass", () => {
     resetRgSinglePassState();
     for (const query of queries) {
       const input = { cwd, queries: [query] };
-      const single = await runBatchSearch(input);
+      const single = await runBatchSearch(input, { disableInProcessSearch: true });
       const twoPass = await runBatchSearch(input, { forceTwoPassRg: true });
       assert.equal(
         withoutSpillPath(single.text),
@@ -2267,9 +2298,169 @@ describe("batch_search ripgrep single pass", () => {
     // And as one batch, where the queries run concurrently
     const batch = { cwd, queries: queries.slice(0, 20) };
     assert.equal(
-      withoutSpillPath((await runBatchSearch(batch)).text),
+      withoutSpillPath((await runBatchSearch(batch, { disableInProcessSearch: true })).text),
       withoutSpillPath((await runBatchSearch(batch, { forceTwoPassRg: true })).text),
     );
+  });
+
+  it("answers text searches in-process with the same result as ripgrep", async (t) => {
+    if (!hasRg || process.platform === "win32") {
+      t.skip("needs ripgrep on a POSIX system");
+      return;
+    }
+    const withoutSpillPath = (text: string): string =>
+      text.replace(/\[Full output saved: [^\]]*\]/g, "[Full output saved]");
+    // Every text query shape the in-process search may take, over several roots
+    const shapes: Array<Partial<Query>> = [
+      {},
+      { maxResults: 3 },
+      { maxResults: 200 },
+      { contextLines: 2 },
+      { contextLines: 1, maxResults: 4 },
+      { outputMode: "count" },
+      { outputMode: "files_with_matches" },
+      { outputMode: "count", maxResults: 2 },
+      { outputMode: "files_with_matches", maxResults: 2 },
+      { fileType: "TypeScript" },
+      { fileType: "python" },
+      { fileType: "js" },
+      { caseSensitive: false },
+      { caseSensitive: false, contextLines: 1 },
+    ];
+    const roots = [undefined, "src", "src/deep", "pkg", "docs", "wide", "long", "plain", "plain/sub", "odd", "fold"];
+    const patterns = ["needle", "NEEDLE", "Needle", "no-such-text-anywhere", "needle 5", "export const", "k", "s", "measure", "Kelvin", "elvin"];
+    let compared = 0;
+    let answeredInProcess = 0;
+    for (const root of roots) {
+      for (const pattern of patterns) {
+        for (const shape of shapes) {
+          const query = { type: "text", pattern, ...(root ? { path: root } : {}), ...shape } as Query;
+          const input = { cwd, queries: [query] };
+          resetInProcessSearchState();
+          const inProcess = await runBatchSearch(input, { inProcessTimeoutMs: 60_000 });
+          const ripgrep = await runBatchSearch(input, { forceTwoPassRg: true });
+          assert.equal(
+            withoutSpillPath(inProcess.text),
+            withoutSpillPath(ripgrep.text),
+            `query ${JSON.stringify(query)} (${JSON.stringify(getInProcessSearchStats())})`,
+          );
+          compared += 1;
+          answeredInProcess += getInProcessSearchStats().answered;
+        }
+      }
+    }
+    assert.equal(compared, roots.length * patterns.length * shapes.length);
+    // Most of these searches must really have taken the in-process route
+    assert.ok(answeredInProcess > compared * 0.6, `only ${answeredInProcess} of ${compared} ran in-process`);
+
+    // Which roots are answered in-process, and which go back to ripgrep and why
+    const route = async (query: Query): Promise<"in-process" | "ripgrep"> => {
+      resetInProcessSearchState();
+      await runBatchSearch({ cwd, queries: [query] }, { inProcessTimeoutMs: 60_000 });
+      const stats = getInProcessSearchStats();
+      assert.equal(stats.answered + stats.handedBack <= 1, true);
+      return stats.answered === 1 ? "in-process" : "ripgrep";
+    };
+    assert.equal(await route({ type: "text", pattern: "needle", path: "pkg" }), "in-process");
+    assert.equal(await route({ type: "text", pattern: "needle", path: "plain" }), "in-process");
+    assert.equal(await route({ type: "text", pattern: "NEEDLE", path: "plain", caseSensitive: false }), "in-process");
+    assert.equal(await route({ type: "text", pattern: "needle", path: "plain", outputMode: "count" }), "in-process");
+    // src/blob.dat is binary and holds the pattern
+    assert.equal(await route({ type: "text", pattern: "needle", path: "src" }), "ripgrep");
+    // ...but a search that does not hit it stays in-process
+    assert.equal(await route({ type: "text", pattern: "function alpha", path: "src" }), "in-process");
+    // odd/ holds UTF-16 text, a byte order mark and special case folding
+    assert.equal(await route({ type: "text", pattern: "needle", path: "odd" }), "ripgrep");
+    // fold/ holds the two specially folded letters: only a match in such a file needs ripgrep
+    assert.equal(await route({ type: "text", pattern: "NEEDLE", path: "fold", caseSensitive: false }), "in-process");
+    assert.equal(await route({ type: "text", pattern: "export", path: "fold", caseSensitive: false }), "in-process");
+    assert.equal(await route({ type: "text", pattern: "ELVIN", path: "fold", caseSensitive: false }), "in-process");
+    assert.equal(await route({ type: "text", pattern: "measure", path: "fold", caseSensitive: false }), "ripgrep");
+    assert.equal(await route({ type: "text", pattern: "kelvin", path: "fold", caseSensitive: false }), "ripgrep");
+    assert.equal(await route({ type: "text", pattern: "measure", path: "fold" }), "in-process");
+    assert.equal(await route({ type: "regex", pattern: "needle", path: "pkg" }), "ripgrep");
+    assert.equal(await route({ type: "text", pattern: "needle", path: "pkg", glob: "*.ts" }), "ripgrep");
+    assert.equal(await route({ type: "text", pattern: "needle", path: "src/a.ts" }), "ripgrep");
+    assert.equal(await route({ type: "text", pattern: "needle", path: outside }), "ripgrep");
+
+    // A root handed back to ripgrep is remembered, and the switch turns the feature off
+    resetInProcessSearchState();
+    await runBatchSearch({ cwd, queries: [{ type: "text", pattern: "needle", path: "odd" }] });
+    await runBatchSearch({ cwd, queries: [{ type: "text", pattern: "needle", path: "odd" }] });
+    assert.deepEqual(getInProcessSearchStats(), { answered: 0, handedBack: 1 });
+    resetInProcessSearchState();
+    await runBatchSearch({ cwd, queries: [{ type: "text", pattern: "needle", path: "pkg" }] }, { disableInProcessSearch: true });
+    assert.deepEqual(getInProcessSearchStats(), { answered: 0, handedBack: 0 });
+  });
+
+  it("answers the text searches of one call in-process, sharing the files it read", async (t) => {
+    if (!hasRg || process.platform === "win32") {
+      t.skip("needs ripgrep on a POSIX system");
+      return;
+    }
+    const withoutSpillPath = (text: string): string =>
+      text.replace(/\[Full output saved: [^\]]*\]/g, "[Full output saved]");
+    const shapes: Array<Partial<Query>> = [
+      {},
+      { contextLines: 1, maxResults: 4 },
+      { outputMode: "count" },
+      { outputMode: "files_with_matches", maxResults: 2 },
+      { fileType: "TypeScript" },
+      { caseSensitive: false },
+    ];
+    // Overlapping roots, so later queries find files that earlier ones read; `src` and `odd`
+    // go back to ripgrep for some patterns in the middle of the call
+    const roots = [undefined, "pkg", "plain", "plain/sub", "src", "docs", "odd", "wide"];
+    const patterns = ["needle", "Needle", "no-such-text-anywhere", "export const", "s"];
+    const queries: Query[] = [];
+    for (const pattern of patterns) {
+      for (const shape of shapes) {
+        for (const root of roots) {
+          queries.push({ type: "text", pattern, ...(root ? { path: root } : {}), ...shape } as Query);
+        }
+      }
+    }
+    // Calls take at most 10 queries
+    let answered = 0;
+    for (let i = 0; i < queries.length; i += 10) {
+      const input = { cwd, queries: queries.slice(i, i + 10) };
+      resetInProcessSearchState();
+      const inProcess = await runBatchSearch(input, { inProcessTimeoutMs: 60_000 });
+      answered += getInProcessSearchStats().answered;
+      const ripgrep = await runBatchSearch(input, { forceTwoPassRg: true });
+      assert.equal(
+        withoutSpillPath(inProcess.text),
+        withoutSpillPath(ripgrep.text),
+        `queries ${JSON.stringify(input.queries)}`,
+      );
+    }
+    assert.ok(answered > queries.length * 0.4, `only ${answered} of ${queries.length} ran in-process`);
+
+    // Queries that run side by side do not send their roots back to ripgrep...
+    resetInProcessSearchState();
+    const six: Query[] = [
+      { type: "text", pattern: "needle", path: "pkg" },
+      { type: "text", pattern: "Needle", path: "pkg" },
+      { type: "text", pattern: "needle", path: "plain" },
+      { type: "text", pattern: "export const", path: "plain" },
+      { type: "text", pattern: "needle", path: "plain/sub" },
+      { type: "text", pattern: "s", path: "pkg", outputMode: "count" },
+    ];
+    await runBatchSearch({ cwd, queries: six });
+    await runBatchSearch({ cwd, queries: six });
+    assert.deepEqual(getInProcessSearchStats(), { answered: 12, handedBack: 0 });
+    // ...and a root that one query hands back is not tried again by the others
+    resetInProcessSearchState();
+    await runBatchSearch({
+      cwd,
+      queries: [
+        { type: "text", pattern: "needle", path: "odd" },
+        { type: "text", pattern: "Needle", path: "odd" },
+        { type: "text", pattern: "needle", path: "odd", outputMode: "count" },
+        { type: "text", pattern: "needle", path: "pkg" },
+      ],
+    });
+    assert.deepEqual(getInProcessSearchStats(), { answered: 1, handedBack: 1 });
   });
 
   it("keeps ignored files out and reports invalid patterns the same way", async (t) => {
