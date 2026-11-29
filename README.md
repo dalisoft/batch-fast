@@ -208,6 +208,29 @@ These numbers were measured by upstream [`agy-fast`](https://github.com/INK-Q/ag
 
 </details>
 
+### Server Benchmark: `agy-fast` 0.3.3 vs `batch-fast`
+
+The table above counts model turns and tokens. This one measures the MCP server itself, with no model: the same 11 tool calls, 40 times each, against this repository (91 files, 4.2 MB) on an Apple M1 Max. `agy-fast` 0.3.3 runs on Node.js 26.13.1 as upstream ships it; `batch-fast` runs on Bun 1.4.5 as the plugin packages start it, and as the standalone executable built with Bun canary `1.4.6-canary.1+618c2546e` (`--aot --trim`).
+
+| Measure | `agy-fast` 0.3.3 · Node | `batch-fast` · Bun | `batch-fast` · Bun AoT binary |
+| :--- | ---: | ---: | ---: |
+| Start + handshake | 64.1 ms | 21.8 ms | **12.2 ms** |
+| 1 text query, one folder | 16.6 ms | 1.4 ms | **1.2 ms** |
+| 1 text query, whole repository | 17.1 ms | 3.0 ms | **2.6 ms** |
+| 1 regex query, one folder | 20.2 ms | 7.4 ms | **7.1 ms** |
+| 6 text queries in one call | 22.6 ms | 5.4 ms | **4.6 ms** |
+| `glob` + `git status` in one call | 11.3 ms | 10.6 ms | 10.5 ms |
+| `quick_outline`: 3 largest source files *(repeated)* | 15.1 ms | 0.8 ms | **0.7 ms** |
+| `run_checks`: 2 shell commands | 3.5 ms | 3.0 ms | 2.9 ms |
+| **All 440 calls, wall time** | 6.26 s | 1.90 s | **1.72 s** |
+| **CPU time**, user + system, incl. child processes | 11.06 s | 2.98 s | **2.50 s** |
+| **Memory idle** after start (RSS) | 46 MB | **26 MB** | 29 MB |
+| **Memory peak** during the calls (RSS) | 162 MB | 193 MB | **116 MB** |
+
+Where it is not better: `glob` + `git status` and `run_checks` are bound by the processes they start; a whole-repository text search of a tree above 400 files or 6 MiB goes to ripgrep and costs the same as with `agy-fast`; and **Bun with its JIT peaks 19% higher in memory than the baseline** (193 MB against 162 MB). With `BUN_JSC_useJIT=false` it peaks at 59 MB for 36% more CPU time (4.06 s), and on Node.js `batch-fast` peaks at 117 MB. One machine, macOS arm64; Linux and Windows were not measured.
+
+Setup, method, all five configurations, the per-call memory table and the command to reproduce it: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
 ### Verify on Your Own Transcripts (100% Offline)
 
 Measure your own Antigravity sessions locally — nothing ever leaves your machine:
@@ -445,6 +468,7 @@ bun run typecheck   # Strict TypeScript check
 bun run build       # Bundle src/*.ts -> dist/*.mjs with esbuild
 bun run test        # Run unit, MCP protocol, hook, benchmark, and installer tests
 bun run bench:stress # Run 11-scenario end-to-end stress & performance benchmark (+ optional --real-repo=<path> scenario 12)
+bun run bench:compare "<name>::<command>[::<arg>...]" ...  # Compare servers on time, CPU and memory (docs/BENCHMARK.md)
 bun run validate    # Run `agy plugin validate --strict .`
 ```
 

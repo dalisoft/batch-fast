@@ -208,6 +208,29 @@ bun scripts/install.mjs install --project /path/to/your-repo
 
 </details>
 
+### 伺服器基準測試：`agy-fast` 0.3.3 與 `batch-fast`
+
+上表統計的是模型輪次與 Token。這裡測量的是 MCP 伺服器本身，不涉及模型：相同的 11 種工具呼叫各執行 40 次，對象是本儲存庫（91 個檔案，4.2 MB），機器為 Apple M1 Max。`agy-fast` 0.3.3 依上游的方式執行在 Node.js 26.13.1 上；`batch-fast` 依各外掛套件的啟動方式執行在 Bun 1.4.5 上，以及作為以 Bun canary `1.4.6-canary.1+618c2546e`（`--aot --trim`）建置的獨立執行檔執行。
+
+| 指標 | `agy-fast` 0.3.3 · Node | `batch-fast` · Bun | `batch-fast` · Bun AoT 執行檔 |
+| :--- | ---: | ---: | ---: |
+| 啟動 + 交握 | 64.1 ms | 21.8 ms | **12.2 ms** |
+| 1 個文字查詢，單一目錄 | 16.6 ms | 1.4 ms | **1.2 ms** |
+| 1 個文字查詢，整個儲存庫 | 17.1 ms | 3.0 ms | **2.6 ms** |
+| 1 個正規表示式查詢，單一目錄 | 20.2 ms | 7.4 ms | **7.1 ms** |
+| 一次呼叫 6 個文字查詢 | 22.6 ms | 5.4 ms | **4.6 ms** |
+| 一次呼叫 `glob` + `git status` | 11.3 ms | 10.6 ms | 10.5 ms |
+| `quick_outline`：最大的 3 個原始檔*（重複呼叫）* | 15.1 ms | 0.8 ms | **0.7 ms** |
+| `run_checks`：2 條 Shell 指令 | 3.5 ms | 3.0 ms | 2.9 ms |
+| **全部 440 次呼叫的總耗時** | 6.26 s | 1.90 s | **1.72 s** |
+| **CPU 時間**（使用者態 + 核心態，含子行程） | 11.06 s | 2.98 s | **2.50 s** |
+| 啟動後**閒置記憶體**（RSS） | 46 MB | **26 MB** | 29 MB |
+| 呼叫期間**記憶體峰值**（RSS） | 162 MB | 193 MB | **116 MB** |
+
+沒有更好的地方：`glob` + `git status` 與 `run_checks` 受限於它們啟動的行程；超過 400 個檔案或 6 MiB 的目錄樹的全儲存庫文字搜尋會交給 ripgrep，耗時與 `agy-fast` 相同；而且**開啟 JIT 的 Bun 記憶體峰值比基準線高 19%**（193 MB 對 162 MB）。設定 `BUN_JSC_useJIT=false` 後峰值為 59 MB，代價是多 36% 的 CPU 時間（4.06 s）；在 Node.js 上 `batch-fast` 的峰值為 117 MB。僅一台機器，macOS arm64；未測量 Linux 與 Windows。
+
+測試環境、方法、全部五種設定、依呼叫類型的記憶體表以及重現指令見 [docs/BENCHMARK.zh-TW.md](docs/BENCHMARK.zh-TW.md)。
+
 ### 本機離線驗證你自己的日誌（零資料上傳）
 
 ```bash
@@ -443,6 +466,7 @@ bun run typecheck   # TypeScript 嚴格型別檢查
 bun run build       # 使用 esbuild 打包 src/*.ts -> dist/*.mjs
 bun run test        # 執行單元測試、MCP 協議測試、Hook 測試、基準測試與安裝器測試
 bun run bench:stress # 執行 11 場景端對端壓測與效能基準套件（傳入 --real-repo=<path> 可啟用第 12 實倉場景）
+bun run bench:compare "<name>::<command>[::<arg>...]" ...  # 比較多個伺服器的耗時、CPU 與記憶體（docs/BENCHMARK.zh-TW.md）
 bun run validate    # 執行 `agy plugin validate --strict .`
 ```
 
