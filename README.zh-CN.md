@@ -8,7 +8,7 @@
 
 # batch-fast
 
-**agy-fast 的多 Agent 分支：面向 Pi、OpenCode、Claude、Codex 与 Antigravity 的零依赖本地批量 MCP 工具与会话快照。**
+**[agy-fast](https://github.com/INK-Q/agy-fast) 的多 Agent 分支：面向 Pi、OpenCode、Claude、Codex 与 Antigravity 的零依赖本地批量 MCP 工具与会话快照。**
 
 [![版本](https://img.shields.io/github/v/tag/dalisoft/batch-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
 [![GitHub Stars](https://img.shields.io/github/stars/dalisoft/batch-fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/dalisoft/batch-fast/stargazers)
