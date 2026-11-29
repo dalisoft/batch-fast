@@ -22,7 +22,26 @@ const SUPPORTED_MCP_CONFIG_HOSTS = [
   "json",
   "generic",
   "antigravity",
+  "claude-code",
+  "claude-desktop",
+  "codex",
+  "opencode",
+  "pi",
 ];
+// Hosts with their own config format, routing rules and (where the host has hooks) snapshot hook
+const PORTED_MCP_CONFIG_HOSTS = ["claude-code", "claude-desktop", "codex", "opencode", "pi"];
+const MCP_CONFIG_HOST_ALIASES = {
+  claude: "claude-code",
+  chatgpt: "codex",
+  "chatgpt-desktop": "codex",
+  "codex-cli": "codex",
+  "opencode-v2": "opencode",
+};
+// Hosts whose SessionStart command hooks accept { hookSpecificOutput: { additionalContext } }
+const SESSION_HOOK_HOSTS = ["claude-code", "codex"];
+// Codex stops MCP tool calls after 60s by default; agy-fast calls may use their full 150s budget
+const CODEX_TOOL_TIMEOUT_SEC = 180;
+const CODEX_STARTUP_TIMEOUT_SEC = 30;
 const MAX_LOCAL_RULE_BYTES = 256 * 1024;
 
 const RUNTIME_FILES = [
@@ -163,6 +182,7 @@ function parseArgs(argv) {
   let mcpToolsRaw = null;
   let schemaCompat = "";
   let printRules = false;
+  let printHooks = false;
 
   const positional = [];
   for (let i = 0; i < args.length; i++) {
@@ -241,7 +261,8 @@ function parseArgs(argv) {
         );
       }
       if (!a.startsWith("--host=")) i++;
-      const normalizedHost = next.trim().toLowerCase();
+      const rawHost = next.trim().toLowerCase();
+      const normalizedHost = MCP_CONFIG_HOST_ALIASES[rawHost] ?? rawHost;
       if (!SUPPORTED_MCP_CONFIG_HOSTS.includes(normalizedHost)) {
         throw new Error(
           `Invalid value after --host '${next}' (expected: ${SUPPORTED_MCP_CONFIG_HOSTS.join(" | ")})`,
@@ -276,6 +297,8 @@ function parseArgs(argv) {
       schemaCompat = normalizedCompat;
     } else if (a === "--rules") {
       printRules = true;
+    } else if (a === "--hooks") {
+      printHooks = true;
     } else if (a === "--target") {
       const next = args[i + 1];
       if (!next || next.startsWith("-")) {
@@ -336,6 +359,7 @@ function parseArgs(argv) {
     mcpToolsRaw,
     schemaCompat,
     printRules,
+    printHooks,
   };
 }
 
@@ -372,11 +396,14 @@ Options:
   --edits-format auto|array|string
                                 Configure apply_edits.edits schema preference (default auto)
   --tool-loading eager|lazy     Configure MCP tool loading mode in mcp_config.json (default eager)
-  --host <target>               (mcp-config) Target JSON format: mcp-only | json | generic | antigravity
+  --host <target>               (mcp-config) Target config format: mcp-only | json | generic | antigravity |
+                                claude-code | claude-desktop | codex (also ChatGPT desktop) | opencode | pi
   --schema-compat standard|minimal
                                 (mcp-config) Include --schema-compat=minimal in emitted args
   --tools <list>                (mcp-config) Comma-separated tool subset for server args and rules
-  --rules                       (mcp-config) Print host-agnostic Markdown routing rules
+  --rules                       (mcp-config) Print Markdown routing rules (host-specific with --host)
+  --hooks                       (mcp-config) Print the SessionStart snapshot hook config
+                                (--host claude-code | codex)
   -h, --help                    Show this help
 `);
 }
@@ -2202,18 +2229,131 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
       2,
     )}\n`;
   }
+  if (host === "codex") {
+    // ~/.codex/config.toml is shared by Codex CLI, the IDE extension and the ChatGPT desktop app.
+    // JSON string escapes are valid TOML basic-string escapes.
+    return [
+      "[mcp_servers.agy-fast]",
+      'command = "node"',
+      `args = [${args.map((arg) => JSON.stringify(arg)).join(", ")}]`,
+      `startup_timeout_sec = ${CODEX_STARTUP_TIMEOUT_SEC}`,
+      `tool_timeout_sec = ${CODEX_TOOL_TIMEOUT_SEC}`,
+      "",
+    ].join("\n");
+  }
+  if (host === "opencode") {
+    // OpenCode V2 shape (mcp.servers.<name>); codemode:false lists the tools to the model directly
+    return `${JSON.stringify(
+      {
+        $schema: "https://opencode.ai/config.json",
+        mcp: {
+          servers: {
+            "agy-fast": {
+              type: "local",
+              command: ["node", ...args],
+              codemode: false,
+            },
+          },
+        },
+      },
+      null,
+      2,
+    )}\n`;
+  }
+  const serverCfg = { command: "node", args };
+  if (host === "claude-code") {
+    // Keep the five tools loaded up front instead of deferring them behind tool search
+    serverCfg.alwaysLoad = true;
+  } else if (host === "pi") {
+    // Pi's default `codemode` exposure does not declare MCP tools to the model
+    serverCfg.exposure = "direct";
+    serverCfg.description =
+      "Batched search, symbol outlines, atomic multi-file edits and concurrent checks in single calls";
+  }
   return `${JSON.stringify(
     {
       mcpServers: {
-        "agy-fast": {
-          command: "node",
-          args,
-        },
+        "agy-fast": serverCfg,
       },
     },
     null,
     2,
   )}\n`;
+}
+
+function renderMcpConfigHint(host, mcpEntryPosix) {
+  const entry = JSON.stringify(mcpEntryPosix);
+  switch (host) {
+    case "claude-code":
+      return [
+        "Claude Code: save as .mcp.json in a project, or register for every project with:",
+        `  claude mcp add -s user agy-fast -- node ${entry}`,
+        "Plugin install (adds the SessionStart snapshot): /plugin marketplace add INK-Q/agy-fast, then /plugin install agy-fast@agy-fast",
+      ];
+    case "claude-desktop":
+      return [
+        "Claude Desktop: merge into claude_desktop_config.json (Settings > Developer > Edit Config) and restart.",
+        "The Code tab runs Claude Code: use --host claude-code or the Claude Code plugin there.",
+      ];
+    case "codex":
+      return [
+        "Codex CLI / ChatGPT desktop: append to ~/.codex/config.toml (or a trusted project's .codex/config.toml) and restart.",
+        "Snapshot hook: mcp-config --host codex --hooks",
+      ];
+    case "opencode":
+      return [
+        "OpenCode V2: merge into opencode.json(c) (project, .opencode/, or ~/.config/opencode/).",
+        'Plugin install (registers the server and adds the snapshot): { "plugins": ["agy-fast"] }',
+      ];
+    case "pi":
+      return [
+        "Pi: merge into ~/.pi/agent/mcp.json or a trusted project's .pi/mcp.json, or run:",
+        `  pi mcp add agy-fast --exposure direct -- node ${entry}`,
+        "Extension install (adds routing guidelines and the snapshot): pi install npm:agy-fast",
+      ];
+    default:
+      return [];
+  }
+}
+
+function renderSessionHookSnippet(host, sessionStartPosix) {
+  const format = host === "codex" ? "codex" : "claude";
+  return `${JSON.stringify(
+    {
+      hooks: {
+        SessionStart: [
+          {
+            matcher: "startup|clear|compact",
+            hooks: [
+              {
+                type: "command",
+                command: `node "${escapePosixDoubleQuoted(sessionStartPosix)}" --format=${format}`,
+                timeout: 5,
+              },
+            ],
+          },
+        ],
+      },
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+function renderHostRules(host, mcpEntryPosix, selectedTools) {
+  const args = [mcpEntryPosix, "--host-rules", host];
+  if (selectedTools !== null) args.push("--tools", selectedTools.join(","));
+  const res = spawnSync(process.execPath, args, {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 10_000,
+  });
+  if (res.status !== 0 || !res.stdout) {
+    throw new Error(
+      `Could not render ${host} rules from ${mcpEntryPosix}: ${(res.stderr || res.error?.message || "no output").trim()}`,
+    );
+  }
+  return res.stdout;
 }
 
 function escapePosixDoubleQuoted(str) {
@@ -2323,7 +2463,16 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
 async function runMcpConfig(opts) {
   const host = opts.mcpHost || "mcp-only";
   const tools = parseMcpConfigTools(opts.mcpToolsRaw);
-  if (opts.printRules && opts.mcpHost && !opts.quiet) {
+  const isPortedHost = PORTED_MCP_CONFIG_HOSTS.includes(host);
+  if (opts.printRules && opts.printHooks) {
+    throw new Error("--rules and --hooks cannot be combined.");
+  }
+  if (opts.printHooks && !SESSION_HOOK_HOSTS.includes(host)) {
+    throw new Error(
+      `--hooks requires --host ${SESSION_HOOK_HOSTS.join(" | ")} (Pi and OpenCode get the snapshot from their extension/plugin).`,
+    );
+  }
+  if (opts.printRules && opts.mcpHost && !isPortedHost && !opts.quiet) {
     console.error(`Warning: --host '${opts.mcpHost}' is ignored when --rules is set.`);
   }
   const entry = await resolveMcpEntryPosix(opts);
@@ -2333,10 +2482,24 @@ async function runMcpConfig(opts) {
     );
   }
   if (opts.printRules) {
-    process.stdout.write(renderGenericRulesTemplate(tools, entry.posix));
+    process.stdout.write(
+      isPortedHost && entry.exists
+        ? renderHostRules(host, entry.posix, tools)
+        : renderGenericRulesTemplate(tools, entry.posix),
+    );
+    return;
+  }
+  if (opts.printHooks) {
+    const sessionStartPosix = `${entry.posix.slice(0, entry.posix.lastIndexOf("/") + 1)}session-start.mjs`;
+    process.stdout.write(renderSessionHookSnippet(host, sessionStartPosix));
     return;
   }
   process.stdout.write(renderMcpConfigSnippet(host, entry.posix, opts, tools));
+  if (!opts.quiet) {
+    for (const line of renderMcpConfigHint(host, entry.posix)) {
+      console.error(line);
+    }
+  }
 }
 
 async function main() {
@@ -2360,10 +2523,14 @@ async function main() {
 
   if (
     opts.command !== "mcp-config" &&
-    (opts.mcpHost || opts.mcpToolsRaw !== null || opts.schemaCompat || opts.printRules)
+    (opts.mcpHost ||
+      opts.mcpToolsRaw !== null ||
+      opts.schemaCompat ||
+      opts.printRules ||
+      opts.printHooks)
   ) {
     throw new Error(
-      "--host, --tools, --schema-compat, and --rules are only supported with the 'mcp-config' command.",
+      "--host, --tools, --schema-compat, --rules, and --hooks are only supported with the 'mcp-config' command.",
     );
   }
 

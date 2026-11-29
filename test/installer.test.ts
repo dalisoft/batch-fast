@@ -1005,7 +1005,7 @@ describe("installer", () => {
       // 5. Invalid --host, trailing comma in --tools, or cross-command flags fail fast
       assert.throws(
         () =>
-          execFileSync(process.execPath, [INSTALL_SCRIPT, "mcp-config", "--host", "codex"], {
+          execFileSync(process.execPath, [INSTALL_SCRIPT, "mcp-config", "--host", "not-a-host"], {
             env,
             encoding: "utf8",
           }),
