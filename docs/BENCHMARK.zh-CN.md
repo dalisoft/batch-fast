@@ -22,8 +22,8 @@
 
 1. **`agy-fast` 0.3.3 · Node**：基线。
 2. **`batch-fast` · Node**：与基线使用同一运行时，差异只来自代码。Claude Desktop 以这种方式运行。
-3. **`batch-fast` · Bun**：`bun --no-env-file --config=<plugin>/bunfig.toml dist/mcp-server.mjs`，即各插件包使用的启动命令。
-4. **`batch-fast` · Bun，关闭 JIT**：同上，并在环境变量中设置 `BUN_JSC_useJIT=false`（见[内存](#内存)）。
+3. **`batch-fast` · Bun，开启 JIT**：`bun --no-env-file --config=<plugin>/bunfig.toml dist/mcp-server.mjs`，使用 Bun 的 JIT 编译器。
+4. **`batch-fast` · Bun，关闭 JIT（默认）**：同一命令，并在环境变量中设置 `BUN_JSC_useJIT=false`。**各插件包就是这样启动服务的**（见[内存](#内存)）。
 5. **`batch-fast` · AoT 可执行文件**：用 Bun canary 构建的独立可执行文件。
 
 方法（`scripts/bench-compare.mjs`）：下面 11 种调用各在同一个服务进程上连续执行 40 次，丢弃前 5 次，取其余的中位数。启动时间是 5 次启动（到 `initialize` 应答为止）的中位数，此前有一次不计入的启动。CPU 时间是服务**及其启动的子进程**（ripgrep、git、Shell）的用户态 + 内核态时间，由操作系统在服务退出时给出。内存是常驻内存（RSS）：空闲时用 `ps` 读取，峰值为操作系统为该进程记录的最大值。每个数字是三遍测量的中位数。
@@ -32,7 +32,7 @@
 
 每次调用的耗时（中位数），以及全部 440 次调用的总耗时：
 
-| 指标 | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun | batch-fast · Bun, JIT off | batch-fast · AoT binary |
+| 指标 | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun, JIT on | batch-fast · Bun, JIT off (default) | batch-fast · AoT binary |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | 启动 + 握手 | 64.1 ms | 65.3 ms | 21.8 ms | 22.7 ms | 12.2 ms |
 | 1 个文本查询，单个目录 | 16.6 ms | 1.9 ms | 1.4 ms | 1.9 ms | 1.2 ms |
@@ -50,7 +50,7 @@
 
 同一次运行的 CPU 与内存：
 
-| 指标 | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun | batch-fast · Bun, JIT off | batch-fast · AoT binary |
+| 指标 | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun, JIT on | batch-fast · Bun, JIT off (default) | batch-fast · AoT binary |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | CPU 时间（用户态 + 内核态，含子进程） | 11.06 s | 3.46 s | 2.98 s | 4.06 s | 2.50 s |
 | 每次调用的 CPU 时间 | 25.1 ms | 7.9 ms | 6.8 ms | 9.2 ms | 5.7 ms |
@@ -60,6 +60,8 @@
 | 调用期间内存峰值（RSS） | 162 MB | 117 MB | 193 MB | 59 MB | 116 MB |
 
 与基线相比，AoT 可执行文件完成 440 次调用快 3.6 倍（6.26 s → 1.72 s），CPU 时间少 4.4 倍（11.06 s → 2.50 s），启动快 5.3 倍（64 ms → 12 ms），启动后空闲内存少 37%（46 MB → 29 MB），峰值内存少 28%（162 MB → 116 MB）。在与基线相同的 Node.js 上，仅代码改动就带来 2.8 倍的耗时提升、3.2 倍的 CPU 时间节省和 28% 的峰值内存下降。
+
+默认启动方式（Bun，关闭 JIT）完成 440 次调用比基线快 2.5 倍（6.26 s → 2.51 s），CPU 时间少 2.7 倍（11.06 s → 4.06 s），启动快 2.8 倍（64 ms → 23 ms），并且是五者中内存占用最低的：启动后空闲 24 MB（−48%），峰值 59 MB（−64%）。
 
 ### 时间省在哪里
 
@@ -72,9 +74,10 @@
 
 - **`glob` + `git status`**（11.3 → 10.5–11.3 ms）：时间花在 `git` 进程的启动上。
 - **`apply_edits`**（0.4 ms）与 **`run_checks`**（3.5 → 2.9–3.5 ms）：代码未变，微小差异来自运行时。
+- **关闭 JIT（默认启动方式）时，纯 JavaScript 的工作比开启 JIT 时慢**，有两处比基线还慢：`apply_edits` 为 1.2 ms 而不是 0.4 ms；在新启动的服务进程中，三个大文件的首次大纲为 78.0 ms 而不是 39.8 ms（重复调用：1.2 ms 对 15.1 ms）。一次 6 个文本查询为 10.3 ms（开启 JIT 时 5.4 ms，基线 22.6 ms）。
 - **较大目录树的全仓库文本搜索**：超过 400 个文件或 6 MiB 时，搜索和以前一样交给 ripgrep。在 684 个文件 / 26.8 MB 的目录树上（本仓库加上其 `src`、`test`、`scripts`、`docs` 目录的 11 份副本）：
 
-| 指标 | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun | batch-fast · Bun, JIT off | batch-fast · AoT binary |
+| 指标 | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun, JIT on | batch-fast · Bun, JIT off (default) | batch-fast · AoT binary |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | 1 个文本查询，单个目录 | 15.8 ms | 1.7 ms | 1.4 ms | 1.6 ms | 1.2 ms |
 | 1 个文本查询，整个仓库 | 21.5 ms | 22.1 ms | 20.8 ms | 20.0 ms | 19.4 ms |
@@ -90,13 +93,13 @@
 
 ## 内存
 
-- **启动后空闲：** 46 MB（`agy-fast`）、47 MB（`batch-fast` · Node）、26 MB（Bun）、29 MB（AoT 可执行文件）。
+- **启动后空闲：** 46 MB（`agy-fast`）、47 MB（`batch-fast` · Node）、26 MB（Bun，开启 JIT）、24 MB（Bun，关闭 JIT）、29 MB（AoT 可执行文件）。
 - **工作之后：** 没有任何一个服务把内存还给系统。最后一次调用 40 秒后，五个服务的 RSS 与峰值相差都在 2 MB 以内（该次运行为 158 / 118 / 192 / 60 / 109 MB）。
-- **开启 JIT 的 Bun 在混合负载下峰值高于基线**：193 MB 对 162 MB（+19%），尽管它启动时少用 20 MB。其中大部分来自 JIT 编译器：设置 `BUN_JSC_useJIT=false` 后同一服务的峰值为 59 MB。该设置会多花 CPU 时间（440 次调用 4.06 s 对 2.98 s，大文件首次大纲 78 ms 对 15 ms），但仍比基线少 2.7 倍。它不是默认设置；如果内存比 CPU 时间更重要，可在服务配置的 `env` 中设置。`--smol` 没有降低峰值；`BUN_JSC_forceRAMSize=1073741824` 在一次运行中将其降到 149 MB。
+- **插件的启动配置关闭了 Bun 的 JIT，因为开启 JIT 的 Bun 在混合负载下峰值高于基线**：193 MB 对 162 MB（+19%），尽管它启动时少用 20 MB。其中大部分来自 JIT 编译器：设置 `BUN_JSC_useJIT=false` 后同一服务的峰值为 59 MB。代价是 CPU 时间：440 次调用 4.06 s 对 2.98 s（仍比基线少 2.7 倍），以及上面列出的变慢的调用。要重新开启 JIT，在服务配置的 `env` 中设置 `BUN_JSC_useJIT=true`（Pi 与 OpenCode 插件：在启动 Agent 的环境中设置）。服务会把该变量从它启动的命令的环境中移除，因此 `run_checks` 运行的 `bun test` 仍保有 JIT。`--smol` 没有降低峰值；`BUN_JSC_forceRAMSize=1073741824` 在一次运行中将其降到 149 MB。
 - **AoT 可执行文件和 Node 上的 `batch-fast` 低于基线**（116 MB 和 117 MB 对 162 MB）。
 - **有一种调用的峰值高于基线：对整个目录树做不区分大小写的文本搜索。** 为了与 ripgrep 的大小写折叠规则一致，进程内搜索会把每个文件解码为 Latin-1 文本，这是短命的垃圾对象。只接收一种调用（40 次）的服务的 RSS 峰值（单遍测量）：
 
-| 只执行这种调用 | `agy-fast` 0.3.3 · Node | `batch-fast` · Node | `batch-fast` · Bun | `batch-fast` · AoT 可执行文件 |
+| 只执行这种调用 | `agy-fast` 0.3.3 · Node | `batch-fast` · Node | `batch-fast` · Bun，开启 JIT | `batch-fast` · AoT 可执行文件 |
 | :--- | ---: | ---: | ---: | ---: |
 | 1 个文本查询，整个仓库 | 55 MB | 61 MB | 60 MB | 46 MB |
 | 1 个不区分大小写的文本查询，整个仓库 | 55 MB | 68 MB | 87 MB | 65 MB |
@@ -138,8 +141,8 @@ bun scripts/build-bin.mjs --bun /path/to/bun-canary
 bun run bench:compare --rounds 40 --passes 3 --markdown \
   "agy-fast 0.3.3 · Node::node::/tmp/agy-fast-0.3.3/dist/mcp-server.mjs" \
   "batch-fast · Node::node::dist/mcp-server.mjs" \
-  "batch-fast · Bun::bun::--no-env-file::--config=$PWD/bunfig.toml::dist/mcp-server.mjs" \
-  "batch-fast · Bun, JIT off::env::BUN_JSC_useJIT=false::bun::--no-env-file::--config=$PWD/bunfig.toml::dist/mcp-server.mjs" \
+  "batch-fast · Bun, JIT on::bun::--no-env-file::--config=$PWD/bunfig.toml::dist/mcp-server.mjs" \
+  "batch-fast · Bun, JIT off (default)::env::BUN_JSC_useJIT=false::bun::--no-env-file::--config=$PWD/bunfig.toml::dist/mcp-server.mjs" \
   "batch-fast · AoT binary::dist-bin/batch-fast-darwin-arm64"
 ```
 

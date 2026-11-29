@@ -47,7 +47,7 @@ claude plugin install batch-fast@batch-fast
 **纯 MCP 服务（不装插件）：**
 
 ```bash
-claude mcp add batch-fast -- bunx github:dalisoft/batch-fast mcp
+claude mcp add batch-fast -e BUN_JSC_useJIT=false -- bunx github:dalisoft/batch-fast mcp
 ```
 
 路由指引仍通过 MCP `instructions` 下发。如需快照，把以下命令的输出合并到 `.claude/settings.json`（项目级）或 `~/.claude/settings.json`（用户级）：
@@ -160,7 +160,7 @@ pi install git:github.com/dalisoft/batch-fast
 **纯 MCP 服务（仅工具）：**
 
 ```bash
-pi mcp add batch-fast --exposure direct -- bunx github:dalisoft/batch-fast mcp
+pi mcp add batch-fast --exposure direct --env BUN_JSC_useJIT=false -- bunx github:dalisoft/batch-fast mcp
 ```
 
 不使用扩展时，请自行把路由规则加入 `AGENTS.md`：
@@ -181,6 +181,7 @@ bunx github:dalisoft/batch-fast mcp-config --host pi --rules
 | `BATCH_FAST_TOOLS=<list>` | 仅暴露部分工具（等同 `--tools`） |
 | `BATCH_FAST_DISABLE_VERIFY=1` | 拒绝 `apply_edits` 的 `verify` 命令（等同 `--disable-verify`） |
 | `BATCH_FAST_INPROCESS_SEARCH=off` | `batch_search` 的文本搜索全部交给 ripgrep（默认会在服务进程内直接回答小范围搜索） |
+| `BUN_JSC_useJIT=true` | 为服务重新开启 Bun 的 JIT 编译器。启动配置默认设为 `false`：峰值内存约为原来的三分之一，CPU 时间约多三分之一（见 [BENCHMARK.zh-CN.md](BENCHMARK.zh-CN.md#内存)）。在服务配置的 `env` 中设置；Pi 与 OpenCode 插件则在启动 Agent 的环境中设置。服务不会把该变量传给它启动的命令 |
 | `BATCH_FAST_ALLOW_CUSTOM_REPO=1` | 仅用于 Antigravity 更新器：允许使用 `https://github.com/<owner>/<repo>` 以外的更新地址 |
 
 `bunx github:dalisoft/batch-fast mcp-config --host <host> --rules` 会以 Markdown 输出指定宿主的路由规则，适用于希望把规则放在 `AGENTS.md` / `CLAUDE.md` 中的宿主或场景。加上 `--tools <list>` 可与工具子集保持一致。

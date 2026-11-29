@@ -22,8 +22,8 @@ The five servers:
 
 1. **`agy-fast` 0.3.3 · Node** — the baseline.
 2. **`batch-fast` · Node** — same runtime as the baseline, so the difference is the code alone. Claude Desktop runs the bundle this way.
-3. **`batch-fast` · Bun** — `bun --no-env-file --config=<plugin>/bunfig.toml dist/mcp-server.mjs`, the command the plugin packages use.
-4. **`batch-fast` · Bun, JIT off** — the same with `BUN_JSC_useJIT=false` in the environment (see [Memory](#memory)).
+3. **`batch-fast` · Bun, JIT on** — `bun --no-env-file --config=<plugin>/bunfig.toml dist/mcp-server.mjs` with Bun's JIT compiler.
+4. **`batch-fast` · Bun, JIT off (default)** — the same command with `BUN_JSC_useJIT=false` in the environment. **This is how the plugin packages start the server** (see [Memory](#memory)).
 5. **`batch-fast` · AoT binary** — the standalone executable built with the Bun canary.
 
 Method (`scripts/bench-compare.mjs`): each of the 11 calls below runs 40 times in a row on one server process; the first 5 runs are dropped and the median of the rest is reported. Start-up is the median of 5 launches up to the answer to `initialize`, after one launch that is not counted. CPU time is user + system time of the server **and the processes it starts** (ripgrep, git, the shell), as the operating system reports it when the server exits. Memory is the resident set size (RSS): read with `ps` while the server is idle, and the peak the operating system recorded for the process. Each number is the median of the three passes.
@@ -32,7 +32,7 @@ Method (`scripts/bench-compare.mjs`): each of the 11 calls below runs 40 times i
 
 Time per call (median), and for all 440 calls together:
 
-| Measure | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun | batch-fast · Bun, JIT off | batch-fast · AoT binary |
+| Measure | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun, JIT on | batch-fast · Bun, JIT off (default) | batch-fast · AoT binary |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | Start + handshake | 64.1 ms | 65.3 ms | 21.8 ms | 22.7 ms | 12.2 ms |
 | 1 text query, one folder | 16.6 ms | 1.9 ms | 1.4 ms | 1.9 ms | 1.2 ms |
@@ -50,7 +50,7 @@ Time per call (median), and for all 440 calls together:
 
 CPU and memory for the same run:
 
-| Measure | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun | batch-fast · Bun, JIT off | batch-fast · AoT binary |
+| Measure | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun, JIT on | batch-fast · Bun, JIT off (default) | batch-fast · AoT binary |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | CPU time, user + system, including child processes | 11.06 s | 3.46 s | 2.98 s | 4.06 s | 2.50 s |
 | CPU time per call | 25.1 ms | 7.9 ms | 6.8 ms | 9.2 ms | 5.7 ms |
@@ -60,6 +60,8 @@ CPU and memory for the same run:
 | Memory peak during the calls (RSS) | 162 MB | 117 MB | 193 MB | 59 MB | 116 MB |
 
 Against the baseline, the AoT binary answers the 440 calls 3.6× faster (6.26 s → 1.72 s), uses 4.4× less CPU time (11.06 s → 2.50 s), starts 5.3× faster (64 ms → 12 ms) and holds 37% less memory when idle after start (46 MB → 29 MB) and 28% less at the peak (162 MB → 116 MB). On the same Node.js as the baseline, the code changes alone give 2.8× on time, 3.2× on CPU time and 28% less peak memory.
+
+The default launcher (Bun, JIT off) answers the 440 calls 2.5× faster than the baseline (6.26 s → 2.51 s), uses 2.7× less CPU time (11.06 s → 4.06 s), starts 2.8× faster (64 ms → 23 ms) and holds the least memory of the five: 24 MB idle after start (−48%) and 59 MB at the peak (−64%).
 
 ### Where the time went
 
@@ -72,9 +74,10 @@ Against the baseline, the AoT binary answers the 440 calls 3.6× faster (6.26 s 
 
 - **`glob` + `git status`** (11.3 → 10.5–11.3 ms): the time is the start of the `git` process.
 - **`apply_edits`** (0.4 ms) and **`run_checks`** (3.5 → 2.9–3.5 ms): unchanged code; the small difference is the runtime.
+- **With the JIT off (the default launcher), work that is pure JavaScript is slower than with the JIT on**, and in two places slower than the baseline: `apply_edits` takes 1.2 ms instead of 0.4 ms, and the first outline of the three large files in a new server process takes 78.0 ms instead of 39.8 ms (repeated: 1.2 ms against 15.1 ms). A batch of six text searches takes 10.3 ms (5.4 ms with the JIT, 22.6 ms on the baseline).
 - **Whole-repository text search of a larger tree**: above 400 files or 6 MiB the search goes to ripgrep as before. On a tree of 684 files / 26.8 MB (this repository plus 11 copies of its `src`, `test`, `scripts` and `docs` folders):
 
-| Measure | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun | batch-fast · Bun, JIT off | batch-fast · AoT binary |
+| Measure | agy-fast 0.3.3 · Node | batch-fast · Node | batch-fast · Bun, JIT on | batch-fast · Bun, JIT off (default) | batch-fast · AoT binary |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | 1 text query, one folder | 15.8 ms | 1.7 ms | 1.4 ms | 1.6 ms | 1.2 ms |
 | 1 text query, whole repository | 21.5 ms | 22.1 ms | 20.8 ms | 20.0 ms | 19.4 ms |
@@ -90,13 +93,13 @@ A whole-repository text search costs the same there as with `agy-fast` (about 20
 
 ## Memory
 
-- **Idle after start:** 46 MB (`agy-fast`), 47 MB (`batch-fast` on Node), 26 MB (Bun), 29 MB (AoT binary).
+- **Idle after start:** 46 MB (`agy-fast`), 47 MB (`batch-fast` on Node), 26 MB (Bun with the JIT), 24 MB (Bun, JIT off), 29 MB (AoT binary).
 - **After work:** none of the servers gives memory back. 40 seconds after the last call the RSS was within 2 MB of the peak for all five (158 / 118 / 192 / 60 / 109 MB in that run).
-- **Bun with its JIT peaks higher than the baseline** over the mixed run: 193 MB against 162 MB (+19%), although it starts with 20 MB less. Most of it is the JIT compiler: with `BUN_JSC_useJIT=false` the same server peaks at 59 MB. That setting costs CPU time (4.06 s against 2.98 s for the 440 calls, and 78 ms against 15 ms for the first outline of large files), which is still 2.7× less than the baseline. It is not the default; set it in the `env` of the server entry if memory matters more than CPU time. `--smol` did not lower the peak; `BUN_JSC_forceRAMSize=1073741824` lowered it to 149 MB in one run.
+- **The plugin launchers turn Bun's JIT off, because Bun with its JIT peaks higher than the baseline** over the mixed run: 193 MB against 162 MB (+19%), although it starts with 20 MB less. Most of it is the JIT compiler: with `BUN_JSC_useJIT=false` the same server peaks at 59 MB. The price is CPU time: 4.06 s against 2.98 s for the 440 calls (still 2.7× less than the baseline), and the slower calls listed above. To turn the JIT back on, set `BUN_JSC_useJIT=true` in the `env` of the server entry (for the Pi and OpenCode plugins: in the environment the agent is started from). The server removes the variable from the environment of the commands it starts, so a `bun test` run by `run_checks` keeps its JIT. `--smol` did not lower the peak; `BUN_JSC_forceRAMSize=1073741824` lowered it to 149 MB in one run.
 - **The AoT binary and `batch-fast` on Node stay below the baseline** (116 MB and 117 MB against 162 MB).
 - **One kind of call peaks higher than the baseline: a case-insensitive text search of the whole tree.** To match ripgrep's case folding the in-process search decodes each file as Latin-1 text, which is short-lived garbage. Peak RSS of a server that only gets one kind of call, 40 times (one pass):
 
-| Only this call | `agy-fast` 0.3.3 · Node | `batch-fast` · Node | `batch-fast` · Bun | `batch-fast` · AoT binary |
+| Only this call | `agy-fast` 0.3.3 · Node | `batch-fast` · Node | `batch-fast` · Bun, JIT on | `batch-fast` · AoT binary |
 | :--- | ---: | ---: | ---: | ---: |
 | 1 text query, whole repository | 55 MB | 61 MB | 60 MB | 46 MB |
 | 1 case-insensitive text query, whole repository | 55 MB | 68 MB | 87 MB | 65 MB |
@@ -138,8 +141,8 @@ bun scripts/build-bin.mjs --bun /path/to/bun-canary
 bun run bench:compare --rounds 40 --passes 3 --markdown \
   "agy-fast 0.3.3 · Node::node::/tmp/agy-fast-0.3.3/dist/mcp-server.mjs" \
   "batch-fast · Node::node::dist/mcp-server.mjs" \
-  "batch-fast · Bun::bun::--no-env-file::--config=$PWD/bunfig.toml::dist/mcp-server.mjs" \
-  "batch-fast · Bun, JIT off::env::BUN_JSC_useJIT=false::bun::--no-env-file::--config=$PWD/bunfig.toml::dist/mcp-server.mjs" \
+  "batch-fast · Bun, JIT on::bun::--no-env-file::--config=$PWD/bunfig.toml::dist/mcp-server.mjs" \
+  "batch-fast · Bun, JIT off (default)::env::BUN_JSC_useJIT=false::bun::--no-env-file::--config=$PWD/bunfig.toml::dist/mcp-server.mjs" \
   "batch-fast · AoT binary::dist-bin/batch-fast-darwin-arm64"
 ```
 

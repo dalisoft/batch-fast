@@ -92,7 +92,8 @@ bunx github:dalisoft/batch-fast install
   "mcpServers": {
     "batch-fast": {
       "command": "bunx",
-      "args": ["github:dalisoft/batch-fast", "mcp"]
+      "args": ["github:dalisoft/batch-fast", "mcp"],
+      "env": { "BUN_JSC_useJIT": "false" }
     }
   }
 }
@@ -210,24 +211,24 @@ bun scripts/install.mjs install --project /path/to/your-repo
 
 ### 伺服器基準測試：`agy-fast` 0.3.3 與 `batch-fast`
 
-上表統計的是模型輪次與 Token。這裡測量的是 MCP 伺服器本身，不涉及模型：相同的 11 種工具呼叫各執行 40 次，對象是本儲存庫（91 個檔案，4.2 MB），機器為 Apple M1 Max。`agy-fast` 0.3.3 依上游的方式執行在 Node.js 26.13.1 上；`batch-fast` 依各外掛套件的啟動方式執行在 Bun 1.4.5 上，以及作為以 Bun canary `1.4.6-canary.1+618c2546e`（`--aot --trim`）建置的獨立執行檔執行。
+上表統計的是模型輪次與 Token。這裡測量的是 MCP 伺服器本身，不涉及模型：相同的 11 種工具呼叫各執行 40 次，對象是本儲存庫（91 個檔案，4.2 MB），機器為 Apple M1 Max。`agy-fast` 0.3.3 依上游的方式執行在 Node.js 26.13.1 上；`batch-fast` 依各外掛套件的啟動方式（關閉 JIT）執行在 Bun 1.4.5 上，以及作為以 Bun canary `1.4.6-canary.1+618c2546e`（`--aot --trim`）建置的獨立執行檔執行。
 
 | 指標 | `agy-fast` 0.3.3 · Node | `batch-fast` · Bun | `batch-fast` · Bun AoT 執行檔 |
 | :--- | ---: | ---: | ---: |
-| 啟動 + 交握 | 64.1 ms | 21.8 ms | **12.2 ms** |
-| 1 個文字查詢，單一目錄 | 16.6 ms | 1.4 ms | **1.2 ms** |
-| 1 個文字查詢，整個儲存庫 | 17.1 ms | 3.0 ms | **2.6 ms** |
-| 1 個正規表示式查詢，單一目錄 | 20.2 ms | 7.4 ms | **7.1 ms** |
-| 一次呼叫 6 個文字查詢 | 22.6 ms | 5.4 ms | **4.6 ms** |
+| 啟動 + 交握 | 64.1 ms | 22.7 ms | **12.2 ms** |
+| 1 個文字查詢，單一目錄 | 16.6 ms | 1.9 ms | **1.2 ms** |
+| 1 個文字查詢，整個儲存庫 | 17.1 ms | 3.9 ms | **2.6 ms** |
+| 1 個正規表示式查詢，單一目錄 | 20.2 ms | 7.2 ms | **7.1 ms** |
+| 一次呼叫 6 個文字查詢 | 22.6 ms | 10.3 ms | **4.6 ms** |
 | 一次呼叫 `glob` + `git status` | 11.3 ms | 10.6 ms | 10.5 ms |
-| `quick_outline`：最大的 3 個原始檔*（重複呼叫）* | 15.1 ms | 0.8 ms | **0.7 ms** |
-| `run_checks`：2 條 Shell 指令 | 3.5 ms | 3.0 ms | 2.9 ms |
-| **全部 440 次呼叫的總耗時** | 6.26 s | 1.90 s | **1.72 s** |
-| **CPU 時間**（使用者態 + 核心態，含子行程） | 11.06 s | 2.98 s | **2.50 s** |
-| 啟動後**閒置記憶體**（RSS） | 46 MB | **26 MB** | 29 MB |
-| 呼叫期間**記憶體峰值**（RSS） | 162 MB | 193 MB | **116 MB** |
+| `quick_outline`：最大的 3 個原始檔*（重複呼叫）* | 15.1 ms | 1.2 ms | **0.7 ms** |
+| `run_checks`：2 條 Shell 指令 | 3.5 ms | 3.1 ms | 2.9 ms |
+| **全部 440 次呼叫的總耗時** | 6.26 s | 2.51 s | **1.72 s** |
+| **CPU 時間**（使用者態 + 核心態，含子行程） | 11.06 s | 4.06 s | **2.50 s** |
+| 啟動後**閒置記憶體**（RSS） | 46 MB | **24 MB** | 29 MB |
+| 呼叫期間**記憶體峰值**（RSS） | 162 MB | **59 MB** | 116 MB |
 
-沒有更好的地方：`glob` + `git status` 與 `run_checks` 受限於它們啟動的行程；超過 400 個檔案或 6 MiB 的目錄樹的全儲存庫文字搜尋會交給 ripgrep，耗時與 `agy-fast` 相同；而且**開啟 JIT 的 Bun 記憶體峰值比基準線高 19%**（193 MB 對 162 MB）。設定 `BUN_JSC_useJIT=false` 後峰值為 59 MB，代價是多 36% 的 CPU 時間（4.06 s）；在 Node.js 上 `batch-fast` 的峰值為 117 MB。僅一台機器，macOS arm64；未測量 Linux 與 Windows。
+沒有更好的地方：`glob` + `git status` 與 `run_checks` 受限於它們啟動的行程；超過 400 個檔案或 6 MiB 的目錄樹的全儲存庫文字搜尋會交給 ripgrep，耗時與 `agy-fast` 相同。外掛的啟動設定**關閉了 Bun 的 JIT 編譯器**（`BUN_JSC_useJIT=false`）：開啟 JIT 時，Bun 完成 440 次呼叫只需 1.90 s、CPU 時間 2.98 s，但峰值達 193 MB，比基準線高 19%。關閉 JIT 後有兩處比基準線慢：`apply_edits`（1.2 ms 對 0.4 ms），以及新啟動的伺服器行程中大型檔案的首次大綱（78 ms 對 40 ms）。僅一台機器，macOS arm64；未測量 Linux 與 Windows。
 
 測試環境、方法、全部五種設定、依呼叫類型的記憶體表以及重現指令見 [docs/BENCHMARK.zh-TW.md](docs/BENCHMARK.zh-TW.md)。
 
@@ -363,6 +364,7 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 | `BATCH_FAST_SNAPSHOT` | `on` *（預設）* \| `off` | 關閉工作階段啟動時的工作區快照 |
 | `BATCH_FAST_DISABLE_VERIFY` | `0` *（預設）* \| `1` | 移除並拒絕 `apply_edits` 的 `verify`（亦支援 `--disable-verify`） |
 | `BATCH_FAST_INPROCESS_SEARCH` | `on` *（預設）* \| `off` | 讓 `batch_search` 的文字搜尋全部交給 ripgrep，不再於服務程序內直接回答小範圍搜尋 |
+| `BUN_JSC_useJIT` | `false` *（由啟動設定設置）* \| `true` | Bun 本身的 JIT 編譯器開關。啟動設定為服務關閉 JIT：峰值記憶體約為原來的三分之一，CPU 時間約多三分之一（[docs/BENCHMARK.zh-TW.md](docs/BENCHMARK.zh-TW.md#記憶體)）。在服務設定的 `env` 中設為 `true`（Pi 與 OpenCode 外掛：在啟動 Agent 的環境中設定）即可重新開啟。服務不會把該變數傳給它啟動的指令 |
 | `BATCH_FAST_ALLOW_CUSTOM_REPO` | `0` *（預設）* \| `1` | 允許 Antigravity 更新器使用 `https://github.com/<owner>/<repo>` 以外的儲存庫位址 |
 
 **更新生效提示：** 新版 `rules/AGENTS.md` 與 `dist/session-start.mjs` 在下一次開啟新工作階段時自動生效；Antigravity Desktop 2.0 / IDE 若需立即重新整理常駐 MCP 伺服器，重新載入視窗或重啟一次即可。

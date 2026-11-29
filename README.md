@@ -92,7 +92,8 @@ Hosts without a dedicated package in the table above can mount the pure MCP stdi
   "mcpServers": {
     "batch-fast": {
       "command": "bunx",
-      "args": ["github:dalisoft/batch-fast", "mcp"]
+      "args": ["github:dalisoft/batch-fast", "mcp"],
+      "env": { "BUN_JSC_useJIT": "false" }
     }
   }
 }
@@ -210,24 +211,24 @@ These numbers were measured by upstream [`agy-fast`](https://github.com/INK-Q/ag
 
 ### Server Benchmark: `agy-fast` 0.3.3 vs `batch-fast`
 
-The table above counts model turns and tokens. This one measures the MCP server itself, with no model: the same 11 tool calls, 40 times each, against this repository (91 files, 4.2 MB) on an Apple M1 Max. `agy-fast` 0.3.3 runs on Node.js 26.13.1 as upstream ships it; `batch-fast` runs on Bun 1.4.5 as the plugin packages start it, and as the standalone executable built with Bun canary `1.4.6-canary.1+618c2546e` (`--aot --trim`).
+The table above counts model turns and tokens. This one measures the MCP server itself, with no model: the same 11 tool calls, 40 times each, against this repository (91 files, 4.2 MB) on an Apple M1 Max. `agy-fast` 0.3.3 runs on Node.js 26.13.1 as upstream ships it; `batch-fast` runs on Bun 1.4.5 as the plugin packages start it (JIT off), and as the standalone executable built with Bun canary `1.4.6-canary.1+618c2546e` (`--aot --trim`).
 
 | Measure | `agy-fast` 0.3.3 · Node | `batch-fast` · Bun | `batch-fast` · Bun AoT binary |
 | :--- | ---: | ---: | ---: |
-| Start + handshake | 64.1 ms | 21.8 ms | **12.2 ms** |
-| 1 text query, one folder | 16.6 ms | 1.4 ms | **1.2 ms** |
-| 1 text query, whole repository | 17.1 ms | 3.0 ms | **2.6 ms** |
-| 1 regex query, one folder | 20.2 ms | 7.4 ms | **7.1 ms** |
-| 6 text queries in one call | 22.6 ms | 5.4 ms | **4.6 ms** |
+| Start + handshake | 64.1 ms | 22.7 ms | **12.2 ms** |
+| 1 text query, one folder | 16.6 ms | 1.9 ms | **1.2 ms** |
+| 1 text query, whole repository | 17.1 ms | 3.9 ms | **2.6 ms** |
+| 1 regex query, one folder | 20.2 ms | 7.2 ms | **7.1 ms** |
+| 6 text queries in one call | 22.6 ms | 10.3 ms | **4.6 ms** |
 | `glob` + `git status` in one call | 11.3 ms | 10.6 ms | 10.5 ms |
-| `quick_outline`: 3 largest source files *(repeated)* | 15.1 ms | 0.8 ms | **0.7 ms** |
-| `run_checks`: 2 shell commands | 3.5 ms | 3.0 ms | 2.9 ms |
-| **All 440 calls, wall time** | 6.26 s | 1.90 s | **1.72 s** |
-| **CPU time**, user + system, incl. child processes | 11.06 s | 2.98 s | **2.50 s** |
-| **Memory idle** after start (RSS) | 46 MB | **26 MB** | 29 MB |
-| **Memory peak** during the calls (RSS) | 162 MB | 193 MB | **116 MB** |
+| `quick_outline`: 3 largest source files *(repeated)* | 15.1 ms | 1.2 ms | **0.7 ms** |
+| `run_checks`: 2 shell commands | 3.5 ms | 3.1 ms | 2.9 ms |
+| **All 440 calls, wall time** | 6.26 s | 2.51 s | **1.72 s** |
+| **CPU time**, user + system, incl. child processes | 11.06 s | 4.06 s | **2.50 s** |
+| **Memory idle** after start (RSS) | 46 MB | **24 MB** | 29 MB |
+| **Memory peak** during the calls (RSS) | 162 MB | **59 MB** | 116 MB |
 
-Where it is not better: `glob` + `git status` and `run_checks` are bound by the processes they start; a whole-repository text search of a tree above 400 files or 6 MiB goes to ripgrep and costs the same as with `agy-fast`; and **Bun with its JIT peaks 19% higher in memory than the baseline** (193 MB against 162 MB). With `BUN_JSC_useJIT=false` it peaks at 59 MB for 36% more CPU time (4.06 s), and on Node.js `batch-fast` peaks at 117 MB. One machine, macOS arm64; Linux and Windows were not measured.
+Where it is not better: `glob` + `git status` and `run_checks` are bound by the processes they start; a whole-repository text search of a tree above 400 files or 6 MiB goes to ripgrep and costs the same as with `agy-fast`. The plugin launchers start Bun **without its JIT compiler** (`BUN_JSC_useJIT=false`): with the JIT, Bun answers the 440 calls in 1.90 s with 2.98 s of CPU time but peaks at 193 MB, 19% above the baseline. Without it, two things are slower than the baseline: `apply_edits` (1.2 ms against 0.4 ms) and the first outline of large files in a new server process (78 ms against 40 ms). One machine, macOS arm64; Linux and Windows were not measured.
 
 Setup, method, all five configurations, the per-call memory table and the command to reproduce it: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
@@ -365,6 +366,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 | `BATCH_FAST_SNAPSHOT` | `on` *(default)* \| `off` | Disables the session-start workspace snapshot |
 | `BATCH_FAST_DISABLE_VERIFY` | `0` *(default)* \| `1` | Removes and rejects `apply_edits` `verify` (also `--disable-verify`) |
 | `BATCH_FAST_INPROCESS_SEARCH` | `on` *(default)* \| `off` | Keeps every `batch_search` text search on ripgrep instead of answering small ones inside the server |
+| `BUN_JSC_useJIT` | `false` *(set by the launchers)* \| `true` | Bun's own switch for its JIT compiler. The launchers turn the JIT off for the server: about a third of the peak memory for about a third more CPU time ([docs/BENCHMARK.md](docs/BENCHMARK.md#memory)). Set `true` in the server's `env` (for the Pi and OpenCode plugins: in the environment the agent is started from) to turn it back on. The server does not pass the variable on to the commands it starts |
 | `BATCH_FAST_ALLOW_CUSTOM_REPO` | `0` *(default)* \| `1` | Lets the Antigravity updater use a repository URL other than `https://github.com/<owner>/<repo>` |
 
 **Applying updates:** Updated `rules/AGENTS.md` and `dist/session-start.mjs` take effect automatically on the next new session. In Antigravity Desktop 2.0 / IDE, reload or restart the window once to refresh the resident MCP server process.
