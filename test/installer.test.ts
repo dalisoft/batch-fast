@@ -1005,7 +1005,7 @@ describe("installer", () => {
       // 5. Invalid --host, trailing comma in --tools, or cross-command flags fail fast
       assert.throws(
         () =>
-          execFileSync(process.execPath, [INSTALL_SCRIPT, "mcp-config", "--host", "codex"], {
+          execFileSync(process.execPath, [INSTALL_SCRIPT, "mcp-config", "--host", "unknown-host"], {
             env,
             encoding: "utf8",
           }),
@@ -1027,6 +1027,127 @@ describe("installer", () => {
           }),
         /only supported with the 'mcp-config' command/,
       );
+
+      // 6. Ported hosts: mcp-config + --rules + install/uninstall round-trips
+      const piCfgOut = execFileSync(
+        process.execPath,
+        [INSTALL_SCRIPT, "mcp-config", "--quiet", "--host", "pi", "--target", customTarget],
+        { env, encoding: "utf8" },
+      );
+      assert.deepEqual(JSON.parse(piCfgOut).mcpServers["agy-fast"], {
+        type: "local",
+        command: ["node", expectedPosix],
+        enabled: true,
+      });
+
+      const opencodeCfgOut = execFileSync(
+        process.execPath,
+        [INSTALL_SCRIPT, "mcp-config", "--quiet", "--host", "opencode", "--target", customTarget],
+        { env, encoding: "utf8" },
+      );
+      const opencodeCfg = JSON.parse(opencodeCfgOut);
+      assert.deepEqual(opencodeCfg.mcp["agy-fast"], {
+        type: "local",
+        command: ["node", expectedPosix],
+        enabled: true,
+      });
+      assert.ok(Array.isArray(opencodeCfg.plugins) && opencodeCfg.plugins[0].endsWith("/dist/opencode-plugin.mjs"));
+
+      const codexCfgOut = execFileSync(
+        process.execPath,
+        [INSTALL_SCRIPT, "mcp-config", "--quiet", "--host", "codex", "--target", customTarget],
+        { env, encoding: "utf8" },
+      );
+      assert.match(codexCfgOut, /^\[mcp_servers\.agy-fast\]/m);
+      assert.match(codexCfgOut, /command = "node"/);
+
+      const claudeRulesOut = execFileSync(
+        process.execPath,
+        [INSTALL_SCRIPT, "mcp-config", "--rules", "--host", "claude-code", "--target", customTarget],
+        { env, encoding: "utf8" },
+      );
+      assert.match(claudeRulesOut, /Claude Code/);
+
+      const hostHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-hosts-"));
+      const hostProject = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-hosts-proj-"));
+      try {
+        const hostEnv = makeIsolatedEnv(hostHome);
+        hostEnv.XDG_CONFIG_HOME = path.join(hostHome, ".config");
+        if (process.platform === "win32") {
+          hostEnv.APPDATA = path.join(hostHome, "AppData", "Roaming");
+        }
+
+        // Seed existing user config entries to verify non-destructive merge
+        await fs.mkdir(path.join(hostHome, ".config", "opencode"), { recursive: true });
+        await fs.writeFile(
+          path.join(hostHome, ".config", "opencode", "opencode.json"),
+          JSON.stringify({ mcp: { existing: { type: "local", command: ["echo", "hi"] } }, plugins: ["other-plugin"] }),
+          "utf8",
+        );
+        await fs.mkdir(path.join(hostHome, ".codex"), { recursive: true });
+        await fs.writeFile(
+          path.join(hostHome, ".codex", "config.toml"),
+          '[mcp_servers.other]\ncommand = "echo"\n',
+          "utf8",
+        );
+
+        for (const host of ["pi", "opencode", "claude-code", "codex"]) {
+          execFileSync(
+            process.execPath,
+            [INSTALL_SCRIPT, "install", "--quiet", "--host", host, "--no-enable", "--no-acp"],
+            { env: hostEnv, encoding: "utf8" },
+          );
+        }
+
+        // Verify Pi extension shim
+        const piShim = await fs.readFile(path.join(hostHome, ".pi", "agent", "extensions", "agy-fast.mjs"), "utf8");
+        assert.match(piShim, /pi-extension\.mjs/);
+
+        // Verify OpenCode preserved existing entries
+        const ocJson = JSON.parse(await fs.readFile(path.join(hostHome, ".config", "opencode", "opencode.json"), "utf8"));
+        assert.ok(ocJson.mcp.existing);
+        assert.ok(ocJson.mcp["agy-fast"]);
+        assert.ok(ocJson.plugins.includes("other-plugin"));
+
+        // Verify Claude Code MCP + SessionStart hook
+        const claudeMcp = JSON.parse(await fs.readFile(path.join(hostHome, ".claude.json"), "utf8"));
+        assert.ok(claudeMcp.mcpServers["agy-fast"]);
+        const claudeSettings = JSON.parse(await fs.readFile(path.join(hostHome, ".claude", "settings.json"), "utf8"));
+        assert.equal(claudeSettings.hooks.SessionStart.length, 1);
+
+        // Verify Codex TOML preserved [mcp_servers.other] + hooks.json
+        const codexToml = await fs.readFile(path.join(hostHome, ".codex", "config.toml"), "utf8");
+        assert.match(codexToml, /\[mcp_servers\.other\]/);
+        assert.match(codexToml, /\[mcp_servers\.agy-fast\]/);
+        const codexHooks = JSON.parse(await fs.readFile(path.join(hostHome, ".codex", "hooks.json"), "utf8"));
+        assert.equal(codexHooks.hooks.SessionStart.length, 1);
+
+        // Project-local install for claude-code
+        execFileSync(
+          process.execPath,
+          [INSTALL_SCRIPT, "install", "--quiet", "--host", "claude-code", "--project", hostProject, "--no-enable"],
+          { env: hostEnv, encoding: "utf8" },
+        );
+        assert.ok(JSON.parse(await fs.readFile(path.join(hostProject, ".mcp.json"), "utf8")).mcpServers["agy-fast"]);
+
+        // Uninstall hosts cleanly without clobbering existing entries
+        for (const host of ["pi", "opencode", "claude-code", "codex"]) {
+          execFileSync(
+            process.execPath,
+            [INSTALL_SCRIPT, "uninstall", "--quiet", "--host", host, "--no-enable", "--no-acp"],
+            { env: hostEnv, encoding: "utf8" },
+          );
+        }
+        const ocAfter = JSON.parse(await fs.readFile(path.join(hostHome, ".config", "opencode", "opencode.json"), "utf8"));
+        assert.ok(ocAfter.mcp.existing);
+        assert.equal(ocAfter.mcp["agy-fast"], undefined);
+        const codexAfter = await fs.readFile(path.join(hostHome, ".codex", "config.toml"), "utf8");
+        assert.match(codexAfter, /\[mcp_servers\.other\]/);
+        assert.doesNotMatch(codexAfter, /\[mcp_servers\.agy-fast\]/);
+      } finally {
+        await fs.rm(hostHome, { recursive: true, force: true });
+        await fs.rm(hostProject, { recursive: true, force: true });
+      }
     } finally {
       await fs.rm(cfgHome, { recursive: true, force: true });
     }
