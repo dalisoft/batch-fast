@@ -30,8 +30,9 @@ import {
   sliceSafeChars,
 } from "../utils/output-filter.js";
 import { reserveSpill } from "../utils/spill.js";
+import { extractSymbols, type SymbolEntry } from "./read-slices.js";
 
-export type SearchQueryType = "text" | "regex" | "glob" | "fuzzy" | "git";
+export type SearchQueryType = "text" | "regex" | "glob" | "fuzzy" | "git" | "def" | "refs";
 
 export interface SearchQuery {
   type: SearchQueryType;
@@ -72,6 +73,13 @@ interface QueryBudgetContext {
   callDeadline: number;
   walkTimeoutMs: number;
   walkMaxDirs: number;
+  /** Per-call cache of parsed files shared by `def` / `refs` queries. */
+  symbolFiles?: Map<string, Promise<SymbolFile | null>>;
+}
+
+interface SymbolFile {
+  lines: string[];
+  symbols: SymbolEntry[];
 }
 
 function getRemainingMs(deadline: number): number {
@@ -2343,6 +2351,482 @@ function formatBudgetedContentSection(params: {
   return null;
 }
 
+type TextSearchResult = Awaited<ReturnType<typeof runTextOrRegexWithRg>>;
+
+async function searchTextOrRegex(
+  query: SearchQuery,
+  searchRoot: string,
+  baseCwd: string,
+  useRg: boolean,
+  budget: QueryBudgetContext,
+): Promise<TextSearchResult> {
+  if (!useRg) {
+    return runTextOrRegexWithNode(query, searchRoot, baseCwd, budget);
+  }
+  try {
+    return await runTextOrRegexWithRg(query, searchRoot, baseCwd, budget);
+  } catch (err) {
+    // Only fallback on spawn error; surface regex errors directly
+    if (err instanceof Error && err.message.startsWith("rg spawn error:")) {
+      return runTextOrRegexWithNode(query, searchRoot, baseCwd, budget);
+    }
+    throw err;
+  }
+}
+
+const MAX_DEF_CANDIDATE_FILES = 60;
+const MAX_SYMBOL_FILE_BYTES = 250 * 1024;
+const MAX_INLINE_DEF_BODY_LINES = 40;
+// Bodies inlined by one query; later definitions fall back to previews so all stay listed
+const MAX_INLINE_DEF_TOTAL_CHARS = 5_000;
+const DEF_PREVIEW_LINES = 3;
+const MAX_REFS_SYMBOL_FILES = 15;
+const SYMBOL_SEGMENT_RE = /^[A-Za-z_$][\w$]*$/;
+const SYMBOL_QUALIFIER_RE = /::|[.#]/;
+// Go methods outline as "(s *Store) Lookup"
+const GO_RECEIVER_NAME_RE = /^\(\s*(?:[\w$]+\s+)?\*?\s*([\w$]+)[^)]*\)\s*([\w$]+)$/;
+const MAX_ENCLOSING_NAME_CHARS = 60;
+const HASH_COMMENT_EXTS = new Set([
+  ".py",
+  ".pyi",
+  ".rb",
+  ".sh",
+  ".bash",
+  ".zsh",
+  ".gd",
+  ".yml",
+  ".yaml",
+  ".toml",
+]);
+
+interface SymbolTarget {
+  name: string;
+  parent: string | null;
+}
+
+/** Parses `name`, `Parent.name`, `Parent::name` or `Parent#name` into its last two segments. */
+function parseSymbolTarget(pattern: string): SymbolTarget {
+  const raw = pattern.trim();
+  const parts = raw.split(SYMBOL_QUALIFIER_RE).map((part) => part.trim());
+  if (parts.some((part) => !SYMBOL_SEGMENT_RE.test(part))) {
+    throw new Error(
+      `'pattern' must be a symbol name such as "run" or "Server.run" (got '${sliceSafeChars(raw, 80)}'); use type 'text' or 'regex' for anything else`,
+    );
+  }
+  return {
+    name: parts[parts.length - 1]!,
+    parent: parts.length > 1 ? parts[parts.length - 2]! : null,
+  };
+}
+
+function escapeSymbolForRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// `\b` does not hold next to `$`, so only anchor the sides that are word characters
+function symbolWordPattern(name: string): string {
+  const left = /^\w/.test(name) ? "\\b" : "";
+  const right = /\w$/.test(name) ? "\\b" : "";
+  return `${left}${escapeSymbolForRegex(name)}${right}`;
+}
+
+/**
+ * Declaration-anchored prefilter (no lookarounds, so it runs in ripgrep and in the Node
+ * fallback alike). It only narrows the candidate files; `extractSymbols` decides what a
+ * definition is.
+ */
+function symbolDeclarationPattern(name: string): string {
+  const escaped = escapeSymbolForRegex(name);
+  // ASCII classes instead of \s, \w and \b: ripgrep compiles Unicode-aware ones far slower
+  const sp = "[ \\t]";
+  const end = /\w$/.test(name) ? "(?:[^A-Za-z0-9_$]|$)" : "";
+  const modifiers = `(?:(?:export|default|public|private|protected|internal|static|readonly|abstract|override|virtual|async|declare|extern|pub(?:\\([^)]*\\))?|inline|final|suspend|unsafe|open|sealed|partial|get|set|constexpr|const)${sp}+)*`;
+  const keyword = `(?:function\\*?|class|interface|type|enum|const|let|var|val|def|fn|fun|func(?:${sp}*\\([^)]*\\))?|struct|trait|impl|mod|module|namespace|signal|record|protocol|object|union|typedef)${sp}+[*&]*${escaped}${end}`;
+  // Out-of-class definitions such as `void Server::run(`
+  const scope = "(?:[A-Za-z0-9_]+::)*";
+  const member = `${scope}${escaped}${sp}*(?:<[^>{}]*>)?${sp}*[(=:]`;
+  const typed = `[A-Za-z_][A-Za-z0-9_.:<>\\[\\]*&?, ]*${sp}[*&]*${scope}${escaped}${sp}*(?:<[^>{}]*>)?${sp}*\\(`;
+  return `^${sp}*${modifiers}(?:${keyword}|${member}|${typed})`;
+}
+
+function isTestLikePath(file: string): boolean {
+  return (
+    /(?:^|\/)(?:__tests__|__mocks__|tests?|specs?|fixtures?|e2e)\//.test(file) ||
+    /[._](?:test|spec|e2e|stories)\.[^/]+$/.test(file) ||
+    /(?:^|\/)test_[^/]+$/.test(file)
+  );
+}
+
+function isCommentOnlyLine(text: string, file: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return true;
+  if (
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/*") ||
+    trimmed.startsWith("<!--") ||
+    /^\*(?:\s|\/|$)/.test(trimmed)
+  ) {
+    return true;
+  }
+  return trimmed.startsWith("#") && HASH_COMMENT_EXTS.has(path.extname(file).toLowerCase());
+}
+
+function loadSymbolFile(absPath: string, budget: QueryBudgetContext): Promise<SymbolFile | null> {
+  const cache = (budget.symbolFiles ??= new Map());
+  let pending = cache.get(absPath);
+  if (!pending) {
+    pending = (async (): Promise<SymbolFile | null> => {
+      try {
+        const stat = await fs.stat(absPath);
+        if (!stat.isFile() || stat.size > MAX_SYMBOL_FILE_BYTES) return null;
+        const buf = await fs.readFile(absPath);
+        if (isLikelyBinary(buf)) return null;
+        const raw = buf.toString("utf8");
+        const content = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
+        return {
+          lines: content.replace(/\r\n/g, "\n").split("\n"),
+          symbols: extractSymbols(absPath, content),
+        };
+      } catch {
+        return null;
+      }
+    })();
+    cache.set(absPath, pending);
+  }
+  return pending;
+}
+
+interface QualifiedSymbol {
+  sym: SymbolEntry;
+  /** Bare name (last segment of the outlined name). */
+  bare: string;
+  /** Name of the enclosing symbol, from nesting or from a qualified outlined name. */
+  parentName: string | null;
+}
+
+function qualifySymbols(symbols: readonly SymbolEntry[]): QualifiedSymbol[] {
+  const stack: QualifiedSymbol[] = [];
+  const out: QualifiedSymbol[] = [];
+  for (const sym of symbols) {
+    while (stack.length > 0 && stack[stack.length - 1]!.sym.depth >= sym.depth) stack.pop();
+    let name = sym.name.trim();
+    let owner: string | null = null;
+    const receiver = GO_RECEIVER_NAME_RE.exec(name);
+    if (receiver) {
+      owner = receiver[1]!;
+      name = receiver[2]!;
+    } else if (sym.kind === "impl") {
+      // `impl<T> Display for Point<T>` outlines as "Display for Point<T>": the type is the last word
+      const words = name.replace(/<[^<>]*>/g, "").trim().split(/\s+/);
+      name = words[words.length - 1] || name;
+    }
+    // Other names with spaces (test titles, routes) are not identifiers; keep them whole
+    const segments = /\s/.test(name) ? [name] : name.split(SYMBOL_QUALIFIER_RE);
+    const entry: QualifiedSymbol = {
+      sym,
+      bare: segments[segments.length - 1]!,
+      parentName:
+        owner ??
+        (segments.length > 1
+          ? segments[segments.length - 2]!
+          : (stack[stack.length - 1]?.bare ?? null)),
+    };
+    out.push(entry);
+    stack.push(entry);
+  }
+  return out;
+}
+
+function sameSymbolName(a: string, b: string, caseSensitive: boolean): boolean {
+  return caseSensitive ? a === b : a.toLowerCase() === b.toLowerCase();
+}
+
+function matchesSymbolTarget(
+  entry: QualifiedSymbol,
+  target: SymbolTarget,
+  caseSensitive: boolean,
+): boolean {
+  if (!sameSymbolName(entry.bare, target.name, caseSensitive)) return false;
+  if (target.parent === null) return true;
+  return (
+    entry.parentName !== null && sameSymbolName(entry.parentName, target.parent, caseSensitive)
+  );
+}
+
+function formatSymbolSpan(sym: SymbolEntry): string {
+  return sym.endLine > sym.startLine ? `L${sym.startLine}-L${sym.endLine}` : `L${sym.startLine}`;
+}
+
+function scanBudgetNote(budgetExceeded: boolean | undefined): string {
+  return budgetExceeded ? "\n... [scan budget reached — narrow 'path' or 'glob']" : "";
+}
+
+interface DefFile {
+  file: string;
+  defs: QualifiedSymbol[];
+  data: SymbolFile;
+}
+
+/** `def`: where a symbol is declared, with its body (or a preview for long bodies). */
+async function runDefQuery(
+  query: SearchQuery,
+  searchRoot: string,
+  baseCwd: string,
+  useRg: boolean,
+  budget: QueryBudgetContext,
+): Promise<string> {
+  const target = parseSymbolTarget(query.pattern);
+  const caseSensitive = query.caseSensitive !== false;
+  const maxResults = clampInt(query.maxResults, 1, 200, 40);
+
+  const collect = async (
+    pattern: string,
+  ): Promise<{ files: DefFile[]; budgetExceeded?: boolean }> => {
+    const res = await searchTextOrRegex(
+      {
+        type: "regex",
+        pattern,
+        path: query.path,
+        glob: query.glob,
+        fileType: query.fileType,
+        caseSensitive,
+        outputMode: "files_with_matches",
+        maxResults: MAX_DEF_CANDIDATE_FILES,
+      },
+      searchRoot,
+      baseCwd,
+      useRg,
+      budget,
+    );
+    // Source files first, so a capped result shows the implementation before its tests
+    const candidates = res.files
+      .map((fm) => fm.file)
+      .sort(
+        (a, b) =>
+          Number(isTestLikePath(a)) - Number(isTestLikePath(b)) || (a < b ? -1 : a > b ? 1 : 0),
+      );
+    const loaded = await Promise.all(
+      candidates.map((file) => loadSymbolFile(resolvePath(file, baseCwd), budget)),
+    );
+    const files: DefFile[] = [];
+    for (let i = 0; i < candidates.length; i++) {
+      const data = loaded[i];
+      if (!data) continue;
+      const defs = qualifySymbols(data.symbols).filter((entry) =>
+        matchesSymbolTarget(entry, target, caseSensitive),
+      );
+      if (defs.length > 0) files.push({ file: candidates[i]!, defs, data });
+    }
+    return { files, budgetExceeded: res.budgetExceeded };
+  };
+
+  let found = await collect(symbolDeclarationPattern(target.name));
+  if (found.files.length === 0) {
+    // Declaration forms the prefilter does not know (e.g. `Type Class::name(`): scan every mention
+    found = await collect(symbolWordPattern(target.name));
+  }
+  if (found.files.length === 0) {
+    return found.budgetExceeded
+      ? "(no definitions before scan budget reached — narrow 'path' or 'glob')"
+      : "(no definitions; try type 'refs' or 'text')";
+  }
+
+  if (query.outputMode === "files_with_matches" || query.outputMode === "count") {
+    const shown = found.files.slice(0, maxResults);
+    const body = shown
+      .map((f) =>
+        query.outputMode === "count"
+          ? `${f.file}: ${f.defs.length} ${f.defs.length === 1 ? "definition" : "definitions"}`
+          : f.file,
+      )
+      .join("\n");
+    const footer =
+      shown.length < found.files.length ? `\n... [truncated; showing ${shown.length} files]` : "";
+    return `${body}${footer}${scanBudgetNote(found.budgetExceeded)}`;
+  }
+
+  const total = found.files.reduce((sum, f) => sum + f.defs.length, 0);
+  const blocks: string[] = [];
+  let shownDefs = 0;
+  let inlineCharsLeft = MAX_INLINE_DEF_TOTAL_CHARS;
+  for (const { file, defs, data } of found.files) {
+    if (shownDefs >= maxResults) break;
+    const parts: string[] = [file];
+    for (const entry of defs) {
+      if (shownDefs >= maxResults) break;
+      shownDefs++;
+      const { sym } = entry;
+      const qualified = entry.parentName ? `${entry.parentName}.${entry.bare}` : entry.bare;
+      parts.push(`  ${formatSymbolSpan(sym)} [${sym.kind}] ${qualified}`);
+      const start = Math.max(1, sym.startLine);
+      const end = Math.min(data.lines.length, Math.max(start, sym.endLine));
+      const numbered = (from: number, to: number): string[] => {
+        const out: string[] = [];
+        for (let ln = from; ln <= to; ln++) {
+          const text = data.lines[ln - 1] ?? "";
+          out.push(
+            `  ${ln}: ${text.length > MAX_SEARCH_LINE_CHARS ? `${sliceSafeChars(text, MAX_SEARCH_LINE_CHARS)}...` : text}`,
+          );
+        }
+        return out;
+      };
+      if (end - start < MAX_INLINE_DEF_BODY_LINES) {
+        const body = numbered(start, end);
+        const bodyChars = body.reduce((sum, line) => sum + line.length + 1, 0);
+        if (bodyChars <= inlineCharsLeft) {
+          inlineCharsLeft -= bodyChars;
+          parts.push(...body);
+          continue;
+        }
+      }
+      const lastShown = Math.min(end, start + DEF_PREVIEW_LINES - 1);
+      parts.push(...numbered(start, lastShown));
+      if (lastShown < end) {
+        parts.push(`  ... [+${end - lastShown} lines; read L${start}-L${end}]`);
+      }
+    }
+    blocks.push(parts.join("\n"));
+  }
+  const footer =
+    shownDefs < total ? `\n... [truncated at ${shownDefs} of ${total} definitions]` : "";
+  return `${blocks.join("\n")}${footer}${scanBudgetNote(found.budgetExceeded)}`;
+}
+
+/** `refs`: uses of a symbol, grouped by the enclosing symbol, without its definitions. */
+async function runRefsQuery(
+  query: SearchQuery,
+  searchRoot: string,
+  baseCwd: string,
+  useRg: boolean,
+  budget: QueryBudgetContext,
+): Promise<string> {
+  const target = parseSymbolTarget(query.pattern);
+  const caseSensitive = query.caseSensitive !== false;
+  const maxResults = clampInt(query.maxResults, 1, 200, 40);
+  const summary = query.outputMode === "count" || query.outputMode === "files_with_matches";
+
+  const res = await searchTextOrRegex(
+    {
+      type: "regex",
+      pattern: symbolWordPattern(target.name),
+      path: query.path,
+      glob: query.glob,
+      fileType: query.fileType,
+      caseSensitive,
+      outputMode: "content",
+      contextLines: 0,
+      // Definition and comment lines are dropped below, so over-fetch to still fill maxResults
+      maxResults: summary ? 200 : Math.min(200, maxResults * 2 + 10),
+    },
+    searchRoot,
+    baseCwd,
+    useRg,
+    budget,
+  );
+
+  const blocks: string[] = [];
+  const summaryLines: string[] = [];
+  let shown = 0;
+  let kept = 0;
+  let skippedDefs = 0;
+  let skippedComments = 0;
+  let capped = false;
+
+  for (let fileIdx = 0; fileIdx < res.files.length; fileIdx++) {
+    const fm = res.files[fileIdx]!;
+    // Enclosing-symbol tags cost a parse per file, so only the first files get them
+    const data =
+      fileIdx < MAX_REFS_SYMBOL_FILES
+        ? await loadSymbolFile(resolvePath(fm.file, baseCwd), budget)
+        : null;
+    const qualified = data ? qualifySymbols(data.symbols) : [];
+    const defLines = new Set<number>();
+    for (const entry of qualified) {
+      if (sameSymbolName(entry.bare, target.name, caseSensitive)) {
+        defLines.add(entry.sym.startLine);
+      }
+    }
+    const enclosingOf = (lineNumber: number): QualifiedSymbol | null => {
+      let best: QualifiedSymbol | null = null;
+      for (const entry of qualified) {
+        if (entry.sym.startLine > lineNumber) break;
+        if (entry.sym.endLine >= lineNumber && (!best || entry.sym.depth >= best.sym.depth)) {
+          best = entry;
+        }
+      }
+      return best;
+    };
+
+    const parts: string[] = [];
+    let fileKept = 0;
+    let currentGroup: string | null | undefined;
+    for (const line of fm.lines) {
+      if (!line.isMatch) continue;
+      if (defLines.has(line.lineNumber)) {
+        skippedDefs++;
+        continue;
+      }
+      if (isCommentOnlyLine(line.text, fm.file)) {
+        skippedComments++;
+        continue;
+      }
+      kept++;
+      fileKept++;
+      if (summary) continue;
+      if (shown >= maxResults) {
+        capped = true;
+        continue;
+      }
+      shown++;
+      if (data) {
+        const enclosing = enclosingOf(line.lineNumber);
+        const group = enclosing
+          ? `[in ${sliceSafeChars(enclosing.sym.name, MAX_ENCLOSING_NAME_CHARS)} ${formatSymbolSpan(enclosing.sym)}]`
+          : null;
+        if (group !== currentGroup) {
+          // A top-level hit after a tagged one needs its own marker to end that group
+          if (group !== null) parts.push(`  ${group}`);
+          else if (currentGroup !== undefined) parts.push("  [top level]");
+          currentGroup = group;
+        }
+      }
+      parts.push(`  ${line.lineNumber}: ${formatLineSnippet(line)}`);
+    }
+    if (fileKept === 0) continue;
+    if (summary) {
+      summaryLines.push(
+        query.outputMode === "count"
+          ? `${fm.file}: ${fileKept} ${fileKept === 1 ? "reference" : "references"}`
+          : fm.file,
+      );
+    } else if (parts.length > 0) {
+      blocks.push(`${fm.file}\n${parts.join("\n")}`);
+    }
+  }
+
+  const skipped: string[] = [];
+  if (skippedDefs > 0) skipped.push(`${skippedDefs} definition`);
+  if (skippedComments > 0) skipped.push(`${skippedComments} comment`);
+  const skippedNote = skipped.length > 0 ? `\n[skipped ${skipped.join(", ")} lines]` : "";
+
+  if (kept === 0) {
+    const empty = res.budgetExceeded
+      ? "(no references before scan budget reached — narrow 'path' or 'glob')"
+      : "(no references)";
+    return `${empty}${skippedNote}`;
+  }
+  if (summary) {
+    const shownFiles = summaryLines.slice(0, maxResults);
+    const footer =
+      shownFiles.length < summaryLines.length || res.truncated
+        ? `\n... [truncated; showing ${shownFiles.length} files]`
+        : "";
+    return `${shownFiles.join("\n")}${footer}${scanBudgetNote(res.budgetExceeded)}`;
+  }
+  const footer = capped || res.truncated ? `\n... [truncated at ${shown} references]` : "";
+  return `${blocks.join("\n")}${footer}${skippedNote}${scanBudgetNote(res.budgetExceeded)}`;
+}
+
 interface ExecutedQuerySection {
   text: string;
   header: string;
@@ -2419,22 +2903,18 @@ async function executeSingleQuery(
       return { header, text: `${header}\n${out}` };
     }
 
+    if (query.type === "def") {
+      const out = await runDefQuery(query, searchRoot, baseCwd, useRg, budget);
+      return { header, text: `${header}\n${out}` };
+    }
+
+    if (query.type === "refs") {
+      const out = await runRefsQuery(query, searchRoot, baseCwd, useRg, budget);
+      return { header, text: `${header}\n${out}` };
+    }
+
     if (query.type === "text" || query.type === "regex") {
-      let res;
-      if (useRg) {
-        try {
-          res = await runTextOrRegexWithRg(query, searchRoot, baseCwd, budget);
-        } catch (err) {
-          // Only fallback on spawn error; surface regex errors directly
-          if (err instanceof Error && err.message.startsWith("rg spawn error:")) {
-            res = await runTextOrRegexWithNode(query, searchRoot, baseCwd, budget);
-          } else {
-            throw err;
-          }
-        }
-      } else {
-        res = await runTextOrRegexWithNode(query, searchRoot, baseCwd, budget);
-      }
+      const res = await searchTextOrRegex(query, searchRoot, baseCwd, useRg, budget);
       const budgetNote = res.budgetExceeded ? "; scan budget reached — narrow 'path' or 'glob'" : "";
       if (query.outputMode === "count" || query.outputMode === "files_with_matches") {
         const body = res.files.map(({ file, count }) => query.outputMode === "count"
@@ -2570,7 +3050,7 @@ export async function runBatchSearch(
   const maxChars = clampInt(input.maxChars, 500, DEFAULT_INLINE_MAX_BYTES, 8_500);
   const maxBytes = DEFAULT_INLINE_MAX_BYTES;
   const needsTextSearch = queries.some(
-    (q) => q.type === "text" || q.type === "regex",
+    (q) => q.type === "text" || q.type === "regex" || q.type === "def" || q.type === "refs",
   );
   const useRg =
     needsTextSearch && !options.forceNodeFallback && (await isRipgrepAvailable());

@@ -1736,4 +1736,404 @@ describe("batch_search", () => {
       await fs.rm(cwd, { recursive: true, force: true });
     }
   });
+
+  describe("symbol queries (def / refs)", () => {
+    let symDir: string;
+
+    const SERVER_TS = [
+      "// Server.run is documented here",
+      'import { helper } from "./util";',
+      "",
+      "export class Server {",
+      "  private port = 0;",
+      "",
+      "  run(port: number): void {",
+      "    this.port = helper(port);",
+      "  }",
+      "",
+      "  stop(): void {",
+      "    this.run(0);",
+      "  }",
+      "}",
+      "",
+      "export function boot(): Server {",
+      "  const server = new Server();",
+      "  server.run(8080);",
+      "  return server;",
+      "}",
+      "",
+    ].join("\n");
+    const UTIL_TS = [
+      "export function helper(value: number): number {",
+      "  return value + 1;",
+      "}",
+      "",
+      "export class Worker {",
+      "  run(): number {",
+      "    return helper(1);",
+      "  }",
+      "}",
+      "",
+    ].join("\n");
+    const JOBS_PY = [
+      "# run_job is the entry point",
+      "class Queue:",
+      "    def run_job(self, name):",
+      "        return name.upper()",
+      "",
+      "",
+      "def run_job(name):",
+      "    queue = Queue()",
+      "    return queue.run_job(name)",
+      "",
+      "",
+      "def main():",
+      '    print(run_job("x"))',
+      "",
+    ].join("\n");
+    const STORE_GO = [
+      "package store",
+      "",
+      "// Store keeps values.",
+      "type Store struct {",
+      "\titems map[string]int",
+      "}",
+      "",
+      "// Lookup returns a value.",
+      "func (s *Store) Lookup(key string) int {",
+      "\treturn s.items[key]",
+      "}",
+      "",
+      "func Use(s *Store) int {",
+      '\treturn s.Lookup("a")',
+      "}",
+      "",
+    ].join("\n");
+    const LONG_TS = [
+      "export function longBody(): number {",
+      ...Array.from({ length: 43 }, (_, i) => `  const v${i} = ${i};`),
+      "  return 0;",
+      "}",
+      "",
+    ].join("\n");
+
+    before(async () => {
+      symDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-symbols-"));
+      const files: Record<string, string> = {
+        "src/server.ts": SERVER_TS,
+        "src/util.ts": UTIL_TS,
+        "src/long.ts": LONG_TS,
+        "app/jobs.py": JOBS_PY,
+        "pkg/store.go": STORE_GO,
+        "__tests__/boot.test.ts": "export function boot(): number {\n  return 1;\n}\n",
+      };
+      for (const [rel, content] of Object.entries(files)) {
+        const abs = path.join(symDir, rel);
+        await fs.mkdir(path.dirname(abs), { recursive: true });
+        await fs.writeFile(abs, content, "utf8");
+      }
+    });
+
+    after(async () => {
+      await fs.rm(symDir, { recursive: true, force: true });
+    });
+
+    for (const forceNodeFallback of [false, true]) {
+      const run = async (queries: Parameters<typeof runBatchSearch>[0]["queries"]) => {
+        const res = await runBatchSearch({ cwd: symDir, queries }, { forceNodeFallback });
+        assert.equal(res.isError, false, res.text);
+        return res.text.split("\n\n");
+      };
+
+      it(`def returns declarations with bodies in TS, Python and Go (forceNodeFallback=${forceNodeFallback})`, async () => {
+        const sections = await run([
+          { type: "def", pattern: "run" },
+          { type: "def", pattern: "Server.run" },
+          { type: "def", pattern: "Worker::run" },
+          { type: "def", pattern: "run_job" },
+          { type: "def", pattern: "Queue.run_job" },
+          { type: "def", pattern: "Store.Lookup" },
+          { type: "def", pattern: "Store" },
+        ]);
+        const serverRun = [
+          "src/server.ts",
+          "  L7-L9 [method] Server.run",
+          "  7:   run(port: number): void {",
+          "  8:     this.port = helper(port);",
+          "  9:   }",
+        ];
+        const workerRun = [
+          "src/util.ts",
+          "  L6-L8 [method] Worker.run",
+          "  6:   run(): number {",
+          "  7:     return helper(1);",
+          "  8:   }",
+        ];
+        const queueRunJob = [
+          "  L3-L4 [method] Queue.run_job",
+          "  3:     def run_job(self, name):",
+          "  4:         return name.upper()",
+        ];
+        assert.deepEqual(sections, [
+          ["## Query 1 [def] run", ...serverRun, ...workerRun].join("\n"),
+          ["## Query 2 [def] Server.run", ...serverRun].join("\n"),
+          ["## Query 3 [def] Worker::run", ...workerRun].join("\n"),
+          [
+            "## Query 4 [def] run_job",
+            "app/jobs.py",
+            ...queueRunJob,
+            "  L7-L9 [function] run_job",
+            "  7: def run_job(name):",
+            "  8:     queue = Queue()",
+            "  9:     return queue.run_job(name)",
+          ].join("\n"),
+          ["## Query 5 [def] Queue.run_job", "app/jobs.py", ...queueRunJob].join("\n"),
+          [
+            "## Query 6 [def] Store.Lookup",
+            "pkg/store.go",
+            "  L9-L11 [method] Store.Lookup",
+            "  9: func (s *Store) Lookup(key string) int {",
+            "  10: \treturn s.items[key]",
+            "  11: }",
+          ].join("\n"),
+          [
+            "## Query 7 [def] Store",
+            "pkg/store.go",
+            "  L4-L6 [struct] Store",
+            "  4: type Store struct {",
+            "  5: \titems map[string]int",
+            "  6: }",
+          ].join("\n"),
+        ]);
+      });
+
+      it(`refs drops definitions and comments and tags the enclosing symbol (forceNodeFallback=${forceNodeFallback})`, async () => {
+        const sections = await run([
+          { type: "refs", pattern: "run" },
+          { type: "refs", pattern: "run_job" },
+          { type: "refs", pattern: "Store.Lookup" },
+          { type: "refs", pattern: "helper", path: "src/server.ts" },
+        ]);
+        assert.deepEqual(sections, [
+          [
+            "## Query 1 [refs] run",
+            "src/server.ts",
+            "  [in stop L11-L13]",
+            "  12:     this.run(0);",
+            "  [in boot L16-L20]",
+            "  18:   server.run(8080);",
+            "[skipped 2 definition, 1 comment lines]",
+          ].join("\n"),
+          [
+            "## Query 2 [refs] run_job",
+            "app/jobs.py",
+            "  [in run_job L7-L9]",
+            "  9:     return queue.run_job(name)",
+            "  [in main L12-L13]",
+            '  13:     print(run_job("x"))',
+            "[skipped 2 definition, 1 comment lines]",
+          ].join("\n"),
+          [
+            "## Query 3 [refs] Store.Lookup",
+            "pkg/store.go",
+            "  [in Use L13-L15]",
+            '  14: \treturn s.Lookup("a")',
+            "[skipped 1 definition, 1 comment lines]",
+          ].join("\n"),
+          [
+            "## Query 4 [refs] helper (in src/server.ts)",
+            "src/server.ts",
+            '  2: import { helper } from "./util";',
+            "  [in run L7-L9]",
+            "  8:     this.port = helper(port);",
+          ].join("\n"),
+        ]);
+      });
+
+      it(`def and refs honor path, glob, fileType, outputMode, maxResults and case (forceNodeFallback=${forceNodeFallback})`, async () => {
+        const sections = await run([
+          { type: "def", pattern: "boot" },
+          { type: "def", pattern: "boot", outputMode: "files_with_matches" },
+          { type: "def", pattern: "RUN_JOB", caseSensitive: false, outputMode: "count" },
+          { type: "def", pattern: "run", glob: "*.ts", maxResults: 1 },
+          { type: "def", pattern: "run", fileType: "py" },
+          { type: "def", pattern: "longBody" },
+          { type: "refs", pattern: "helper", outputMode: "count" },
+          { type: "refs", pattern: "helper", outputMode: "files_with_matches", maxResults: 1 },
+          { type: "refs", pattern: "helper", maxResults: 1 },
+          { type: "refs", pattern: "run", path: "src/util.ts" },
+          { type: "refs", pattern: "RUN_JOB" },
+          { type: "refs", pattern: "Store", fileType: "ts" },
+        ]);
+        // Source files are listed before test files even though `__tests__` sorts first
+        assert.deepEqual(sections[0]!.split("\n").filter((line) => !line.startsWith(" ")), [
+          "## Query 1 [def] boot",
+          "src/server.ts",
+          "__tests__/boot.test.ts",
+        ]);
+        assert.equal(
+          sections[1],
+          "## Query 2 [def] boot\nsrc/server.ts\n__tests__/boot.test.ts",
+        );
+        assert.equal(sections[2], "## Query 3 [def] RUN_JOB\napp/jobs.py: 2 definitions");
+        assert.equal(
+          sections[3],
+          [
+            "## Query 4 [def] run",
+            "src/server.ts",
+            "  L7-L9 [method] Server.run",
+            "  7:   run(port: number): void {",
+            "  8:     this.port = helper(port);",
+            "  9:   }",
+            "... [truncated at 1 of 2 definitions]",
+          ].join("\n"),
+        );
+        assert.equal(sections[4], "## Query 5 [def] run\n(no definitions; try type 'refs' or 'text')");
+        // Bodies over 40 lines show a preview and the range to read
+        assert.equal(
+          sections[5],
+          [
+            "## Query 6 [def] longBody",
+            "src/long.ts",
+            "  L1-L46 [function] longBody",
+            "  1: export function longBody(): number {",
+            "  2:   const v0 = 0;",
+            "  3:   const v1 = 1;",
+            "  ... [+43 lines; read L1-L46]",
+          ].join("\n"),
+        );
+        assert.equal(
+          sections[6],
+          "## Query 7 [refs] helper\nsrc/server.ts: 2 references\nsrc/util.ts: 1 reference",
+        );
+        assert.equal(
+          sections[7],
+          "## Query 8 [refs] helper\nsrc/server.ts\n... [truncated; showing 1 files]",
+        );
+        assert.equal(
+          sections[8],
+          [
+            "## Query 9 [refs] helper",
+            "src/server.ts",
+            '  2: import { helper } from "./util";',
+            "... [truncated at 1 references]",
+            "[skipped 1 definition lines]",
+          ].join("\n"),
+        );
+        assert.equal(
+          sections[9],
+          "## Query 10 [refs] run (in src/util.ts)\n(no references)\n[skipped 1 definition lines]",
+        );
+        assert.equal(sections[10], "## Query 11 [refs] RUN_JOB\n(no references)");
+        assert.equal(sections[11], "## Query 12 [refs] Store\n(no references)");
+      });
+
+      it(`def and refs report invalid symbols and missing paths per query (forceNodeFallback=${forceNodeFallback})`, async () => {
+        const sections = await run([
+          { type: "def", pattern: "not a symbol" },
+          { type: "refs", pattern: "foo(" },
+          { type: "def", pattern: "Server." },
+          { type: "def", pattern: "boot", path: "missing-dir" },
+          { type: "def", pattern: "boot", path: "__tests__" },
+        ]);
+        assert.equal(
+          sections[0],
+          "## Query 1 [def] not a symbol\nERROR: 'pattern' must be a symbol name such as \"run\" or \"Server.run\" (got 'not a symbol'); use type 'text' or 'regex' for anything else",
+        );
+        assert.match(sections[1]!, /^## Query 2 \[refs\] foo\(\nERROR: 'pattern' must be a symbol name/);
+        assert.match(sections[2]!, /^## Query 3 \[def\] Server\.\nERROR: 'pattern' must be a symbol name/);
+        assert.equal(
+          sections[3],
+          "## Query 4 [def] boot (in missing-dir)\nERROR: Path does not exist: missing-dir",
+        );
+        // The failures above do not affect the other queries of the batch
+        assert.match(sections[4]!, /\n__tests__\/boot\.test\.ts\n  L1-L3 \[function\] boot\n/);
+      });
+    }
+
+    it("def skips oversized files and keeps large results inside the shared byte budget", async () => {
+      const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-symbols-budget-"));
+      try {
+        const filler = `// ${"x".repeat(98)}\n`.repeat(2600);
+        await fs.writeFile(path.join(cwd, "huge.ts"), `export function onlyInHuge() {}\n${filler}`);
+        const wide = Array.from(
+          { length: 20 },
+          (_, i) => `  const value${i} = "${"y".repeat(120)}";`,
+        ).join("\n");
+        for (let i = 0; i < 12; i++) {
+          await fs.writeFile(
+            path.join(cwd, `mod${String(i).padStart(2, "0")}.ts`),
+            `export function dup(): void {\n${wide}\n}\n`,
+          );
+        }
+        for (const forceNodeFallback of [false, true]) {
+          const res = await runBatchSearch(
+            {
+              cwd,
+              queries: [
+                { type: "def", pattern: "onlyInHuge" },
+                { type: "def", pattern: "dup" },
+              ],
+            },
+            { forceNodeFallback },
+          );
+          assert.equal(res.isError, false);
+          assert.match(res.text, /## Query 1 \[def\] onlyInHuge\n\(no definitions; try type 'refs' or 'text'\)/);
+          assert.match(res.text, /mod00\.ts\n  L1-L22 \[function\] dup\n  1: export function dup\(\): void \{/);
+          assert.ok(Buffer.byteLength(res.text, "utf8") <= 8_800, `${Buffer.byteLength(res.text, "utf8")} bytes`);
+          // One wide body uses up the inline allowance; the rest fall back to previews so that
+          // every definition is still listed instead of being cut off by the byte budget
+          assert.equal(res.text.match(/^ {2}22: \}$/gm)?.length, 1);
+          assert.equal(res.text.match(/^ {2}\.\.\. \[\+19 lines; read L1-L22\]$/gm)?.length, 11);
+          assert.match(res.text, /\nmod11\.ts\n  L1-L22 \[function\] dup\n/);
+          assert.doesNotMatch(res.text, /truncated/);
+        }
+      } finally {
+        await fs.rm(cwd, { recursive: true, force: true });
+      }
+    });
+
+    it("refs tags enclosing symbols for the first 15 files and lists plain matches beyond", async () => {
+      const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-symbols-refs-cap-"));
+      try {
+        for (let i = 0; i < 17; i++) {
+          await fs.writeFile(
+            path.join(cwd, `use${String(i).padStart(2, "0")}.ts`),
+            `export function caller${i}(): void {\n  sharedTarget();\n}\n`,
+          );
+        }
+        for (const forceNodeFallback of [false, true]) {
+          const res = await runBatchSearch(
+            { cwd, queries: [{ type: "refs", pattern: "sharedTarget" }] },
+            { forceNodeFallback },
+          );
+          assert.equal(res.isError, false);
+          assert.equal(res.text.match(/^ {2}\[in caller\d+ L1-L3\]$/gm)?.length, 15);
+          assert.equal(res.text.match(/^ {2}2: {3}sharedTarget\(\);$/gm)?.length, 17);
+          assert.match(res.text, /use14\.ts\n  \[in caller14 L1-L3\]\n  2:   sharedTarget\(\);\nuse15\.ts\n  2:   sharedTarget\(\);\nuse16\.ts\n  2:   sharedTarget\(\);$/);
+        }
+      } finally {
+        await fs.rm(cwd, { recursive: true, force: true });
+      }
+    });
+
+    it("CLI search accepts --def, --refs and --type def|refs", () => {
+      const script = path.resolve(process.cwd(), "dist", "mcp-server.mjs");
+      const cli = (args: string[]) =>
+        execFileSync(process.execPath, [script, "--cli", "search", ...args], {
+          cwd: symDir,
+          encoding: "utf8",
+          input: "",
+          stdio: ["pipe", "pipe", "pipe"],
+        });
+      const out = cli(["--def", "Store.Lookup", "--refs", "Lookup", "--type", "def", "--pattern", "helper"]);
+      assert.match(out, /## Query 1 \[def\] Store\.Lookup\npkg\/store\.go\n  L9-L11 \[method\] Store\.Lookup\n/);
+      assert.match(out, /## Query 2 \[refs\] Lookup\npkg\/store\.go\n  \[in Use L13-L15\]\n/);
+      assert.match(out, /## Query 3 \[def\] helper\nsrc\/util\.ts\n  L1-L3 \[function\] helper\n/);
+      assert.throws(
+        () => cli(["--type", "symbol", "--pattern", "helper"]),
+        /Invalid --type: symbol \(expected text, regex, glob, fuzzy, git, def, or refs\)/,
+      );
+    });
+  });
 });

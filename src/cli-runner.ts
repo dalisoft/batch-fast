@@ -62,7 +62,8 @@ export function formatCliUsage(): string {
     "  outline | quick_outline <file...> [--cwd <dir>] [--max-chars <N>]",
     "  slice   | read_slices   <path:start-end,...> [--outline <file>] [--cwd <dir>]",
     "  search  | batch_search  [--text <p>] [--regex <p>] [--glob <p>] [--fuzzy <p>] [--git <cmd>]",
-    "                          [--pattern|--query <p>] [--type text|regex|glob|fuzzy|git]",
+    "                          [--def <symbol>] [--refs <symbol>]",
+    "                          [--pattern|--query <p>] [--type text|regex|glob|fuzzy|git|def|refs]",
     "                          [--path <dir>] [--file-type <t>] [--glob-filter <g>]",
     "                          [--output-mode content|files_with_matches|count] [--sort-by path|mtime]",
     "                          [--context <0..10>] [--max-results <N>] [-i|--ignore-case] [--multiline]",
@@ -260,6 +261,8 @@ const SEARCH_QUERY_TYPES = new Set<SearchQuery["type"]>([
   "glob",
   "fuzzy",
   "git",
+  "def",
+  "refs",
 ]);
 
 const VALUE_LONG_FLAGS = new Set([
@@ -273,6 +276,8 @@ const VALUE_LONG_FLAGS = new Set([
   "--glob",
   "--fuzzy",
   "--git",
+  "--def",
+  "--refs",
   "--pattern",
   "--query",
   "--type",
@@ -294,7 +299,7 @@ const VALUE_LONG_FLAGS = new Set([
 
 const VALID_FLAGS_HINT: Record<CliCanonicalTool, string> = {
   batch_search:
-    "--cwd --text -t --regex -r --glob -g --fuzzy -f --git --pattern --query -q --type --path --paths -p --file-type --glob-filter --output-mode --sort-by --context -C --max-results -i --ignore-case --multiline --max-chars --json --file --from-file --stdin",
+    "--cwd --text -t --regex -r --glob -g --fuzzy -f --git --def --refs --pattern --query -q --type --path --paths -p --file-type --glob-filter --output-mode --sort-by --context -C --max-results -i --ignore-case --multiline --max-chars --json --file --from-file --stdin",
   quick_outline: "--cwd --max-chars --json --file --from-file --stdin",
   read_slices: "--cwd --outline -o --max-chars --json --file --from-file --stdin",
   apply_edits:
@@ -451,11 +456,19 @@ function parseToolFlags(tool: CliCanonicalTool, rawArgs: string[]): ParsedCliOpt
         pushScopedQuery({ type: "git", pattern: consumeValue() }, true);
         continue;
       }
+      if (arg === "--def") {
+        pushScopedQuery({ type: "def", pattern: consumeValue() }, true);
+        continue;
+      }
+      if (arg === "--refs") {
+        pushScopedQuery({ type: "refs", pattern: consumeValue() }, true);
+        continue;
+      }
       if (arg === "--type") {
         const rawType = consumeValue().trim().toLowerCase();
         if (!SEARCH_QUERY_TYPES.has(rawType as SearchQuery["type"])) {
           throw new Error(
-            `Invalid --type: ${rawType} (expected text, regex, glob, fuzzy, or git)`,
+            `Invalid --type: ${rawType} (expected text, regex, glob, fuzzy, git, def, or refs)`,
           );
         }
         pendingType = rawType as SearchQuery["type"];
