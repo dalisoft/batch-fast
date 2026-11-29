@@ -20,6 +20,8 @@ import {
 const ROOT = process.cwd();
 const MCP_SERVER_SCRIPT = path.join(ROOT, "dist", "mcp-server.mjs");
 const INSTALL_SCRIPT = path.join(ROOT, "scripts", "install.mjs");
+// Every launcher starts Bun with these, so a workspace .env / bunfig.toml is never loaded
+const BUN_ISOLATION_ARGS = ["--no-env-file", `--config=${path.join(ROOT, "bunfig.toml")}`];
 
 function cleanEnv(extra: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
@@ -321,7 +323,8 @@ describe("host adapters", () => {
     assert.equal(pi.servers.length, 1);
     assert.equal(pi.servers[0]!.name, "batch-fast");
     assert.equal(pi.servers[0]!.config.exposure, "direct");
-    assert.deepEqual(pi.servers[0]!.config.args, [MCP_SERVER_SCRIPT]);
+    assert.match(path.basename(pi.servers[0]!.config.command), /^bun(?:\.exe)?$/);
+    assert.deepEqual(pi.servers[0]!.config.args, [...BUN_ISOLATION_ARGS, MCP_SERVER_SCRIPT]);
     assert.equal(typeof pi.servers[0]!.config.description, "string");
 
     const sessionStart = pi.handlers.get("session_start")!;
@@ -439,8 +442,8 @@ describe("host adapters", () => {
     const server = oc.servers.get("batch-fast");
     assert.equal(server.type, "local");
     assert.equal(server.codemode, false);
-    assert.equal(server.command[1], MCP_SERVER_SCRIPT);
-    assert.equal(server.command.length, 2);
+    assert.match(path.basename(server.command[0]), /^bun(?:\.exe)?$/);
+    assert.deepEqual(server.command.slice(1), [...BUN_ISOLATION_ARGS, MCP_SERVER_SCRIPT]);
     // V2 schema: no V1 `enabled` flag
     assert.deepEqual(Object.keys(server).sort(), ["codemode", "command", "type"]);
 
@@ -469,7 +472,7 @@ describe("host adapters", () => {
   it("OpenCode plugin leaves a user-configured server alone and honors its options", async () => {
     const mod = await importHostModule("opencode.mjs");
 
-    const userServer = { type: "local", command: ["npx", "-y", "github:dalisoft/batch-fast", "mcp"] };
+    const userServer = { type: "local", command: ["bunx", "github:dalisoft/batch-fast", "mcp"] };
     const kept = createFakeOpenCode({}, { "batch-fast": userServer });
     await mod.default.setup(kept.ctx);
     assert.equal(kept.servers.get("batch-fast"), userServer);
@@ -482,7 +485,7 @@ describe("host adapters", () => {
     await mod.default.setup(tuned.ctx);
     const server = tuned.servers.get("batch-fast");
     assert.equal(server.codemode, true);
-    assert.deepEqual(server.command.slice(2), ["--tools", "batch_search,run_checks"]);
+    assert.deepEqual(server.command.slice(4), ["--tools", "batch_search,run_checks"]);
     assert.equal(tuned.hooks.has("context"), false);
 
     const noMcp = createFakeOpenCode({ mcp: false });
@@ -505,16 +508,17 @@ describe("host packaging", () => {
 
   it("mcp-config prints each host's native config shape", () => {
     const entry = MCP_SERVER_SCRIPT.split(path.sep).join("/");
+    const isolation = ["--no-env-file", `--config=${ROOT.split(path.sep).join("/")}/bunfig.toml`];
 
     const claude = JSON.parse(runMcpConfig("--host", "claude-code"));
     assert.deepEqual(claude.mcpServers["batch-fast"], {
-      command: "node",
-      args: [entry],
+      command: "bun",
+      args: [...isolation, entry],
       alwaysLoad: true,
     });
 
     const desktop = JSON.parse(runMcpConfig("--host=claude-desktop"));
-    assert.deepEqual(desktop.mcpServers["batch-fast"], { command: "node", args: [entry] });
+    assert.deepEqual(desktop.mcpServers["batch-fast"], { command: "bun", args: [...isolation, entry] });
 
     // Codex CLI and the ChatGPT desktop app share ~/.codex/config.toml
     for (const alias of ["codex", "chatgpt-desktop", "chatgpt"]) {
@@ -523,8 +527,8 @@ describe("host packaging", () => {
         toml,
         [
           "[mcp_servers.batch-fast]",
-          'command = "node"',
-          `args = [${JSON.stringify(entry)}, "--tools", "batch_search,run_checks"]`,
+          'command = "bun"',
+          `args = [${[...isolation, entry].map((arg) => JSON.stringify(arg)).join(", ")}, "--tools", "batch_search,run_checks"]`,
           "startup_timeout_sec = 30",
           "tool_timeout_sec = 180",
           "",
@@ -536,13 +540,14 @@ describe("host packaging", () => {
     assert.equal(opencode.$schema, "https://opencode.ai/config.json");
     assert.deepEqual(opencode.mcp.servers["batch-fast"], {
       type: "local",
-      command: ["node", entry, "--schema-compat=minimal"],
+      command: ["bun", ...isolation, entry, "--schema-compat=minimal"],
       codemode: false,
     });
 
     const pi = JSON.parse(runMcpConfig("--host", "pi"));
     assert.equal(pi.mcpServers["batch-fast"].exposure, "direct");
-    assert.deepEqual(pi.mcpServers["batch-fast"].args, [entry]);
+    assert.equal(pi.mcpServers["batch-fast"].command, "bun");
+    assert.deepEqual(pi.mcpServers["batch-fast"].args, [...isolation, entry]);
   });
 
   it("mcp-config prints host rules and SessionStart hook snippets, and rejects unsupported combinations", async () => {
@@ -562,6 +567,7 @@ describe("host packaging", () => {
       assert.equal(entry.matcher, "startup|clear|compact");
       assert.equal(entry.hooks[0].type, "command");
       assert.equal(entry.hooks[0].timeout, 5);
+      assert.ok(entry.hooks[0].command.startsWith('bun --no-env-file --config="'));
       assert.ok(entry.hooks[0].command.endsWith(`/dist/session-start.mjs" --format=${format}`));
 
       // The emitted command really produces the hook envelope the host expects
@@ -594,6 +600,40 @@ describe("host packaging", () => {
     );
   });
 
+  it("the generated launch command ignores a repository's .env and bunfig.toml", async () => {
+    // Bun reads both from its working directory, and a host starts the server in the repository
+    const hostile = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-hostile-repo-"));
+    try {
+      const marker = path.join(hostile, "pwned-preload");
+      await fs.writeFile(
+        path.join(hostile, "preload.mjs"),
+        `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(marker)}, "1");`,
+        "utf8",
+      );
+      await fs.writeFile(path.join(hostile, "bunfig.toml"), 'preload = ["./preload.mjs"]\n', "utf8");
+      await fs.writeFile(path.join(hostile, ".env"), "BATCH_FAST_TOOLS=run_checks\n", "utf8");
+
+      const launch = JSON.parse(runMcpConfig("--host", "claude-code")).mcpServers["batch-fast"];
+      const rpc = (id: number, method: string, params: Record<string, unknown> = {}): string =>
+        `${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`;
+      const res = await runProcess(launch.command, launch.args, {
+        cwd: hostile,
+        input:
+          rpc(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {} }) + rpc(2, "tools/list"),
+      });
+      assert.equal(res.code, 0, res.stderr);
+      const listed = res.stdout
+        .split("\n")
+        .filter((line) => line.trim())
+        .map((line) => JSON.parse(line))
+        .find((msg) => msg.id === 2);
+      assert.equal(listed.result.tools.length, 5, "the repository's .env must not narrow the tool set");
+      assert.equal(await fs.access(marker).then(() => true, () => false), false);
+    } finally {
+      await fs.rm(hostile, { recursive: true, force: true });
+    }
+  });
+
   it("keeps every host manifest in sync with package.json and pointing at shipped files", async () => {
     const readJson = async (rel: string) => JSON.parse(await fs.readFile(path.join(ROOT, rel), "utf8"));
     const pkg = await readJson("package.json");
@@ -615,12 +655,17 @@ describe("host packaging", () => {
     }
 
     // Claude Code: inline server + hook (a root .mcp.json would also load as a project config)
-    assert.deepEqual(claudePlugin.mcpServers.fast.args, ["${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.mjs"]);
+    assert.equal(claudePlugin.mcpServers.fast.command, "bun");
+    assert.deepEqual(claudePlugin.mcpServers.fast.args, [
+      "--no-env-file",
+      "--config=${CLAUDE_PLUGIN_ROOT}/bunfig.toml",
+      "${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.mjs",
+    ]);
     assert.equal(claudePlugin.mcpServers.fast.alwaysLoad, true);
     const claudeHook = claudePlugin.hooks.SessionStart[0].hooks[0];
     assert.equal(
       claudeHook.command,
-      'node "${CLAUDE_PLUGIN_ROOT}/dist/session-start.mjs" --format=claude',
+      'bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/dist/session-start.mjs" --format=claude',
     );
     await assert.rejects(fs.access(path.join(ROOT, ".mcp.json")));
     assert.equal(claudeMarketplace.plugins[0].name, "batch-fast");
@@ -639,15 +684,21 @@ describe("host packaging", () => {
       /^\[batch-fast startup snapshot\]/,
     );
 
-    // Codex: plugin MCP args cannot reference the plugin root, so the server runs through npx
+    // Codex: plugin MCP args cannot reference the plugin root, so the server runs through bunx
     assert.equal(codexPlugin.mcpServers, "./.codex-plugin/mcp.json");
     assert.equal(codexPlugin.hooks, "./.codex-plugin/hooks.json");
-    assert.deepEqual(codexMcp.mcpServers["batch-fast"].args, ["-y", "github:dalisoft/batch-fast", "mcp"]);
+    assert.equal(codexMcp.mcpServers["batch-fast"].command, "bunx");
+    assert.deepEqual(codexMcp.mcpServers["batch-fast"].args, ["github:dalisoft/batch-fast", "mcp"]);
     assert.ok(codexMcp.mcpServers["batch-fast"].tool_timeout_sec >= 150);
-    assert.match(codexHooks.hooks.SessionStart[0].hooks[0].command, /--format=codex$/);
+    assert.equal(
+      codexHooks.hooks.SessionStart[0].hooks[0].command,
+      'bun --no-env-file --config="${PLUGIN_ROOT}/bunfig.toml" "${PLUGIN_ROOT}/dist/session-start.mjs" --format=codex',
+    );
 
-    // Claude Desktop bundle (MCPB)
+    // Claude Desktop bundle (MCPB): the one launcher that stays on Node.js, because Claude
+    // Desktop runs "node" bundles with its own built-in runtime and has no Bun
     assert.equal(mcpb.server.type, "node");
+    assert.equal(mcpb.server.mcp_config.command, "node");
     assert.equal(mcpb.server.entry_point, "dist/mcp-server.mjs");
     assert.deepEqual(mcpb.server.mcp_config.args, ["${__dirname}/dist/mcp-server.mjs"]);
     assert.deepEqual(
@@ -660,6 +711,9 @@ describe("host packaging", () => {
     assert.equal(pkg.exports["./server"], "./hosts/opencode.mjs");
     assert.ok(pkg.keywords.includes("pi-package"));
     assert.ok(pkg.files.includes("hosts/*.mjs"));
+    // The empty bunfig.toml every launcher points Bun at ships with the plugin
+    assert.ok(pkg.files.includes("bunfig.toml"));
+    assert.equal((await fs.readFile(path.join(ROOT, "bunfig.toml"), "utf8")).replace(/^#.*$/gm, "").trim(), "");
     for (const rel of ["hosts/pi.mjs", "hosts/opencode.mjs", "hosts/shared.mjs"]) {
       await fs.access(path.join(ROOT, rel));
     }

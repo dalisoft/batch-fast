@@ -35,6 +35,7 @@
     "plugin.json",
     "mcp_config.json",
     "hooks.json",
+    "bunfig.toml",
     "rules/AGENTS.md",
     "assets/*.svg",
     "dist/*.mjs",

@@ -1,8 +1,10 @@
 {
   "mcpServers": {
     "fast": {
-      "command": "node",
+      "command": "bun",
       "args": [
+        "--no-env-file",
+        "--config=${PLUGIN_ROOT}/bunfig.toml",
         "${PLUGIN_ROOT}/dist/mcp-server.mjs"
       ],
       "tools": {

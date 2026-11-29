@@ -12,7 +12,13 @@
 //
 // Switches: BATCH_FAST_SNAPSHOT=off (no snapshot), BATCH_FAST_INSTRUCTIONS=off (no guidelines),
 // BATCH_FAST_TOOLS=<list> (tool subset, read by the server).
-import { MCP_SERVER_PATH, buildSnapshot, loadHostRules, nodeCommand } from "./shared.mjs";
+import {
+  BUN_ISOLATION_ARGS,
+  MCP_SERVER_PATH,
+  buildSnapshot,
+  bunCommand,
+  loadHostRules,
+} from "./shared.mjs";
 
 export const SERVER_NAME = "batch-fast";
 export const SNAPSHOT_MESSAGE_TYPE = "batch-fast-snapshot";
@@ -44,8 +50,8 @@ export default function batchFastPiExtension(pi) {
 
   try {
     pi.registerMcpServer(SERVER_NAME, {
-      command: nodeCommand(),
-      args: [MCP_SERVER_PATH],
+      command: bunCommand(),
+      args: [...BUN_ISOLATION_ARGS, MCP_SERVER_PATH],
       exposure: "direct",
       description:
         "Batched search, symbol outlines, atomic multi-file edits and concurrent checks in single calls",

@@ -9,27 +9,36 @@ export const PACKAGE_ROOT = path.resolve(
 );
 export const MCP_SERVER_PATH = path.join(PACKAGE_ROOT, "dist", "mcp-server.mjs");
 export const SESSION_START_PATH = path.join(PACKAGE_ROOT, "dist", "session-start.mjs");
+/**
+ * Bun loads `.env` and `bunfig.toml` (which can preload code) from the directory it is started
+ * in. These arguments make it read the package's own empty `bunfig.toml` instead, so the
+ * repository a host works in cannot steer the server.
+ */
+export const BUN_ISOLATION_ARGS = Object.freeze([
+  "--no-env-file",
+  `--config=${path.join(PACKAGE_ROOT, "bunfig.toml")}`,
+]);
 
 const DEFAULT_TIMEOUT_MS = 3000;
 const MAX_OUTPUT_BYTES = 64 * 1024;
 
 /**
- * Node.js binary used to run the bundled scripts. Hosts that run on Bun or ship as a
- * compiled binary (OpenCode, standalone Pi builds) report themselves in `process.execPath`,
- * so fall back to `node` from PATH unless the current runtime really is Node.js.
+ * Bun binary used to run the bundled scripts. Hosts that ship as a compiled binary (OpenCode,
+ * standalone Pi builds) or run on Node.js report themselves in `process.execPath`, so fall
+ * back to `bun` from PATH unless the current process really is the `bun` executable.
  */
-export function nodeCommand() {
+export function bunCommand() {
   const isBun = typeof process.versions.bun === "string";
   const base = path.basename(process.execPath || "").toLowerCase();
-  if (!isBun && /^node(?:js)?(?:\.exe)?$/.test(base)) return process.execPath;
-  return "node";
+  if (isBun && /^bun(?:\.exe)?$/.test(base)) return process.execPath;
+  return "bun";
 }
 
 /**
- * Runs a bundled Node.js script and resolves with its stdout. Fails open: a missing
- * `node`, a non-zero exit, a timeout or oversized output all resolve to "".
+ * Runs a bundled script with Bun and resolves with its stdout. Fails open: a missing
+ * `bun`, a non-zero exit, a timeout or oversized output all resolve to "".
  */
-export function runNodeScript(scriptPath, args = [], options = {}) {
+export function runBundledScript(scriptPath, args = [], options = {}) {
   const { input = "", cwd, timeoutMs = DEFAULT_TIMEOUT_MS, env } = options;
   return new Promise((resolve) => {
     let settled = false;
@@ -52,7 +61,7 @@ export function runNodeScript(scriptPath, args = [], options = {}) {
     }, timeoutMs);
     if (typeof timer.unref === "function") timer.unref();
     try {
-      child = spawn(nodeCommand(), [scriptPath, ...args], {
+      child = spawn(bunCommand(), [...BUN_ISOLATION_ARGS, scriptPath, ...args], {
         cwd,
         env: env ?? process.env,
         stdio: ["pipe", "pipe", "ignore"],
@@ -88,7 +97,7 @@ export function runNodeScript(scriptPath, args = [], options = {}) {
  */
 export async function buildSnapshot(cwd, options = {}) {
   if (typeof cwd !== "string" || !cwd.trim()) return "";
-  const out = await runNodeScript(SESSION_START_PATH, ["--format=text"], {
+  const out = await runBundledScript(SESSION_START_PATH, ["--format=text"], {
     ...options,
     input: JSON.stringify({ cwd }),
   });
@@ -100,7 +109,7 @@ export async function buildSnapshot(cwd, options = {}) {
  * `{ host, label, summary, guidelines: [{ tool, text }] }`, or `null` when unavailable.
  */
 export async function loadHostRules(host, options = {}) {
-  const out = await runNodeScript(MCP_SERVER_PATH, ["--host-rules", host, "--json"], options);
+  const out = await runBundledScript(MCP_SERVER_PATH, ["--host-rules", host, "--json"], options);
   if (!out.trim()) return null;
   try {
     const parsed = JSON.parse(out);

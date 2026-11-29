@@ -21,8 +21,10 @@
   ],
   "mcpServers": {
     "fast": {
-      "command": "node",
+      "command": "bun",
       "args": [
+        "--no-env-file",
+        "--config=${CLAUDE_PLUGIN_ROOT}/bunfig.toml",
         "${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.mjs"
       ],
       "alwaysLoad": true
@@ -35,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/session-start.mjs\" --format=claude",
+            "command": "bun --no-env-file --config=\"${CLAUDE_PLUGIN_ROOT}/bunfig.toml\" \"${CLAUDE_PLUGIN_ROOT}/dist/session-start.mjs\" --format=claude",
             "timeout": 5
           }
         ]

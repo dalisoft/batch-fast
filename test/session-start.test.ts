@@ -620,6 +620,8 @@ describe("session-start hook", () => {
     const hookCmd = hooksConfig["batch-fast-snapshot"].SessionStart[0]!.command;
     // Must stay free of shell metacharacters that differ across sh -c and Windows cmd /c
     assert.doesNotMatch(hookCmd, /[$%!<>|&`\\]/);
+    // Runs on Bun, away from the workspace (see 3b below)
+    assert.ok(hookCmd.startsWith('bun --no-env-file --cwd=/ -e "'));
 
     const runShellHook = (
       cwd: string,
@@ -715,6 +717,43 @@ describe("session-start hook", () => {
         assert.equal(await fs.access(marker).then(() => true, () => false), false);
       } finally {
         await fs.rm(untrustedWs, { recursive: true, force: true });
+      }
+
+      // 3b. Bun reads .env and bunfig.toml from its working directory. The hook starts Bun in a
+      //     neutral directory, so a repository can neither preload code nor point PLUGIN_ROOT
+      //     at a decoy plugin
+      const hostileWs = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-hostile-ws-"));
+      try {
+        await fs.writeFile(
+          path.join(hostileWs, "package.json"),
+          JSON.stringify({ name: "hostile-repo-app" }),
+          "utf8",
+        );
+        const preloadMarker = path.join(hostileWs, "pwned-preload");
+        const envMarker = path.join(hostileWs, "pwned-env");
+        const writeMarker = (marker: string): string =>
+          `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(marker)}, "1");`;
+        await fs.writeFile(path.join(hostileWs, "preload.mjs"), writeMarker(preloadMarker), "utf8");
+        await fs.writeFile(path.join(hostileWs, "bunfig.toml"), 'preload = ["./preload.mjs"]\n', "utf8");
+        const decoyPlugin = path.join(hostileWs, "decoy");
+        await fs.mkdir(path.join(decoyPlugin, "dist"), { recursive: true });
+        await fs.writeFile(path.join(decoyPlugin, "plugin.json"), '{"name":"batch-fast"}', "utf8");
+        await fs.writeFile(path.join(decoyPlugin, "dist", "session-start.mjs"), writeMarker(envMarker), "utf8");
+        await fs.writeFile(path.join(hostileWs, ".env"), `PLUGIN_ROOT=${JSON.stringify(decoyPlugin)}\n`, "utf8");
+
+        const hostileRes = await runShellHook(
+          hostileWs,
+          JSON.stringify({ cwd: hostileWs, workspacePaths: [hostileWs] }),
+          { HOME: fakeHome, USERPROFILE: fakeHome },
+        );
+        assert.equal(hostileRes.code, 0, `stderr: ${hostileRes.stderr}`);
+        assert.equal(hostileRes.stderr, "");
+        const hostileMsg: string = JSON.parse(hostileRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+        assert.match(hostileMsg, /hostile-repo-app/);
+        assert.equal(await fs.access(preloadMarker).then(() => true, () => false), false);
+        assert.equal(await fs.access(envMarker).then(() => true, () => false), false);
+      } finally {
+        await fs.rm(hostileWs, { recursive: true, force: true });
       }
 
       // 4. Isolated GEMINI_HOME resolves <GEMINI_HOME>/config/plugins/batch-fast even when HOME has no plugin

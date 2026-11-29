@@ -15,7 +15,7 @@
 //   snapshot: false     do not add the workspace snapshot
 //   tools: ["batch_search", ...]   expose a subset of the tools
 //   codemode: true      keep the server in Code Mode instead of listing its tools directly
-import { MCP_SERVER_PATH, buildSnapshot, nodeCommand } from "./shared.mjs";
+import { BUN_ISOLATION_ARGS, MCP_SERVER_PATH, buildSnapshot, bunCommand } from "./shared.mjs";
 
 export const PLUGIN_ID = "batch-fast";
 export const SERVER_NAME = "batch-fast";
@@ -35,7 +35,7 @@ function isOff(value) {
 
 /** MCP server entry in the OpenCode V2 `mcp.servers.<name>` shape. */
 export function buildServerConfig(options = {}) {
-  const command = [nodeCommand(), MCP_SERVER_PATH];
+  const command = [bunCommand(), ...BUN_ISOLATION_ARGS, MCP_SERVER_PATH];
   const tools = Array.isArray(options.tools)
     ? [...new Set(options.tools.filter((name) => VALID_TOOLS.has(name)))]
     : [];

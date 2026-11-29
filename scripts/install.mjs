@@ -1,7 +1,7 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
-import { promises as fs } from "node:fs";
+import { existsSync, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -48,6 +48,7 @@ const RUNTIME_FILES = [
   "plugin.json",
   "mcp_config.json",
   "hooks.json",
+  "bunfig.toml",
   "rules/AGENTS.md",
   "assets/logo.svg",
   "dist/mcp-server.mjs",
@@ -367,7 +368,7 @@ function printHelp() {
   console.log(`batch-fast installer
 
 Usage:
-  node scripts/install.mjs [command] [options]
+  bun scripts/install.mjs [command] [options]
 
 Commands:
   install      Install batch-fast plugin (default)
@@ -408,14 +409,52 @@ Options:
 `);
 }
 
-function checkNodeVersion() {
-  const major = Number.parseInt(process.versions.node.split(".")[0] || "0", 10);
-  if (major < 20) {
+const MIN_BUN_VERSION = [1, 4, 0];
+const MIN_BUN_VERSION_TEXT = MIN_BUN_VERSION.join(".");
+
+/**
+ * Version of the Bun that will run batch-fast: this process when the installer runs on Bun,
+ * otherwise `bun` from PATH (the plugin's launchers start `bun`).
+ */
+function detectBunVersion() {
+  if (typeof process.versions.bun === "string") return process.versions.bun;
+  const res = spawnCliSync("bun", ["--version"], { encoding: "utf8", timeout: 10_000 });
+  if (res.error || res.status !== 0) return null;
+  const match = /\d+\.\d+\.\d+/.exec(String(res.stdout || ""));
+  return match ? match[0] : null;
+}
+
+function checkBunVersion() {
+  const version = detectBunVersion();
+  if (!version) {
     throw new Error(
-      `Node.js >= 20 is required (current version: v${process.versions.node})`,
+      `Bun >= ${MIN_BUN_VERSION_TEXT} is required and was not found on PATH. Install Bun first: https://bun.com/`,
     );
   }
-  return process.versions.node;
+  const parts = version.split(".").map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < MIN_BUN_VERSION.length; i++) {
+    if (parts[i] > MIN_BUN_VERSION[i]) break;
+    if (parts[i] < MIN_BUN_VERSION[i]) {
+      throw new Error(`Bun >= ${MIN_BUN_VERSION_TEXT} is required (current version: v${version})`);
+    }
+  }
+  return version;
+}
+
+/**
+ * Bun loads `.env` and `bunfig.toml` (which can preload code) from the working directory.
+ * These arguments make a Bun child read the plugin's own empty `bunfig.toml` instead; a
+ * Node.js child needs none.
+ */
+function bunIsolationArgs(scriptPath) {
+  if (typeof process.versions.bun !== "string") return [];
+  const config = path.join(path.dirname(path.dirname(scriptPath)), "bunfig.toml");
+  return existsSync(config) ? ["--no-env-file", `--config=${config}`] : ["--no-env-file"];
+}
+
+/** The same arguments for a generated host config, from the server entry's POSIX path. */
+function bunConfigPosix(scriptPosix) {
+  return `${path.posix.dirname(path.posix.dirname(scriptPosix))}/bunfig.toml`;
 }
 
 function spawnCliSync(bin, args, opts = {}) {
@@ -587,7 +626,7 @@ async function verifyMcpServerLive(mcpScriptPath) {
   const cleanMcpEnv = { ...process.env };
   delete cleanMcpEnv.BATCH_FAST_TOOLS;
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [mcpScriptPath], {
+    const child = spawn(process.execPath, [...bunIsolationArgs(mcpScriptPath), mcpScriptPath], {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
       env: cleanMcpEnv,
@@ -671,7 +710,7 @@ async function verifyMcpServerLive(mcpScriptPath) {
 async function verifySessionStartLive(hookScriptPath, sampleWorkspace) {
   const start = Date.now();
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [hookScriptPath], {
+    const child = spawn(process.execPath, [...bunIsolationArgs(hookScriptPath), hookScriptPath], {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
       env: { ...process.env, BATCH_FAST_AUTO_UPDATE: "off" },
@@ -723,7 +762,7 @@ async function assertSourceFilesPresent(srcRoot) {
     const src = path.join(srcRoot, rel);
     if (!(await pathExists(src))) {
       throw new Error(
-        `Missing required file: ${rel}. Run 'npm run build' first if installing from source.`,
+        `Missing required file: ${rel}. Run 'bun run build' first if installing from source.`,
       );
     }
   }
@@ -1387,13 +1426,13 @@ async function inspectLocalAntigravityStorage() {
 }
 
 async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
-  const nodeVer = checkNodeVersion();
+  const bunVer = checkBunVersion();
   const hasRg = hasCommand("rg", ["--version"]);
   const hasAgy = hasCommand("agy", ["--version"]);
   const exists = await pathExists(targetDir);
 
   const report = {
-    nodeVersion: nodeVer,
+    bunVersion: bunVer,
     ripgrep: hasRg,
     agyCli: hasAgy,
     targetDir,
@@ -1506,9 +1545,9 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     console.log("batch-fast health check:");
     console.log(`  - Plugin path : ${targetDir}`);
     console.log(`  - Version     : v${installedVersion}`);
-    console.log(`  - Node.js     : v${nodeVer} (OK)`);
+    console.log(`  - Bun         : v${bunVer} (OK)`);
     console.log(
-      `  - ripgrep (rg): ${hasRg ? "available (fast search active)" : "not found (automatic Node.js fallback active)"}`,
+      `  - ripgrep (rg): ${hasRg ? "available (fast search active)" : "not found (built-in search fallback active)"}`,
     );
     console.log(
       `  - MCP server  : ${
@@ -1629,7 +1668,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
 }
 
 async function runInstall(opts) {
-  checkNodeVersion();
+  checkBunVersion();
 
   const resolvedSrc = await fs.realpath(REPO_ROOT);
   const resolvedDst = path.resolve(opts.targetDir);
@@ -1844,7 +1883,10 @@ async function runConfig(opts) {
 }
 
 function invokeUpdaterJson(updaterPath, args) {
-  const res = spawnSync(process.execPath, [updaterPath, ...args, "--json"], {
+  const res = spawnSync(
+    process.execPath,
+    [...bunIsolationArgs(updaterPath), updaterPath, ...args, "--json"],
+    {
     encoding: "utf8",
     timeout: 60_000,
     windowsHide: true,
@@ -1881,7 +1923,7 @@ async function promptUpdateDecision(question) {
 }
 
 async function runUpdate(opts) {
-  checkNodeVersion();
+  checkBunVersion();
   const resolvedDst = path.resolve(opts.targetDir);
   if (!(await pathExists(resolvedDst))) {
     throw new Error(
@@ -1906,7 +1948,7 @@ async function runUpdate(opts) {
     ? repoUpdater
     : installedUpdater;
   if (!(await pathExists(updaterPath))) {
-    throw new Error("Missing dist/updater.mjs. Run 'npm run build' or reinstall batch-fast.");
+    throw new Error("Missing dist/updater.mjs. Run 'bun run build' or reinstall batch-fast.");
   }
 
   const runSkipCommand = (rawVer) => {
@@ -1986,7 +2028,7 @@ async function runUpdate(opts) {
         if (!opts.quiet) {
           console.log(
             isManagedUpdate
-              ? `Update declined. Run \`node "${installerScriptPath}" update\` whenever you are ready.`
+              ? `Update declined. Run \`bun "${installerScriptPath}" update\` whenever you are ready.`
               : "No changes made.",
           );
         }
@@ -2011,14 +2053,14 @@ async function runUpdate(opts) {
       if (parsed.releaseUrl) {
         console.log(`Release notes: ${parsed.releaseUrl}`);
       }
-      console.log(`  - Update now : node "${installerScriptPath}" update`);
+      console.log(`  - Update now : bun "${installerScriptPath}" update`);
       if (parsed.latestVersion) {
         console.log(
-          `  - Skip v${parsed.latestVersion}: node "${installerScriptPath}" update --skip-version ${parsed.latestVersion}`,
+          `  - Skip v${parsed.latestVersion}: bun "${installerScriptPath}" update --skip-version ${parsed.latestVersion}`,
         );
       }
       console.log(
-        `  - Notify-only: node "${installerScriptPath}" config --auto-update notify`,
+        `  - Notify-only: bun "${installerScriptPath}" config --auto-update notify`,
       );
     }
   }
@@ -2201,7 +2243,8 @@ async function resolveMcpEntryPosix(opts) {
 }
 
 function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null) {
-  const args = [mcpEntryPosix];
+  // Every host starts the server in the repository it works on: see bunIsolationArgs
+  const args = ["--no-env-file", `--config=${bunConfigPosix(mcpEntryPosix)}`, mcpEntryPosix];
   if (selectedTools !== null) {
     args.push("--tools", selectedTools.join(","));
   }
@@ -2210,7 +2253,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
   }
   if (host === "antigravity") {
     const serverCfg = {
-      command: "node",
+      command: "bun",
       args,
     };
     if (opts.toolLoading !== "lazy") {
@@ -2234,7 +2277,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
     // JSON string escapes are valid TOML basic-string escapes.
     return [
       "[mcp_servers.batch-fast]",
-      'command = "node"',
+      'command = "bun"',
       `args = [${args.map((arg) => JSON.stringify(arg)).join(", ")}]`,
       `startup_timeout_sec = ${CODEX_STARTUP_TIMEOUT_SEC}`,
       `tool_timeout_sec = ${CODEX_TOOL_TIMEOUT_SEC}`,
@@ -2250,7 +2293,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
           servers: {
             "batch-fast": {
               type: "local",
-              command: ["node", ...args],
+              command: ["bun", ...args],
               codemode: false,
             },
           },
@@ -2260,7 +2303,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
       2,
     )}\n`;
   }
-  const serverCfg = { command: "node", args };
+  const serverCfg = { command: "bun", args };
   if (host === "claude-code") {
     // Keep the five tools loaded up front instead of deferring them behind tool search
     serverCfg.alwaysLoad = true;
@@ -2282,12 +2325,12 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
 }
 
 function renderMcpConfigHint(host, mcpEntryPosix) {
-  const entry = JSON.stringify(mcpEntryPosix);
+  const entry = `--no-env-file --config=${JSON.stringify(bunConfigPosix(mcpEntryPosix))} ${JSON.stringify(mcpEntryPosix)}`;
   switch (host) {
     case "claude-code":
       return [
         "Claude Code: save as .mcp.json in a project, or register for every project with:",
-        `  claude mcp add -s user batch-fast -- node ${entry}`,
+        `  claude mcp add -s user batch-fast -- bun ${entry}`,
         "Plugin install (adds the SessionStart snapshot): /plugin marketplace add dalisoft/batch-fast, then /plugin install batch-fast@batch-fast",
       ];
     case "claude-desktop":
@@ -2308,7 +2351,7 @@ function renderMcpConfigHint(host, mcpEntryPosix) {
     case "pi":
       return [
         "Pi: merge into ~/.pi/agent/mcp.json or a trusted project's .pi/mcp.json, or run:",
-        `  pi mcp add batch-fast --exposure direct -- node ${entry}`,
+        `  pi mcp add batch-fast --exposure direct -- bun ${entry}`,
         "Extension install (adds routing guidelines and the snapshot): pi install git:github.com/dalisoft/batch-fast",
       ];
     default:
@@ -2327,7 +2370,7 @@ function renderSessionHookSnippet(host, sessionStartPosix) {
             hooks: [
               {
                 type: "command",
-                command: `node "${escapePosixDoubleQuoted(sessionStartPosix)}" --format=${format}`,
+                command: `bun --no-env-file --config="${escapePosixDoubleQuoted(bunConfigPosix(sessionStartPosix))}" "${escapePosixDoubleQuoted(sessionStartPosix)}" --format=${format}`,
                 timeout: 5,
               },
             ],
@@ -2341,7 +2384,7 @@ function renderSessionHookSnippet(host, sessionStartPosix) {
 }
 
 function renderHostRules(host, mcpEntryPosix, selectedTools) {
-  const args = [mcpEntryPosix, "--host-rules", host];
+  const args = [...bunIsolationArgs(mcpEntryPosix), mcpEntryPosix, "--host-rules", host];
   if (selectedTools !== null) args.push("--tools", selectedTools.join(","));
   const res = spawnSync(process.execPath, args, {
     encoding: "utf8",
@@ -2440,7 +2483,7 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
     }
     cliNotes.push("supports `--from-file`/`--file <json>` for JSON payloads");
     bullets.push(
-      `- **CLI fallback for subagents/scripts**: Invoke \`node "${escapePosixDoubleQuoted(mcpEntryPosix)}" --cli <${cliSubcmds.join("|")}> ...\` (${cliNotes.join("; ")}).`,
+      `- **CLI fallback for subagents/scripts**: Invoke \`bun "${escapePosixDoubleQuoted(mcpEntryPosix)}" --cli <${cliSubcmds.join("|")}> ...\` (${cliNotes.join("; ")}).`,
     );
   }
 
@@ -2478,7 +2521,7 @@ async function runMcpConfig(opts) {
   const entry = await resolveMcpEntryPosix(opts);
   if (!entry.exists && !opts.quiet) {
     console.error(
-      `Warning: MCP server entrypoint not found at ${entry.posix} (run 'install' or 'npm run build' first).`,
+      `Warning: MCP server entrypoint not found at ${entry.posix} (run 'install' or 'bun run build' first).`,
     );
   }
   if (opts.printRules) {
@@ -2507,7 +2550,7 @@ async function main() {
     const mcpServerPath = path.join(REPO_ROOT, "dist", "mcp-server.mjs");
     if (!(await pathExists(mcpServerPath))) {
       throw new Error(
-        `Built MCP server not found at ${mcpServerPath}. Run 'npm run build' first.`,
+        `Built MCP server not found at ${mcpServerPath}. Run 'bun run build' first.`,
       );
     }
     process.argv = [process.argv[0], mcpServerPath, ...process.argv.slice(3)];

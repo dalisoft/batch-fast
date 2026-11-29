@@ -880,6 +880,11 @@ describe("installer", () => {
       const env = makeIsolatedEnv(cfgHome);
       const customTarget = path.join(cfgHome, 'custom "$plugin"');
       const expectedPosix = path.join(customTarget, "dist", "mcp-server.mjs").split(path.sep).join("/");
+      // Bun must not load .env / bunfig.toml from the repository the host starts the server in
+      const isolation = [
+        "--no-env-file",
+        `--config=${path.join(customTarget, "bunfig.toml").split(path.sep).join("/")}`,
+      ];
 
       // 1. Default mcp-only JSON output + --schema-compat=minimal support
       const jsonOut = execFileSync(
@@ -888,8 +893,8 @@ describe("installer", () => {
         { env, encoding: "utf8" },
       );
       assert.deepEqual(JSON.parse(jsonOut).mcpServers["batch-fast"], {
-        command: "node",
-        args: [expectedPosix],
+        command: "bun",
+        args: [...isolation, expectedPosix],
       });
 
       const minOut = execFileSync(
@@ -898,8 +903,8 @@ describe("installer", () => {
         { env, encoding: "utf8" },
       );
       assert.deepEqual(JSON.parse(minOut).mcpServers["batch-fast"], {
-        command: "node",
-        args: [expectedPosix, "--schema-compat=minimal"],
+        command: "bun",
+        args: [...isolation, expectedPosix, "--schema-compat=minimal"],
       });
 
       // 2. Antigravity mcp_config.json uses tools.<name>.eager (no invalid toolLoading key) and respects --tool-loading lazy
@@ -972,8 +977,8 @@ describe("installer", () => {
         { env, encoding: "utf8" },
       );
       assert.deepEqual(JSON.parse(filteredJsonOut).mcpServers["batch-fast"], {
-        command: "node",
-        args: [expectedPosix, "--tools", "batch_search,quick_outline", "--schema-compat=minimal"],
+        command: "bun",
+        args: [...isolation, expectedPosix, "--tools", "batch_search,quick_outline", "--schema-compat=minimal"],
       });
 
       const filteredAgyOut = execFileSync(
@@ -993,6 +998,7 @@ describe("installer", () => {
       );
       const filteredAgyCfg = JSON.parse(filteredAgyOut);
       assert.deepEqual(filteredAgyCfg.mcpServers.fast.args, [
+        ...isolation,
         expectedPosix,
         "--tools",
         "batch_search,quick_outline",

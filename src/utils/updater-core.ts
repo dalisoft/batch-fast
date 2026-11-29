@@ -1,9 +1,20 @@
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
-import { promises as fs, realpathSync } from "node:fs";
+import { existsSync, promises as fs, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execBinaryAsync, withNonInteractiveGitEnv } from "./exec-utils.js";
+
+/**
+ * Bun loads `.env` and `bunfig.toml` (which can preload code) from the working directory.
+ * These arguments make a Bun child read the plugin's own empty `bunfig.toml` instead; a
+ * Node.js child needs none.
+ */
+export function bunIsolationArgs(pluginDir: string): string[] {
+  if (typeof process.versions.bun !== "string") return [];
+  const config = path.join(pluginDir, "bunfig.toml");
+  return existsSync(config) ? ["--no-env-file", `--config=${config}`] : ["--no-env-file"];
+}
 
 export const DEFAULT_REPO_URL = "https://github.com/dalisoft/batch-fast.git";
 export const DEFAULT_GITHUB_SLUG = "dalisoft/batch-fast";
@@ -15,6 +26,7 @@ export const UPDATER_RUNTIME_FILES = [
   "plugin.json",
   "mcp_config.json",
   "hooks.json",
+  "bunfig.toml",
   "rules/AGENTS.md",
   "assets/logo.svg",
   "dist/mcp-server.mjs",
@@ -554,9 +566,9 @@ export async function consumeSnapshotUpdateNotice(
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
+      return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: bun "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
     }
-    return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
+    return `[batch-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: bun "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
   }
 
   // 3. Main-channel commit update available -> announce once per commit
@@ -578,7 +590,7 @@ export async function consumeSnapshotUpdateNotice(
     if (isManualInstall) {
       return `[batch-fast] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
     }
-    return `[batch-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
+    return `[batch-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: bun "${installerPath}" update --prompt${urlSuffix}`;
   }
 
   return null;
@@ -989,7 +1001,7 @@ export async function verifyStagedPlugin(stagingDir: string): Promise<{
   const cleanMcpEnv = { ...process.env };
   delete cleanMcpEnv.BATCH_FAST_TOOLS;
   const smokeOk = await new Promise<boolean>((resolve) => {
-    const child = spawn(process.execPath, [mcpPath], {
+    const child = spawn(process.execPath, [...bunIsolationArgs(stagingDir), mcpPath], {
       stdio: ["pipe", "pipe", "ignore"],
       windowsHide: true,
       env: cleanMcpEnv,
@@ -1498,7 +1510,7 @@ export function spawnBackgroundUpdateCheck(
   try {
     const child = spawn(
       process.execPath,
-      [updaterPath, "--background", "--plugin-dir", pluginDir],
+      [...bunIsolationArgs(pluginDir), updaterPath, "--background", "--plugin-dir", pluginDir],
       {
         detached: true,
         stdio: "ignore",
