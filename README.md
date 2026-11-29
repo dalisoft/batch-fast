@@ -6,9 +6,9 @@
   <img src="assets/logo.svg" alt="agy-fast logo" width="80" />
 </picture>
 
-# agy-fast
+# batch-fast
 
-**Latency, Token-Quota & Tool-Call Accelerator Plugin for Google Antigravity**
+**Non-invasive MCP accelerator plugin for multiple AI Agents: cuts LLM turns (-34%), token quota (-31%), and upload traffic (-40%) without affecting native UI or diffs.**
 
 [![Version](https://img.shields.io/github/v/tag/INK-Q/agy-fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
 [![npm](https://img.shields.io/npm/v/agy-fast?style=flat-square&logo=npm&logoColor=white&color=CB3837&labelColor=0F172A)](https://www.npmjs.com/package/agy-fast)
@@ -223,7 +223,17 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 > [!NOTE]
 > **Antigravity eager loading:** Antigravity is the first-class plugin target — `agy-fast` ships its `hooks.json` hooks, `rules/AGENTS.md` rules, installer, and zero-latency auto-updater for it. Under eager loading, the host injects a required `toolSummary` argument into every `mcp_agy-fast_fast_*` call (see [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)); this injection is an Antigravity eager-loading behavior — it does not apply to lazy `call_mcp_tool` calls or standalone MCP hosts. Include it (a short summary of what the call does) or the first call fails with `missing property 'toolSummary'`.
 >
-> **Standard MCP hosts (Codex, Claude Code, etc.):** mount the same server via `npx -y agy-fast mcp` (or `node <plugin-dir>/scripts/install.mjs mcp`) and print host-agnostic routing rules with `npx -y agy-fast mcp-config --rules` (or see the standalone MCP section of Quick Start) — no manual wiring of `dist/mcp-server.mjs` — optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
+> **Multi-host ports (Pi, OpenCode V2, Claude Code / Desktop, Codex CLI / ChatGPT Desktop):** See [docs/PORTS.md](docs/PORTS.md) or run:
+>
+> | Host | Install Command | Config / Rules Snippet |
+> | :--- | :--- | :--- |
+> | **Pi (`pi.dev`)** | `node scripts/install.mjs install --host pi` | `node scripts/install.mjs mcp-config --host pi` |
+> | **OpenCode (V2)** | `node scripts/install.mjs install --host opencode` | `node scripts/install.mjs mcp-config --host opencode` |
+> | **Claude Code** | `node scripts/install.mjs install --host claude-code` | `node scripts/install.mjs mcp-config --host claude-code` |
+> | **Claude Desktop** | `node scripts/install.mjs install --host claude-desktop` | `node scripts/install.mjs mcp-config --host claude-desktop` |
+> | **Codex CLI / ChatGPT Desktop** | `node scripts/install.mjs install --host codex` | `node scripts/install.mjs mcp-config --host codex` |
+>
+> Standard MCP hosts can also mount `npx -y agy-fast mcp` directly and print host-agnostic routing rules with `npx -y agy-fast mcp-config --rules`, optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
 
 ### 1. `batch_search` — Concurrent Code, Path & Read-Only Git Search
 - **Up to 20 mixed queries per call:** `text`, `regex`, `glob`, `fuzzy`, and read-only `git` (`status`, `diff`, `log`, `show`, `branch`, `rev-parse`, `ls-files`, `blame`, `shortlog`, `describe`, `tag --list`, `remote -v`), including cross-repo lookups via per-query `path`.
@@ -438,3 +448,15 @@ npm run validate    # Run `agy plugin validate --strict .`
 ## License
 
 [MIT](LICENSE)
+
+## Credits & Original Project
+
+`batch-fast` is a multi-host fork of [**`INK-Q/agy-fast`**](https://github.com/INK-Q/agy-fast), originally created by [**`inkwhite`**](https://github.com/INK-Q).
+
+Special thanks to the upstream contributors and community forks whose ideas and features were integrated:
+- [**`INK-Q/agy-fast`**](https://github.com/INK-Q/agy-fast) — Original architecture, MCP server, `SessionStart` snapshot hook, and benchmarks
+- [**`kokoroX`**](https://github.com/kokoroX/agy-fast) — Spill-to-file traceability and tiered `[header L1-LN]` read outlines
+- [**`iazrael`**](https://github.com/iazrael/agy-fast) — Actionable batch-edit diagnostics and drift recovery
+- [**`haukist`**](https://github.com/haukist/agy-fast) — Workspace boundary enforcement (`--workspace-boundary`, `--allowed-roots`) and `--disable-verify`
+- [**`NyeowsZ`**](https://github.com/NyeowsZ/agy-fast) — Symbol search (`symbol`/`def`/`refs`), `*.tsbuildinfo` exclusion, atomic `delete`/`moveTo`, and guarded range edits
+
