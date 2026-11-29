@@ -49,7 +49,7 @@
 | **Pi** | `pi install git:github.com/dalisoft/batch-fast`，或 `npx -y github:dalisoft/batch-fast mcp-config --host pi` |
 | 其他 MCP 宿主 | `npx -y github:dalisoft/batch-fast mcp`（见「更多安装方式」） |
 
-每个 Agent 都会获得针对其原生工具编写的路由指引（单次小操作仍使用 Agent 自带的读取/编辑/Shell 工具），并在支持钩子的宿主中注入工作区快照。详情与纯 MCP 方案见 **[docs/HOSTS.md](docs/HOSTS.md)**。
+每个 Agent 都会获得针对其原生工具编写的路由指引（单次小操作仍使用 Agent 自带的读取/编辑/Shell 工具），并在支持钩子的宿主中注入工作区快照。详情与纯 MCP 方案见 **[docs/HOSTS.zh-CN.md](docs/HOSTS.zh-CN.md)**。
 
 ### Antigravity：一行命令安装
 
@@ -154,7 +154,7 @@ node scripts/install.mjs install --project /path/to/your-repo
 
 ### 混合执行架构
 
-`batch-fast` 不会取代原本就极快的内置读取，而是将“批量合并型操作”交给本地 MCP，同时把小文件与已知行段直接路由给本地白名单内置 `read_file`（`~7 ms`、单次 `46 KB` 内联、零远端校验）：
+`batch-fast` 不会取代 Agent 原本就极快的原生读取，而是将“批量合并型操作”交给本地 MCP，同时把小文件与已知行段直接路由给 Agent 的原生读取工具。下图以 Antigravity 为例，即本地白名单内置 `read_file`（`~7 ms`、单次 `46 KB` 内联、零远端校验）：
 
 <p align="center">
   <picture>
@@ -231,22 +231,26 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 | 执行 ≥2 条独立构建、检查、测试或诊断命令 | **`run_checks`** | 受控并发执行，头尾折叠提取核心报错与测试汇总 |
 
 > [!NOTE]
-> **Antigravity 急加载：** Antigravity 是一等插件目标——`batch-fast` 为其提供 `hooks.json` 钩子、`rules/AGENTS.md` 规则、安装脚本与零延迟自动更新器。急加载模式下，宿主会为每次 `mcp_batch-fast_fast_*` 调用注入必填参数 `toolSummary`（详见 [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)）；该注入是 Antigravity 急加载行为——懒加载 `call_mcp_tool` 调用与独立 MCP 宿主不受影响。请附带该参数（一段简短的调用目的说明），否则首轮调用会直接报 `missing property 'toolSummary'`。
+> **Antigravity 急加载：** 在 Antigravity 中，`batch-fast` 提供 `hooks.json` 钩子、`rules/AGENTS.md` 规则、安装脚本与零延迟自动更新器。急加载模式下，宿主会为每次 `mcp_batch-fast_fast_*` 调用注入必填参数 `toolSummary`（详见 [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)）；该注入是 Antigravity 急加载行为——懒加载 `call_mcp_tool` 调用与独立 MCP 宿主不受影响。请附带该参数（一段简短的调用目的说明），否则首轮调用会直接报 `missing property 'toolSummary'`。
 >
-> **标准 MCP 宿主（Codex、Claude Code 等）：** 通过 `npx -y github:dalisoft/batch-fast mcp`（或 `node <插件目录>/scripts/install.mjs mcp`）自助挂载同一服务，并通过 `npx -y github:dalisoft/batch-fast mcp-config --rules` 输出宿主无关的路由规则（或参见「快速开始」中的独立 MCP 小节）——无需手动接线 `dist/mcp-server.mjs`——并可选传 `--tools`（工具子集）与/或 `--schema-compat=minimal`（适配严格 JSON Schema 子集宿主；运行时校验不受影响）。
+> **其他 Agent（Claude Code、Claude Desktop、Codex CLI / ChatGPT 桌面版、OpenCode V2、Pi）：** 各自提供专用安装包，并获得针对其原生工具编写的路由指引，详见[支持的 AI Agent](#支持的-ai-agent)与 [docs/HOSTS.zh-CN.md](docs/HOSTS.zh-CN.md)。其他标准 MCP 宿主可通过 `npx -y github:dalisoft/batch-fast mcp`（或 `node <插件目录>/scripts/install.mjs mcp`）挂载同一服务，并通过 `npx -y github:dalisoft/batch-fast mcp-config --rules` 输出宿主无关的路由规则，可选传 `--tools`（工具子集）与/或 `--schema-compat=minimal`（适配严格 JSON Schema 子集宿主；运行时校验不受影响）。
 
 ### 1. `batch_search` — 并发代码检索、模糊路径与只读 Git 查询
 - **单次最多 20 条混合查询**：支持 `text`、`regex`、`glob`、`fuzzy` 与只读 `git`（`status`、`diff`、`log`、`show`、`branch`、`rev-parse`、`ls-files`、`blame`、`shortlog`、`describe`、`tag --list`、`remote -v`），并支持按条传入 `path` 跨目录/跨仓库查询。
+- **符号查询**：`type: "def"` 定位符号（`name` 或 `Type.member`）的声明位置，并内联不超过 40 行的函数体；`type: "refs"` 列出其引用并标注所在的外层符号。两者在 `rg` 与纯 Node.js 回退路径下均可用。
 - **精细控制**：支持 `fileType`（如 `typescript`、`python`、`gdscript`）与 `glob` 过滤、`outputMode`（`content` | `files_with_matches` | `count`）、跨行匹配 `multiline: true`（此时 `count` 统计逐文件匹配次数）、`type: "fuzzy"` 忽略大小写模糊路径查找以及 `glob` 的 `sortBy: "mtime"` 最新修改优先排序。
 - **高容错与内联防溢盘**：优先调用 `rg`（缺失自动回退 Node.js），对常见 `glob` 误传（正则 `|` 与裸关键词）自动容错恢复，默认死守 `≤8.8 KB` UTF-8 内联上限。
 
 ### 2. `apply_edits` — 原子多处/跨文件编辑 + 内联校验
 - **单次最多 50 个文件**：默认全内存预校验后原子写入（任意失配或重叠均不改动磁盘）；大批量可传 `bestEffort: true` 按文件原子提交成功项，并对失败项自动返回最相近代码行与行号漂移提示，便于精准重试。
 - **无损保留文件属性**：保留 CRLF/混合换行符、UTF-8 BOM、文件权限与软链接；支持 `startLine`/`endLine`（全局唯一匹配且偏移 `≤50` 行时自动纠偏）、`replaceAll`、`create`/`overwrite`、`dryRun` 与可选 `+-2` 行紧凑差异输出 `diff: true`。
+- **带锚点的行范围编辑与缩进容错回退**：不传 `target` 的 hunk 会在首尾行分别以 `anchorStart` / `anchorEnd` 开头时替换 `startLine..endLine`。仅因缩进不同而未命中的 `target`，在去除首尾空白后的整行匹配唯一时自动应用，并重新对齐替换内容的缩进（提示 `indent-normalized at Lx-Ly`）。
 - **可选内联 `verify`**：落盘后直接执行构建/类型检查/测试命令，自动过滤 Pino/Bunyan info JSON 与 Maven 尾注噪声，保留核心报错根因。
+- **可关闭 `verify`**：`--disable-verify` / `BATCH_FAST_DISABLE_VERIFY=1` 会从 Schema 中移除 `verify` 并拒绝仍然传入它的调用，适用于编辑后不允许执行 Shell 命令的环境。
 
 ### 3. `quick_outline` — 极简多语言符号大纲提取
 - **扁平参数，单次最多 40 个文件** *（推荐 10–20 个/批）*：仅需传入扁平 `paths: string[]` 即可提取起止行号，覆盖 **TypeScript / JavaScript** *（含 Fastify/Express 路由与测试块）*、**HTML / Vue / Svelte**、**CSS / SCSS / Less**、**Python**、**Godot GDScript（`.gd`）**、**Go**、**Rust**、**Java / Kotlin / C# / Swift / C / C++**、**Shell**、**Markdown** 与 **JSON / YAML**，配合并行内置 `read_file` 极简顺手。
+- **文件头范围**：大纲标题附带 `[header L1-L<end>]`，标出首个符号之前的导入/文件头区间，便于后续精确读取该范围。
 
 ### 4. `read_slices` — 符号大纲 + 精确行段切片
 - **大纲与小切片合一**：支持同等 15 种格式符号大纲（支持单文件广度优先水填充分配），并可在同一次请求中顺带读取少量小行段（总输出死守 `≤8.8 KB` UTF-8 上限）；大段正文读取自动引导至并行内置 `read_file`。
@@ -254,6 +258,7 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 ### 5. `run_checks` — 并发构建、规范检查、测试与诊断执行器
 - **单次最多 12 条命令**：在受控并发池（`concurrency: 1..8`）中并行执行独立非交互命令，支持单条超时强杀（`1..150 s`，单次调用共享 `150 s` 预算以适配 Antigravity `180 s` MCP 上限）、ANSI 转义符清理，并在 Windows 下自动透明解包针对白名单 CLI（`git`/`npm`/`node`/`rg`/`pytest`/`cargo` 等）的冗余 `powershell -Command "..."` 包装，免去 PowerShell 冷启动开销（PowerShell cmdlet、别名与管道完全原样保留）。
 - **头尾折叠（Head-Tail）双输出模式**：默认 `compact` 模式将通过项折叠为 1 行摘要、超长失败日志采用**头尾折叠**（同时保留首条根因报错与末尾测试汇总/堆栈尾部）；`full` 模式在 `≤8.8 KB` 预算内保留标准输出，超限时同样采用头尾折叠。
+- **失败输出折叠**：较长的失败输出会折叠连续的依赖库堆栈帧以及同一文件中重复的同类编译错误，让首个真实错误保留在内联预算内。
 
 <details>
 <summary>批量 MCP 调用示例（JSON 参数）</summary>
@@ -285,6 +290,9 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 
 ## 日常维护与更新
 
+> [!NOTE]
+> 本节针对 Antigravity 安装方式。后台自动更新器仅在 Antigravity 中运行；在 Claude Code、Codex、OpenCode 与 Pi 中，请通过各 Agent 自带的插件/扩展管理器更新。
+
 ### 常用维护命令
 
 | 操作 | 命令 |
@@ -297,7 +305,7 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 | **切换 MCP 加载模式 / 编辑参数格式** *（`--tool-loading eager\|lazy`、`--edits-format auto\|array\|string`，自动更新保留）* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --tool-loading lazy` *（或 `config --edits-format array`）* |
 | **CLI 直调模式** *（供 Swarm Worker 及无 MCP 环境通过 `run_command` 调用）* | `node ~/.gemini/config/plugins/batch-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
 | **独立 MCP Stdio 服务** *（供标准 MCP 客户端挂载；透传 `--tools`、`--schema-compat=minimal`、`--cli`）* | `npx -y github:dalisoft/batch-fast mcp` *（或 `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs mcp`）* |
-| **生成 MCP 配置 / 通用规则** *（`--host mcp-only\|json\|generic\|antigravity`、`--tools`、`--rules`）* | `npx -y github:dalisoft/batch-fast mcp-config --rules` *（或 `node .../scripts/install.mjs mcp-config`）* |
+| **生成 MCP 配置 / 通用规则** *（`--host mcp-only\|json\|generic\|antigravity\|claude-code\|claude-desktop\|codex\|opencode\|pi`、`--tools`、`--rules`、`--hooks`）* | `npx -y github:dalisoft/batch-fast mcp-config --rules` *（或 `node .../scripts/install.mjs mcp-config`）* |
 | **一键干净卸载** | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall` |
 
 > 在本地克隆目录中，也可直接使用 `./install.sh <子命令>`（macOS/Linux）或 `.\install.ps1 <子命令>`（Windows）执行相同的插件管理子命令（`doctor`、`update`、`config`、`uninstall`）。
@@ -321,9 +329,13 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 | `BATCH_FAST_CACHE_DIR` | 目录路径 *（默认 `~/.gemini/cache/batch-fast`）* | 覆盖本地缓存目录（存放 `config.json`、更新状态、锁文件与超限 `spills/` 溢写文件） |
 | `BATCH_FAST_SPILL` | `1` *（默认）* \| `0` \| `off` | 开启/关闭超限结果自动溢写到 `<cache>/spills/`（针对截断的 `run_checks` / `apply_edits(verify)` / `batch_search` 保存完整输出；单文件上限 2 MiB、最多保留 20 份 FIFO 轮转） |
 | `BATCH_FAST_EDITS_FORMAT` | `auto` *（默认）* \| `array` \| `string` | 控制 `apply_edits.edits` 参数格式策略（`auto` 在支持 `"eager": true` 的 CLI ≥1.5.8、桌面端 2.0、IDE 与第三方客户端统一走省 token 的强类型原生数组，在旧版懒加载 CLI 1.5.0–1.5.7 自动切换为 JSON 数组字符串以防 `[]` 丢参；服务端始终同时兼容两种格式） |
-| `BATCH_FAST_HOST` | 如 `cli@1.5.14`、`ide@2.7.0`、`desktop@2.34.0` | 手动覆盖自动探测到的 Antigravity 宿主端类型与版本 |
+| `BATCH_FAST_HOST` | 如 `cli@1.5.14`、`ide@2.7.0`、`desktop@2.34.0`，或 `claude-code` \| `claude-desktop` \| `codex` \| `opencode` \| `pi` \| `generic` | 手动覆盖自动探测到的 Antigravity 宿主端类型与版本，或强制使用其他 Agent 的路由指引配置（默认依据 MCP 客户端名称自动识别） |
 | `BATCH_FAST_TOOLS` | 逗号分隔工具名 *（默认全部 5 个）* | 仅暴露指定的 MCP 工具子集（亦支持 `--tools <列表>`） |
 | `BATCH_FAST_SCHEMA_COMPAT` | `standard` *（默认）* \| `minimal` | 从 `tools/list` 剥离数值/数组范围约束关键字（`minimum`/`maximum`/`minItems`/`maxItems`），适配严格 JSON Schema 子集宿主（亦支持 `--schema-compat=minimal`，运行时校验不受影响） |
+| `BATCH_FAST_INSTRUCTIONS` | `on` *（默认）* \| `off` | 关闭通过 MCP `instructions` 下发的宿主专属路由指引（以及 Pi 的提示词规则） |
+| `BATCH_FAST_SNAPSHOT` | `on` *（默认）* \| `off` | 关闭会话启动时的工作区快照 |
+| `BATCH_FAST_DISABLE_VERIFY` | `0` *（默认）* \| `1` | 移除并拒绝 `apply_edits` 的 `verify`（亦支持 `--disable-verify`） |
+| `BATCH_FAST_ALLOW_CUSTOM_REPO` | `0` *（默认）* \| `1` | 允许 Antigravity 更新器使用 `https://github.com/<owner>/<repo>` 以外的仓库地址 |
 
 **更新生效提示：** 新版 `rules/AGENTS.md` 与 `dist/session-start.mjs` 在下一次开启新会话时自动生效；Antigravity Desktop 2.0 / IDE 若需立即刷新常驻 MCP 服务，重载窗口或重启一次即可。
 
@@ -331,23 +343,23 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 
 ## 合规与安全
 
-- **严格遵守官方接口**：仅使用 Antigravity 官方文档定义的插件扩展机制（`plugin.json`、`mcp_config.json`、`hooks.json`、`rules/AGENTS.md`）。
-- **完全无侵入**：绝不影响 Antigravity 本身的表现与原生行为，**Diff 差异对比窗口**、**文件修改列表**、检查点与内置工具均保持原样工作。
-- **不篡改安全与程序文件**：不修改客户端程序文件，不绕过、不禁用任何内置安全评估机制或认证流程。
+- **严格遵守官方接口**：仅使用各 Agent 官方文档定义的扩展机制：Antigravity 插件（`plugin.json`、`mcp_config.json`、`hooks.json`、`rules/AGENTS.md`）、Claude Code 与 Codex 插件、Claude Desktop MCPB 扩展包、OpenCode 服务端插件、Pi 扩展以及标准 MCP。
+- **完全无侵入**：绝不影响 Agent 本身的表现与原生行为，**Diff 差异对比窗口**、**文件修改列表**、检查点与内置工具均保持原样工作。
+- **不篡改安全与程序文件**：不修改客户端程序文件，不绕过、不禁用任何 Agent 的内置安全评估机制、权限确认或认证流程。
 - **零每步阻塞钩子**：不注册 `PreToolUse`、`PostToolUse`、`PreInvocation`、`PostInvocation` 或 `Stop` 钩子。
 - **失败放行启动钩子**：`SessionStart` 遇到不可读目录或异常输入时返回 `{}` 并正常退出，绝不阻断会话启动。
 - **本地优先且源码透明**：全部 MCP 工具与基准测试均在本地离线执行，零代码或日志上传；预构建 `dist/*.mjs` 产物不混淆，每一行执行代码均可直接审计。
 
 ## 常见问题
 
-### 安装 `batch-fast` 会影响 Antigravity 的原生界面、Diff 窗口或文件修改列表吗？
-不会。`batch-fast` 完全运行在官方本地 Stdio MCP 与 `SessionStart` 插件接口之上，不修改客户端程序，也不会干扰 Antigravity 原生的 Diff 差异对比窗口、文件修改列表、检查点、内置工具或安全校验。
+### 安装 `batch-fast` 会影响 Agent 的原生界面、Diff 窗口或文件修改列表吗？
+不会。`batch-fast` 完全运行在标准本地 Stdio MCP 之上，并仅在 Agent 提供会话启动钩子时使用该钩子；不修改任何客户端程序（Antigravity、Claude Code、Codex、OpenCode 或 Pi），也不会干扰原生的 Diff 差异对比窗口、文件修改列表、检查点、内置工具或安全校验。
 
 ### 除了提速，`batch-fast` 还能省 Token 额度和上传流量吗？
 可以。在连续 10 天脱敏真实编码日志实测中，单次 MCP 调用平均打包约 4.9 个操作，使每 10 次操作的模型轮次降低 **33.7%**、综合折算 Token 额度降低 **31.5%**（`≥150k` 长上下文省 **36.5%**，子代理省 **54.0%**）、工具回传上传字节降低 **39.7%**，且 `>60s` 卡顿轮次从 **31.2% 降至 7.4%**。
 
-### `batch-fast` 会替代 Antigravity 内置的 `read_file` 或 `edit_file` 吗？
-不会，两者是互补的混合协作模式。Antigravity 内置 `read_file` 属于本地白名单放行（`~7 ms`、单次 `46 KB / 800 行`、零远端/安全校验），因此单文件 `<=800` 行与已知行段仍直接并行使用内置 `read_file`；而批量搜索、超大/多文件大纲提取、跨文件/多处原子编辑（含 `verify`）以及并发检查则交由 `batch-fast` 合并执行。
+### `batch-fast` 会替代 Agent 内置的读取或编辑工具吗？
+不会，两者是互补的混合协作模式。在所有 Agent 中，单次小操作仍使用其原生工具（Claude Code 的 `Read`/`Edit`/`Bash`、Codex 的 `exec_command`/`apply_patch`、OpenCode 的 `read`/`edit`/`shell`、Pi 的 `read`/`edit`/`bash`）。在 Antigravity 中，内置 `read_file` 属于本地白名单放行（`~7 ms`、单次 `46 KB / 800 行`、零远端/安全校验），因此单文件 `<=800` 行与已知行段仍直接并行使用内置 `read_file`；而批量搜索、超大/多文件大纲提取、跨文件/多处原子编辑（含 `verify`）以及并发检查则交由 `batch-fast` 合并执行。
 
 ### `batch-fast` 会触发自定义 Agent 4x 扣额或增加后台安全复审开销吗？为什么极小任务没调用 MCP 工具？
 - **不触发 4x 自定义 Agent 扣额**：`batch-fast` **不含任何自定义 Agent**（`agents 0`），仅提供 5 个 MCP 工具、零审查的 `SessionStart` 钩子与路由规则。
@@ -367,8 +379,8 @@ trigger: always_on
 Override Rule 3: Always allow direct image reads in the main session for UI/design review.
 ```
 
-### 支持哪些 Antigravity 客户端与操作系统？
-同时支持 **Antigravity CLI（`agy`）**、**Antigravity Desktop 2.0** 与 **Antigravity IDE**，兼容 **macOS、Linux 与 Windows**。仅需 **Node.js >= 20** 且零运行期依赖（可选安装 `ripgrep`/`rg`，缺失时自动回退纯 Node.js）。
+### 支持哪些 Agent 与操作系统？
+同时支持 **Google Antigravity**（CLI `agy`、Desktop 2.0、IDE）、**Claude Code**、**Claude Desktop**、**Codex CLI / ChatGPT 桌面版**、**OpenCode V2** 与 **Pi**（见[支持的 AI Agent](#支持的-ai-agent)），兼容 **macOS、Linux 与 Windows**。仅需 **Node.js >= 20** 且零运行期依赖（可选安装 `ripgrep`/`rg`，缺失时自动回退纯 Node.js）。
 
 ### `batch-fast` 会向外部上传代码或会话日志吗？
 不会。全部 5 个 MCP 工具、`SessionStart` 快照以及离线基准测试均 100% 在本机运行。唯一的可选外网动作是每 4 小时检查一次 GitHub 公开 Release 标签以支持自动更新，可随时通过 `config --auto-update off` 或 `BATCH_FAST_AUTO_UPDATE=off` 完全关闭。

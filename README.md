@@ -154,7 +154,7 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
 
 ### Hybrid Execution Architecture
 
-`batch-fast` never replaces fast native reads. It combines batched local MCP tools with Antigravity's locally allowlisted `read_file` (`~7 ms`, `46 KB/call` inline, zero remote check):
+`batch-fast` never replaces the agent's own fast reads. It combines batched local MCP tools with the agent's native read tool. The diagram shows Antigravity, where that is the locally allowlisted `read_file` (`~7 ms`, `46 KB/call` inline, zero remote check):
 
 <p align="center">
   <picture>
@@ -233,22 +233,26 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 | Run ≥2 independent build, lint, test, or diagnostic commands | **`run_checks`** | Concurrent execution with head-tail folded error-focused output |
 
 > [!NOTE]
-> **Antigravity eager loading:** Antigravity is the first-class plugin target — `batch-fast` ships its `hooks.json` hooks, `rules/AGENTS.md` rules, installer, and zero-latency auto-updater for it. Under eager loading, the host injects a required `toolSummary` argument into every `mcp_batch-fast_fast_*` call (see [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)); this injection is an Antigravity eager-loading behavior — it does not apply to lazy `call_mcp_tool` calls or standalone MCP hosts. Include it (a short summary of what the call does) or the first call fails with `missing property 'toolSummary'`.
+> **Antigravity eager loading:** For Antigravity, `batch-fast` ships `hooks.json` hooks, `rules/AGENTS.md` rules, the installer, and a zero-latency auto-updater. Under eager loading, the host injects a required `toolSummary` argument into every `mcp_batch-fast_fast_*` call (see [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)); this injection is an Antigravity eager-loading behavior — it does not apply to lazy `call_mcp_tool` calls or standalone MCP hosts. Include it (a short summary of what the call does) or the first call fails with `missing property 'toolSummary'`.
 >
-> **Standard MCP hosts (Codex, Claude Code, etc.):** mount the same server via `npx -y github:dalisoft/batch-fast mcp` (or `node <plugin-dir>/scripts/install.mjs mcp`) and print host-agnostic routing rules with `npx -y github:dalisoft/batch-fast mcp-config --rules` (or see the standalone MCP section of Quick Start) — no manual wiring of `dist/mcp-server.mjs` — optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
+> **Other agents (Claude Code, Claude Desktop, Codex CLI / ChatGPT desktop, OpenCode V2, Pi):** each has its own package and receives routing guidance written for its native tools — see [Supported Agents](#supported-agents) and [docs/HOSTS.md](docs/HOSTS.md). Any other standard MCP host can mount the same server via `npx -y github:dalisoft/batch-fast mcp` (or `node <plugin-dir>/scripts/install.mjs mcp`) and print host-agnostic routing rules with `npx -y github:dalisoft/batch-fast mcp-config --rules`, optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
 
 ### 1. `batch_search` — Concurrent Code, Path & Read-Only Git Search
 - **Up to 20 mixed queries per call:** `text`, `regex`, `glob`, `fuzzy`, and read-only `git` (`status`, `diff`, `log`, `show`, `branch`, `rev-parse`, `ls-files`, `blame`, `shortlog`, `describe`, `tag --list`, `remote -v`), including cross-repo lookups via per-query `path`.
+- **Symbol queries:** `type: "def"` finds where a symbol (`name` or `Type.member`) is declared and inlines bodies of up to 40 lines; `type: "refs"` lists its uses, tagged with the enclosing symbol. Both work with `rg` and with the pure Node.js fallback.
 - **Precision controls:** Filter by `fileType` (e.g., `typescript`, `python`, `gdscript`) or `glob`, switch `outputMode` (`content` | `files_with_matches` | `count`), enable cross-line `multiline: true` (where `count` reports occurrences per file), use `type: "fuzzy"` for case-insensitive path matching, or pass `sortBy: "mtime"` on `glob` queries for newest-first results.
 - **Resilient & inline-safe:** Uses `rg` when installed with automatic Node.js fallback, auto-recovers common LLM `glob` mistakes (`|` alternation and bare keywords), and enforces the `≤8.8 KB` UTF-8 cap.
 
 ### 2. `apply_edits` — Atomic Multi-Hunk & Multi-File Edits + Verify
 - **Up to 50 files per call:** Validates every hunk and overlap in memory before touching disk (`0` files modified on error), or pass `bestEffort: true` on larger batches so valid files commit atomically per file while failed files return closest-line / drifted-line snippets for targeted retry.
 - **Faithful file handling:** Preserves CRLF/mixed line endings, UTF-8 BOM, file permissions, and symlinks; supports `startLine`/`endLine` (with automatic recovery for globally unique drifts `<=50` lines), `replaceAll`, `create`/`overwrite`, `dryRun`, and optional compact `+-2`-line `diff: true` output.
+- **Guarded range edits & indent-tolerant fallback:** A hunk without `target` replaces `startLine..endLine` when the edge lines start with `anchorStart` / `anchorEnd`. A target that misses only because of indentation is applied when its trimmed-line match is unique, with the replacement re-indented (`indent-normalized at Lx-Ly`).
 - **Inline `verify`:** Optionally runs a build/typecheck/test command right after writing, stripping noisy logs (e.g., Pino/Bunyan info JSON, Maven footers) so root causes stay within budget.
+- **`verify` can be switched off:** `--disable-verify` / `BATCH_FAST_DISABLE_VERIFY=1` removes `verify` from the schema and rejects calls that still pass it, for setups where edits must not run a shell command.
 
 ### 3. `quick_outline` — Flat Multi-Language Symbol Outlines
 - **Up to 40 files per call** *(10–20 recommended per batch)*: Takes a flat `paths: string[]` array to extract exact `[startLine, endLine]` symbol/section maps for **TypeScript / JavaScript** *(incl. Fastify/Express routes & test blocks)*, **HTML / Vue / Svelte**, **CSS / SCSS / Less**, **Python**, **Godot GDScript (`.gd`)**, **Go**, **Rust**, **Java / Kotlin / C# / Swift / C / C++**, **Shell**, **Markdown**, and **JSON / YAML**—making outline-first exploration effortless before parallel built-in `read_file`.
+- **Header range:** the outline heading carries `[header L1-L<end>]` for the import/header block before the first symbol, so a follow-up read can fetch exactly that range.
 
 ### 4. `read_slices` — Symbol Outlines + Targeted Line Slices
 - **Outlines + piggybacked slices:** Supports the same 15-format outlines (with breadth-first water-filling per file) plus optional tiny `[startLine, endLine]` slices in one call under the `≤8.8 KB` UTF-8 budget, while steering bulk range reads (`>150` lines) to parallel built-in `read_file`.
@@ -256,6 +260,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 ### 5. `run_checks` — Concurrent Build, Lint, Test & Diagnostic Runner
 - **Up to 12 commands per call:** Executes independent non-interactive shell commands in a bounded worker pool (`concurrency: 1..8`) with per-command timeouts (`1..150 s`, sharing a `150 s` call budget under Antigravity's `180 s` MCP limit), ANSI escape stripping, and transparent Windows unwrapping of trivial `powershell -Command "..."` wrappers around allowlisted binaries (`git`, `npm`, `node`, `rg`, `pytest`, `cargo`, etc.) to skip PowerShell cold-start overhead while leaving PowerShell cmdlets/aliases untouched.
 - **Head-Tail adaptive output modes:** `compact` (default) collapses passing commands to 1-line summaries and uses **Head-Tail folding** on large failures so both initial root-cause errors and final summary/stack tails survive the `≤8.8 KB` inline cap; `full` preserves stdout for diagnostic or audit scripts with Head-Tail folding when capped.
+- **Failure folding:** long failing output folds runs of dependency stack frames and repeated compiler errors of the same code, so the first real failure stays inside the inline budget.
 
 <details>
 <summary>Example batched MCP calls (JSON payloads)</summary>
@@ -287,6 +292,9 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 
 ## Updates, Diagnostics, and Uninstall
 
+> [!NOTE]
+> This section covers the Antigravity install. The background auto-updater runs only there; in Claude Code, Codex, OpenCode and Pi, update through that agent's own plugin or extension manager.
+
 ### Day-to-Day CLI Reference
 
 | Task | Command |
@@ -299,7 +307,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 | **Switch MCP tool loading / edits format** *(`--tool-loading eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)* | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs config --tool-loading lazy` *(or `config --edits-format array`)* |
 | **Direct CLI mode** *(for Swarm workers & non-MCP scripts)* | `node ~/.gemini/config/plugins/batch-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
 | **Standalone MCP stdio server** *(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)* | `npx -y github:dalisoft/batch-fast mcp` *(or `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs mcp`)* |
-| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity`, `--tools`, `--rules`)* | `npx -y github:dalisoft/batch-fast mcp-config --rules` *(or `node .../scripts/install.mjs mcp-config`)* |
+| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity\|claude-code\|claude-desktop\|codex\|opencode\|pi`, `--tools`, `--rules`, `--hooks`)* | `npx -y github:dalisoft/batch-fast mcp-config --rules` *(or `node .../scripts/install.mjs mcp-config`)* |
 | **Uninstall cleanly** | `node ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall` |
 
 > From a local repository clone, `./install.sh <command>` (macOS/Linux) and `.\install.ps1 <command>` (Windows) accept the same subcommands (`doctor`, `update`, `config`, `uninstall`).
@@ -323,9 +331,13 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 | `BATCH_FAST_CACHE_DIR` | Directory path *(default: `~/.gemini/cache/batch-fast`)* | Overrides the local cache directory for `config.json`, update state, lock files, and overflow `spills/` |
 | `BATCH_FAST_SPILL` | `1` *(default)* \| `0` \| `off` | Enables/disables zero-dep spill-on-overflow saving full output of truncated `run_checks` / `apply_edits(verify)` / `batch_search` calls under `<cache>/spills/` (capped at 2 MiB/file, 20-file FIFO rotation) |
 | `BATCH_FAST_EDITS_FORMAT` | `auto` *(default)* \| `array` \| `string` | Controls `apply_edits.edits` schema (`auto` uses token-saving native arrays on eager-capable CLI ≥1.5.8, Desktop 2.0, IDE, and third-party hosts, and switches to JSON array strings on pre-eager CLI 1.5.0–1.5.7; server always accepts both) |
-| `BATCH_FAST_HOST` | e.g. `cli@1.5.14`, `ide@2.7.0`, `desktop@2.34.0` | Overrides auto-detected Antigravity host surface & version |
+| `BATCH_FAST_HOST` | e.g. `cli@1.5.14`, `ide@2.7.0`, `desktop@2.34.0`, or `claude-code` \| `claude-desktop` \| `codex` \| `opencode` \| `pi` \| `generic` | Overrides the auto-detected Antigravity host surface & version, or forces the routing-guidance profile of another agent (normally detected from the MCP client name) |
 | `BATCH_FAST_TOOLS` | Comma-separated tool names *(default: all 5)* | Exposes only the specified MCP tool subset (also `--tools <list>`) |
 | `BATCH_FAST_SCHEMA_COMPAT` | `standard` *(default)* \| `minimal` | Strips numeric/array range keywords (`minimum`/`maximum`/`minItems`/`maxItems`) from `tools/list` for strict JSON Schema subset hosts (also `--schema-compat=minimal`; runtime validation stays unchanged) |
+| `BATCH_FAST_INSTRUCTIONS` | `on` *(default)* \| `off` | Disables the host-specific routing guidance sent as MCP `instructions` (and the Pi prompt guidelines) |
+| `BATCH_FAST_SNAPSHOT` | `on` *(default)* \| `off` | Disables the session-start workspace snapshot |
+| `BATCH_FAST_DISABLE_VERIFY` | `0` *(default)* \| `1` | Removes and rejects `apply_edits` `verify` (also `--disable-verify`) |
+| `BATCH_FAST_ALLOW_CUSTOM_REPO` | `0` *(default)* \| `1` | Lets the Antigravity updater use a repository URL other than `https://github.com/<owner>/<repo>` |
 
 **Applying updates:** Updated `rules/AGENTS.md` and `dist/session-start.mjs` take effect automatically on the next new session. In Antigravity Desktop 2.0 / IDE, reload or restart the window once to refresh the resident MCP server process.
 
@@ -333,23 +345,23 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 
 ## Policy Compliance and Safety
 
-- **Official interfaces only:** Built exclusively on documented Antigravity extension APIs (`plugin.json`, `mcp_config.json`, `hooks.json`, `rules/AGENTS.md`).
-- **Non-invasive by design:** Never alters or interferes with Antigravity's native UI, **diff viewer/window**, **modified-files list**, checkpoints, or built-in tools.
-- **No safety or binary tampering:** Does not patch client binaries, alter authentication, or bypass Antigravity's built-in safety evaluations.
+- **Official interfaces only:** Built exclusively on each agent's documented extension points: Antigravity plugins (`plugin.json`, `mcp_config.json`, `hooks.json`, `rules/AGENTS.md`), Claude Code and Codex plugins, the Claude Desktop MCPB bundle, OpenCode server plugins, Pi extensions, and standard MCP.
+- **Non-invasive by design:** Never alters or interferes with the agent's native UI, **diff viewer/window**, **modified-files list**, checkpoints, or built-in tools.
+- **No safety or binary tampering:** Does not patch client binaries, alter authentication, or bypass any agent's built-in safety evaluations or permission prompts.
 - **Zero per-step blocking hooks:** Registers no `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, or `Stop` hooks.
 - **Fail-open startup hook:** On unreadable directories or malformed stdin, `SessionStart` returns `{}` and exits cleanly—never blocking a session.
 - **Local-first & auditable:** All 5 MCP tools and the benchmark CLI run 100% locally with zero code or transcript uploads; shipped `dist/*.mjs` bundles are unminified ESM so every executed line is directly auditable.
 
 ## FAQ
 
-### Does `batch-fast` affect Antigravity's native UI, diff viewer, or modified-files list?
-No. `batch-fast` runs strictly as a standard local Stdio MCP plugin with a `SessionStart` hook. It never patches the Antigravity client or interferes with the native diff viewer/window, modified-files list, checkpoints, built-in tools, or safety checks.
+### Does `batch-fast` affect the agent's native UI, diff viewer, or modified-files list?
+No. `batch-fast` runs strictly as a standard local Stdio MCP server, plus a session-start hook where the agent offers one. It never patches the client (Antigravity, Claude Code, Codex, OpenCode or Pi) or interferes with the native diff viewer/window, modified-files list, checkpoints, built-in tools, or safety checks.
 
 ### Does `batch-fast` save token quota and upload bandwidth in addition to reducing latency?
 Yes. Across 10 days of sanitized real coding transcripts, batching ~4.9 operations per MCP call reduced LLM turns by **33.7%**, estimated billable token quota by **31.5%** (**36.5%** in `≥150k`-token sessions; **54.0%** in subagents), tool-return upload bytes by **39.7%**, and `>60s` stall turns from **31.2% → 7.4%**.
 
-### Does `batch-fast` replace Antigravity's built-in `read_file` or `edit_file` tools?
-No — it complements them in a hybrid workflow. Built-in `read_file` is locally allowlisted (`~7 ms`, `46 KB / 800 lines/call`, zero remote/safety check), so `batch-fast` routes single files `<=800` lines and known line ranges straight to parallel built-in `read_file`, while handling multi-query searches, large-file outlines, multi-hunk/multi-file edits with inline `verify`, and concurrent checks via MCP.
+### Does `batch-fast` replace the agent's built-in read or edit tools?
+No — it complements them in a hybrid workflow. In every agent, single small operations stay on the native tools (`Read`/`Edit`/`Bash` in Claude Code, `exec_command`/`apply_patch` in Codex, `read`/`edit`/`shell` in OpenCode, `read`/`edit`/`bash` in Pi). In Antigravity, built-in `read_file` is locally allowlisted (`~7 ms`, `46 KB / 800 lines/call`, zero remote/safety check), so `batch-fast` routes single files `<=800` lines and known line ranges straight to parallel built-in `read_file`, while handling multi-query searches, large-file outlines, multi-hunk/multi-file edits with inline `verify`, and concurrent checks via MCP.
 
 ### Does `batch-fast` trigger custom-agent 4x quota billing or extra safety-review overhead (and why weren't MCP tools used on a tiny task)?
 - **No 4x custom-agent multiplier**: `batch-fast` ships **zero custom agents** (`agents 0`)—only 5 MCP tools, a zero-check `SessionStart` hook, and routing rules.
@@ -369,8 +381,8 @@ trigger: always_on
 Override Rule 3: Always allow direct image reads in the main session for UI/design review.
 ```
 
-### Which Antigravity editions and operating systems are supported?
-`batch-fast` supports **Antigravity CLI (`agy`)**, **Antigravity Desktop 2.0**, and **Antigravity IDE** across **macOS, Linux, and Windows**. It requires **Node.js >= 20** with zero runtime dependencies (optional `ripgrep`/`rg` with automatic pure-Node.js fallback).
+### Which agents and operating systems are supported?
+`batch-fast` supports **Google Antigravity** (CLI `agy`, Desktop 2.0, IDE), **Claude Code**, **Claude Desktop**, **Codex CLI / ChatGPT desktop**, **OpenCode V2** and **Pi** (see [Supported Agents](#supported-agents)) across **macOS, Linux, and Windows**. It requires **Node.js >= 20** with zero runtime dependencies (optional `ripgrep`/`rg` with automatic pure-Node.js fallback).
 
 ### Does `batch-fast` send any code or transcript data to external servers?
 No. All MCP tools, the `SessionStart` snapshot hook, and the transcript benchmark CLI operate 100% locally. The only optional network request is the background update checker checking public GitHub release tags once every 4 hours, which can be switched to `notify` or disabled completely via `config --auto-update off` or `BATCH_FAST_AUTO_UPDATE=off`.
