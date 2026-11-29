@@ -17,6 +17,15 @@
     "agy-fast": "./scripts/install.mjs",
     "agy-fast-mcp": "./dist/mcp-server.mjs"
   },
+  "exports": {
+    "./pi": "./hosts/pi.mjs",
+    "./package.json": "./package.json"
+  },
+  "pi": {
+    "extensions": [
+      "./hosts/pi.mjs"
+    ]
+  },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
     "access": "public"
@@ -28,6 +37,7 @@
     "rules/AGENTS.md",
     "assets/*.svg",
     "dist/*.mjs",
+    "hosts/*.mjs",
     "scripts/install.mjs",
     "docs/*.md",
     "README.md",
@@ -55,7 +65,8 @@
     "mcp",
     "performance",
     "batch",
-    "developer-tools"
+    "developer-tools",
+    "pi-package"
   ],
   "devDependencies": {
     "@types/node": "^22.15.0",
