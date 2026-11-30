@@ -30,7 +30,7 @@
 | **-33.7%**<br><sub>`≥150k` 长上下文 `-38.2%` · 子代理 `-58.8%`</sub> | **-31.5%**<br><sub>`≥150k` 长上下文 `-36.5%` · 子代理 `-54.0%`</sub> | **-39.7%**<br><sub>未命中缓存新增输入 `-53.7%`</sub> | **0**<br><sub>`≤8.8 KB` 硬上限 · 原生 Diff 与 UI 零影响</sub> |
 
 <p align="center">
-  <img src="assets/demo-before-after-zh.gif" alt="batch-fast 加速前后多文件任务实测对比：6 轮 48.2s 降至 2 轮 14.1s，零溢盘" width="100%" />
+  <img src="assets/demo-three-way-zh-cn.svg" alt="同一多文件任务的三种配置：Antigravity 内置工具需要 6 轮、48.2s；agy-fast 0.3.3 与 batch-fast 都只需 2 轮、14.1s，batch-fast 的服务启动 23 ms（agy-fast 64 ms）、峰值内存 59 MB（162 MB），并可在 5 个智能体中运行" width="100%" />
 </p>
 
 ## 快速开始
@@ -572,6 +572,7 @@ bun run build       # 使用 Bun 打包器打包 src/*.ts -> dist/*.mjs
 bun run test        # 运行单元测试、MCP 协议测试、Hook 测试、基准测试与安装器测试
 bun run lint        # Biome（代码、JSON）、rumdl（Markdown）与 ls-lint（文件名）检查
 bun run lint:fix    # 应用它们的安全修复
+bun run build:demo  # 重新生成 README 动画演示（assets/demo-three-way*.svg）
 bun run bench:stress # 运行 11 场景端到端压测与性能基准套件（传 --real-repo=<path> 可启用第 12 实仓场景）
 bun run bench:compare "<name>::<command>[::<arg>...]" ...  # 对比多个服务的耗时、CPU 与内存（docs/BENCHMARK.zh-CN.md）
 bun run bench:sessions "<name>::<plugin dir>::<runtime>" ...  # 按智能体模拟有、无打包服务的会话（docs/BENCHMARK.zh-CN.md）

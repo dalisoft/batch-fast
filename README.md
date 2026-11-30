@@ -30,7 +30,7 @@ English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 | **-33.7%**<br><sub>`-38.2%` ≥150k ctx · `-58.8%` subagents</sub> | **-31.5%**<br><sub>`-36.5%` ≥150k ctx · `-54.0%` subagents</sub> | **-39.7%**<br><sub>`-53.7%` uncached fresh input</sub> | **0**<br><sub>`≤8.8 KB` inline cap · Native diff & UI untouched</sub> |
 
 <p align="center">
-  <img src="assets/demo-before-after.gif" alt="batch-fast Before vs. After multi-file workflow comparison: 6 turns (48.2s) reduced to 2 turns (14.1s) with 0 disk spills" width="100%" />
+  <img src="assets/demo-three-way.svg" alt="The same multi-file task three ways: Antigravity built-in tools take 6 turns and 48.2s; agy-fast 0.3.3 and batch-fast both take 2 turns and 14.1s, and batch-fast starts its server in 23 ms instead of 64 ms, peaks at 59 MB instead of 162 MB and runs in 5 agents" width="100%" />
 </p>
 
 ## Quick Start
@@ -574,6 +574,7 @@ bun run build       # Bundle src/*.ts -> dist/*.mjs with Bun's bundler
 bun run test        # Run unit, MCP protocol, hook, benchmark, and installer tests
 bun run lint        # Biome (code, JSON), rumdl (Markdown) and ls-lint (file names)
 bun run lint:fix    # Apply their safe fixes
+bun run build:demo  # Rebuild the animated README demo (assets/demo-three-way*.svg)
 bun run bench:stress # Run 11-scenario end-to-end stress & performance benchmark (+ optional --real-repo=<path> scenario 12)
 bun run bench:compare "<name>::<command>[::<arg>...]" ...  # Compare servers on time, CPU and memory (docs/BENCHMARK.md)
 bun run bench:sessions "<name>::<plugin dir>::<runtime>" ...  # Simulate sessions with and without a batching server, per agent (docs/BENCHMARK.md)

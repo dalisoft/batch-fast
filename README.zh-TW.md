@@ -30,7 +30,7 @@
 | **-33.7%**<br><sub>`≥150k` 長上下文 `-38.2%` · 子代理 `-58.8%`</sub> | **-31.5%**<br><sub>`≥150k` 長上下文 `-36.5%` · 子代理 `-54.0%`</sub> | **-39.7%**<br><sub>未命中快取新增輸入 `-53.7%`</sub> | **0**<br><sub>`≤8.8 KB` 硬上限 · 原生 Diff 與 UI 零影響</sub> |
 
 <p align="center">
-  <img src="assets/demo-before-after-zh.gif" alt="batch-fast 加速前後多檔案任務實測比較：6 輪 48.2s 降至 2 輪 14.1s，零磁碟溢寫" width="100%" />
+  <img src="assets/demo-three-way-zh-tw.svg" alt="同一多檔案任務的三種設定：Antigravity 內建工具需要 6 輪、48.2s；agy-fast 0.3.3 與 batch-fast 都只需 2 輪、14.1s，batch-fast 的伺服器啟動 23 ms（agy-fast 64 ms）、峰值記憶體 59 MB（162 MB），並可在 5 個代理中執行" width="100%" />
 </p>
 
 ## 快速開始
@@ -572,6 +572,7 @@ bun run build       # 使用 Bun 打包器打包 src/*.ts -> dist/*.mjs
 bun run test        # 執行單元測試、MCP 協議測試、Hook 測試、基準測試與安裝器測試
 bun run lint        # Biome（程式碼、JSON）、rumdl（Markdown）與 ls-lint（檔名）檢查
 bun run lint:fix    # 套用它們的安全修正
+bun run build:demo  # 重新產生 README 動畫示範（assets/demo-three-way*.svg）
 bun run bench:stress # 執行 11 場景端對端壓測與效能基準套件（傳入 --real-repo=<path> 可啟用第 12 實倉場景）
 bun run bench:compare "<name>::<command>[::<arg>...]" ...  # 比較多個伺服器的耗時、CPU 與記憶體（docs/BENCHMARK.zh-TW.md）
 bun run bench:sessions "<name>::<plugin dir>::<runtime>" ...  # 依代理模擬有、無打包伺服器的工作階段（docs/BENCHMARK.zh-TW.md）
