@@ -1,4 +1,3 @@
-import { build } from "esbuild";
 import { spawnSync } from "node:child_process";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -10,6 +9,14 @@ const rootDir = path.resolve(__dirname, "..");
 const testDir = path.join(rootDir, "test");
 const tmpDir = path.join(rootDir, ".tmp");
 const tmpOutDir = path.join(tmpDir, "tests");
+
+if (!process.versions.bun) {
+  console.error("Run the tests with Bun (bun scripts/test.mjs): the suite is bundled with Bun's bundler. Add --node to run the bundled suite with Node.js.");
+  process.exit(1);
+}
+// `--node` runs the bundled suite with `node --test` instead of `bun test`: the bundles in dist/
+// also have to work on Node.js (Claude Desktop starts the server with its own Node.js)
+const onNode = process.argv.includes("--node");
 
 const entries = (await fs.readdir(testDir))
   .filter((f) => f.endsWith(".test.ts"))
@@ -49,26 +56,31 @@ try {
   const outFiles = [];
   for (const file of entries) {
     const outFile = path.join(tmpOutDir, file.replace(/\.ts$/, ".mjs"));
-    await build({
-      entryPoints: [path.join(testDir, file)],
-      outfile: outFile,
-      bundle: true,
-      platform: "node",
-      target: "node20",
+    const result = await Bun.build({
+      entrypoints: [path.join(testDir, file)],
+      outdir: tmpOutDir,
+      naming: path.basename(outFile),
+      target: "node",
       format: "esm",
       sourcemap: "inline",
     });
+    if (!result.success) {
+      for (const log of result.logs) console.error(log);
+      throw new Error(`could not bundle ${file}`);
+    }
     outFiles.push(outFile);
   }
 
   // The tests are written against `node:test`. Bun runs them with its own runner (`bun test`),
   // Node.js with `node --test`; the suite passes on both.
   let testArgs;
-  if (process.versions.bun) {
+  if (!onNode) {
     // Bun stops a test after 5 s by default; the differential search tests run longer
     testArgs = ["test", "--timeout", "120000", ...outFiles];
   } else {
-    const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
+    const nodeVersion = spawnSync("node", ["--version"], { encoding: "utf8" });
+    if (nodeVersion.status !== 0) throw new Error("--node needs Node.js on PATH");
+    const [nodeMajor, nodeMinor] = nodeVersion.stdout.trim().replace(/^v/, "").split(".").map(Number);
     const supportsTestConcurrency = nodeMajor > 20 || (nodeMajor === 20 && nodeMinor >= 10);
     const envConcurrency = Number.parseInt(process.env.BATCH_FAST_TEST_CONCURRENCY ?? "", 10);
     const concurrencyArgs = supportsTestConcurrency
@@ -95,7 +107,7 @@ try {
     testEnv.HOMEDRIVE = drive;
     testEnv.HOMEPATH = testHome.slice(drive.length);
   }
-  const res = spawnSync(process.execPath, testArgs, {
+  const res = spawnSync(onNode ? "node" : process.execPath, testArgs, {
     cwd: rootDir,
     env: testEnv,
     stdio: "inherit",

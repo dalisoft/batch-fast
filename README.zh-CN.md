@@ -537,7 +537,7 @@ DOMAIN,aicode.googleapis.com,Static-TCP-Node
 ```bash
 bun install
 bun run typecheck   # TypeScript 严格类型检查
-bun run build       # 使用 esbuild 打包 src/*.ts -> dist/*.mjs
+bun run build       # 使用 Bun 打包器打包 src/*.ts -> dist/*.mjs
 bun run test        # 运行单元测试、MCP 协议测试、Hook 测试、基准测试与安装器测试
 bun run bench:stress # 运行 11 场景端到端压测与性能基准套件（传 --real-repo=<path> 可启用第 12 实仓场景）
 bun run bench:compare "<name>::<command>[::<arg>...]" ...  # 对比多个服务的耗时、CPU 与内存（docs/BENCHMARK.zh-CN.md）

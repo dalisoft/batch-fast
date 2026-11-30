@@ -1,4 +1,3 @@
-import { build } from "esbuild";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,19 +34,28 @@ const entrypoints = [
 
 await fs.mkdir(distDir, { recursive: true });
 
+if (!process.versions.bun) {
+  console.error("Run the build with Bun (bun scripts/build.mjs): it uses Bun's bundler.");
+  process.exit(1);
+}
+
 for (const entry of entrypoints) {
-  await build({
-    entryPoints: [entry.in],
-    outfile: entry.out,
-    bundle: true,
-    platform: "node",
-    target: "node20",
+  // `target: "node"` keeps the bundles free of Bun-only APIs: they run on Bun and on Node.js
+  // (Claude Desktop starts the server with its own Node.js).
+  const result = await Bun.build({
+    entrypoints: [entry.in],
+    outdir: distDir,
+    naming: path.basename(entry.out),
+    target: "node",
     format: "esm",
     minify: false,
-    sourcemap: false,
-    legalComments: "none",
-    banner: { js: entry.banner },
+    sourcemap: "none",
+    banner: entry.banner,
   });
+  if (!result.success) {
+    for (const log of result.logs) console.error(log);
+    process.exit(1);
+  }
   if (entry.executable && process.platform !== "win32") {
     await fs.chmod(entry.out, 0o755);
   }

@@ -162,7 +162,7 @@ On short turns (<500 output tokens), a cache miss adds **+3.0 s** to median late
 
 ### 4.3 Runtime and Distribution Design
 
-Built with **TypeScript (strict mode)** and bundled via **`esbuild`** into standalone, zero-dependency ESM modules that run on **Bun >= 1.4.0** (and stay valid on Node.js >= 20, which the Claude Desktop bundle uses):
+Built with **TypeScript (strict mode)** and bundled via **Bun's bundler** into standalone, zero-dependency ESM modules that run on **Bun >= 1.4.0** (and stay valid on Node.js >= 20, which the Claude Desktop bundle uses):
 - **Zero `node_modules` at install time**: Pre-built `dist/*.mjs` bundles work immediately after clone or one-command install across macOS, Linux, and Windows.
 - **Persistent local Stdio server**: Started once per session with sub-millisecond JSON-RPC IPC.
 - **Readable and auditable**: Unminified bundles and full TypeScript source in one repository.

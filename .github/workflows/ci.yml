@@ -98,7 +98,7 @@ jobs:
         run: bun run build
 
       - name: Run test suite on Node.js
-        run: node scripts/test.mjs
+        run: bun scripts/test.mjs --node
 
   stress:
     name: stress

@@ -539,7 +539,7 @@ DOMAIN,aicode.googleapis.com,Static-TCP-Node
 ```bash
 bun install
 bun run typecheck   # Strict TypeScript check
-bun run build       # Bundle src/*.ts -> dist/*.mjs with esbuild
+bun run build       # Bundle src/*.ts -> dist/*.mjs with Bun's bundler
 bun run test        # Run unit, MCP protocol, hook, benchmark, and installer tests
 bun run bench:stress # Run 11-scenario end-to-end stress & performance benchmark (+ optional --real-repo=<path> scenario 12)
 bun run bench:compare "<name>::<command>[::<arg>...]" ...  # Compare servers on time, CPU and memory (docs/BENCHMARK.md)
