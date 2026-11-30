@@ -144,12 +144,7 @@ var GIT_BRANCH_VALUE_FLAGS = new Set([
   "--sort",
   "--format"
 ]);
-var KNOWN_SYSTEM_BIN_PREFIXES = [
-  "/bin/",
-  "/usr/bin/",
-  "/usr/local/bin/",
-  "/opt/homebrew/bin/"
-];
+var KNOWN_SYSTEM_BIN_PREFIXES = ["/bin/", "/usr/bin/", "/usr/local/bin/", "/opt/homebrew/bin/"];
 var BATCH_FAST_TOOL_RE = /(?:^|[_:./-])(batch_search|apply_edits|read_slices|quick_outline|run_checks)$/;
 function parseTimeMs(iso) {
   if (!iso)
@@ -375,7 +370,7 @@ function parseSafeShellSegments(cmd) {
     if (ch === "(" || ch === ")") {
       return null;
     }
-    let savedPos = i;
+    const savedPos = i;
     let hasFdPrefix = false;
     while (i < len && cmd[i] >= "0" && cmd[i] <= "9") {
       i += 1;

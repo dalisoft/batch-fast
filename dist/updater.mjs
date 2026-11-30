@@ -6,8 +6,8 @@ import path3 from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/utils/updater-core.ts
-import crypto from "node:crypto";
 import { spawn as spawn2 } from "node:child_process";
+import crypto from "node:crypto";
 import { existsSync, promises as fs, realpathSync } from "node:fs";
 import os from "node:os";
 import path2 from "node:path";
@@ -504,11 +504,7 @@ function parseSemver(raw) {
   const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(raw.trim());
   if (!m)
     return null;
-  return [
-    Number.parseInt(m[1], 10),
-    Number.parseInt(m[2], 10),
-    Number.parseInt(m[3], 10)
-  ];
+  return [Number.parseInt(m[1], 10), Number.parseInt(m[2], 10), Number.parseInt(m[3], 10)];
 }
 function compareSemver(a, b) {
   const pa = parseSemver(a);
@@ -1006,7 +1002,11 @@ async function verifyStagedPlugin(stagingDir) {
       jsonrpc: "2.0",
       id: 1,
       method: "initialize",
-      params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "updater", version: "1" } }
+      params: {
+        protocolVersion: "2024-11-05",
+        capabilities: {},
+        clientInfo: { name: "updater", version: "1" }
+      }
     });
     const listMsg = JSON.stringify({
       jsonrpc: "2.0",
@@ -1224,7 +1224,17 @@ async function runPluginUpdate(opts) {
     const gitEnv = withNonInteractiveGitEnv(env);
     const allowCustomRepo = isCustomRepoAllowed(env);
     const safeRepoUrl = validateRepoUrl(repoUrl, { allowCustomRepo });
-    const cloneArgs = remote.ref === "HEAD" ? [...HARDENED_UPDATER_GIT_ARGS, "clone", "--depth", "1", "--", safeRepoUrl, stagingDir] : [...HARDENED_UPDATER_GIT_ARGS, "clone", "--depth", "1", "--branch", remote.ref, "--", safeRepoUrl, stagingDir];
+    const cloneArgs = remote.ref === "HEAD" ? [...HARDENED_UPDATER_GIT_ARGS, "clone", "--depth", "1", "--", safeRepoUrl, stagingDir] : [
+      ...HARDENED_UPDATER_GIT_ARGS,
+      "clone",
+      "--depth",
+      "1",
+      "--branch",
+      remote.ref,
+      "--",
+      safeRepoUrl,
+      stagingDir
+    ];
     const cloneRes = await execBinaryAsync("git", cloneArgs, {
       cwd: paths.cacheDir,
       timeoutMs: Math.max(timeoutMs, 30000),

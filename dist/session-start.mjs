@@ -1,83 +1,12 @@
 // batch-fast SessionStart Hook (bundled zero-dependency ESM)
 
 // src/session-start.ts
-import { promises as fs4 } from "node:fs";
+import { promises as fs5 } from "node:fs";
 import path6 from "node:path";
 import { fileURLToPath } from "node:url";
 
-// src/utils/output-filter.ts
-var DEFAULT_INLINE_MAX_BYTES = 8800;
-function sliceUtf8Bytes(text, maxBytes) {
-  if (!Number.isFinite(maxBytes) || maxBytes <= 0)
-    return "";
-  const limit = Math.trunc(maxBytes);
-  if (limit <= 0)
-    return "";
-  if (Buffer.byteLength(text, "utf8") <= limit)
-    return text;
-  let bytes = 0;
-  let endIndex = 0;
-  for (let i = 0;i < text.length; ) {
-    const cp = text.codePointAt(i);
-    const unitLen = cp > 65535 ? 2 : 1;
-    const chBytes = cp <= 127 ? 1 : cp <= 2047 ? 2 : cp <= 65535 ? 3 : 4;
-    if (bytes + chBytes > limit)
-      break;
-    bytes += chBytes;
-    i += unitLen;
-    endIndex = i;
-  }
-  return text.slice(0, endIndex);
-}
-function truncateWithByteNotice(text, maxBytes) {
-  if (!Number.isFinite(maxBytes) || maxBytes <= 0)
-    return "";
-  const limit = Math.trunc(maxBytes);
-  if (limit <= 0)
-    return "";
-  const totalBytes = Buffer.byteLength(text, "utf8");
-  if (totalBytes <= limit)
-    return text;
-  if (limit < 56) {
-    if (limit <= 3)
-      return sliceUtf8Bytes(text, limit);
-    return `${sliceUtf8Bytes(text, limit - 3)}...`;
-  }
-  const maxNoticeBytes = Buffer.byteLength(`
-... [truncated: showed ${totalBytes} of ${totalBytes} bytes]`, "utf8");
-  const cutoffBytes = Math.max(0, limit - maxNoticeBytes);
-  if (cutoffBytes < 8) {
-    return `${sliceUtf8Bytes(text, limit - 3)}...`;
-  }
-  let slice = sliceUtf8Bytes(text, cutoffBytes);
-  const lastNewline = slice.lastIndexOf(`
-`);
-  if (lastNewline > 0 && Buffer.byteLength(slice.slice(0, lastNewline), "utf8") > cutoffBytes * 0.6) {
-    slice = slice.slice(0, lastNewline);
-  }
-  const shownBytes = Buffer.byteLength(slice, "utf8");
-  const result = `${slice}
-... [truncated: showed ${shownBytes} of ${totalBytes} bytes]`;
-  return Buffer.byteLength(result, "utf8") <= limit ? result : sliceUtf8Bytes(result, limit);
-}
-function sliceSafeChars(text, maxChars) {
-  if (!Number.isFinite(maxChars) || maxChars <= 0)
-    return "";
-  const limit = Math.trunc(maxChars);
-  if (limit <= 0)
-    return "";
-  if (text.length <= limit)
-    return text;
-  let end = limit;
-  const lastCode = text.charCodeAt(end - 1);
-  if (lastCode >= 55296 && lastCode <= 56319) {
-    end -= 1;
-  }
-  return text.slice(0, end);
-}
-
 // src/utils/host-compat.ts
-import { promises as fsp } from "node:fs";
+import fs, { promises as fsp } from "node:fs";
 import os from "node:os";
 import path2 from "node:path";
 
@@ -461,6 +390,77 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
   });
 }
 
+// src/utils/output-filter.ts
+var DEFAULT_INLINE_MAX_BYTES = 8800;
+function sliceUtf8Bytes(text, maxBytes) {
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0)
+    return "";
+  const limit = Math.trunc(maxBytes);
+  if (limit <= 0)
+    return "";
+  if (Buffer.byteLength(text, "utf8") <= limit)
+    return text;
+  let bytes = 0;
+  let endIndex = 0;
+  for (let i = 0;i < text.length; ) {
+    const cp = text.codePointAt(i);
+    const unitLen = cp > 65535 ? 2 : 1;
+    const chBytes = cp <= 127 ? 1 : cp <= 2047 ? 2 : cp <= 65535 ? 3 : 4;
+    if (bytes + chBytes > limit)
+      break;
+    bytes += chBytes;
+    i += unitLen;
+    endIndex = i;
+  }
+  return text.slice(0, endIndex);
+}
+function truncateWithByteNotice(text, maxBytes) {
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0)
+    return "";
+  const limit = Math.trunc(maxBytes);
+  if (limit <= 0)
+    return "";
+  const totalBytes = Buffer.byteLength(text, "utf8");
+  if (totalBytes <= limit)
+    return text;
+  if (limit < 56) {
+    if (limit <= 3)
+      return sliceUtf8Bytes(text, limit);
+    return `${sliceUtf8Bytes(text, limit - 3)}...`;
+  }
+  const maxNoticeBytes = Buffer.byteLength(`
+... [truncated: showed ${totalBytes} of ${totalBytes} bytes]`, "utf8");
+  const cutoffBytes = Math.max(0, limit - maxNoticeBytes);
+  if (cutoffBytes < 8) {
+    return `${sliceUtf8Bytes(text, limit - 3)}...`;
+  }
+  let slice = sliceUtf8Bytes(text, cutoffBytes);
+  const lastNewline = slice.lastIndexOf(`
+`);
+  if (lastNewline > 0 && Buffer.byteLength(slice.slice(0, lastNewline), "utf8") > cutoffBytes * 0.6) {
+    slice = slice.slice(0, lastNewline);
+  }
+  const shownBytes = Buffer.byteLength(slice, "utf8");
+  const result = `${slice}
+... [truncated: showed ${shownBytes} of ${totalBytes} bytes]`;
+  return Buffer.byteLength(result, "utf8") <= limit ? result : sliceUtf8Bytes(result, limit);
+}
+function sliceSafeChars(text, maxChars) {
+  if (!Number.isFinite(maxChars) || maxChars <= 0)
+    return "";
+  const limit = Math.trunc(maxChars);
+  if (limit <= 0)
+    return "";
+  if (text.length <= limit)
+    return text;
+  let end = limit;
+  const lastCode = text.charCodeAt(end - 1);
+  if (lastCode >= 55296 && lastCode <= 56319) {
+    end -= 1;
+  }
+  return text.slice(0, end);
+}
+
 // src/utils/host-compat.ts
 var HOST_COMPAT_RULES = [
   {
@@ -784,8 +784,13 @@ async function readSavedEditsFormat(env = process.env) {
   }
 }
 
+// src/utils/session-workspace.ts
+import fs3 from "node:fs";
+import os3 from "node:os";
+import path4 from "node:path";
+
 // src/utils/snapshot.ts
-import { promises as fs } from "node:fs";
+import { promises as fs2 } from "node:fs";
 import os2 from "node:os";
 import path3 from "node:path";
 import { performance } from "node:perf_hooks";
@@ -843,7 +848,7 @@ async function findGitEntry(workspaceDir) {
   while (true) {
     const candidate = path3.join(cur, ".git");
     try {
-      await fs.lstat(candidate);
+      await fs2.lstat(candidate);
       return candidate;
     } catch {}
     const parent = path3.dirname(cur);
@@ -856,16 +861,16 @@ async function readBranchFromGitEntry(gitEntry) {
   if (!gitEntry)
     return null;
   try {
-    const st = await fs.stat(gitEntry);
+    const st = await fs2.stat(gitEntry);
     let gitDir = gitEntry;
     if (st.isFile()) {
-      const ptr = await fs.readFile(gitEntry, "utf8");
+      const ptr = await fs2.readFile(gitEntry, "utf8");
       const m = /^gitdir:\s*(.+)$/im.exec(ptr.trim());
       if (!m?.[1])
         return null;
       gitDir = path3.resolve(path3.dirname(gitEntry), m[1].trim());
     }
-    const headRaw = (await fs.readFile(path3.join(gitDir, "HEAD"), "utf8")).trim();
+    const headRaw = (await fs2.readFile(path3.join(gitDir, "HEAD"), "utf8")).trim();
     const refMatch = /^ref:\s*refs\/heads\/(.+)$/.exec(headRaw);
     return refMatch?.[1]?.trim() || "HEAD";
   } catch {
@@ -889,7 +894,7 @@ async function resolveNestedRepoInfo(workspaceDir, gitEntry) {
   if (path3.dirname(gitEntry) === path3.resolve(workspaceDir)) {
     return { nestingDepth: 0, effectiveGitEntry: gitEntry };
   }
-  const realWorkspace = await fs.realpath(workspaceDir).catch(() => path3.resolve(workspaceDir));
+  const realWorkspace = await fs2.realpath(workspaceDir).catch(() => path3.resolve(workspaceDir));
   const realEntry = await findGitEntry(realWorkspace);
   if (!realEntry) {
     return { nestingDepth: 0, effectiveGitEntry: gitEntry };
@@ -955,7 +960,12 @@ async function getGitSummary(workspaceDir, timeoutMs, gitExec = execBinaryAsync)
       maxOutputBytes: 8192,
       env: gitEnv
     }),
-    isNested ? gitExec("git", [...HARDENED_GIT_BASE_ARGS, "rev-parse", "--verify", "--quiet", "HEAD:./"], { cwd: workspaceDir, timeoutMs, maxOutputBytes: 256, env: gitEnv }) : null
+    isNested ? gitExec("git", [...HARDENED_GIT_BASE_ARGS, "rev-parse", "--verify", "--quiet", "HEAD:./"], {
+      cwd: workspaceDir,
+      timeoutMs,
+      maxOutputBytes: 256,
+      env: gitEnv
+    }) : null
   ]);
   const statusOk = !statusRes.error && !statusRes.timedOut && statusRes.exitCode === 0;
   const logOk = !logRes.error && !logRes.timedOut && logRes.exitCode === 0;
@@ -1169,9 +1179,9 @@ function normalizePathForCompare(p) {
 }
 async function boundedRealpath(p, deadlineMs) {
   if (deadlineMs === undefined) {
-    return fs.realpath(p).catch(() => p);
+    return fs2.realpath(p).catch(() => p);
   }
-  const res = await raceWithDeadline(fs.realpath(p), deadlineMs);
+  const res = await raceWithDeadline(fs2.realpath(p), deadlineMs);
   return res.ok ? res.value : p;
 }
 async function isHomeOrSystemRoot(workspaceDir, deadlineMs, env = process.env) {
@@ -1356,7 +1366,7 @@ ${lines.join(`
         };
         continue;
       }
-      const subRes = await raceWithDeadline(fs.readdir(path3.join(workspaceDir, entry.name), {
+      const subRes = await raceWithDeadline(fs2.readdir(path3.join(workspaceDir, entry.name), {
         withFileTypes: true
       }), deadlineMs);
       if (!subRes.ok) {
@@ -1440,7 +1450,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
       if (!hasFile("package.json"))
         return;
       try {
-        const raw = await fs.readFile(path3.join(dirPath, "package.json"), "utf8");
+        const raw = await fs2.readFile(path3.join(dirPath, "package.json"), "utf8");
         const pkg = JSON.parse(raw);
         const pkgName = typeof pkg.name === "string" ? pkg.name.trim() : "";
         const scriptNames = pkg.scripts && typeof pkg.scripts === "object" && !Array.isArray(pkg.scripts) ? Object.keys(pkg.scripts).slice(0, 12) : [];
@@ -1455,7 +1465,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
         if (!hasFile(name))
           continue;
         try {
-          const raw = await fs.readFile(path3.join(dirPath, name), "utf8");
+          const raw = await fs2.readFile(path3.join(dirPath, name), "utf8");
           const targets = [];
           for (const line of raw.split(/\r?\n/)) {
             const m = /^([A-Za-z0-9_.-]+)\s*:(?!=)/.exec(line);
@@ -1475,7 +1485,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
       if (!hasFile("pom.xml"))
         return;
       try {
-        const raw = await fs.readFile(path3.join(dirPath, "pom.xml"), "utf8");
+        const raw = await fs2.readFile(path3.join(dirPath, "pom.xml"), "utf8");
         const stripped = raw.replace(/<parent>[\s\S]*?<\/parent>/i, "");
         const m = /<artifactId>\s*([^<\s]+)\s*<\/artifactId>/i.exec(stripped);
         hints.push(m?.[1] ? `${prefix}pom.xml (${m[1]}, maven)` : `${prefix}pom.xml (maven)`);
@@ -1486,7 +1496,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
         if (!hasFile(name))
           continue;
         try {
-          await fs.access(path3.join(dirPath, name));
+          await fs2.access(path3.join(dirPath, name));
           hints.push(`${prefix}${name} (gradle)`);
           break;
         } catch {}
@@ -1496,7 +1506,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
       if (!hasFile("pyproject.toml"))
         return;
       try {
-        const raw = await fs.readFile(path3.join(dirPath, "pyproject.toml"), "utf8");
+        const raw = await fs2.readFile(path3.join(dirPath, "pyproject.toml"), "utf8");
         const tools = [];
         if (/\[tool\.pytest/.test(raw))
           tools.push("pytest");
@@ -1515,7 +1525,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
       if (!hasFile("Cargo.toml"))
         return;
       try {
-        const raw = await fs.readFile(path3.join(dirPath, "Cargo.toml"), "utf8");
+        const raw = await fs2.readFile(path3.join(dirPath, "Cargo.toml"), "utf8");
         const isWorkspace = /\[workspace\]/.test(raw);
         hints.push(isWorkspace ? `${prefix}Cargo.toml (workspace)` : `${prefix}Cargo.toml`);
       } catch {}
@@ -1524,7 +1534,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
       if (!hasFile("go.mod"))
         return;
       try {
-        const raw = await fs.readFile(path3.join(dirPath, "go.mod"), "utf8");
+        const raw = await fs2.readFile(path3.join(dirPath, "go.mod"), "utf8");
         const m = /^module\s+(\S+)/m.exec(raw);
         hints.push(m?.[1] ? `${prefix}go.mod (${m[1]})` : `${prefix}go.mod`);
       } catch {}
@@ -1612,13 +1622,13 @@ async function buildWorkspaceSnapshot(workspaceDir, options = {}) {
   const gitTimeoutMs = options.gitTimeoutMs ?? 800;
   const scanTimeoutMs = typeof options.scanTimeoutMs === "number" && Number.isFinite(options.scanTimeoutMs) ? Math.max(1, Math.trunc(options.scanTimeoutMs)) : DEFAULT_SCAN_TIMEOUT_MS;
   const scanDeadline = performance.now() + scanTimeoutMs;
-  const statRes = await raceWithDeadline(fs.stat(workspaceDir), scanDeadline);
+  const statRes = await raceWithDeadline(fs2.stat(workspaceDir), scanDeadline);
   if (!statRes.ok || !statRes.value.isDirectory())
     return null;
   const gitPromise = getGitSummary(workspaceDir, gitTimeoutMs, options.gitExec);
   const [isHomeRoot, topRes] = await Promise.all([
     isHomeOrSystemRoot(workspaceDir, scanDeadline),
-    raceWithDeadline(fs.readdir(workspaceDir, { withFileTypes: true }), scanDeadline)
+    raceWithDeadline(fs2.readdir(workspaceDir, { withFileTypes: true }), scanDeadline)
   ]);
   const [gitSummary, treeSummary, projectSummary] = await Promise.all([
     gitPromise,
@@ -1677,16 +1687,13 @@ async function buildWorkspaceSnapshot(workspaceDir, options = {}) {
 }
 
 // src/utils/session-workspace.ts
-import fs2 from "node:fs";
-import os3 from "node:os";
-import path4 from "node:path";
 function isFullAbsolutePath(dirPath) {
   return process.platform === "win32" ? /^(?:[A-Za-z]:[\\/]|\\\\[^\\])/.test(dirPath) : path4.isAbsolute(dirPath);
 }
 function canonicalizeDirSync(dirPath) {
   const resolved = path4.resolve(dirPath);
   try {
-    return typeof fs2.realpathSync.native === "function" ? fs2.realpathSync.native(resolved) : fs2.realpathSync(resolved);
+    return typeof fs3.realpathSync.native === "function" ? fs3.realpathSync.native(resolved) : fs3.realpathSync(resolved);
   } catch {
     return resolved;
   }
@@ -1715,7 +1722,7 @@ function detectPluginInstallDir(candidateDir, scriptPluginRoot, env = process.en
         if (!allowLinkedDevCheckout) {
           return trimmedEnvRoot;
         }
-        const isDevCheckout = fs2.existsSync(path4.join(canonEnvRoot, "src", "mcp-server.ts"));
+        const isDevCheckout = fs3.existsSync(path4.join(canonEnvRoot, "src", "mcp-server.ts"));
         if (!isDevCheckout || isSameOrSubdir(resolvedCandidate, resolvedEnvRoot) || isInstalledPluginPath(resolvedCandidate)) {
           return trimmedEnvRoot;
         }
@@ -1725,7 +1732,7 @@ function detectPluginInstallDir(candidateDir, scriptPluginRoot, env = process.en
   const resolvedScriptRoot = path4.resolve(scriptPluginRoot);
   const canonScriptRoot = canonicalizeDirSync(resolvedScriptRoot);
   if (isSameOrSubdir(canonCandidate, canonScriptRoot)) {
-    const isRuntimeOnlyInstall = fs2.existsSync(path4.join(canonScriptRoot, "plugin.json")) && !fs2.existsSync(path4.join(canonScriptRoot, "src", "mcp-server.ts"));
+    const isRuntimeOnlyInstall = fs3.existsSync(path4.join(canonScriptRoot, "plugin.json")) && !fs3.existsSync(path4.join(canonScriptRoot, "src", "mcp-server.ts"));
     if (isInstalledPluginPath(resolvedCandidate) || isInstalledPluginPath(canonScriptRoot) || isRuntimeOnlyInstall) {
       return scriptPluginRoot;
     }
@@ -1762,7 +1769,7 @@ function expandLeadingTilde(rawPath, env) {
 }
 function isExistingDirectorySync(dirPath) {
   try {
-    return fs2.statSync(dirPath).isDirectory();
+    return fs3.statSync(dirPath).isDirectory();
   } catch {
     return false;
   }
@@ -1837,9 +1844,9 @@ async function resolveSessionWorkspaceDir(payload, scriptPluginRoot, env = proce
 }
 
 // src/utils/updater-core.ts
-import crypto from "node:crypto";
 import { spawn as spawn2 } from "node:child_process";
-import { existsSync, promises as fs3, realpathSync } from "node:fs";
+import crypto from "node:crypto";
+import { existsSync, promises as fs4, realpathSync } from "node:fs";
 import os4 from "node:os";
 import path5 from "node:path";
 function bunIsolationArgs(pluginDir) {
@@ -1919,11 +1926,7 @@ function parseSemver(raw) {
   const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(raw.trim());
   if (!m)
     return null;
-  return [
-    Number.parseInt(m[1], 10),
-    Number.parseInt(m[2], 10),
-    Number.parseInt(m[3], 10)
-  ];
+  return [Number.parseInt(m[1], 10), Number.parseInt(m[2], 10), Number.parseInt(m[3], 10)];
 }
 function compareSemver(a, b) {
   const pa = parseSemver(a);
@@ -1963,7 +1966,7 @@ function parseUpdateChannel(raw) {
 }
 async function readJsonFile(filePath) {
   try {
-    const raw = await fs3.readFile(filePath, "utf8");
+    const raw = await fs4.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       return parsed;
@@ -1973,17 +1976,17 @@ async function readJsonFile(filePath) {
 }
 var tmpWriteSeq = 0;
 async function writeJsonAtomically(filePath, data) {
-  await fs3.mkdir(path5.dirname(filePath), { recursive: true });
+  await fs4.mkdir(path5.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}.${++tmpWriteSeq}`;
-  await fs3.writeFile(tmpPath, `${JSON.stringify(data, null, 2)}
+  await fs4.writeFile(tmpPath, `${JSON.stringify(data, null, 2)}
 `, "utf8");
   try {
-    await fs3.rename(tmpPath, filePath);
+    await fs4.rename(tmpPath, filePath);
   } catch {
     try {
-      await fs3.copyFile(tmpPath, filePath);
+      await fs4.copyFile(tmpPath, filePath);
     } finally {
-      await fs3.rm(tmpPath, { force: true }).catch(() => {});
+      await fs4.rm(tmpPath, { force: true }).catch(() => {});
     }
   }
 }
@@ -2296,7 +2299,7 @@ async function main() {
         updateNotice = await consumeSnapshotUpdateNotice(pluginDir, currentVersion, process.env);
         if (shouldTriggerBackgroundCheck(state, Date.now(), settings.checkIntervalMs)) {
           const updaterPath = path6.join(pluginDir, "dist", "updater.mjs");
-          const hasUpdater = await fs4.access(updaterPath).then(() => true).catch(() => false);
+          const hasUpdater = await fs5.access(updaterPath).then(() => true).catch(() => false);
           if (hasUpdater) {
             await writeUpdateState({
               lastCheckAttemptAt: new Date().toISOString()

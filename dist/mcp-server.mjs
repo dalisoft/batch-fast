@@ -367,7 +367,7 @@ var WINDOWS_UNWRAP_SAFE_BINS = new Set([
   "terraform",
   "agy"
 ]);
-var WINDOWS_UNWRAP_FORBIDDEN_META_RE = /[|;&><`$(){}@%!^*\r\n'#,?\[\]~\x00-\x08\x0b\x0c\x0e-\x1f\u0085\u00a0\u2013-\u2015\u2018-\u201f\u2028\u2029\u3000]/;
+var WINDOWS_UNWRAP_FORBIDDEN_META_RE = /[|;&><`$(){}@%!^*\r\n'#,?[\]~\x00-\x08\x0b\x0c\x0e-\x1f\u0085\u00a0\u2013-\u2015\u2018-\u201f\u2028\u2029\u3000]/;
 function hasSafeBalancedDoubleQuotes(text) {
   if (/\\+"/.test(text))
     return false;
@@ -3900,10 +3900,7 @@ function resolveHunkFieldWithAliases(rawHunk, canonicalKey, aliasKeys) {
   return { ok: true, value: firstVal };
 }
 function normalizeEditHunk(rawHunk) {
-  const targetRes = resolveHunkFieldWithAliases(rawHunk, "target", [
-    "oldText",
-    "old_string"
-  ]);
+  const targetRes = resolveHunkFieldWithAliases(rawHunk, "target", ["oldText", "old_string"]);
   const replacementRes = resolveHunkFieldWithAliases(rawHunk, "replacement", [
     "newText",
     "new_string"
@@ -5011,7 +5008,7 @@ ${packedDiff}`,
 
 // src/tools/batch-search.ts
 import { isUtf8 as isUtf83 } from "node:buffer";
-import { closeSync, fstatSync, openSync, promises as fs5, readSync } from "node:fs";
+import { closeSync, promises as fs5, fstatSync, openSync, readSync } from "node:fs";
 import path7 from "node:path";
 
 // src/utils/fuzzy-match.ts
@@ -5437,7 +5434,14 @@ async function listFiles(options) {
         readIgnoreFile(path5.join(dir, ".gitignore")),
         gitMarker(dir)
       ]);
-      return { dir, rgignore, ignore, gitignore, marker, exclude: await readGitExclude(dir, marker) };
+      return {
+        dir,
+        rgignore,
+        ignore,
+        gitignore,
+        marker,
+        exclude: await readGitExclude(dir, marker)
+      };
     }))
   ]);
   let parentNode = null;
@@ -5632,7 +5636,7 @@ function scanBracesOnLine(line, state, lang, ignoreBracesInParensBeforeOpen = fa
   let inDouble = false;
   let inRegex = false;
   let inRegexClass = false;
-  let escape = false;
+  let escaped = false;
   let lastCodeChar = "";
   for (let i = 0;i < line.length; i++) {
     const ch = line[i];
@@ -5644,13 +5648,13 @@ function scanBracesOnLine(line, state, lang, ignoreBracesInParensBeforeOpen = fa
       }
       continue;
     }
-    if (escape) {
-      escape = false;
+    if (escaped) {
+      escaped = false;
       continue;
     }
     if (inRegex) {
       if (ch === "\\") {
-        escape = true;
+        escaped = true;
       } else if (ch === "[") {
         inRegexClass = true;
       } else if (ch === "]") {
@@ -5663,7 +5667,7 @@ function scanBracesOnLine(line, state, lang, ignoreBracesInParensBeforeOpen = fa
     }
     if (state.inBacktick) {
       if (ch === "\\" && lang !== "go") {
-        escape = true;
+        escaped = true;
       } else if (ch === "`") {
         state.inBacktick = false;
         lastCodeChar = "`";
@@ -5676,7 +5680,7 @@ function scanBracesOnLine(line, state, lang, ignoreBracesInParensBeforeOpen = fa
     }
     if (inSingle) {
       if (ch === "\\")
-        escape = true;
+        escaped = true;
       else if (ch === "'") {
         inSingle = false;
         lastCodeChar = "'";
@@ -5685,7 +5689,7 @@ function scanBracesOnLine(line, state, lang, ignoreBracesInParensBeforeOpen = fa
     }
     if (inDouble) {
       if (ch === "\\")
-        escape = true;
+        escaped = true;
       else if (ch === '"') {
         inDouble = false;
         lastCodeChar = '"';
@@ -6614,7 +6618,7 @@ function extractGoSymbols(lines) {
 }
 function extractRustSymbols(lines) {
   const symbols = [];
-  const re = /^([ \t]*)(?:pub(?:\([^)]*\))?\s+)?(?:(?:async|unsafe|const|extern(?:\s+"[^"]*")?)\s+)*(fn|struct|enum|trait|impl|mod)(?:\s+|\s*(?=<))([A-Za-z_<][\w:<>,+'&\s]*?)(?:\s*[\({;]|$)/;
+  const re = /^([ \t]*)(?:pub(?:\([^)]*\))?\s+)?(?:(?:async|unsafe|const|extern(?:\s+"[^"]*")?)\s+)*(fn|struct|enum|trait|impl|mod)(?:\s+|\s*(?=<))([A-Za-z_<][\w:<>,+'&\s]*?)(?:\s*[({;]|$)/;
   const commentState = {
     inBlockComment: false,
     templateExprStack: [],
@@ -6650,7 +6654,7 @@ function extractCLikeSymbols(lines) {
   const symbols = [];
   const typeRe = /^([ \t]{0,4})(?:(?:public|private|protected|internal|static|final|abstract|sealed|data|open|export|partial)\s+)*(class|interface|enum|struct|record|protocol|namespace)\s+([A-Za-z_]\w*)/;
   const kwFuncRe = /^([ \t]{0,4})(?:(?:public|private|protected|internal|static|final|override|virtual|inline|async|suspend|open|mutating)\s+)*(?:fun|func)\s+([A-Za-z_]\w*)/;
-  const cMethodRe = /^([ \t]{0,4})(?:(?:public|private|protected|internal|static|final|abstract|override|virtual|inline|constexpr|extern|async|synchronized|native|unsigned|signed|const)\s+)*(?:[A-Za-z_~][\w:<>,\[\]\s*&]*?\s+)([A-Za-z_~][\w:]*)\s*\([^;]*$/;
+  const cMethodRe = /^([ \t]{0,4})(?:(?:public|private|protected|internal|static|final|abstract|override|virtual|inline|constexpr|extern|async|synchronized|native|unsigned|signed|const)\s+)*(?:[A-Za-z_~][\w:<>,[\]\s*&]*?\s+)([A-Za-z_~][\w:]*)\s*\([^;]*$/;
   const excludedNames = new Set([
     "if",
     "for",
@@ -6902,7 +6906,7 @@ function extractCssSymbols(lines, compactOnly = false) {
       const line = lines[i];
       const trimmed = line.trim();
       const wasInComment = fallbackState.inBlockComment;
-      if (!wasInComment && d === 0 && !seen.has(i + 1) && i - lastAddedLine >= 10 && /^[.#\[a-zA-Z*:]/.test(trimmed) && trimmed.includes("{") && !trimmed.startsWith("@")) {
+      if (!wasInComment && d === 0 && !seen.has(i + 1) && i - lastAddedLine >= 10 && /^[.#[a-zA-Z*:]/.test(trimmed) && trimmed.includes("{") && !trimmed.startsWith("@")) {
         const sel = trimmed.slice(0, trimmed.indexOf("{")).trim().replace(/\s+/g, " ").slice(0, 60);
         if (sel) {
           const endLine = findBraceBlockEnd(lines, i, "c");
@@ -6939,13 +6943,7 @@ var HTML_VOID_ELEMENTS = new Set([
   "track",
   "wbr"
 ]);
-var HTML_RAW_SKIP_TAGS = new Set([
-  "textarea",
-  "title",
-  "xmp",
-  "noembed",
-  "noframes"
-]);
+var HTML_RAW_SKIP_TAGS = new Set(["textarea", "title", "xmp", "noembed", "noframes"]);
 var HTML_SEMANTIC_TAGS = new Set([
   "head",
   "body",
@@ -6960,14 +6958,7 @@ var HTML_SEMANTIC_TAGS = new Set([
   "dialog",
   "template"
 ]);
-var HTML_CONTAINER_TAGS = new Set([
-  "div",
-  "ul",
-  "ol",
-  "table",
-  "fieldset",
-  "details"
-]);
+var HTML_CONTAINER_TAGS = new Set(["div", "ul", "ol", "table", "fieldset", "details"]);
 var COMPONENT_LANDMARK_RE = /^(?:[A-Z][A-Za-z0-9]*\.)?(?:[A-Z][A-Za-z0-9]*)?(?:Modal|Drawer|Dialog|Panel|Tabs?|View|Page|Form)$/;
 var MAX_HTML_DEPTH = 2;
 var MAX_TAG_HEADER_SCAN = 8192;
@@ -7033,16 +7024,16 @@ function findMatchingBrace2(text, start, maxLookahead = 2000) {
   const limit = Math.min(text.length, start + maxLookahead);
   let depth = 0;
   let quote = null;
-  let escape = false;
+  let escaped = false;
   for (let i = start;i < limit; i++) {
     const ch = text[i];
-    if (escape) {
-      escape = false;
+    if (escaped) {
+      escaped = false;
       continue;
     }
     if (quote) {
       if (ch === "\\") {
-        escape = true;
+        escaped = true;
       } else if (ch === quote) {
         quote = null;
       }
@@ -7063,16 +7054,16 @@ function findMatchingBrace2(text, start, maxLookahead = 2000) {
 function findClosingMustache(text, start, maxLookahead = 2000) {
   const limit = Math.min(text.length, start + maxLookahead);
   let quote = null;
-  let escape = false;
+  let escaped = false;
   for (let i = start + 2;i + 1 < limit; i++) {
     const ch = text[i];
-    if (escape) {
-      escape = false;
+    if (escaped) {
+      escaped = false;
       continue;
     }
     if (quote) {
       if (ch === "\\") {
-        escape = true;
+        escaped = true;
       } else if (ch === quote) {
         quote = null;
       }
@@ -7828,15 +7819,7 @@ var HEADER_SKIP_EXTS = new Set([
   ".yaml",
   ".toml"
 ]);
-var HEADER_HASH_COMMENT_EXTS = new Set([
-  ".py",
-  ".pyi",
-  ".rb",
-  ".sh",
-  ".bash",
-  ".zsh",
-  ".gd"
-]);
+var HEADER_HASH_COMMENT_EXTS = new Set([".py", ".pyi", ".rb", ".sh", ".bash", ".zsh", ".gd"]);
 var HEADER_MIN_FIRST_SYMBOL_LINE = 4;
 function detectHeaderEndLine(filePath, lines, symbols) {
   if (symbols.length === 0)
@@ -8108,7 +8091,7 @@ async function runReadSlices(input) {
       }
     }
   }
-  let slices = [];
+  const slices = [];
   const parseSliceShorthand = (raw, label) => {
     const trimmed = raw.trim();
     const match = /^(.+):(\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*)$/.exec(trimmed);
@@ -8552,20 +8535,9 @@ var ALLOWED_BRANCH_BOOL_FLAGS = new Set([
   "--no-column",
   "--quiet"
 ]);
-var ALLOWED_BRANCH_EQ_ONLY_OPTIONAL_FLAGS = new Set([
-  "--abbrev",
-  "--color",
-  "--column"
-]);
-var ALLOWED_BRANCH_COMMIT_OPTIONAL_FLAGS = new Set([
-  "--merged",
-  "--no-merged"
-]);
-var ALLOWED_BRANCH_COMMIT_VALUE_FLAGS = new Set([
-  "--contains",
-  "--no-contains",
-  "--points-at"
-]);
+var ALLOWED_BRANCH_EQ_ONLY_OPTIONAL_FLAGS = new Set(["--abbrev", "--color", "--column"]);
+var ALLOWED_BRANCH_COMMIT_OPTIONAL_FLAGS = new Set(["--merged", "--no-merged"]);
+var ALLOWED_BRANCH_COMMIT_VALUE_FLAGS = new Set(["--contains", "--no-contains", "--points-at"]);
 var ALLOWED_BRANCH_VALUE_FLAGS = new Set([
   "--contains",
   "--no-contains",
@@ -8581,19 +8553,9 @@ var ALLOWED_TAG_BOOL_FLAGS = new Set([
   "--omit-empty",
   "--no-column"
 ]);
-var ALLOWED_TAG_EQ_ONLY_OPTIONAL_FLAGS = new Set([
-  "--color",
-  "--column"
-]);
-var ALLOWED_TAG_COMMIT_OPTIONAL_FLAGS = new Set([
-  "--merged",
-  "--no-merged"
-]);
-var ALLOWED_TAG_COMMIT_VALUE_FLAGS = new Set([
-  "--contains",
-  "--no-contains",
-  "--points-at"
-]);
+var ALLOWED_TAG_EQ_ONLY_OPTIONAL_FLAGS = new Set(["--color", "--column"]);
+var ALLOWED_TAG_COMMIT_OPTIONAL_FLAGS = new Set(["--merged", "--no-merged"]);
+var ALLOWED_TAG_COMMIT_VALUE_FLAGS = new Set(["--contains", "--no-contains", "--points-at"]);
 var ALLOWED_TAG_VALUE_FLAGS = new Set([
   "--contains",
   "--no-contains",
@@ -8607,16 +8569,16 @@ function tokenizeArgs(input) {
   const tokens = [];
   let current = "";
   let quote = null;
-  let escape = false;
+  let escaped = false;
   for (let i = 0;i < input.length; i++) {
     const ch = input[i];
-    if (escape) {
+    if (escaped) {
       current += ch;
-      escape = false;
+      escaped = false;
       continue;
     }
     if (ch === "\\" && quote !== "'") {
-      escape = true;
+      escaped = true;
       continue;
     }
     if (quote) {
@@ -9057,7 +9019,11 @@ async function runTextOrRegexWithRg(query, searchRoot, baseCwd, budget) {
       }
       if (!rawFile || !matchesType(rawFile))
         continue;
-      files.push({ file: relativeFile(baseCwd, rawFile), lines: [], count: Number.isFinite(count) ? count : 0 });
+      files.push({
+        file: relativeFile(baseCwd, rawFile),
+        lines: [],
+        count: Number.isFinite(count) ? count : 0
+      });
     }
     files.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
     return {
@@ -9776,7 +9742,10 @@ async function runTextOrRegexWithNode(query, searchRoot, baseCwd, budget, inProc
       throw new InProcessBail("the search takes too long in-process", "slow");
     }
     const batch = targetFiles.slice(i, i + batchSize);
-    const results = await Promise.all(batch.map(async ({ abs: absFile, rel: relFile }) => {
+    const results = await Promise.all(batch.map(async ({
+      abs: absFile,
+      rel: relFile
+    }) => {
       try {
         let cached;
         if (inProcess) {
@@ -10346,15 +10315,7 @@ function fitShrunkMatchLine(line, maxChars, maxBytes) {
   return null;
 }
 function formatBudgetedContentSection(params) {
-  const {
-    header,
-    files,
-    totalMatches,
-    maxResultsTruncated,
-    contextLines,
-    charBudget,
-    byteBudget
-  } = params;
+  const { header, files, totalMatches, maxResultsTruncated, contextLines, charBudget, byteBudget } = params;
   const headerCost = measureCost(header);
   if (charBudget <= headerCost.chars + 40 || byteBudget <= headerCost.bytes + 40) {
     return null;
@@ -10595,10 +10556,7 @@ function formatBudgetedContentSection(params) {
     const st = states[f];
     parts.push(`
 ${st.file}`);
-    const chosenLines = [
-      ...st.matchEntries.slice(0, st.shownMatches),
-      ...st.selectedContexts
-    ].sort((a, b) => a.lineNumber - b.lineNumber);
+    const chosenLines = [...st.matchEntries.slice(0, st.shownMatches), ...st.selectedContexts].sort((a, b) => a.lineNumber - b.lineNumber);
     for (const line of chosenLines) {
       parts.push(`
 ${line.formatted}`);
@@ -11251,8 +11209,11 @@ ${formattedBody}`;
     }
     throw new Error(withValidationExample(`Unsupported query type: ${String(query.type)}`, TOOL_VALIDATION_EXAMPLES.batch_search));
   } catch (err) {
-    return { header, text: `${header}
-ERROR: ${err instanceof Error ? err.message : String(err)}` };
+    return {
+      header,
+      text: `${header}
+ERROR: ${err instanceof Error ? err.message : String(err)}`
+    };
   } finally {
     activeQueries -= 1;
   }
@@ -12914,7 +12875,7 @@ class McpStdioServer {
       };
     }
     const msg = raw;
-    const hasId = Object.prototype.hasOwnProperty.call(msg, "id") && msg.id !== undefined;
+    const hasId = Object.hasOwn(msg, "id") && msg.id !== undefined;
     const id = hasId ? msg.id ?? null : null;
     const method = typeof msg.method === "string" ? msg.method : "";
     if (!method && typeof id === "string" && this.knownRootsIds.has(id)) {
@@ -13369,7 +13330,7 @@ ${serialized}`);
 }
 
 // src/utils/host-compat.ts
-import fs8 from "node:fs";
+import fs8, { promises as fsp } from "node:fs";
 import os5 from "node:os";
 import path8 from "node:path";
 var HOST_COMPAT_RULES = [
@@ -13685,184 +13646,6 @@ function readSavedEditsFormatSync(env = process.env) {
   }
 }
 
-// src/utils/session-workspace.ts
-import fs9 from "node:fs";
-import path9 from "node:path";
-
-// src/utils/snapshot.ts
-var SNAPSHOT_COLLAPSE_DIRS = new Set([
-  "tmp",
-  "temp",
-  "output",
-  "outputs",
-  "artifacts",
-  "ssl",
-  "SSL",
-  "playwright-report",
-  "test-results",
-  "coverage",
-  "logs"
-]);
-var SNAPSHOT_PRIORITY_SUBDIRS = new Set([
-  "src",
-  "app",
-  "lib",
-  "packages",
-  "server",
-  "web",
-  "client",
-  "api",
-  "tests",
-  "test",
-  "scripts"
-]);
-var SNAPSHOT_ALWAYS_SKIP_DIRS = new Set([
-  "appdata",
-  "application data",
-  "application support",
-  "local settings",
-  "program files",
-  "program files (x86)",
-  "programdata",
-  "$recycle.bin",
-  "system volume information",
-  "onedrive",
-  "icloud drive",
-  "mobile documents",
-  "creative cloud files",
-  "msocache",
-  "perflogs",
-  "system32",
-  "syswow64",
-  "winsxs"
-]);
-var SNAPSHOT_HOME_ROOT_SKIP_DIRS = new Set([
-  "desktop",
-  "documents",
-  "downloads",
-  "pictures",
-  "photos",
-  "movies",
-  "videos",
-  "music",
-  "library",
-  "applications",
-  "public",
-  "favorites",
-  "contacts",
-  "links",
-  "saved games",
-  "searches",
-  "3d objects",
-  "my documents",
-  "my music",
-  "my pictures",
-  "my videos",
-  "nethood",
-  "printhood",
-  "recent",
-  "sendto",
-  "start menu",
-  "templates",
-  "cookies",
-  "documents and settings",
-  "all users",
-  "default user",
-  "recovery",
-  "windows",
-  "users",
-  "intel",
-  "dropbox",
-  "google drive",
-  "parallels",
-  "virtualbox vms",
-  "trash",
-  "proc",
-  "sys",
-  "dev",
-  "mnt",
-  "media",
-  "run",
-  "volumes",
-  "private",
-  "system"
-]);
-var DEFAULT_IGNORE_DIRS_LOWER = new Set([...DEFAULT_IGNORE_DIRS].map((d) => d.toLowerCase()));
-var SNAPSHOT_COLLAPSE_DIRS_LOWER = new Set([...SNAPSHOT_COLLAPSE_DIRS].map((d) => d.toLowerCase()));
-var SNAPSHOT_SKIP_FILES = new Set([
-  ".ds_store",
-  "thumbs.db",
-  "desktop.ini",
-  "ntuser.dat",
-  "ntuser.ini"
-]);
-var TIMEOUT_SENTINEL = Symbol("snapshot-timeout");
-var MANIFEST_SKIP_SUBDIRS_LOWER = new Set([
-  "docs",
-  "doc",
-  "assets",
-  "scripts",
-  "test",
-  "tests",
-  "fixtures",
-  "examples",
-  ...SNAPSHOT_COLLAPSE_DIRS
-].map((d) => d.toLowerCase()));
-
-// src/utils/session-workspace.ts
-function isFullAbsolutePath(dirPath) {
-  return process.platform === "win32" ? /^(?:[A-Za-z]:[\\/]|\\\\[^\\])/.test(dirPath) : path9.isAbsolute(dirPath);
-}
-function canonicalizeDirSync(dirPath) {
-  const resolved = path9.resolve(dirPath);
-  try {
-    return typeof fs9.realpathSync.native === "function" ? fs9.realpathSync.native(resolved) : fs9.realpathSync(resolved);
-  } catch {
-    return resolved;
-  }
-}
-function isSameOrSubdir(candidate, root) {
-  const caseInsensitive = process.platform === "win32" || process.platform === "darwin";
-  const normCandidate = caseInsensitive ? candidate.toLowerCase() : candidate;
-  const normRoot = caseInsensitive ? root.toLowerCase() : root;
-  const rel = path9.relative(normRoot, normCandidate);
-  return rel === "" || rel !== ".." && !rel.startsWith(`..${path9.sep}`) && !path9.isAbsolute(rel);
-}
-function isInstalledPluginPath(dirPath) {
-  const posix = dirPath.replace(/\\/g, "/");
-  return /(?:^|\/)(?:\.gemini\/(?:config\/|antigravity[^/]*\/)?plugins|\.agents\/plugins)\/[^/]+(?:\/|$)/i.test(posix);
-}
-function detectPluginInstallDir(candidateDir, scriptPluginRoot, env = process.env, options = {}) {
-  const allowLinkedDevCheckout = options.allowLinkedDevCheckout === true;
-  const resolvedCandidate = path9.resolve(candidateDir);
-  const canonCandidate = canonicalizeDirSync(resolvedCandidate);
-  for (const envRoot of [env.PLUGIN_ROOT, env.AGY_PLUGIN_ROOT]) {
-    if (typeof envRoot === "string" && envRoot.trim()) {
-      const trimmedEnvRoot = envRoot.trim();
-      const resolvedEnvRoot = path9.resolve(trimmedEnvRoot);
-      const canonEnvRoot = canonicalizeDirSync(resolvedEnvRoot);
-      if (isSameOrSubdir(canonCandidate, canonEnvRoot)) {
-        if (!allowLinkedDevCheckout) {
-          return trimmedEnvRoot;
-        }
-        const isDevCheckout = fs9.existsSync(path9.join(canonEnvRoot, "src", "mcp-server.ts"));
-        if (!isDevCheckout || isSameOrSubdir(resolvedCandidate, resolvedEnvRoot) || isInstalledPluginPath(resolvedCandidate)) {
-          return trimmedEnvRoot;
-        }
-      }
-    }
-  }
-  const resolvedScriptRoot = path9.resolve(scriptPluginRoot);
-  const canonScriptRoot = canonicalizeDirSync(resolvedScriptRoot);
-  if (isSameOrSubdir(canonCandidate, canonScriptRoot)) {
-    const isRuntimeOnlyInstall = fs9.existsSync(path9.join(canonScriptRoot, "plugin.json")) && !fs9.existsSync(path9.join(canonScriptRoot, "src", "mcp-server.ts"));
-    if (isInstalledPluginPath(resolvedCandidate) || isInstalledPluginPath(canonScriptRoot) || isRuntimeOnlyInstall) {
-      return scriptPluginRoot;
-    }
-  }
-  return null;
-}
-
 // src/utils/host-profiles.ts
 var PORTED_HOSTS = [
   "claude-code",
@@ -14125,6 +13908,184 @@ function resolveHostKind(signals) {
   if (ported)
     return ported;
   return signals.antigravityDetected ? "antigravity" : "generic";
+}
+
+// src/utils/session-workspace.ts
+import fs9 from "node:fs";
+import path9 from "node:path";
+
+// src/utils/snapshot.ts
+var SNAPSHOT_COLLAPSE_DIRS = new Set([
+  "tmp",
+  "temp",
+  "output",
+  "outputs",
+  "artifacts",
+  "ssl",
+  "SSL",
+  "playwright-report",
+  "test-results",
+  "coverage",
+  "logs"
+]);
+var SNAPSHOT_PRIORITY_SUBDIRS = new Set([
+  "src",
+  "app",
+  "lib",
+  "packages",
+  "server",
+  "web",
+  "client",
+  "api",
+  "tests",
+  "test",
+  "scripts"
+]);
+var SNAPSHOT_ALWAYS_SKIP_DIRS = new Set([
+  "appdata",
+  "application data",
+  "application support",
+  "local settings",
+  "program files",
+  "program files (x86)",
+  "programdata",
+  "$recycle.bin",
+  "system volume information",
+  "onedrive",
+  "icloud drive",
+  "mobile documents",
+  "creative cloud files",
+  "msocache",
+  "perflogs",
+  "system32",
+  "syswow64",
+  "winsxs"
+]);
+var SNAPSHOT_HOME_ROOT_SKIP_DIRS = new Set([
+  "desktop",
+  "documents",
+  "downloads",
+  "pictures",
+  "photos",
+  "movies",
+  "videos",
+  "music",
+  "library",
+  "applications",
+  "public",
+  "favorites",
+  "contacts",
+  "links",
+  "saved games",
+  "searches",
+  "3d objects",
+  "my documents",
+  "my music",
+  "my pictures",
+  "my videos",
+  "nethood",
+  "printhood",
+  "recent",
+  "sendto",
+  "start menu",
+  "templates",
+  "cookies",
+  "documents and settings",
+  "all users",
+  "default user",
+  "recovery",
+  "windows",
+  "users",
+  "intel",
+  "dropbox",
+  "google drive",
+  "parallels",
+  "virtualbox vms",
+  "trash",
+  "proc",
+  "sys",
+  "dev",
+  "mnt",
+  "media",
+  "run",
+  "volumes",
+  "private",
+  "system"
+]);
+var DEFAULT_IGNORE_DIRS_LOWER = new Set([...DEFAULT_IGNORE_DIRS].map((d) => d.toLowerCase()));
+var SNAPSHOT_COLLAPSE_DIRS_LOWER = new Set([...SNAPSHOT_COLLAPSE_DIRS].map((d) => d.toLowerCase()));
+var SNAPSHOT_SKIP_FILES = new Set([
+  ".ds_store",
+  "thumbs.db",
+  "desktop.ini",
+  "ntuser.dat",
+  "ntuser.ini"
+]);
+var TIMEOUT_SENTINEL = Symbol("snapshot-timeout");
+var MANIFEST_SKIP_SUBDIRS_LOWER = new Set([
+  "docs",
+  "doc",
+  "assets",
+  "scripts",
+  "test",
+  "tests",
+  "fixtures",
+  "examples",
+  ...SNAPSHOT_COLLAPSE_DIRS
+].map((d) => d.toLowerCase()));
+
+// src/utils/session-workspace.ts
+function isFullAbsolutePath(dirPath) {
+  return process.platform === "win32" ? /^(?:[A-Za-z]:[\\/]|\\\\[^\\])/.test(dirPath) : path9.isAbsolute(dirPath);
+}
+function canonicalizeDirSync(dirPath) {
+  const resolved = path9.resolve(dirPath);
+  try {
+    return typeof fs9.realpathSync.native === "function" ? fs9.realpathSync.native(resolved) : fs9.realpathSync(resolved);
+  } catch {
+    return resolved;
+  }
+}
+function isSameOrSubdir(candidate, root) {
+  const caseInsensitive = process.platform === "win32" || process.platform === "darwin";
+  const normCandidate = caseInsensitive ? candidate.toLowerCase() : candidate;
+  const normRoot = caseInsensitive ? root.toLowerCase() : root;
+  const rel = path9.relative(normRoot, normCandidate);
+  return rel === "" || rel !== ".." && !rel.startsWith(`..${path9.sep}`) && !path9.isAbsolute(rel);
+}
+function isInstalledPluginPath(dirPath) {
+  const posix = dirPath.replace(/\\/g, "/");
+  return /(?:^|\/)(?:\.gemini\/(?:config\/|antigravity[^/]*\/)?plugins|\.agents\/plugins)\/[^/]+(?:\/|$)/i.test(posix);
+}
+function detectPluginInstallDir(candidateDir, scriptPluginRoot, env = process.env, options = {}) {
+  const allowLinkedDevCheckout = options.allowLinkedDevCheckout === true;
+  const resolvedCandidate = path9.resolve(candidateDir);
+  const canonCandidate = canonicalizeDirSync(resolvedCandidate);
+  for (const envRoot of [env.PLUGIN_ROOT, env.AGY_PLUGIN_ROOT]) {
+    if (typeof envRoot === "string" && envRoot.trim()) {
+      const trimmedEnvRoot = envRoot.trim();
+      const resolvedEnvRoot = path9.resolve(trimmedEnvRoot);
+      const canonEnvRoot = canonicalizeDirSync(resolvedEnvRoot);
+      if (isSameOrSubdir(canonCandidate, canonEnvRoot)) {
+        if (!allowLinkedDevCheckout) {
+          return trimmedEnvRoot;
+        }
+        const isDevCheckout = fs9.existsSync(path9.join(canonEnvRoot, "src", "mcp-server.ts"));
+        if (!isDevCheckout || isSameOrSubdir(resolvedCandidate, resolvedEnvRoot) || isInstalledPluginPath(resolvedCandidate)) {
+          return trimmedEnvRoot;
+        }
+      }
+    }
+  }
+  const resolvedScriptRoot = path9.resolve(scriptPluginRoot);
+  const canonScriptRoot = canonicalizeDirSync(resolvedScriptRoot);
+  if (isSameOrSubdir(canonCandidate, canonScriptRoot)) {
+    const isRuntimeOnlyInstall = fs9.existsSync(path9.join(canonScriptRoot, "plugin.json")) && !fs9.existsSync(path9.join(canonScriptRoot, "src", "mcp-server.ts"));
+    if (isInstalledPluginPath(resolvedCandidate) || isInstalledPluginPath(canonScriptRoot) || isRuntimeOnlyInstall) {
+      return scriptPluginRoot;
+    }
+  }
+  return null;
 }
 
 // src/mcp-server-core.ts
