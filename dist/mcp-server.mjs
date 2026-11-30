@@ -13160,7 +13160,7 @@ function detectPluginInstallDir(candidateDir, scriptPluginRoot, env = process.en
 }
 
 // src/mcp-server-core.ts
-var SERVER_VERSION = "0.2.0-agy";
+var SERVER_VERSION = "0.2.1-agy";
 var DEFAULT_PLUGIN_ROOT = path10.resolve(path10.dirname(fileURLToPath2(import.meta.url)), "..");
 var ALL_MCP_TOOLS = [
   "batch_search",

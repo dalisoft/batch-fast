@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [0.2.1-agy] - 2026-11-30
+
+### Fixed & Improved
+
+- refactor(install): unify standalone binary & MCP installer into install.sh and install.ps1 (`05a97ef`)
+
+---
+
 ## [0.2.0-agy] - 2026-11-30
 
 ### Added
