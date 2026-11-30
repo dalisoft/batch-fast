@@ -169,7 +169,7 @@ node scripts/install.mjs install --project /path/to/your-repo
 
 基於連續 **10 天脫敏真實編碼軌跡** 統計（**14 場基線主工作階段 / 5,771 輪** vs. **7 場啟用 `agy-fast` 主工作階段 / 901 輪**，以及 **104 場基線 vs. 4 場外掛子代理工作階段**；已剝離全部儲存庫名、路徑與工作階段標識），`agy-fast` 單次呼叫平均打包 **4.89 個邏輯操作**（子代理達 **5.95×**）：
 
-| 核心指標 *（按「單位有效操作」正規化）* | 主工作階段 · 基線 | 主工作階段 · `agy-fast` | 主工作階段 · `batch-fast`\* | 變化 | `≥150k` 長上下文主工作階段 | 子代理 |
+| 核心指標 *（按「單位有效操作」正規化）* | 主工作階段 · 基線 | 主工作階段 · `agy-fast`（原版） | 主工作階段 · `batch-fast`\* | 變化（`agy-fast`） | `≥150k` 長上下文主工作階段 | 子代理 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **每 10 操作所需模型輪次** | 5.23 輪 | **3.47 輪** | **5.04 輪** | **-33.7%** | **-38.2%** | **-58.8%** |
 | **每 10 操作上行請求數** *（LLM + 遠端驗證）* | 9.82 次 | **6.05 次** | **8.94 次** | **-38.4%** | **-42.6%** | **-62.0%** |
@@ -196,20 +196,39 @@ node scripts/install.mjs install --project /path/to/your-repo
 
 </details>
 
+### 執行時期與單一檔案二進位基準（Bun Canary `--aot --trim`）
+
+使用 Bun `1.4.6` Canary（`--compile --aot --minify --trim`）編譯為零依賴單一檔案二進位（`41.32 MB`，已裁剪 `15.5 MB`），結合 Bun 原生 `spawn`/`which`/`file` 與單次 `rg` 最佳化，對比 Node `v26.13.1` 原版 `agy-fast`（完整口徑、資源指標與重現步驟見 [docs/BENCHMARK.md](docs/BENCHMARK.md)）：
+
+| 實測項目 | 原版 `agy-fast` (Node `v26.13.1`) | `batch-fast` (Bun `1.4.6` `--aot --trim`) | 變化 |
+| :--- | ---: | ---: | :--- |
+| **MCP 冷啟動** (`initialize` + `tools/list`) | 69.1 ms | **12.3 ms** | **快 5.6x** |
+| **`session-start` 鉤子冷啟動** | 87.1 ms | **20.1 ms** | **快 4.3x** |
+| **`batch_search`: `text` / `regex`** | 16.0 / 16.3 ms | **7.7 / 7.9 ms** | **快 2.1x** |
+| **`batch_search`: `symbol` / `refs`** | 15.5 / 14.7 ms | **6.6 / 6.8 ms** | **快 2.2x–2.3x** |
+| **`batch_search`: 單檔案 `text`** | 4.3 ms | **0.2 ms** | **快 21.7x** |
+| **`batch_search`: 混合 4 查詢** (`text+regex+symbol+git`) | 37.8 ms | **13.3 ms** | **快 2.8x** |
+| **`read_slices` / `quick_outline`** | 1.0 / 7.8 ms | **0.4 / 3.8 ms** | **快 2.1x–2.5x** |
+| **閒置 / 負載峰值 RSS** (20x `mixed 4-query`) | 47.9 / 111.5 MB | **28.8 / 69.8 MB** | **-39.9% / -37.4%** |
+| **閒置 / 負載峰值記憶體佔用** (20x `mixed 4-query`) | 18.8 / 83.5 MB | **14.8 / 52.9 MB** | **-21.3% / -36.6%** |
+| **總 CPU 時間** (20x `mixed 4-query`) | 1,520 ms | **680 ms** | **-55.3% CPU** |
+| **11 場工作階段工作流重放** (151 次批次呼叫：耗時 / CPU) | 1,000 / 3,860 ms | **450 / 2,940 ms** | **快 2.2x** (-23.8% CPU) |
+| **11 場工作階段工作流重放峰值 RSS** (151 次批次呼叫) | 144.6 MB | **78.0 MB** | **-46.1%** |
+
 ### 本機離線驗證你自己的日誌（零資料上傳）
 
 ```bash
 # 統計本機全部 Antigravity 歷史軌跡的基線指標
-node dist/benchmark.mjs analyze --local
+bun dist/benchmark.mjs analyze --local
 
 # 僅分析最近修改的 10 個本機工作階段
-node dist/benchmark.mjs analyze --local --recent 10
+bun dist/benchmark.mjs analyze --local --recent 10
 
-# 按外掛安裝時間切分（相容舊對話續聊），比較「已用 vs 未用 agy-fast」
-node dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
+# 按外掛安裝時間切分（相容舊對話續聊），比較「已用 vs 未用 batch-fast」
+bun dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
 
 # 比較同一任務啟用外掛前後的指標變化
-node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./after/transcript.jsonl
+bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./after/transcript.jsonl
 ```
 
 ## 5 個核心 MCP 工具

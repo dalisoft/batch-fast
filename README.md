@@ -170,7 +170,7 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
 
 Across **10 days of sanitized real coding transcripts** (**14 baseline main sessions / 5,771 turns** vs. **7 `agy-fast` main sessions / 901 turns**, plus **104 baseline vs. 4 `agy-fast` subagent sessions**; all repository names, paths, and identifiers stripped), each `agy-fast` call batched an average of **4.89 logical operations** (`5.95×` in subagents):
 
-| Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`agy-fast`) | Main Sessions (`batch-fast`)\* | Delta | `≥150k` Long Context | Subagents |
+| Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`agy-fast`, original) | Main Sessions (`batch-fast`)\* | Delta (`agy-fast`) | `≥150k` Long Context | Subagents |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **LLM turns / 10 actions** | 5.23 | **3.47** | **5.04** | **-33.7%** | **-38.2%** | **-58.8%** |
 | **Upstream requests / 10 actions** *(LLM + remote checks)* | 9.82 | **6.05** | **8.94** | **-38.4%** | **-42.6%** | **-62.0%** |
@@ -211,7 +211,10 @@ Compiled as a standalone zero-dependency binary (`41.32 MB`, `15.5 MB` trimmed) 
 | **`batch_search`: mixed 4-query** (`text+regex+symbol+git`) | 37.8 ms | **13.3 ms** | **2.8x faster** |
 | **`read_slices` / `quick_outline`** | 1.0 / 7.8 ms | **0.4 / 3.8 ms** | **2.1x–2.5x faster** |
 | **Idle / Load Peak RSS** (20x `mixed 4-query`) | 47.9 / 111.5 MB | **28.8 / 69.8 MB** | **-39.9% / -37.4%** |
-| **Total CPU time** (20x `mixed 4-query`) | 1520 ms | **680 ms** | **-55.3% CPU** |
+| **Idle / Load Peak Footprint** (20x `mixed 4-query`) | 18.8 / 83.5 MB | **14.8 / 52.9 MB** | **-21.3% / -36.6%** |
+| **Total CPU time** (20x `mixed 4-query`) | 1,520 ms | **680 ms** | **-55.3% CPU** |
+| **11-session workflow replay** (151 batched calls: wall / CPU) | 1,000 / 3,860 ms | **450 / 2,940 ms** | **2.2x faster** (-23.8% CPU) |
+| **11-session workflow replay Peak RSS** (151 batched calls) | 144.6 MB | **78.0 MB** | **-46.1%** |
 
 ### Verify on Your Own Transcripts (100% Offline)
 
@@ -219,16 +222,16 @@ Measure your own Antigravity sessions locally — nothing ever leaves your machi
 
 ```bash
 # Summarize all local Antigravity transcripts
-node dist/benchmark.mjs analyze --local
+bun dist/benchmark.mjs analyze --local
 
 # Analyze only the 10 most recently modified local transcripts
-node dist/benchmark.mjs analyze --local --recent 10
+bun dist/benchmark.mjs analyze --local --recent 10
 
-# Slice sessions since install time and compare With vs. Without agy-fast
-node dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
+# Slice sessions since install time and compare With vs. Without batch-fast
+bun dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
 
 # Compare two task runs (before vs. after)
-node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after ./run-after/transcript.jsonl
+bun dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after ./run-after/transcript.jsonl
 ```
 
 ## The 5 MCP Tools
@@ -395,7 +398,7 @@ Override Rule 3: Always allow direct image reads in the main session for UI/desi
 No. All MCP tools, host extensions, the `SessionStart` snapshot hook, and the transcript benchmark CLI operate 100% locally. The only optional network request is the background update checker checking public GitHub release tags once every 4 hours, which can be switched to `notify` or disabled completely via `config --auto-update off` or `AGY_FAST_AUTO_UPDATE=off`.
 
 ### How do I verify the speedup or uninstall `batch-fast` cleanly?
-Run `node dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `batch-fast` at any time, run `node scripts/install.mjs uninstall --host <host>` (or `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall` for Antigravity).
+Run `bun dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `batch-fast` at any time, run `bun scripts/install.mjs uninstall --host <host>` (or `bun ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall` for Antigravity).
 
 ### Why do long turns (`>60s–120s`) hit `unexpected EOF` / `broken pipe` / `stream interrupted` behind a proxy?
 Long thinking or multi-file coding turns keep a single SSE stream open for 1–5 minutes. Auto-switching proxy groups (`url-test` / `fallback`), UDP/QUIC idle drops, or short proxy read timeouts frequently cut those streams mid-flight (`benchmark.mjs` surfaces these under `Network/SSE disconnect errors`). `agy-fast` never reads or modifies third-party proxy configs; instead, pin the Antigravity API domains to a **static, low-loss TCP node** (not `url-test`) and enable TCP KeepAlive in your proxy client:

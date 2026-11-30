@@ -7,7 +7,7 @@ This document compares the original **`agy-fast` / `agy-port`** Node.js runtime 
 - **OS:** macOS (Apple Silicon)
 - **Baseline:** Node.js `v26.13.1` running `dist/mcp-server.mjs` and `dist/session-start.mjs`
 - **Optimized Binary:** Bun `1.4.6` Canary (`--compile --aot --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --trim`) -> `bin-dist/batch-fast-aot` (**41.32 MB**, **15.5 MB trimmed**, zero external runtime dependencies)
-- **Workspace:** `/Users/dalisoft/Desktop/OS-forks/agy-fast`
+- **Workspace:** `batch-fast` repository
 - **Sampling:** Cold startup & `session-start` = median of 7 runs (after 1 warmup); warm MCP `tools/call` = median of 9 calls (after 1 warmup); resource usage measured via `/usr/bin/time -l`.
 
 ---
