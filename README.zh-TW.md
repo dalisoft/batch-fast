@@ -48,8 +48,8 @@ Pi、OpenCode、Claude、Codex 與 Antigravity 的零依賴本機批次 MCP
 <summary>可選啟用 <code>EXPERIMENTAL_BATCH_TUNING=1</code> 示範（比 <code>agy-fast</code> 快約 50%：重構從 2 輪降至 1 輪）</summary>
 
 在 MCP 伺服器設定 `EXPERIMENTAL_BATCH_TUNING=1` 即可啟用
-`apply_edits.patternEdits`（`[{ pattern, replacement, glob?, regex?,
-expectedMatches?, maxFiles? }]`），同時保持預設行為 100% 不變。確定性多檔案重構可從
+`apply_edits.patternEdits`（`[{ pattern, replacement, glob?, regex?, expectedMatches?, maxFiles? }]`），同時保持預設行為
+100% 不變。確定性多檔案重構可從
 **2 輪合併為 1 輪（輪次 -50%、工具回傳體積 -23.7%、CPU -33.3%）**，並保留原子
 `expectedMatches` 驗證與內聯 `verify`。
 
@@ -506,7 +506,8 @@ bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./afte
 | `BATCH_FAST_DISABLE_VERIFY` | `1` \| `true` \| `0` \| `false` *（預設關閉）* | 移除 `apply_edits.verify` 的 Shell 執行能力（亦支援 `--disable-verify`） |
 | `EXPERIMENTAL_BATCH_TUNING` | `1` \| `true` \| `yes` \| `on` *（預設未設定）* | **可選啟用：** 暴露 `apply_edits.patternEdits`（帶 `expectedMatches` 守衛與內聯 `verify` 的原子 glob/正規表示式多檔案編輯），將重構從 2 輪合併為 1 輪；預設行為保持 100% 不變 |
 
-> 舊版 `AGY_FAST_*` 變數名稱仍作為向後相容別名受支援；兩者同時設定時 `BATCH_FAST_*` 優先。
+> 舊版 `AGY_FAST_*` 變數名稱仍作為向後相容別名受支援；兩者同時設定時
+> `BATCH_FAST_*` 優先。
 
 **更新生效提示：** 新版 `rules/AGENTS.md` 與 `dist/session-start.mjs`
 在下一次開啟新工作階段時自動生效；Antigravity Desktop 2.0 / IDE
