@@ -40,12 +40,18 @@ async function withFixture(
     await fs.mkdir(home, { recursive: true });
 
     // Fail locally instead of contacting the network when the installer chooses remote mode.
-    const fakeGit = path.join(binDir, 'git');
+    const fakeCurl = path.join(binDir, 'curl');
     await fs.writeFile(
-      fakeGit,
-      '#!/bin/sh\necho REMOTE_CLONE_ATTEMPT >&2\nexit 19\n'
+      fakeCurl,
+      '#!/bin/sh\necho REMOTE_DOWNLOAD_ATTEMPT >&2\nexit 19\n'
     );
-    await fs.chmod(fakeGit, 0o755);
+    await fs.chmod(fakeCurl, 0o755);
+    const fakeWget = path.join(binDir, 'wget');
+    await fs.writeFile(
+      fakeWget,
+      '#!/bin/sh\necho REMOTE_DOWNLOAD_ATTEMPT >&2\nexit 19\n'
+    );
+    await fs.chmod(fakeWget, 0o755);
 
     const env: NodeJS.ProcessEnv = {
       ...process.env,
@@ -53,6 +59,7 @@ async function withFixture(
       PATH: `${binDir}${path.delimiter}${process.env.PATH ?? '/usr/bin:/bin'}`
     };
     delete env.AGY_FAST_REPO;
+    delete env.BATCH_FAST_DOWNLOAD_URL;
     await run({ env, project, repo, tmp });
   } finally {
     await fs.rm(tmp, { force: true, recursive: true });
@@ -80,7 +87,7 @@ test(
         input: source
       });
       assert.equal(res.status, 19, res.stderr);
-      assert.match(res.stderr, /REMOTE_CLONE_ATTEMPT/);
+      assert.match(res.stderr, /REMOTE_DOWNLOAD_ATTEMPT/);
       assert.doesNotMatch(res.stdout, /DECOY_EXECUTED/);
     });
   }
@@ -133,7 +140,7 @@ test(
         env
       });
       assert.equal(res.status, 19, res.stderr);
-      assert.match(res.stderr, /REMOTE_CLONE_ATTEMPT/);
+      assert.match(res.stderr, /REMOTE_DOWNLOAD_ATTEMPT/);
       assert.doesNotMatch(res.stdout, /WRONG_PLUGIN_EXECUTED/);
     });
   }
@@ -291,8 +298,8 @@ test(
         env: noHomeEnv,
         input: source
       });
-      assert.equal(pipedNoHomeRes.status, 19, pipedNoHomeRes.stderr);
-      assert.match(pipedNoHomeRes.stderr, /REMOTE_CLONE_ATTEMPT/);
+      assert.equal(pipedNoHomeRes.status, 0, pipedNoHomeRes.stderr);
+      assert.match(pipedNoHomeRes.stdout, /Usage:/);
       assert.doesNotMatch(pipedNoHomeRes.stderr, /unbound|not set/i);
     });
   }
