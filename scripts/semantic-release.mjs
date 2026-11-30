@@ -24,14 +24,18 @@ function git(gitArgs) {
   return res.stdout.trim();
 }
 
-function getLatestTag() {
+function getLatestTag(channel) {
+  const matchPattern =
+    channel === 'beta' ? 'v[0-9]*.[0-9]*.[0-9]*-agy' : 'v[0-9]*.[0-9]*.[0-9]*';
   const res = spawnSync(
     'git',
-    ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*.[0-9]*.[0-9]*'],
+    ['describe', '--tags', '--abbrev=0', '--match', matchPattern],
     { cwd: rootDir, encoding: 'utf8' }
   );
   if (res.status !== 0) return null;
-  return res.stdout.trim() || null;
+  const tag = res.stdout.trim() || null;
+  if (channel === 'stable' && tag?.includes('-')) return null;
+  return tag;
 }
 
 function parseSemver(ver) {
@@ -79,8 +83,11 @@ function classifyCommits(commits) {
   return { bump, featLines, fixLines, otherLines };
 }
 
-function computeNextVersion(currentVer, bump, channel) {
-  const parsed = parseSemver(currentVer) ?? {
+function computeNextVersion(latestTag, currentVer, bump, channel) {
+  if (!latestTag && channel === 'beta') {
+    return '0.0.1-agy';
+  }
+  const parsed = parseSemver(latestTag ?? currentVer) ?? {
     major: 0,
     minor: 0,
     patch: 0,
@@ -110,8 +117,8 @@ if (
   process.exit(0);
 }
 
-const latestTag = getLatestTag();
-const range = latestTag ? `${latestTag}..HEAD` : 'HEAD';
+const latestTag = getLatestTag(channelArg);
+const range = latestTag ? `${latestTag}..HEAD` : 'v0.3.3..HEAD';
 const rawLog = git(['log', range, '--pretty=format:%h%x1f%s%x1f%b%x1e']);
 const commits = rawLog
   .split('\x1e')
@@ -136,8 +143,12 @@ const mcpCorePath = path.join(rootDir, 'src', 'mcp-server-core.ts');
 const changelogPath = path.join(rootDir, 'CHANGELOG.md');
 
 const pkgJson = JSON.parse(await fs.readFile(pkgPath, 'utf8'));
-const baseRef = latestTag ?? pkgJson.version;
-const nextVersion = computeNextVersion(baseRef, bump, channelArg);
+const nextVersion = computeNextVersion(
+  latestTag,
+  pkgJson.version,
+  bump,
+  channelArg
+);
 const nextTag = `v${nextVersion}`;
 const today = new Date().toISOString().slice(0, 10);
 
