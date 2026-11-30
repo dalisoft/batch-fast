@@ -287,6 +287,14 @@ outlines, 3 slices, 6 hunks across 3 files, 2 checks) executed live across
 | **Pi (`pi.dev`)** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.3 MB** |
 | **OpenCode (V2)** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.2 MB** |
 
+> [!TIP]
+> **Opt-in `EXPERIMENTAL_BATCH_TUNING=1`:** Set `EXPERIMENTAL_BATCH_TUNING=1` on
+> the MCP server to enable `apply_edits.patternEdits` (atomic glob/regex
+> multi-file edits with `expectedMatches` guard + inline `verify`), collapsing
+> deterministic refactors from **2 turns → 1 turn (-50% turns, -23.7%
+> tool-return bytes, -33.3% CPU)** while keeping default behavior 100%
+> unchanged (see [docs/BENCHMARK.md](docs/BENCHMARK.md)).
+
 ### Runtime & Single-Binary Benchmarks (Bun Canary `--aot --trim`)
 
 Compiled as a standalone zero-dependency binary (`41.32 MB`, `15.5 MB` trimmed)

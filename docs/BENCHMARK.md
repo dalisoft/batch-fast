@@ -108,6 +108,27 @@ measures cold hook + MCP workflow wall time, CPU time, and Peak RSS via
 `session-start` hook formats and MCP handshakes for Claude, Codex/ChatGPT, Pi,
 and OpenCode.)*
 
+### Opt-In `EXPERIMENTAL_BATCH_TUNING=1` (1-Turn Pattern Refactor + Verify)
+
+When `EXPERIMENTAL_BATCH_TUNING=1` is set in the MCP server environment,
+`apply_edits` exposes an opt-in `patternEdits` parameter
+(`[{ pattern, replacement, glob?, regex?, caseSensitive?, expectedMatches?, maxFiles? }]`)
+inside the `≤1280 B` schema budget. Default behavior
+(`EXPERIMENTAL_BATCH_TUNING` unset) is 100% unchanged.
+
+Measured on a 3-file symbol refactor + inline `verify` (`bun run bench:abc`):
+
+| Variant | MCP Calls (Turns) | Tool-Return Bytes | Wall Time | CPU (`user+sys`) | Peak RSS |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `agy-fast` (Node 26, `batch_search` + `apply_edits`) | 2 | 434 B | 60 ms | 60 ms | 31.2 MB |
+| `batch-fast` default (Bun, `batch_search` + `apply_edits`) | 2 | 434 B | 50 ms | 60 ms | 31.6 MB |
+| **`batch-fast` (`EXPERIMENTAL_BATCH_TUNING=1`, `patternEdits`)** | **1 (-50%)** | **331 B (-23.7%)** | **50 ms** | **40 ms (-33.3%)** | **31.0 MB** |
+
+Collapsing `search → edit → verify` from 2 LLM turns to 1 turn saves an entire
+LLM TTFT/streaming round-trip (~6.5s) on deterministic refactors while
+preserving `expectedMatches`, binary/`.git` protection, CRLF/BOM handling, and
+inline `verify`.
+
 ---
 
 ## Key Optimizations
