@@ -53,8 +53,7 @@ for (const entry of entrypoints) {
     format: 'esm',
     minify: false,
     sourcemap: 'none',
-    target: 'node',
-    write: false
+    target: 'node'
   });
 
   if (!result.success) {

@@ -7,12 +7,12 @@ import { test } from 'node:test';
 
 const ROOT_DIR = process.cwd();
 const INSTALL_SH = path.resolve(ROOT_DIR, 'install.sh');
-const TEST_RUNNER_SCRIPT = path.resolve(ROOT_DIR, 'scripts', 'test.mjs');
-const BUILD_SCRIPT = path.resolve(ROOT_DIR, 'scripts', 'build.mjs');
+const TEST_RUNNER_SCRIPT = path.resolve(ROOT_DIR, 'scripts', 'test.ts');
+const BUILD_SCRIPT = path.resolve(ROOT_DIR, 'scripts', 'build.ts');
 const STRESS_BENCHMARK_SCRIPT = path.resolve(
   ROOT_DIR,
   'scripts',
-  'stress-benchmark.mjs'
+  'stress-benchmark.ts'
 );
 const posixOnly = { skip: process.platform === 'win32' };
 
@@ -305,10 +305,10 @@ test(
   }
 );
 
-test('scripts/test.mjs strips Antigravity/plugin host env vars case-insensitively and cleans .tmp in finally', async () => {
+test('scripts/test.ts strips Antigravity/plugin host env vars case-insensitively and cleans .tmp in finally', async () => {
   const src = await fs.readFile(TEST_RUNNER_SCRIPT, 'utf8');
   const match = /const DROPPED_ENV = (new RegExp\([\s\S]*?\n\));/.exec(src);
-  assert.ok(match?.[1], 'Expected DROPPED_ENV RegExp in scripts/test.mjs');
+  assert.ok(match?.[1], 'Expected DROPPED_ENV RegExp in scripts/test.ts');
   const droppedEnv = new Function(`return (${match[1]});`)() as RegExp;
 
   for (const droppedKey of [
@@ -351,7 +351,7 @@ test('scripts/test.mjs strips Antigravity/plugin host env vars case-insensitivel
   }
 
   const finallyIdx = src.indexOf('} finally {');
-  assert.ok(finallyIdx !== -1, 'Expected finally block in scripts/test.mjs');
+  assert.ok(finallyIdx !== -1, 'Expected finally block in scripts/test.ts');
   const finallyBlock = src.slice(finallyIdx);
   assert.match(
     finallyBlock,
@@ -359,7 +359,7 @@ test('scripts/test.mjs strips Antigravity/plugin host env vars case-insensitivel
   );
 });
 
-test('scripts/build.mjs marks all shebang entrypoints executable and stress-benchmark strips case-insensitive PATH', async () => {
+test('scripts/build.ts marks all shebang entrypoints executable and stress-benchmark strips case-insensitive PATH', async () => {
   const buildSrc = await fs.readFile(BUILD_SCRIPT, 'utf8');
   for (const bundleName of ['mcp-server.mjs', 'benchmark.mjs', 'updater.mjs']) {
     const escaped = bundleName.replace(/\./g, '\\.');

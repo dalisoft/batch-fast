@@ -25,7 +25,11 @@
  *   node scripts/stress-benchmark.mjs [--json] [--scale=standard|heavy]
  */
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import {
+  type ChildProcessWithoutNullStreams,
+  execFileSync,
+  spawn
+} from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -53,17 +57,17 @@ const NOISE_COUNT = HEAVY ? 1000 : 500;
 // Helpers
 // ---------------------------------------------------------------------------
 
-function percentile(values, p) {
+function percentile(values: number[], p: number): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   const idx = Math.min(
     sorted.length - 1,
     Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)
   );
-  return +sorted[idx].toFixed(2);
+  return +(sorted[idx] ?? 0).toFixed(2);
 }
 
-function stats(values) {
+function stats(values: number[]) {
   if (values.length === 0) return { avg: 0, max: 0, min: 0, p50: 0, p95: 0 };
   const sum = values.reduce((a, b) => a + b, 0);
   return {
@@ -75,7 +79,7 @@ function stats(values) {
   };
 }
 
-function hasLoneSurrogate(text) {
+function hasLoneSurrogate(text: string): boolean {
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
     if (code >= 0xd800 && code <= 0xdbff) {
@@ -89,7 +93,7 @@ function hasLoneSurrogate(text) {
   return false;
 }
 
-function assertInlineSafe(text, label) {
+function assertInlineSafe(text: string, label: string): number {
   const bytes = Buffer.byteLength(text, 'utf8');
   assert.ok(
     bytes <= INLINE_MAX_BYTES,
@@ -106,8 +110,50 @@ function assertInlineSafe(text, label) {
  * Minimal production-grade MCP stdio client supporting both NDJSON and
  * Content-Length framing plus concurrent in-flight JSON-RPC requests.
  */
+interface RpcResult {
+  content?: Array<{ text?: string; type?: string }>;
+  isError?: boolean;
+  serverInfo?: { name?: string; version?: string };
+  tools?: Array<{ name: string; [key: string]: unknown }>;
+  [key: string]: unknown;
+}
+
+interface RpcMessage {
+  error?: { code?: number; message?: string; [key: string]: unknown };
+  id?: number | string | null;
+  jsonrpc?: string;
+  result?: RpcResult;
+}
+
+interface Waiter {
+  reject: (e: Error) => void;
+  resolve: (v: RpcMessage) => void;
+}
+
+interface McpTestClientOptions {
+  env?: NodeJS.ProcessEnv;
+  framing?: 'ndjson' | 'content-length';
+  nodeArgs?: string[];
+}
+
+interface ToolCallResult {
+  bytes: number;
+  isError: boolean;
+  ms: number;
+  text: string;
+}
+
 class McpTestClient {
-  constructor(options = {}) {
+  framing: 'ndjson' | 'content-length';
+  env: NodeJS.ProcessEnv;
+  nodeArgs: string[];
+  nextId: number;
+  pending: Map<number | string, Waiter>;
+  stderrBuf: string;
+  rawBuf: Buffer;
+  child: ChildProcessWithoutNullStreams | null;
+
+  constructor(options: McpTestClientOptions = {}) {
     this.framing = options.framing ?? 'ndjson'; // "ndjson" | "content-length"
     this.env = options.env ?? process.env;
     this.nodeArgs = options.nodeArgs ?? [];
@@ -118,21 +164,22 @@ class McpTestClient {
     this.child = null;
   }
 
-  async start() {
+  async start(): Promise<RpcResult | undefined> {
     const spawnEnv = { ...this.env };
     delete spawnEnv.AGY_FAST_TOOLS;
-    this.child = spawn(process.execPath, [...this.nodeArgs, MCP_SERVER], {
+    const child = spawn(process.execPath, [...this.nodeArgs, MCP_SERVER], {
       env: spawnEnv,
       stdio: ['pipe', 'pipe', 'pipe']
     });
-    this.child.stderr.on('data', (chunk) => {
+    this.child = child;
+    child.stderr.on('data', (chunk: Buffer) => {
       this.stderrBuf += chunk.toString('utf8');
     });
-    this.child.stdout.on('data', (chunk) => {
+    child.stdout.on('data', (chunk: Buffer) => {
       this.rawBuf = Buffer.concat([this.rawBuf, chunk]);
       this.#drain();
     });
-    this.child.on('exit', (code, sig) => {
+    child.on('exit', (code, sig) => {
       for (const [, p] of this.pending) {
         p.reject(
           new Error(
@@ -182,8 +229,8 @@ class McpTestClient {
     }
   }
 
-  #dispatch(jsonText) {
-    const parsed = JSON.parse(jsonText);
+  #dispatch(jsonText: string): void {
+    const parsed: RpcMessage | RpcMessage[] = JSON.parse(jsonText);
     const items = Array.isArray(parsed) ? parsed : [parsed];
     for (const msg of items) {
       const key = msg.id ?? '__null__';
@@ -195,7 +242,8 @@ class McpTestClient {
     }
   }
 
-  #writeRaw(payloadStr) {
+  #writeRaw(payloadStr: string): void {
+    if (!this.child) throw new Error('MCP client not started');
     if (this.framing === 'content-length') {
       const bytes = Buffer.byteLength(payloadStr, 'utf8');
       this.child.stdin.write(`Content-Length: ${bytes}\r\n\r\n${payloadStr}`);
@@ -204,25 +252,29 @@ class McpTestClient {
     }
   }
 
-  notify(method, params) {
+  notify(method: string, params: unknown): void {
     this.#writeRaw(JSON.stringify({ jsonrpc: '2.0', method, params }));
   }
 
-  request(method, params, explicitId) {
+  request(
+    method: string,
+    params?: unknown,
+    explicitId?: number | string | null
+  ): Promise<RpcMessage> {
     const id = explicitId === undefined ? this.nextId++ : explicitId;
     const key = id ?? '__null__';
-    return new Promise((resolve, reject) => {
+    return new Promise<RpcMessage>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(key);
         reject(new Error(`RPC timeout for ${method} (id=${id})`));
       }, 30_000);
       timer.unref();
       this.pending.set(key, {
-        reject: (e) => {
+        reject: (e: Error) => {
           clearTimeout(timer);
           reject(e);
         },
-        resolve: (v) => {
+        resolve: (v: RpcMessage) => {
           clearTimeout(timer);
           resolve(v);
         }
@@ -231,23 +283,26 @@ class McpTestClient {
     });
   }
 
-  sendRawFrame(rawString, expectNullId = false) {
+  sendRawFrame(
+    rawString: string,
+    expectNullId = false
+  ): Promise<RpcMessage | null> {
     if (!expectNullId) {
       this.#writeRaw(rawString);
       return Promise.resolve(null);
     }
-    return new Promise((resolve, reject) => {
+    return new Promise<RpcMessage>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete('__null__');
         reject(new Error('RPC timeout waiting for parse error response'));
       }, 5_000);
       timer.unref();
       this.pending.set('__null__', {
-        reject: (e) => {
+        reject: (e: Error) => {
           clearTimeout(timer);
           reject(e);
         },
-        resolve: (v) => {
+        resolve: (v: RpcMessage) => {
           clearTimeout(timer);
           resolve(v);
         }
@@ -256,7 +311,10 @@ class McpTestClient {
     });
   }
 
-  async callTool(name, toolArgs) {
+  async callTool(
+    name: string,
+    toolArgs: Record<string, unknown>
+  ): Promise<ToolCallResult> {
     const t0 = performance.now();
     const res = await this.request('tools/call', { arguments: toolArgs, name });
     const ms = +(performance.now() - t0).toFixed(2);
@@ -277,7 +335,7 @@ class McpTestClient {
     if (!this.child) return;
     const child = this.child;
     this.child = null;
-    await new Promise((resolve) => {
+    await new Promise<void>((resolve) => {
       const timer = setTimeout(() => {
         try {
           child.kill('SIGKILL');
@@ -296,7 +354,7 @@ class McpTestClient {
   }
 }
 
-function getProcessRssMb(pid) {
+function getProcessRssMb(pid: number | null | undefined): number | null {
   if (!pid || process.platform === 'win32') return null;
   try {
     const out = execFileSync('ps', ['-o', 'rss=', '-p', String(pid)], {
@@ -313,7 +371,7 @@ function getProcessRssMb(pid) {
 // Synthetic Large Monorepo Generator
 // ---------------------------------------------------------------------------
 
-async function buildLargeMonorepo(rootDir) {
+async function buildLargeMonorepo(rootDir: string): Promise<number> {
   const t0 = performance.now();
   const dirs = [
     'packages/api/src/routes',
@@ -368,13 +426,14 @@ async function buildLargeMonorepo(rootDir) {
 
   for (let i = 0; i < FILE_COUNT; i++) {
     const slot = langs[i % langs.length];
+    if (!slot) continue;
     const rel = path.join(
       slot.dir,
       `mod_${String(i).padStart(4, '0')}${slot.ext}`
     );
     const isHot = i % 10 === 0;
     const isRare = i === 1234 || i === 2345;
-    let body;
+    let body: string;
     if (slot.ext === '.ts' || slot.ext === '.js') {
       body = [
         `// Module ${i} — 中文模块描述 🚀`,
@@ -485,7 +544,11 @@ async function buildLargeMonorepo(rootDir) {
 // Scenario 1: Large Monorepo batch_search (rg vs Node fallback + flood + serial comparison)
 // ---------------------------------------------------------------------------
 
-async function runScenario1BatchSearch(client, nodeFallbackClient, monoDir) {
+async function runScenario1BatchSearch(
+  client: McpTestClient,
+  nodeFallbackClient: McpTestClient,
+  monoDir: string
+) {
   const mixed20Queries = [
     {
       maxResults: 100,
@@ -550,8 +613,8 @@ async function runScenario1BatchSearch(client, nodeFallbackClient, monoDir) {
   ];
 
   // 1a. 20-query concurrent batch (rg) — 5 runs for P50/P95
-  const rgTimes = [];
-  let lastRg;
+  const rgTimes: number[] = [];
+  let lastRg: ToolCallResult | undefined;
   for (let i = 0; i < 5; i++) {
     lastRg = await client.callTool('batch_search', {
       cwd: monoDir,
@@ -658,18 +721,18 @@ async function runScenario1BatchSearch(client, nodeFallbackClient, monoDir) {
 // Scenario 2: Huge Files + 40-file Dense Outlines + ReDoS / Pathological Inputs
 // ---------------------------------------------------------------------------
 
-async function runScenario2ReadSlices(client, workDir) {
+async function runScenario2ReadSlices(client: McpTestClient, workDir: string) {
   const dir = path.join(workDir, 's2-slices');
   await fs.mkdir(dir, { recursive: true });
 
   // 2a. Generate 5,000-line files in 5 languages
-  const makeBigTs = (n) =>
+  const makeBigTs = (n: number) =>
     Array.from(
       { length: n },
       (_, i) =>
         `export function tsHandler_${i}(arg: string): number {\n  const s = "line_${i}_中文";\n  return s.length + arg.length;\n}\n`
     ).join('\n');
-  const makeBigJava = (n) =>
+  const makeBigJava = (n: number) =>
     `public class MegaBilling {\n` +
     Array.from(
       { length: n },
@@ -677,21 +740,21 @@ async function runScenario2ReadSlices(client, workDir) {
         `  public int compute_${i}(int v) {\n    // comment ${i}\n    return v + ${i};\n  }\n`
     ).join('\n') +
     `}\n`;
-  const makeBigPy = (n) =>
+  const makeBigPy = (n: number) =>
     `class MegaWorker:\n` +
     Array.from(
       { length: n },
       (_, i) =>
         `    def step_${i}(self, x):\n        val = x + ${i}\n        return val\n`
     ).join('\n');
-  const makeBigGd = (n) =>
+  const makeBigGd = (n: number) =>
     `class_name MegaActor extends Node2D\n` +
     Array.from(
       { length: n },
       (_, i) =>
         `func act_${i}(delta: float) -> void:\n\tvar x := delta * ${i}.0\n\tpass\n`
     ).join('\n');
-  const makeBigVue = (n) =>
+  const makeBigVue = (n: number) =>
     `<template>\n<div>\n${Array.from({ length: 100 }, (_, i) => `  <p>Row ${i} 中文</p>`).join('\n')}\n</div>\n</template>\n<script setup lang="ts">\n` +
     Array.from(
       { length: n },
@@ -817,7 +880,7 @@ async function runScenario2ReadSlices(client, workDir) {
 // Scenario 3: 50-file apply_edits (atomic, rollback, $& safety, bestEffort, verify flood, corruption)
 // ---------------------------------------------------------------------------
 
-async function runScenario3ApplyEdits(client, workDir) {
+async function runScenario3ApplyEdits(client: McpTestClient, workDir: string) {
   const dir = path.join(workDir, 's3-edits');
   await fs.mkdir(dir, { recursive: true });
 
@@ -1040,7 +1103,7 @@ async function runScenario3ApplyEdits(client, workDir) {
 // Scenario 4: run_checks 12-way concurrency, 5 MB ANSI+CR log flood, grandchild kill
 // ---------------------------------------------------------------------------
 
-async function runScenario4RunChecks(client, workDir) {
+async function runScenario4RunChecks(client: McpTestClient, workDir: string) {
   const dir = path.join(workDir, 's4-checks');
   await fs.mkdir(dir, { recursive: true });
   const nodeBin = JSON.stringify(process.execPath);
@@ -1170,7 +1233,7 @@ async function runScenario4RunChecks(client, workDir) {
 // Scenario 5: SessionStart Hook Cold/Warm Latency on Large Dirty Monorepo
 // ---------------------------------------------------------------------------
 
-async function runScenario5SessionStart(monoDir) {
+async function runScenario5SessionStart(monoDir: string) {
   const times = [];
   let bytes = 0;
   let chars = 0;
@@ -1212,9 +1275,18 @@ async function runScenario5SessionStart(monoDir) {
 // Scenario 6: MCP Stdio Concurrency Torture Test (NDJSON + Content-Length)
 // ---------------------------------------------------------------------------
 
-async function runScenario6McpProtocol(monoDir, workDir) {
-  const results = {};
-  for (const framing of ['ndjson', 'content-length']) {
+async function runScenario6McpProtocol(monoDir: string, workDir: string) {
+  interface FramingResult {
+    concurrent40WallMs: number;
+    parseErrorRecovered: boolean;
+    rssAfterMb: number | null;
+    rssBeforeMb: number | null;
+    stderrClean: boolean;
+  }
+  const results: Partial<Record<'ndjson' | 'content-length', FramingResult>> =
+    {};
+  const framings = ['ndjson', 'content-length'] as const;
+  for (const framing of framings) {
     const client = new McpTestClient({ framing });
     await client.start();
     const rssBefore = getProcessRssMb(client.getPid());
@@ -1297,14 +1369,16 @@ async function runScenario6McpProtocol(monoDir, workDir) {
       stderrClean: true
     };
   }
-  return results;
+  const { ndjson, 'content-length': contentLength } = results;
+  if (!ndjson || !contentLength) throw new Error('S6: missing framing result');
+  return { 'content-length': contentLength, ndjson };
 }
 
 // ---------------------------------------------------------------------------
 // Scenario 7: Cross-Platform Edge Paths (spaces, parens, CJK, 12-deep, symlinks)
 // ---------------------------------------------------------------------------
 
-async function runScenario7EdgePaths(client, workDir) {
+async function runScenario7EdgePaths(client: McpTestClient, workDir: string) {
   const edgeDir = path.join(workDir, 's7 edge (中文 目录)');
   const deepDir = path.join(
     edgeDir,
@@ -1405,7 +1479,7 @@ async function runScenario7EdgePaths(client, workDir) {
 // Scenario 8: 200-request Sustained Concurrency Soak & Memory Stability
 // ---------------------------------------------------------------------------
 
-async function runScenario8SoakTest(monoDir, workDir) {
+async function runScenario8SoakTest(monoDir: string, workDir: string) {
   // Enforce a strict 128 MB V8 old-space cap so any real memory leak triggers OOM or monotonic growth
   const client = new McpTestClient({
     framing: 'ndjson',
@@ -1482,7 +1556,7 @@ async function runScenario8SoakTest(monoDir, workDir) {
   assert.equal(client.stderrBuf.trim(), '', 'Soak test produced stderr noise');
   await client.close();
 
-  const rssWarm = waveRss.length >= 7 ? waveRss[6] : null;
+  const rssWarm = waveRss.length >= 7 ? (waveRss[6] ?? null) : null;
   const steadyDeltaMb =
     rssWarm !== null && rssEnd !== null ? +(rssEnd - rssWarm).toFixed(1) : null;
   if (steadyDeltaMb !== null) {
@@ -1513,7 +1587,10 @@ async function runScenario8SoakTest(monoDir, workDir) {
 // Scenario 9: Phase-2 Real Disk Rollback + 10,000-line File Edit + Overlap Guard
 // ---------------------------------------------------------------------------
 
-async function runScenario9DiskRollbackAndLargeEdit(client, workDir) {
+async function runScenario9DiskRollbackAndLargeEdit(
+  client: McpTestClient,
+  workDir: string
+) {
   const dir = path.join(workDir, 's9-disk-rollback');
   await fs.mkdir(dir, { recursive: true });
 
@@ -1664,7 +1741,10 @@ async function runScenario9DiskRollbackAndLargeEdit(client, workDir) {
 // Scenario 10: Red-Team Read-Only Git Guard (20 write / injection payloads)
 // ---------------------------------------------------------------------------
 
-async function runScenario10GitSecurity(client, monoDir) {
+async function runScenario10GitSecurity(
+  client: McpTestClient,
+  monoDir: string
+) {
   const headBefore = execFileSync('git', ['rev-parse', 'HEAD'], {
     cwd: monoDir,
     encoding: 'utf8'
@@ -1739,7 +1819,10 @@ async function runScenario10GitSecurity(client, monoDir) {
 // Scenario 11: All-12-Language Outline Coverage + 4-byte Emoji Truncation Safety
 // ---------------------------------------------------------------------------
 
-async function runScenario11AllLanguagesAndEmoji(client, workDir) {
+async function runScenario11AllLanguagesAndEmoji(
+  client: McpTestClient,
+  workDir: string
+) {
   const dir = path.join(workDir, 's11-all-langs');
   await fs.mkdir(dir, { recursive: true });
 
@@ -1820,7 +1903,7 @@ async function runScenario11AllLanguagesAndEmoji(client, workDir) {
 // Optional Scenario 12: Real-Repository Live Read-Only Benchmark (--real-repo=<path>)
 // ---------------------------------------------------------------------------
 
-async function runScenario12RealRepo(client, repoPath) {
+async function runScenario12RealRepo(client: McpTestClient, repoPath: string) {
   const abs = path.resolve(repoPath);
   const searchRes = await client.callTool('batch_search', {
     cwd: abs,
@@ -1890,76 +1973,53 @@ async function main() {
     await client.start();
     await nodeFallbackClient.start();
 
+    const timestamp = new Date().toISOString();
+
+    const s1 = await runScenario1BatchSearch(
+      client,
+      nodeFallbackClient,
+      monoDir
+    );
+    const s2 = await runScenario2ReadSlices(client, workDir);
+    const s3 = await runScenario3ApplyEdits(client, workDir);
+    const s4 = await runScenario4RunChecks(client, workDir);
+    const s5 = await runScenario5SessionStart(monoDir);
+    const s6 = await runScenario6McpProtocol(monoDir, workDir);
+    const s7 = await runScenario7EdgePaths(client, workDir);
+    const s8 = await runScenario8SoakTest(monoDir, workDir);
+    const s9 = await runScenario9DiskRollbackAndLargeEdit(client, workDir);
+    const s10 = await runScenario10GitSecurity(client, monoDir);
+    const s11 = await runScenario11AllLanguagesAndEmoji(client, workDir);
+    const s12 = REAL_REPO_ARG
+      ? await runScenario12RealRepo(client, REAL_REPO_ARG)
+      : undefined;
+
     const report = {
       fixtureSetupMs: setupMs,
       nodeVersion: process.version,
       platform: `${process.platform}/${process.arch}`,
       scale: HEAVY ? 'heavy' : 'standard',
-      scenarios: {},
-      timestamp: new Date().toISOString()
+      scenarios: {
+        s1_batch_search_monorepo: s1,
+        s2_read_slices_huge_and_redos: s2,
+        s3_apply_edits_50_atomic_and_corrupt: s3,
+        s4_run_checks_flood_and_kill: s4,
+        s5_session_start_latency: s5,
+        s6_mcp_stdio_concurrency: s6,
+        s7_edge_paths_and_symlinks: s7,
+        s8_soak_200_requests: s8,
+        s9_disk_rollback_and_10k_file: s9,
+        s10_git_security_redteam: s10,
+        s11_all_languages_and_emoji: s11,
+        ...(s12 ? { s12_real_repo: s12 } : {})
+      },
+      timestamp,
+      totalElapsedSec: +((performance.now() - totalStart) / 1000).toFixed(2)
     };
-
-    report.scenarios.s1_batch_search_monorepo = await runScenario1BatchSearch(
-      client,
-      nodeFallbackClient,
-      monoDir
-    );
-    report.scenarios.s2_read_slices_huge_and_redos =
-      await runScenario2ReadSlices(client, workDir);
-    report.scenarios.s3_apply_edits_50_atomic_and_corrupt =
-      await runScenario3ApplyEdits(client, workDir);
-    report.scenarios.s4_run_checks_flood_and_kill = await runScenario4RunChecks(
-      client,
-      workDir
-    );
-    report.scenarios.s5_session_start_latency =
-      await runScenario5SessionStart(monoDir);
-    report.scenarios.s6_mcp_stdio_concurrency = await runScenario6McpProtocol(
-      monoDir,
-      workDir
-    );
-    report.scenarios.s7_edge_paths_and_symlinks = await runScenario7EdgePaths(
-      client,
-      workDir
-    );
-    report.scenarios.s8_soak_200_requests = await runScenario8SoakTest(
-      monoDir,
-      workDir
-    );
-    report.scenarios.s9_disk_rollback_and_10k_file =
-      await runScenario9DiskRollbackAndLargeEdit(client, workDir);
-    report.scenarios.s10_git_security_redteam = await runScenario10GitSecurity(
-      client,
-      monoDir
-    );
-    report.scenarios.s11_all_languages_and_emoji =
-      await runScenario11AllLanguagesAndEmoji(client, workDir);
-    if (REAL_REPO_ARG) {
-      report.scenarios.s12_real_repo = await runScenario12RealRepo(
-        client,
-        REAL_REPO_ARG
-      );
-    }
-    report.totalElapsedSec = +((performance.now() - totalStart) / 1000).toFixed(
-      2
-    );
 
     if (JSON_MODE) {
       console.log(JSON.stringify(report, null, 2));
     } else {
-      const s1 = report.scenarios.s1_batch_search_monorepo;
-      const s2 = report.scenarios.s2_read_slices_huge_and_redos;
-      const s3 = report.scenarios.s3_apply_edits_50_atomic_and_corrupt;
-      const s4 = report.scenarios.s4_run_checks_flood_and_kill;
-      const s5 = report.scenarios.s5_session_start_latency;
-      const s6 = report.scenarios.s6_mcp_stdio_concurrency;
-      const s7 = report.scenarios.s7_edge_paths_and_symlinks;
-      const s8 = report.scenarios.s8_soak_200_requests;
-      const s9 = report.scenarios.s9_disk_rollback_and_10k_file;
-      const s10 = report.scenarios.s10_git_security_redteam;
-      const s11 = report.scenarios.s11_all_languages_and_emoji;
-      const s12 = report.scenarios.s12_real_repo;
-
       console.log(
         `# agy-fast Stress Benchmark (${report.scale}, ${report.platform}, Node ${report.nodeVersion})`
       );

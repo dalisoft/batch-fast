@@ -77,34 +77,55 @@ function resetEditFixtures() {
   }
 }
 
-function parseTimeL(stderr) {
+interface TimeStats {
+  cpuMs: number;
+  peakFootprintMb: number;
+  peakRssMb: number;
+  realMs: number;
+}
+
+interface RpcRequest {
+  id: number;
+  jsonrpc: '2.0';
+  method: string;
+  params?: { name?: string; [key: string]: unknown };
+}
+
+function parseTimeL(stderr: string | null | undefined): TimeStats {
   const timeMatch = /([\d.]+)\s+real\s+([\d.]+)\s+user\s+([\d.]+)\s+sys/.exec(
     stderr || ''
   );
   const rssMatch = /(\d+)\s+maximum resident set size/.exec(stderr || '');
   const footMatch = /(\d+)\s+peak memory footprint/.exec(stderr || '');
   const realMs = timeMatch
-    ? Math.round(Number.parseFloat(timeMatch[1]) * 1000)
+    ? Math.round(Number.parseFloat(timeMatch[1] ?? '0') * 1000)
     : 0;
   const userMs = timeMatch
-    ? Math.round(Number.parseFloat(timeMatch[2]) * 1000)
+    ? Math.round(Number.parseFloat(timeMatch[2] ?? '0') * 1000)
     : 0;
   const sysMs = timeMatch
-    ? Math.round(Number.parseFloat(timeMatch[3]) * 1000)
+    ? Math.round(Number.parseFloat(timeMatch[3] ?? '0') * 1000)
     : 0;
   const peakRssMb = rssMatch
-    ? Number((Number.parseInt(rssMatch[1], 10) / (1024 * 1024)).toFixed(1))
+    ? Number(
+        (Number.parseInt(rssMatch[1] ?? '0', 10) / (1024 * 1024)).toFixed(1)
+      )
     : 0;
   const peakFootprintMb = footMatch
-    ? Number((Number.parseInt(footMatch[1], 10) / (1024 * 1024)).toFixed(1))
+    ? Number(
+        (Number.parseInt(footMatch[1] ?? '0', 10) / (1024 * 1024)).toFixed(1)
+      )
     : 0;
   return { cpuMs: userMs + sysMs, peakFootprintMb, peakRssMb, realMs };
 }
 
-function buildBatchedRequests(clientName, eagerSummary) {
-  const wrap = (args) =>
+function buildBatchedRequests(
+  clientName: string,
+  eagerSummary: boolean
+): RpcRequest[] {
+  const wrap = (args: Record<string, unknown>) =>
     eagerSummary ? { ...args, toolSummary: 'abc bench' } : args;
-  const reqs = [
+  const reqs: RpcRequest[] = [
     {
       id: 1,
       jsonrpc: '2.0',
@@ -237,7 +258,12 @@ function buildBatchedRequests(clientName, eagerSummary) {
   return reqs;
 }
 
-function runMcpWorkflow(bin, args, clientName, eagerSummary) {
+function runMcpWorkflow(
+  bin: string,
+  args: string[],
+  clientName: string,
+  eagerSummary: boolean
+) {
   resetEditFixtures();
   const reqs = buildBatchedRequests(clientName, eagerSummary);
   const payload = reqs.map((r) => JSON.stringify(r)).join('\n') + '\n';
@@ -261,7 +287,7 @@ function runMcpWorkflow(bin, args, clientName, eagerSummary) {
   let toolReturnBytes = 0;
   const callReturns = [];
   for (let i = 1; i < lines.length; i++) {
-    const msg = JSON.parse(lines[i]);
+    const msg = JSON.parse(lines[i] ?? '{}');
     if (msg.result?.isError) {
       throw new Error(
         `${bin} tool error on id=${msg.id}: ${msg.result.content?.[0]?.text}`
@@ -270,12 +296,16 @@ function runMcpWorkflow(bin, args, clientName, eagerSummary) {
     const text = msg.result?.content?.[0]?.text || '';
     const bytes = Buffer.byteLength(text, 'utf8');
     toolReturnBytes += bytes;
-    callReturns.push({ bytes, name: reqs[i].params.name });
+    callReturns.push({ bytes, name: reqs[i]?.params?.name });
   }
   return { ...parseTimeL(res.stderr), callReturns, toolReturnBytes };
 }
 
-function runRefactorAbc(bin, args, experimentalTuning) {
+function runRefactorAbc(
+  bin: string,
+  args: string[],
+  experimentalTuning: boolean
+) {
   resetEditFixtures();
   const initReq = {
     id: 1,
@@ -393,7 +423,7 @@ function runRefactorAbc(bin, args, experimentalTuning) {
   };
 }
 
-function runHookTimed(bin, hookArgs, hookInput) {
+function runHookTimed(bin: string, hookArgs: string[], hookInput: string) {
   const res = spawnSync('/usr/bin/time', ['-l', bin, ...hookArgs], {
     cwd,
     encoding: 'utf8',
@@ -417,7 +447,7 @@ function runSingleOpBaseline() {
   // Execute the exact 26 operations individually (no batching): 12 rg/git spawns, 6 fs reads, 6 fs edits, 2 node checks
   const t0 = performance.now();
   let toolReturnBytes = 0;
-  const searchCmds = [
+  const searchCmds: Array<[string, string[]]> = [
     ['rg', ['--no-config', '--fixed-strings', 'resolveHostCompat', 'src']],
     [
       'rg',
@@ -478,13 +508,13 @@ function runSingleOpBaseline() {
 }
 
 function writeDeidentifiedTranscript(
-  outPath,
-  variant,
-  totalTurns,
-  toolCallsList,
-  hasSnapshot
+  outPath: string,
+  variant: string,
+  _totalTurns: number,
+  toolCallsList: Array<{ args?: Record<string, unknown>; name: string }>,
+  hasSnapshot: boolean
 ) {
-  const lines = [];
+  const lines: string[] = [];
   let tMs = 1_700_000_000_000;
   if (hasSnapshot) {
     lines.push(
@@ -506,6 +536,7 @@ function writeDeidentifiedTranscript(
   tMs += 200;
   for (let i = 0; i < toolCallsList.length; i++) {
     const call = toolCallsList[i];
+    if (!call) continue;
     lines.push(
       JSON.stringify({
         cache_read_tokens: i === 0 ? 0 : 12_000 + i * 1500,

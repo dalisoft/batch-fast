@@ -13,13 +13,13 @@ let target = '';
 let outName = 'batch-fast';
 
 for (let i = 0; i < rawArgs.length; i++) {
-  const arg = rawArgs[i];
+  const arg = rawArgs[i] ?? '';
   if (arg === '--target' && i + 1 < rawArgs.length) {
-    target = rawArgs[++i];
+    target = rawArgs[++i] ?? target;
   } else if (arg.startsWith('--target=')) {
     target = arg.slice('--target='.length);
   } else if (arg === '--outfile' && i + 1 < rawArgs.length) {
-    outName = rawArgs[++i];
+    outName = rawArgs[++i] ?? outName;
   } else if (arg.startsWith('--outfile=')) {
     outName = arg.slice('--outfile='.length);
   }

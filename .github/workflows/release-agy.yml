@@ -134,7 +134,7 @@ jobs:
             CHANNEL="stable"
             IS_PRE="false"
           fi
-          OUT=$(bun scripts/semantic-release.mjs --channel="${CHANNEL}")
+          OUT=$(bun scripts/semantic-release.ts --channel="${CHANNEL}")
           echo "${OUT}"
           RELEASED=$(echo "${OUT}" | bun -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log(d.released ? "true" : "false")')
           if [ "${RELEASED}" != "true" ]; then
@@ -197,7 +197,7 @@ jobs:
           bun-version: "canary"
 
       - name: Build & smoke-test AoT binary
-        run: bun scripts/build-agy-bin.mjs --name "${{ matrix.name }}" --out-dir bin-dist
+        run: bun scripts/build-agy-bin.ts --name "${{ matrix.name }}" --out-dir bin-dist
 
       - name: Upload binary artifact
         uses: actions/upload-artifact@v4

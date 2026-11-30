@@ -85,7 +85,7 @@ Replaying all **151 batched MCP calls** end-to-end under `/usr/bin/time -l`:
 ## A/B/C Simulated MCP Workflow Benchmark by AI Agent (26 Ops)
 
 Reproducible via `bun run bench:abc`
-([scripts/bench-abc.mjs](../scripts/bench-abc.mjs)): executes the same
+([scripts/bench-abc.ts](../scripts/bench-abc.ts)): executes the same
 **26-operation coding workflow** (12 searches, 3 outlines, 3x120L slices, 6
 hunks across 3 files in `dryRun`, 2 check commands) across
 **A (`Baseline` single-op)**, **B (`agy-fast` original Node `v26.13.1`)**, and
@@ -162,5 +162,5 @@ inline `verify`.
 bun run build:bin
 
 # Bun Canary with --aot --trim (single binary -> bin-dist/batch-fast-aot)
-BUN_BIN=/path/to/bun-canary bun scripts/build-bin.mjs --outfile=batch-fast-aot
+BUN_BIN=/path/to/bun-canary bun scripts/build-bin.ts --outfile=batch-fast-aot
 ```

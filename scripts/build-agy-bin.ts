@@ -9,12 +9,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
 function defaultAssetName() {
-  const osMap = {
+  const osMap: Record<string, string> = {
     darwin: 'darwin',
     linux: 'linux',
     win32: 'windows'
   };
-  const archMap = {
+  const archMap: Record<string, string> = {
     arm64: 'arm64',
     x64: 'x64'
   };
@@ -30,13 +30,13 @@ let assetName = defaultAssetName();
 let skipSmoke = false;
 
 for (let i = 0; i < rawArgs.length; i++) {
-  const arg = rawArgs[i];
+  const arg = rawArgs[i] ?? '';
   if (arg === '--name' && i + 1 < rawArgs.length) {
-    assetName = rawArgs[++i];
+    assetName = rawArgs[++i] ?? assetName;
   } else if (arg.startsWith('--name=')) {
     assetName = arg.slice('--name='.length);
   } else if (arg === '--out-dir' && i + 1 < rawArgs.length) {
-    outDir = path.resolve(rawArgs[++i]);
+    outDir = path.resolve(rawArgs[++i] ?? outDir);
   } else if (arg.startsWith('--out-dir=')) {
     outDir = path.resolve(arg.slice('--out-dir='.length));
   } else if (arg === '--skip-smoke') {
@@ -129,7 +129,12 @@ if (!skipSmoke) {
   }
 
   const firstLine = (mcpRes.stdout || '').trim().split(/\r?\n/)[0] || '';
-  let parsed;
+  let parsed:
+    | {
+        id?: unknown;
+        result?: { serverInfo?: { name?: string; version?: string } };
+      }
+    | undefined;
   try {
     parsed = JSON.parse(firstLine);
   } catch (err) {

@@ -75,8 +75,9 @@ const COPY = {
     bfStat3Val: '5 Agents',
     bfSub: 'Bun AoT+trim · 5 AI Agents',
     bfTitle: 'With batch-fast',
-    doneIn: (sec) => `Task Completed in ${sec}s`,
-    doneSubFinal: (saved) => `Finished ${saved}s earlier · 0 output.txt spills`,
+    doneIn: (sec: string) => `Task Completed in ${sec}s`,
+    doneSubFinal: (saved: string) =>
+      `Finished ${saved}s earlier · 0 output.txt spills`,
     doneSubWait: 'Baseline still waiting on turns 3–6...',
     footer:
       'Empirical 10-day medians (-33.7% turns · -31.5% quota · -39.7% upload) + measured bench:abc runtime (Bun 1.4.6 AoT+trim vs Node 26)',
@@ -159,8 +160,9 @@ const COPY = {
     bfStat3Val: '5 个 Agent',
     bfSub: 'Bun AoT+trim · 5 大 AI Agent',
     bfTitle: '使用 batch-fast',
-    doneIn: (sec) => `任务耗时 ${sec}s 完成`,
-    doneSubFinal: (saved) => `提前 ${saved}s 完成 · 0 次 output.txt 溢盘`,
+    doneIn: (sec: string) => `任务耗时 ${sec}s 完成`,
+    doneSubFinal: (saved: string) =>
+      `提前 ${saved}s 完成 · 0 次 output.txt 溢盘`,
     doneSubWait: '基线仍在第 3–6 轮等待中...',
     footer:
       '10 天真实中位数（轮次 -33.7% · 配额 -31.5% · 上传 -39.7%）+ bench:abc 实测（Bun 1.4.6 AoT+trim 对比 Node 26）',
@@ -180,7 +182,11 @@ const COPY = {
   }
 };
 
-function esc(text) {
+type Locale = keyof typeof COPY;
+type Copy = (typeof COPY)[Locale];
+const LOCALES: readonly Locale[] = ['en', 'zh'];
+
+function esc(text: unknown): string {
   return String(text)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -206,7 +212,7 @@ const DOT_GRID_SVG = renderDotGrid();
 // Timeline percentages over a 10s loop (0..75% = 48.2s simulated race, 75..100% = end hold)
 // Base turn end percentages:
 // T1: 0..12.76%, T2: 12.76..24.59%, T3: 24.59..38.43%, T4: 38.43..49.95%, T5: 49.95..62.24%, T6: 62.24..75.00%
-const BASE_RANGES = [
+const BASE_RANGES: ReadonlyArray<readonly [number, number]> = [
   [0, 12.76],
   [12.76, 24.59],
   [24.59, 38.43],
@@ -219,7 +225,7 @@ const BASE_RANGES = [
 // agy-fast: T1 0..10.43%, T2 10.43..21.94%
 // batch-fast: T1 0..10.27%, T2 10.27..21.63%
 
-function pct(n) {
+function pct(n: number): string {
   return `${Number(n.toFixed(2))}%`;
 }
 
@@ -256,7 +262,7 @@ function buildWindowCss() {
 
   // Base turn bars + step visibility
   for (let i = 0; i < BASE_RANGES.length; i++) {
-    const [s, e] = BASE_RANGES[i];
+    const [s, e] = BASE_RANGES[i] ?? [0, 0];
     rules.push(
       `.base-bar-${i} { animation: baseBar${i} 10s linear infinite; }`
     );
@@ -281,10 +287,11 @@ function buildWindowCss() {
   }
 
   // Fast T1/T2 bars
-  for (const [prefix, t1End, t2End] of [
+  const fastEnds: ReadonlyArray<readonly [string, number, number]> = [
     ['agy', 10.43, 21.94],
     ['bf', 10.27, 21.63]
-  ]) {
+  ];
+  for (const [prefix, t1End, t2End] of fastEnds) {
     rules.push(
       `.${prefix}-t1-bar { animation: ${prefix}T1Bar 10s linear infinite; }`
     );
@@ -321,17 +328,17 @@ function buildWindowCss() {
 }
 
 function renderChrome(
-  x,
-  y,
-  w,
-  h,
-  title,
-  sub,
-  turnEls,
-  timerEls,
-  accent,
-  hdrClass
-) {
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  title: string,
+  sub: string,
+  turnEls: string,
+  timerEls: string,
+  accent: string,
+  hdrClass: string
+): string {
   return `
     <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#0F172A" stroke="#1E293B" stroke-width="1.5" />
     <circle cx="${x + 18}" cy="${y + 22}" r="4.5" fill="#EF4444" />
@@ -348,7 +355,7 @@ function renderChrome(
   `;
 }
 
-function renderBaseColumn(c) {
+function renderBaseColumn(c: Copy): string {
   const x = 24;
   const y = 68;
   const w = 412;
@@ -384,6 +391,7 @@ function renderBaseColumn(c) {
 
   for (let i = 0; i < c.baseTurns.length; i++) {
     const t = c.baseTurns[i];
+    if (!t) continue;
     const rowY = y + 66 + i * 64;
     const rowX = x + 14;
     const rowW = w - 28;
@@ -412,7 +420,31 @@ function renderBaseColumn(c) {
   return out;
 }
 
-function renderFastColumn(opts) {
+interface FastColumnOpts {
+  accent: string;
+  c: Copy;
+  footDone: string;
+  footWait: string;
+  noteText: string;
+  prefix: string;
+  snapBadge: string;
+  stat1Label: string;
+  stat1Val: string;
+  stat2Label: string;
+  stat2Val: string;
+  stat3Label: string;
+  stat3Val: string;
+  sub: string;
+  t1Badge: string;
+  t1Dur: number;
+  t2Badge: string;
+  t2Dur: number;
+  title: string;
+  totalSec: number;
+  x: number;
+}
+
+function renderFastColumn(opts: FastColumnOpts): string {
   const {
     prefix,
     x,
@@ -540,7 +572,7 @@ function renderFastColumn(opts) {
   return out;
 }
 
-function buildAnimatedSvg(locale) {
+function buildAnimatedSvg(locale: Locale): string {
   const c = COPY[locale];
   const fontStack =
     locale === 'zh'
@@ -621,7 +653,7 @@ function buildAnimatedSvg(locale) {
 `;
 }
 
-for (const locale of ['en', 'zh']) {
+for (const locale of LOCALES) {
   const svg = buildAnimatedSvg(locale);
   const outPath = path.join(assetsDir, COPY[locale].outFile);
   await fs.writeFile(outPath, svg, 'utf8');
@@ -712,7 +744,9 @@ function buildExpCss() {
   `;
 }
 
-function renderExperimentalColumn(c, ec) {
+type ExpCopy = (typeof EXP_COPY)[Locale];
+
+function renderExperimentalColumn(c: Copy, ec: ExpCopy): string {
   const x = 884;
   const y = 68;
   const w = 412;
@@ -797,7 +831,7 @@ function renderExperimentalColumn(c, ec) {
   return out;
 }
 
-function buildExperimentalSvg(locale) {
+function buildExperimentalSvg(locale: Locale): string {
   const c = COPY[locale];
   const ec = EXP_COPY[locale];
   const fontStack =
@@ -858,7 +892,7 @@ function buildExperimentalSvg(locale) {
 `;
 }
 
-for (const locale of ['en', 'zh']) {
+for (const locale of LOCALES) {
   const svg = buildExperimentalSvg(locale);
   const outPath = path.join(assetsDir, EXP_COPY[locale].outFile);
   await fs.writeFile(outPath, svg, 'utf8');

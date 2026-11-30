@@ -13,7 +13,7 @@ const channelArg =
   args.find((a) => a.startsWith('--channel='))?.slice('--channel='.length) ||
   'beta';
 
-function git(gitArgs) {
+function git(gitArgs: string[]): string {
   const res = spawnSync('git', gitArgs, {
     cwd: rootDir,
     encoding: 'utf8'
@@ -24,7 +24,10 @@ function git(gitArgs) {
   return res.stdout.trim();
 }
 
-function getLatestTag(channel) {
+type Channel = string;
+type Bump = 'major' | 'minor' | 'patch' | null;
+
+function getLatestTag(channel: Channel): string | null {
   const matchPattern =
     channel === 'beta' ? 'v[0-9]*.[0-9]*.[0-9]*-agy' : 'v[0-9]*.[0-9]*.[0-9]*';
   const res = spawnSync(
@@ -38,22 +41,22 @@ function getLatestTag(channel) {
   return tag;
 }
 
-function parseSemver(ver) {
+function parseSemver(ver: string) {
   const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(ver);
   if (!m) return null;
   return {
-    major: Number.parseInt(m[1], 10),
-    minor: Number.parseInt(m[2], 10),
-    patch: Number.parseInt(m[3], 10),
+    major: Number.parseInt(m[1] ?? '0', 10),
+    minor: Number.parseInt(m[2] ?? '0', 10),
+    patch: Number.parseInt(m[3] ?? '0', 10),
     pre: m[4] || null
   };
 }
 
-function classifyCommits(commits) {
-  let bump = null;
-  const featLines = [];
-  const fixLines = [];
-  const otherLines = [];
+function classifyCommits(commits: string[]) {
+  let bump: Bump = null;
+  const featLines: string[] = [];
+  const fixLines: string[] = [];
+  const otherLines: string[] = [];
 
   for (const commit of commits) {
     const [hash, subject, body = ''] = commit.split('\x1f');
@@ -83,7 +86,12 @@ function classifyCommits(commits) {
   return { bump, featLines, fixLines, otherLines };
 }
 
-function computeNextVersion(latestTag, currentVer, bump, channel) {
+function computeNextVersion(
+  latestTag: string | null,
+  currentVer: string,
+  bump: Bump,
+  channel: Channel
+): string {
   if (!latestTag && channel === 'beta') {
     return '0.0.1-agy';
   }
@@ -117,7 +125,7 @@ if (
   process.exit(0);
 }
 
-function resolveRange(latestTag) {
+function resolveRange(latestTag: string | null): string {
   if (latestTag) return `${latestTag}..HEAD`;
   for (const ref of ['origin/main', 'main', 'v0.3.3']) {
     const check = spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], {

@@ -156,7 +156,7 @@ const THEMES = {
   }
 };
 
-function esc(text) {
+function esc(text: unknown): string {
   return String(text)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -165,7 +165,10 @@ function esc(text) {
     .replaceAll("'", '&apos;');
 }
 
-function renderArchSvg(locale, themeName) {
+function renderArchSvg(
+  locale: keyof typeof COPY,
+  themeName: keyof typeof THEMES
+): string {
   const c = COPY[locale];
   const t = THEMES[themeName];
   const font =
@@ -180,9 +183,9 @@ function renderArchSvg(locale, themeName) {
   const stageH = 166;
 
   const stagesSvg = c.stages
-    .map((s, idx) => {
+    .map((s, idx: number) => {
       const sx = startX + idx * (stageW + stageGap);
-      const a = t.accentMap[s.color];
+      const a = t.accentMap[s.color as keyof typeof t.accentMap];
       const arrow =
         idx < c.stages.length - 1
           ? `<line x1="${sx + stageW + 3}" y1="${stageY + stageH / 2}" x2="${sx + stageW + stageGap - 4}" y2="${stageY + stageH / 2}" stroke="${t.arrow}" stroke-width="1.8" marker-end="url(#arrow)" />`
@@ -273,7 +276,7 @@ const TARGETS = [
     theme: 'light'
   },
   { file: 'architecture-experimental-zh-dark.svg', locale: 'zh', theme: 'dark' }
-];
+] as const;
 
 for (const target of TARGETS) {
   const outPath = path.join(assetsDir, target.file);
