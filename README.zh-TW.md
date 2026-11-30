@@ -56,16 +56,19 @@
 自動將必要執行檔案安裝至 `~/.gemini/config/plugins/batch-fast`，若本機存在 `agy` CLI 則自動執行嚴格驗證與啟用，並完成 MCP 與 `SessionStart` 即時自檢：
 
 **macOS / Linux：**
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.sh | sh
 ```
 
 **Windows（PowerShell）：**
+
 ```powershell
 irm https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.ps1 | iex
 ```
 
 **跨平台通用（透過 `bunx` 直接從 GitHub 執行）：**
+
 ```bash
 bunx github:dalisoft/batch-fast install
 ```
@@ -85,6 +88,7 @@ bunx github:dalisoft/batch-fast install
 <summary>更多安裝方式（<code>bunx</code> 獨立 MCP 服務、本機複製、直接複製至外掛目錄、<code>agy</code> 官方 CLI、按專案團隊共享、讓 Antigravity 自動安裝）</summary>
 
 #### 獨立純 MCP 服務（任意標準 MCP 用戶端）
+
 上表未提供專用安裝套件的宿主，可透過 `bunx` 直接掛載純 MCP Stdio 服務：
 
 ```json
@@ -103,8 +107,8 @@ bunx github:dalisoft/batch-fast install
 
 > `bunx` 在宿主啟動它的目錄中執行，而 Bun 會讀取該目錄中的 `.env` 與 `bunfig.toml`。在不受信任的儲存庫中，請改用 `bunx github:dalisoft/batch-fast mcp-config` 輸出的設定；它以 `--no-env-file` 和 batch-fast 內建的空 `bunfig.toml` 啟動 Bun（詳見 [docs/HOSTS.zh-TW.md](docs/HOSTS.zh-TW.md)）。
 
-
 #### 本機複製安裝（跨平台通用）
+
 ```bash
 git clone https://github.com/dalisoft/batch-fast.git
 cd batch-fast
@@ -112,6 +116,7 @@ bun scripts/install.mjs install
 ```
 
 #### 直接複製到 Antigravity 外掛目錄（無需腳本）
+
 Antigravity 會自動發現 `~/.gemini/config/plugins/` 下的外掛：
 
 ```bash
@@ -125,19 +130,24 @@ git clone https://github.com/dalisoft/batch-fast.git "$env:USERPROFILE\.gemini\c
 ```
 
 #### 使用 `agy` 官方 CLI 安裝
+
 ```bash
 agy plugin install /path/to/batch-fast
 agy plugin enable batch-fast
 ```
 
 #### 按專案安裝（適合團隊儲存庫共享）
+
 僅安裝到指定程式碼儲存庫的 `.agents/plugins/batch-fast`：
+
 ```bash
 bun scripts/install.mjs install --project /path/to/your-repo
 ```
 
 #### 直接讓 Antigravity 自動安裝
+
 將以下指令直接傳送給 Antigravity：
+
 ```text
 請將 https://github.com/dalisoft/batch-fast.git 複製到 ~/.gemini/config/plugins/batch-fast，執行 `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor` 驗證可用性，並啟用 batch-fast 外掛。
 ```
@@ -196,6 +206,7 @@ bun scripts/install.mjs install --project /path/to/your-repo
 ¹ **推算值，並非實測。** 目前沒有記錄過 `batch-fast` 的編碼工作階段。每個數值都是上游實測的 `agy-fast` 數值，乘以 `batch-fast` 與 `agy-fast` 0.3.3 以 Antigravity 用戶端身分執行同一組腳本工作階段時的比值（見[依代理劃分的模擬工作階段](#依代理劃分的模擬工作階段)）。兩者相差不到 0.5%：輪次與請求數完全相同，`batch-fast` 因工具清單、規則和啟動快照略長而多出約 0.4% 的輸入。在 Antigravity 上 `batch-fast` 並不會改善這些數字；它改變的是伺服器本身（見[伺服器基準測試](#伺服器基準測試agy-fast-033-與-batch-fast)）以及可執行的代理範圍。
 
 **`v0.2.x` 生產實測亮點：**
+
 - **連續 134 次 MCP 呼叫 `0` 次磁碟溢寫**：所有工具輸出均限制在 `≤8.8 KB` UTF-8 內嵌上限內，徹底消除輸出寫入檔案 `output.txt` 帶來的二次讀取損耗。
 - **有效吞吐 `+75%`（`35.1 → 61.5 tok/s`），`>60s` 嚴重卡頓從 `31.2%` 降至 `7.4%`**：在同一場跨版本長工作階段前後對照（99 輪 vs. 374 輪）中，啟用多模態隔離規則後主編碼工作階段載入截圖數降至 `0`，避開 `>180k` 上下文多模態 TTFT 懸崖。
 - **`0` 次懶載入 Schema 盲讀**：在 [`rules/AGENTS.md`](rules/AGENTS.md) 內聯緊湊 Schema，跳過額外讀取 `mcp/batch-fast_fast/*.json` 的輪次。
@@ -336,12 +347,14 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 > **其他 Agent（Claude Code、Claude Desktop、Codex CLI / ChatGPT 桌面版、OpenCode V2、Pi）：** 各自提供專用安裝套件，並取得針對其原生工具撰寫的路由指引，詳見[支援的 AI Agent](#支援的-ai-agent)與 [docs/HOSTS.zh-TW.md](docs/HOSTS.zh-TW.md)。其他標準 MCP 宿主可透過 `bunx github:dalisoft/batch-fast mcp`（或 `bun <外掛目錄>/scripts/install.mjs mcp`）掛載同一服務，並透過 `bunx github:dalisoft/batch-fast mcp-config --rules` 輸出宿主無關的路由規則，可選傳 `--tools`（工具子集）與/或 `--schema-compat=minimal`（配合嚴格 JSON Schema 子集宿主；執行階段驗證不受影響）。
 
 ### 1. `batch_search` — 並行程式碼檢索、模糊路徑與唯讀 Git 查詢
+
 - **單次最多 20 條混合查詢**：支援 `text`、`regex`、`glob`、`fuzzy` 與唯讀 `git`（`status`、`diff`、`log`、`show`、`branch`、`rev-parse`、`ls-files`、`blame`、`shortlog`、`describe`、`tag --list`、`remote -v`），並支援按條傳入 `path` 跨目錄/跨儲存庫查詢。
 - **符號查詢**：`type: "def"` 定位符號（`name` 或 `Type.member`）的宣告位置，並內聯不超過 40 行的函式本體；`type: "refs"` 列出其引用並標註所在的外層符號。兩者在 `rg` 與內建的純 JavaScript 回退路徑下均可用。
 - **精細控制**：支援 `fileType`（如 `typescript`、`python`、`gdscript`）與 `glob` 過濾、`outputMode`（`content` | `files_with_matches` | `count`）、跨行匹配 `multiline: true`（此時 `count` 統計各檔案的匹配次數）、`type: "fuzzy"` 忽略大小寫模糊路徑查詢以及 `glob` 的 `sortBy: "mtime"` 最新修改優先排序。
 - **高容錯與內聯防磁碟溢寫**：優先呼叫 `rg`（缺失自動回退內建搜尋），對常見 `glob` 誤傳（正則 `|` 與裸關鍵詞）自動修正並恢復，預設維持 `≤8.8 KB` UTF-8 內聯上限。
 
 ### 2. `apply_edits` — 原子多處/跨檔案編輯 + 內聯驗證
+
 - **單次最多 50 個檔案**：預設全記憶體預驗證後原子寫入（任意失配或重疊均不改動磁碟）；大批次可傳 `bestEffort: true` 按檔案原子提交成功項，並對失敗項自動回傳最相近程式碼行與行號漂移提示，便於精準重試。
 - **無損保留檔案屬性**：保留 CRLF/混合換行符、UTF-8 BOM、檔案權限與軟連結；支援 `startLine`/`endLine`（全檔案唯一匹配且偏移 `≤50` 行時自動糾偏）、`replaceAll`、`create`/`overwrite`、`dryRun` 與可選 `+-2` 行緊湊差異輸出 `diff: true`。
 - **帶錨點的行範圍編輯與縮排容錯回退**：不傳 `target` 的 hunk 會在首尾行分別以 `anchorStart` / `anchorEnd` 開頭時替換 `startLine..endLine`。僅因縮排不同而未命中的 `target`，在去除首尾空白後的整行匹配唯一時自動套用，並重新對齊替換內容的縮排（提示 `indent-normalized at Lx-Ly`）。
@@ -349,13 +362,16 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 - **可關閉 `verify`**：`--disable-verify` / `BATCH_FAST_DISABLE_VERIFY=1` 會從 Schema 中移除 `verify` 並拒絕仍然傳入它的呼叫，適用於編輯後不允許執行 Shell 指令的環境。
 
 ### 3. `quick_outline` — 極簡多語言符號大綱擷取
+
 - **扁平參數，單次最多 40 個檔案** *（推薦 10–20 個/批）*：僅需傳入扁平 `paths: string[]` 即可擷取起止行號，覆蓋 **TypeScript / JavaScript** *（含 Fastify/Express 路由與測試塊）*、**HTML / Vue / Svelte**、**CSS / SCSS / Less**、**Python**、**Godot GDScript（`.gd`）**、**Go**、**Rust**、**Java / Kotlin / C# / Swift / C / C++**、**Shell**、**Markdown** 與 **JSON / YAML**，搭配並行呼叫的內建 `read_file` 使用。
 - **檔頭範圍**：大綱標題附帶 `[header L1-L<end>]`，標出首個符號之前的匯入／檔頭區間，便於後續精確讀取該範圍。
 
 ### 4. `read_slices` — 符號大綱 + 精確行段切片
+
 - **大綱與小切片合一**：支援同等 15 種格式符號大綱（支援單檔案廣度優先水填充分配），並可在同一次請求中順帶讀取少量小行段（總輸出維持 `≤8.8 KB` UTF-8 上限）；大段正文讀取自動引導至並行內建 `read_file`。
 
 ### 5. `run_checks` — 並行建置、規範檢查、測試與診斷執行器
+
 - **單次最多 12 條指令**：在受控的並行工作池（`concurrency: 1..8`）中並行執行獨立非互動指令，支援單條逾時強制終止（`1..150 s`，單次呼叫共享 `150 s` 預算以適配 Antigravity `180 s` MCP 上限）、ANSI 跳脫字元清理，並在 Windows 下自動透明解包針對白名單 CLI（`git`/`npm`/`node`/`rg`/`pytest`/`cargo` 等）的冗餘 `powershell -Command "..."` 包裝，免去 PowerShell 冷啟動開銷（PowerShell cmdlet、別名與管線完全原樣保留）。
 - **頭尾折疊（Head-Tail）雙輸出模式**：預設 `compact` 模式將通過項折疊為 1 行摘要、超長失敗日誌採用**頭尾折疊**（同時保留第一個根因錯誤與末尾測試彙總/堆疊尾部）；`full` 模式在 `≤8.8 KB` 預算內保留標準輸出，超限時同樣採用頭尾折疊。
 - **失敗輸出摺疊**：較長的失敗輸出會摺疊連續的相依套件堆疊幀以及同一檔案中重複的同類編譯錯誤，讓首個真實錯誤保留在內聯預算內。
@@ -364,6 +380,7 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 <summary>批次 MCP 呼叫示例（JSON 參數）</summary>
 
 **`batch_search` — 單次並行執行 3 類異構查詢：**
+
 ```json
 {
   "queries": [
@@ -375,6 +392,7 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 ```
 
 **`apply_edits` — 跨檔案編輯 + 內聯型別檢查一步完成：**
+
 ```json
 {
   "edits": [
@@ -455,21 +473,27 @@ node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./aft
 ## 常見問題
 
 ### 安裝 `batch-fast` 會影響 Agent 的原生介面、Diff 視窗或檔案修改列表嗎？
+
 不會。`batch-fast` 完全執行在標準本機 Stdio MCP 之上，並僅在 Agent 提供工作階段啟動鉤子時使用該鉤子；不修改任何用戶端程式（Antigravity、Claude Code、Codex、OpenCode 或 Pi），也不會干擾原生的 Diff 差異比較視窗、檔案修改列表、檢查點、內建工具或安全驗證。
 
 ### 除了提速，`batch-fast` 還能省 Token 額度和上傳流量嗎？
+
 可以。在連續 10 天脫敏真實編碼日誌實測中，單次 MCP 呼叫平均打包約 4.9 個操作，使每 10 次操作的模型輪次降低 **33.7%**、綜合折算 Token 額度降低 **31.5%**（`≥150k` 長上下文省 **36.5%**，子代理省 **54.0%**）、工具回傳的上傳位元組降低 **39.7%**，且 `>60s` 卡頓輪次從 **31.2% 降至 7.4%**。
 
 ### `batch-fast` 會替代 Agent 內建的讀取或編輯工具嗎？
+
 不會，兩者是互補的混合協作模式。在所有 Agent 中，單次小操作仍使用其原生工具（Claude Code 的 `Read`/`Edit`/`Bash`、Codex 的 `exec_command`/`apply_patch`、OpenCode 的 `read`/`edit`/`shell`、Pi 的 `read`/`edit`/`bash`）。在 Antigravity 中，內建 `read_file` 屬於本機白名單放行（`~7 ms`、單次 `46 KB / 800 行`、無需遠端/安全驗證），因此單檔案 `<=800` 行與已知行段仍直接並行使用內建 `read_file`；而批次搜尋、超大/多檔案大綱擷取、跨檔案/多處原子編輯（含 `verify`）以及並行檢查則交由 `batch-fast` 合併執行。
 
 ### `batch-fast` 會觸發自訂 Agent 4x 扣額或增加背景安全複審開銷嗎？為什麼極小任務沒呼叫 MCP 工具？
+
 - **不觸發 4x 自訂 Agent 扣額**：`batch-fast` **不含任何自訂 Agent**（`agents 0`），僅提供 5 個 MCP 工具、零審查的 `SessionStart` 鉤子與路由規則。
 - **將序列安全審查壓成 `1/N`**：在 Antigravity `v2.35+` / `v2.36+` 背景安全監控下，內建 `read_file` 屬白名單放行（0 次審查），而 MCP 工具、原生 `edit_file` / `write_file` 與 shell 指令每次都會序列觸發 `sir_flash_lite` 複核（約 `1.1–1.5 s`）。`batch-fast` 將 N 次編輯/檢查合併為 1 次 `apply_edits` 或 `run_checks`，同步將延遲、序列安全審查次數及誤升 Stage 3 的機率降為 `1/N`。
 - **小任務 vs 多檔案任務**：在僅 1–2 個檔案、5–6 次工具呼叫的極小任務裡，規則會主動留在免審 `read_file` 與原生單條工具上，主要靠 `SessionStart` 快照與並行讀取提速；多檔案、多查詢或跨處修改工作階段才會自動啟動 MCP 批次處理。
 
 ### 前端 / UI 開發者須知：`batch-fast` 會禁止主代理直接看截圖或設計稿嗎？
+
 不會——Rule 3 採用的是**按上下文長度與場景分級**策略，而非一刀切禁圖：
+
 - **中短工作階段（`<150k` tokens）與像素級 UI / 設計稿還原**：允許主代理**直接檢視 1–2 張介面截圖或設計稿**，確保對齊、留白、色彩層次與視覺細節不因純文字轉述而失真。完成視覺微調、準備轉入長鏈路多檔案編碼前，建議順手執行一次 `/compact`（或新開工作階段）將歷史圖片從上下文中剝離。
 - **長工作階段（`>150k` tokens）與批次截圖 / 多頁 QA / 單據 OCR**：在超過 `150k` tokens 的長工作階段中直接載入 `.png`/`.jpg`/`.webp` 會觸發快取失效與 **3–7× TTFT 懸崖（`40–97 秒/輪`）**，因此這類場景會自動委派子代理僅回傳結構化**純文字結論**（選擇器、數值、具體待修項目）。
 - **視覺密集型專案的個人覆寫**：如果你的前端工作流希望主代理始終無限制直接看圖，只需在 `<外掛目錄>/rules/AGENTS.local.md` 加入個人覆寫規則（已加入 `.gitignore`，自動更新與重新安裝時永久保留）：
@@ -482,21 +506,26 @@ Override Rule 3: Always allow direct image reads in the main session for UI/desi
 ```
 
 ### 支援哪些 Agent 與作業系統？
+
 同時支援 **Google Antigravity**（CLI `agy`、Desktop 2.0、IDE）、**Claude Code**、**Claude Desktop**、**Codex CLI / ChatGPT 桌面版**、**OpenCode V2** 與 **Pi**（見[支援的 AI Agent](#支援的-ai-agent)），相容 **macOS、Linux 與 Windows**。僅需 **Bun >= 1.4.0** 且零執行階段依賴（可選安裝 `ripgrep`/`rg`，缺失時自動回退內建搜尋）。
 
 ### `batch-fast` 會向外部上傳程式碼或工作階段日誌嗎？
+
 不會。全部 5 個 MCP 工具、`SessionStart` 快照以及離線基準測試均 100% 在本機執行。唯一的可選外網動作是每 4 小時檢查一次 GitHub 公開 Release 標籤以支援自動更新，可隨時透過 `config --auto-update off` 或 `BATCH_FAST_AUTO_UPDATE=off` 完全關閉。
 
 ### 如何驗證本機加速效果或徹底解除安裝？
+
 執行 `bun dist/benchmark.mjs analyze --local --split-usage` 即可純離線統計本機日誌的前後比較。隨時可執行 `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall` 一鍵乾淨解除安裝。
 
 ### 為什麼長思考或大程式碼輪次（`>60s–120s`）在代理環境下容易報 `unexpected EOF` / `broken pipe` / `stream interrupted`？
+
 深度思考或跨檔案編碼輪次會讓單條 SSE 連線持續 1–5 分鐘；代理軟體的自動測速切節點（`url-test` / `fallback`）、UDP/QUIC 靜默封包遺失或過短的閒置讀取逾時，都會在串流中途切斷連線（可透過 `benchmark.mjs` 的 `Network/SSE disconnect errors` 指標直接定位）。為守住隱私與零侵入邊界，`batch-fast` **不會**讀取或改寫第三方代理設定；建議在你的代理用戶端將以下 Antigravity API 網域固定分流到**手動選定的穩定 TCP 節點**並開啟 TCP KeepAlive：
 
 <details>
 <summary>可直接複製的代理分流範本（Clash / Mihomo 合併覆寫、Surge、sing-box）</summary>
 
 **Clash / Mihomo（Clash Verge Rev / Mihomo Party 等 GUI 的 YAML 合併覆寫請務必使用 `prepend-rules:`，切勿寫頂層 `rules:` 以免覆蓋訂閱原有全部規則；若直接編輯獨立 `mihomo` 核心主設定 `config.yaml`，請將這 4 條放到頂層 `rules:` 最上方，原生核心會靜默忽略 `prepend-rules:`；請將 `Static-TCP-Node` 替換為你的手動穩定 TCP 節點或策略組名稱）：**
+
 ```yaml
 keep-alive-idle: 15
 keep-alive-interval: 15
@@ -508,6 +537,7 @@ prepend-rules:
 ```
 
 **Surge（放在 `[Rule]` 靠前位置，高於通用 Google / `FINAL` 規則）：**
+
 ```ini
 DOMAIN,daily-cloudcode-pa.googleapis.com,Static-TCP-Node
 DOMAIN,cloudcode-pa.googleapis.com,Static-TCP-Node
@@ -516,6 +546,7 @@ DOMAIN,aicode.googleapis.com,Static-TCP-Node
 ```
 
 **sing-box（加入 `route.rules` 靠前位置，高於通用 Google / `final` 規則）：**
+
 ```json
 {
   "domain": [

@@ -1,7 +1,7 @@
 # Antigravity Task Latency Analysis and Optimization Report (Sanitized)
 
 > **Scope**: This report was produced by the original [agy-fast](https://github.com/INK-Q/agy-fast) project from Google Antigravity sessions, and every figure in it describes Antigravity. `batch-fast` now also runs in Claude Code, Claude Desktop, Codex CLI / ChatGPT desktop, OpenCode V2 and Pi (see [HOSTS.md](HOSTS.md)); those agents have not been measured here.
-
+>
 > **Sanitization Notice**: This report summarizes quantitative measurements from anonymized real-world development sessions. All personal paths, usernames, private repository names, source code snippets, and raw log excerpts have been removed. Only aggregate statistics, latency distributions, and reproducible methodology are included.
 
 ## 1. Objective and Dataset
@@ -72,6 +72,7 @@ Grouping all 8,446 LLM turns by `output_tokens` shows strong length sensitivity:
 | `4000+` | 679 (8.0%) | 8,185 | 38.0 | 52.7 | **155.2** |
 
 From millisecond event logs:
+
 - Lightweight auxiliary requests to the same API domain receive HTTP headers in **0.90 s (P50)**, confirming base network RTT is under 1 s.
 - Main-model TTFT from tool completion to HTTP response headers is **6.07 s (P50)** and **7.86 s (mean)** (P90 **14.67 s**), whereas subsequent streaming until the first tool starts takes only **1.61 s (P50)**.
 - **68.1%** of all turns emit fewer than 700 output tokens. On a median turn, roughly **79%** of LLM-stage time is spent waiting for the first byte.
@@ -145,6 +146,7 @@ On short turns (<500 output tokens), a cache miss adds **+3.0 s** to median late
 ### 4.1 Policy Compliance
 
 `batch-fast` strictly respects Antigravity's official usage policies and plugin specification:
+
 - Does **not** bypass, disable, or intercept any built-in safety monitor.
 - Does **not** patch client binaries or application packages.
 - Uses only standard documented extension interfaces: `plugin.json`, `mcp_config.json` (local Stdio MCP server), `hooks.json` (`SessionStart` only), and `rules/AGENTS.md`.
@@ -163,6 +165,7 @@ On short turns (<500 output tokens), a cache miss adds **+3.0 s** to median late
 ### 4.3 Runtime and Distribution Design
 
 Built with **TypeScript (strict mode)** and bundled via **Bun's bundler** into standalone, zero-dependency ESM modules that run on **Bun >= 1.4.0** (and stay valid on Node.js >= 20, which the Claude Desktop bundle uses):
+
 - **Zero `node_modules` at install time**: Pre-built `dist/*.mjs` bundles work immediately after clone or one-command install across macOS, Linux, and Windows.
 - **Persistent local Stdio server**: Started once per session with sub-millisecond JSON-RPC IPC.
 - **Readable and auditable**: Unminified bundles and full TypeScript source in one repository.

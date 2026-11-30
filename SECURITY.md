@@ -27,6 +27,6 @@ Please **do not** open a public GitHub issue for suspected security vulnerabilit
 
 Instead, report vulnerabilities privately via **GitHub Security Advisories**:
 
-- https://github.com/dalisoft/batch-fast/security/advisories/new
+- <https://github.com/dalisoft/batch-fast/security/advisories/new>
 
 Include reproduction steps, affected file paths or commit SHA, and potential impact. You can expect an initial acknowledgment within 72 hours and a coordinated disclosure once a fix is verified and released.

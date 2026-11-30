@@ -56,16 +56,19 @@ Every agent gets routing guidance written for its own tools (single small operat
 Installs runtime files to `~/.gemini/config/plugins/batch-fast`, runs `agy plugin validate --strict` and `agy plugin enable batch-fast` when `agy` is installed, and verifies both the MCP server and `SessionStart` hook live:
 
 **macOS / Linux:**
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.sh | sh
 ```
 
 **Windows (PowerShell):**
+
 ```powershell
 irm https://raw.githubusercontent.com/dalisoft/batch-fast/main/install.ps1 | iex
 ```
 
 **Any OS (via `bunx`, straight from GitHub):**
+
 ```bash
 bunx github:dalisoft/batch-fast install
 ```
@@ -85,6 +88,7 @@ bunx github:dalisoft/batch-fast install
 <summary>More installation options (standalone MCP via <code>bunx</code>, local clone, direct git clone, <code>agy</code> CLI, per-repo team install, or ask Antigravity)</summary>
 
 #### Standalone Pure MCP Server (Any Standard MCP Host)
+
 Hosts without a dedicated package in the table above can mount the pure MCP stdio server directly via `bunx` (zero host-specific setup):
 
 ```json
@@ -103,8 +107,8 @@ Optional flags: pass `"--tools", "batch_search,quick_outline,run_checks"` to exp
 
 > `bunx` runs in the directory the host starts it in, and Bun reads `.env` and `bunfig.toml` there. In repositories you do not trust, use the config printed by `bunx github:dalisoft/batch-fast mcp-config` instead; it starts Bun with `--no-env-file` and batch-fast's own empty `bunfig.toml` (see [docs/HOSTS.md](docs/HOSTS.md)).
 
-
 #### Local Clone (Any OS)
+
 ```bash
 git clone https://github.com/dalisoft/batch-fast.git
 cd batch-fast
@@ -112,6 +116,7 @@ bun scripts/install.mjs install
 ```
 
 #### Direct Clone into Antigravity Plugins Directory (No Script Needed)
+
 Antigravity automatically discovers plugins placed in `~/.gemini/config/plugins/`:
 
 ```bash
@@ -125,19 +130,24 @@ git clone https://github.com/dalisoft/batch-fast.git "$env:USERPROFILE\.gemini\c
 ```
 
 #### Native Antigravity CLI (`agy`)
+
 ```bash
 agy plugin install /path/to/batch-fast
 agy plugin enable batch-fast
 ```
 
 #### Per-Repository Installation (Team Sharing)
+
 Install only for a single repository (writes to `<repo>/.agents/plugins/batch-fast`):
+
 ```bash
 bun scripts/install.mjs install --project /path/to/your-repo
 ```
 
 #### Ask Antigravity Directly
+
 Paste this prompt into Antigravity:
+
 ```text
 Clone https://github.com/dalisoft/batch-fast.git to ~/.gemini/config/plugins/batch-fast, run `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs doctor`, and enable the batch-fast plugin.
 ```
@@ -196,6 +206,7 @@ These numbers were measured by upstream [`agy-fast`](https://github.com/INK-Q/ag
 ¹ **Projected, not measured.** No `batch-fast` coding sessions have been recorded. Each value is upstream's measured `agy-fast` value multiplied by the ratio between `batch-fast` and `agy-fast` 0.3.3 when both play the same scripted sessions as an Antigravity client (see [Simulated Sessions by Agent](#simulated-sessions-by-agent)). The two differ by less than 0.5%: turns and requests are identical, and `batch-fast` adds about 0.4% of input because its tool list, rules and start snapshot are slightly longer. On Antigravity `batch-fast` does not improve these numbers; what it changes is the server itself (see [Server Benchmark](#server-benchmark-agy-fast-033-vs-batch-fast)) and the agents it runs in.
 
 **Production hardening highlights (`v0.2.x`):**
+
 - **0 disk spills** across 134 consecutive `v0.2.x` MCP calls — strict `≤8.8 KB` UTF-8 inline cap prevents Antigravity's `output.txt` spill-to-disk extra turns.
 - **+75% effective throughput (`35.1 → 61.5 tok/s`)** and **`>60s` stall turns reduced from `31.2% → 7.4%`** in a same-session before/after `v0.2.1` comparison (99 vs. 374 turns) once multimodal screenshots were isolated out of `>180k`-token main sessions (`0` screenshots loaded in main coding sessions post-upgrade).
 - **0 lazy-load schema-read turns** — compact schemas are inlined directly in [`rules/AGENTS.md`](rules/AGENTS.md).
@@ -338,12 +349,14 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 > **Other agents (Claude Code, Claude Desktop, Codex CLI / ChatGPT desktop, OpenCode V2, Pi):** each has its own package and receives routing guidance written for its native tools — see [Supported Agents](#supported-agents) and [docs/HOSTS.md](docs/HOSTS.md). Any other standard MCP host can mount the same server via `bunx github:dalisoft/batch-fast mcp` (or `bun <plugin-dir>/scripts/install.mjs mcp`) and print host-agnostic routing rules with `bunx github:dalisoft/batch-fast mcp-config --rules`, optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
 
 ### 1. `batch_search` — Concurrent Code, Path & Read-Only Git Search
+
 - **Up to 20 mixed queries per call:** `text`, `regex`, `glob`, `fuzzy`, and read-only `git` (`status`, `diff`, `log`, `show`, `branch`, `rev-parse`, `ls-files`, `blame`, `shortlog`, `describe`, `tag --list`, `remote -v`), including cross-repo lookups via per-query `path`.
 - **Symbol queries:** `type: "def"` finds where a symbol (`name` or `Type.member`) is declared and inlines bodies of up to 40 lines; `type: "refs"` lists its uses, tagged with the enclosing symbol. Both work with `rg` and with the built-in JavaScript fallback.
 - **Precision controls:** Filter by `fileType` (e.g., `typescript`, `python`, `gdscript`) or `glob`, switch `outputMode` (`content` | `files_with_matches` | `count`), enable cross-line `multiline: true` (where `count` reports occurrences per file), use `type: "fuzzy"` for case-insensitive path matching, or pass `sortBy: "mtime"` on `glob` queries for newest-first results.
 - **Resilient & inline-safe:** Uses `rg` when installed with an automatic built-in fallback, auto-recovers common LLM `glob` mistakes (`|` alternation and bare keywords), and enforces the `≤8.8 KB` UTF-8 cap.
 
 ### 2. `apply_edits` — Atomic Multi-Hunk & Multi-File Edits + Verify
+
 - **Up to 50 files per call:** Validates every hunk and overlap in memory before touching disk (`0` files modified on error), or pass `bestEffort: true` on larger batches so valid files commit atomically per file while failed files return closest-line / drifted-line snippets for targeted retry.
 - **Faithful file handling:** Preserves CRLF/mixed line endings, UTF-8 BOM, file permissions, and symlinks; supports `startLine`/`endLine` (with automatic recovery for globally unique drifts `<=50` lines), `replaceAll`, `create`/`overwrite`, `dryRun`, and optional compact `+-2`-line `diff: true` output.
 - **Guarded range edits & indent-tolerant fallback:** A hunk without `target` replaces `startLine..endLine` when the edge lines start with `anchorStart` / `anchorEnd`. A target that misses only because of indentation is applied when its trimmed-line match is unique, with the replacement re-indented (`indent-normalized at Lx-Ly`).
@@ -351,13 +364,16 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 - **`verify` can be switched off:** `--disable-verify` / `BATCH_FAST_DISABLE_VERIFY=1` removes `verify` from the schema and rejects calls that still pass it, for setups where edits must not run a shell command.
 
 ### 3. `quick_outline` — Flat Multi-Language Symbol Outlines
+
 - **Up to 40 files per call** *(10–20 recommended per batch)*: Takes a flat `paths: string[]` array to extract exact `[startLine, endLine]` symbol/section maps for **TypeScript / JavaScript** *(incl. Fastify/Express routes & test blocks)*, **HTML / Vue / Svelte**, **CSS / SCSS / Less**, **Python**, **Godot GDScript (`.gd`)**, **Go**, **Rust**, **Java / Kotlin / C# / Swift / C / C++**, **Shell**, **Markdown**, and **JSON / YAML**—making outline-first exploration effortless before parallel built-in `read_file`.
 - **Header range:** the outline heading carries `[header L1-L<end>]` for the import/header block before the first symbol, so a follow-up read can fetch exactly that range.
 
 ### 4. `read_slices` — Symbol Outlines + Targeted Line Slices
+
 - **Outlines + piggybacked slices:** Supports the same 15-format outlines (with breadth-first water-filling per file) plus optional tiny `[startLine, endLine]` slices in one call under the `≤8.8 KB` UTF-8 budget, while steering bulk range reads (`>150` lines) to parallel built-in `read_file`.
 
 ### 5. `run_checks` — Concurrent Build, Lint, Test & Diagnostic Runner
+
 - **Up to 12 commands per call:** Executes independent non-interactive shell commands in a bounded worker pool (`concurrency: 1..8`) with per-command timeouts (`1..150 s`, sharing a `150 s` call budget under Antigravity's `180 s` MCP limit), ANSI escape stripping, and transparent Windows unwrapping of trivial `powershell -Command "..."` wrappers around allowlisted binaries (`git`, `npm`, `node`, `rg`, `pytest`, `cargo`, etc.) to skip PowerShell cold-start overhead while leaving PowerShell cmdlets/aliases untouched.
 - **Head-Tail adaptive output modes:** `compact` (default) collapses passing commands to 1-line summaries and uses **Head-Tail folding** on large failures so both initial root-cause errors and final summary/stack tails survive the `≤8.8 KB` inline cap; `full` preserves stdout for diagnostic or audit scripts with Head-Tail folding when capped.
 - **Failure folding:** long failing output folds runs of dependency stack frames and repeated compiler errors of the same code, so the first real failure stays inside the inline budget.
@@ -366,6 +382,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 <summary>Example batched MCP calls (JSON payloads)</summary>
 
 **`batch_search` — 3 heterogeneous queries in one call:**
+
 ```json
 {
   "queries": [
@@ -377,6 +394,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 ```
 
 **`apply_edits` — Multi-file edit + inline typecheck in one call:**
+
 ```json
 {
   "edits": [
@@ -457,21 +475,27 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 ## FAQ
 
 ### Does `batch-fast` affect the agent's native UI, diff viewer, or modified-files list?
+
 No. `batch-fast` runs strictly as a standard local Stdio MCP server, plus a session-start hook where the agent offers one. It never patches the client (Antigravity, Claude Code, Codex, OpenCode or Pi) or interferes with the native diff viewer/window, modified-files list, checkpoints, built-in tools, or safety checks.
 
 ### Does `batch-fast` save token quota and upload bandwidth in addition to reducing latency?
+
 Yes. Across 10 days of sanitized real coding transcripts, batching ~4.9 operations per MCP call reduced LLM turns by **33.7%**, estimated billable token quota by **31.5%** (**36.5%** in `≥150k`-token sessions; **54.0%** in subagents), tool-return upload bytes by **39.7%**, and `>60s` stall turns from **31.2% → 7.4%**.
 
 ### Does `batch-fast` replace the agent's built-in read or edit tools?
+
 No — it complements them in a hybrid workflow. In every agent, single small operations stay on the native tools (`Read`/`Edit`/`Bash` in Claude Code, `exec_command`/`apply_patch` in Codex, `read`/`edit`/`shell` in OpenCode, `read`/`edit`/`bash` in Pi). In Antigravity, built-in `read_file` is locally allowlisted (`~7 ms`, `46 KB / 800 lines/call`, zero remote/safety check), so `batch-fast` routes single files `<=800` lines and known line ranges straight to parallel built-in `read_file`, while handling multi-query searches, large-file outlines, multi-hunk/multi-file edits with inline `verify`, and concurrent checks via MCP.
 
 ### Does `batch-fast` trigger custom-agent 4x quota billing or extra safety-review overhead (and why weren't MCP tools used on a tiny task)?
+
 - **No 4x custom-agent multiplier**: `batch-fast` ships **zero custom agents** (`agents 0`)—only 5 MCP tools, a zero-check `SessionStart` hook, and routing rules.
 - **Cuts serial safety reviews to `1/N`**: Under Antigravity `v2.35+` / `v2.36+` background safety monitoring, built-in `read_file` is allowlisted (`0` checks), whereas MCP calls, `edit_file`, `write_file`, and shell commands each trigger serial `sir_flash_lite` review (`~1.1–1.5 s`). Merging N edits/checks into one `apply_edits` or `run_checks` call reduces both latency and safety-review count (plus Stage 3 escalation risk) to `1/N`.
 - **Small vs. multi-file tasks**: On tiny 1–2 file tasks (5–6 tool calls), the rules intentionally stay on zero-check `read_file` and single native tools so gains come from the `SessionStart` snapshot and parallel reads; MCP batching activates automatically on multi-file, multi-query, or multi-hunk sessions.
 
 ### Note for frontend & UI developers: does `batch-fast` stop the main agent from viewing screenshots or design specs?
+
 No — Rule 3 uses **tiered image hygiene** rather than a blanket ban:
+
 - **Short/medium sessions (`<150k` tokens) & pixel-level UI work**: Direct image reads in the main session are **allowed** for 1–2 UI screenshots or design mockups where exact spacing, alignment, visual hierarchy, or styling fidelity matters. Once the visual polish step is done and before moving into long multi-file coding, run `/compact` (or start a fresh session) so old image payloads do not carry into a long session.
 - **Long sessions (`>150k` tokens) & bulk screenshot/QA/OCR audits**: Loading `.png`/`.jpg`/`.webp` directly into a `>150k`-token session invalidates prompt cache and triggers a **3–7× TTFT cliff (`40–97 s/turn`)**; in those cases, Rule 3 delegates visual checks to a subagent returning structured **text-only** findings (selectors, pixel values, layout issues).
 - **Custom override for design-heavy workflows**: If you want the main agent to always view images directly without restriction, add a personal override in `<plugin-dir>/rules/AGENTS.local.md` (gitignored and preserved automatically across `batch-fast` updates):
@@ -484,21 +508,26 @@ Override Rule 3: Always allow direct image reads in the main session for UI/desi
 ```
 
 ### Which agents and operating systems are supported?
+
 `batch-fast` supports **Google Antigravity** (CLI `agy`, Desktop 2.0, IDE), **Claude Code**, **Claude Desktop**, **Codex CLI / ChatGPT desktop**, **OpenCode V2** and **Pi** (see [Supported Agents](#supported-agents)) across **macOS, Linux, and Windows**. It requires **Bun >= 1.4.0** with zero runtime dependencies (optional `ripgrep`/`rg` with an automatic built-in fallback).
 
 ### Does `batch-fast` send any code or transcript data to external servers?
+
 No. All MCP tools, the `SessionStart` snapshot hook, and the transcript benchmark CLI operate 100% locally. The only optional network request is the background update checker checking public GitHub release tags once every 4 hours, which can be switched to `notify` or disabled completely via `config --auto-update off` or `BATCH_FAST_AUTO_UPDATE=off`.
 
 ### How do I verify the speedup or uninstall `batch-fast` cleanly?
+
 Run `bun dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `batch-fast` at any time, run `bun ~/.gemini/config/plugins/batch-fast/scripts/install.mjs uninstall`.
 
 ### Why do long turns (`>60s–120s`) hit `unexpected EOF` / `broken pipe` / `stream interrupted` behind a proxy?
+
 Long thinking or multi-file coding turns keep a single SSE stream open for 1–5 minutes. Auto-switching proxy groups (`url-test` / `fallback`), UDP/QUIC idle drops, or short proxy read timeouts frequently cut those streams mid-flight (`benchmark.mjs` surfaces these under `Network/SSE disconnect errors`). `batch-fast` never reads or modifies third-party proxy configs; instead, pin the Antigravity API domains to a **static, low-loss TCP node** (not `url-test`) and enable TCP KeepAlive in your proxy client:
 
 <details>
 <summary>Copyable proxy routing templates (Clash / Mihomo Merge Override, Surge, sing-box)</summary>
 
 **Clash / Mihomo (GUI YAML Merge Override such as Clash Verge Rev / Mihomo Party — use `prepend-rules:` so you do NOT overwrite existing subscription rules; for standalone `mihomo` core `config.yaml`, place these 4 lines at the top of `rules:` because native `mihomo` ignores `prepend-rules:`; replace `Static-TCP-Node` with your manual TCP node or group name):**
+
 ```yaml
 keep-alive-idle: 15
 keep-alive-interval: 15
@@ -510,6 +539,7 @@ prepend-rules:
 ```
 
 **Surge (`[Rule]` — place above generic Google / `FINAL` rules):**
+
 ```ini
 DOMAIN,daily-cloudcode-pa.googleapis.com,Static-TCP-Node
 DOMAIN,cloudcode-pa.googleapis.com,Static-TCP-Node
@@ -518,6 +548,7 @@ DOMAIN,aicode.googleapis.com,Static-TCP-Node
 ```
 
 **sing-box (`route.rules` — place before generic Google / `final` rules):**
+
 ```json
 {
   "domain": [

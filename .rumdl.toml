@@ -1,0 +1,25 @@
+# rumdl — Markdown linter/formatter (Biome's Markdown support is disabled in biome.json).
+# https://github.com/rvben/rumdl
+[global]
+# MD026: fixing would rewrite heading text and break existing #anchor links.
+# MD013: prose is not hard-wrapped in this project (English, simplified and traditional
+#   Chinese, badge rows, wide benchmark tables); reflowing would rewrite every document and
+#   make diffs between the three languages harder to compare.
+# MD036: bold lines such as "**Plugin (tools + routing guidance + snapshot hook):**" and the
+#   per-agent table captions are labels, not sections; headings would add anchors and entries
+#   to GitHub's outline.
+# MD041: the READMEs open with a centred HTML hero block (logo, title, badges) and the pull
+#   request template opens with a comment, not with a "# " heading.
+disable = [ "MD013", "MD026", "MD036", "MD041" ]
+exclude = [ "node_modules", "**/node_modules", "dist", "dist-bin", ".tmp", ".claude" ]
+respect_gitignore = true
+
+[MD024]
+# Repeated headings are fine in different sections (e.g. "Plugin" under each host).
+siblings_only = true
+
+[MD033]
+# Inline HTML used for the hero block, light/dark images, star history and details blocks.
+allowed_elements = [
+  "a", "br", "code", "details", "div", "img", "kbd", "p", "picture", "source", "sub", "summary", "sup",
+]

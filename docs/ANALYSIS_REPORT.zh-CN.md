@@ -1,7 +1,7 @@
 # Antigravity 任务执行延迟分析报告与优化方案（脱敏版）
 
 > **适用范围**：本报告由原项目 [agy-fast](https://github.com/INK-Q/agy-fast) 基于 Google Antigravity 会话编制，其中全部数据均针对 Antigravity。`batch-fast` 现已同时支持 Claude Code、Claude Desktop、Codex CLI / ChatGPT 桌面版、OpenCode V2 与 Pi（见 [HOSTS.zh-CN.md](HOSTS.zh-CN.md)），但这些 Agent 尚未在本报告中实测。
-
+>
 > **数据脱敏说明**：本报告基于真实开发环境中采集的脱敏运行轨迹与汇总统计数据编制。所有个人目录路径、账号信息、私有仓库名称、代码片段与日志明细均已移除，仅保留聚合统计指标、延迟分布与可复现的验证方法。
 
 ## 1. 研究背景与数据样本
@@ -74,6 +74,7 @@
 | `4000+` | 679（8.0%） | 8,185 | 38.0 | 52.7 | **155.2** |
 
 毫秒级日志显示：
+
 - 同一 API 域名的轻量审查请求 HTTP 响应头耗时中位数为 **0.90 秒**，说明基础网络往返延迟低于 1 秒。
 - 主模型从上一步工具结束到收到 HTTP 响应头（TTFT）的中位数为 **6.07 秒**（均值 **7.86 秒**，P90 **14.67 秒**），而后续流式输出到开始执行首个工具的中位数仅为 **1.61 秒**。
 - **68.1%** 的轮次输出少于 700 tokens。在中位数轮次中，约 **79%** 的模型阶段时间用于等待首字节响应，只有约 **21%** 处于文本解码阶段。
@@ -147,6 +148,7 @@ Antigravity 在工具执行前会先运行本地规则检查（耗时 10~80 微�
 ### 4.1 政策合规原则
 
 `batch-fast` 完全遵循 Antigravity 官方插件与使用政策：
+
 - **不绕过、不禁用、不拦截**任何内置安全检查机制；
 - **不修改**客户端安装目录或二进制文件；
 - 仅使用官方文档定义的原生扩展能力：`plugin.json`、`mcp_config.json`（本地 Stdio MCP 服务）、`hooks.json`（仅注册 `SessionStart`）与 `rules/AGENTS.md`。
@@ -165,6 +167,7 @@ Antigravity 在工具执行前会先运行本地规则检查（耗时 10~80 微�
 ### 4.3 技术栈选择依据
 
 基于冷启动基准测试（macOS Apple Silicon 实测 `node` 17.7ms、`rg` 2.1ms；Windows 下 `CreateProcess` 加载 PE/DLL 约 80~250ms、`powershell.exe` CLR 冷启动可达 1.5~3s，常驻服务与批处理在 Windows 上收益更显著）与分发易用性对比，选择 **TypeScript（strict 模式）+ Bun 打包器打包为独立零依赖 ESM（`.mjs`）+ Bun >= 1.4.0**（产物同时兼容 Node.js >= 20，供 Claude Desktop 扩展包使用）：
+
 - **零 `node_modules` 安装体验**：构建产物直接随仓库分发，用户克隆或一键安装后无需编译、无需执行 `bun install`，跨 macOS / Linux / Windows 通用。
 - **常驻低延迟**：MCP Stdio 服务在会话期间常驻运行，进程间通信耗时低于 1 毫秒。
 - **易于审计**：不混淆打包产物，所有源码与打包文件均公开可读。
