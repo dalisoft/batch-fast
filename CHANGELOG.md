@@ -33,6 +33,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Server comparison benchmark (`scripts/bench-compare.mjs`, `bun run bench:compare`, `docs/BENCHMARK*.md`)**
   - Sends the same 11 tool calls over stdio to any number of servers (other versions, other runtimes, the standalone executable) and reports the time per call, the CPU time including the processes a server starts, and idle and peak memory. `--passes <n>` measures every server n times in rotating order and reports the median, so other work on the machine does not decide the comparison.
   - `docs/BENCHMARK.md` (with zh-CN and zh-TW versions) holds the results against `agy-fast` 0.3.3 on macOS arm64: 440 calls in 6.26 s on `agy-fast` (Node.js) against 2.51 s on Bun as the launchers start it and 1.72 s as the Bun canary `--aot --trim` executable, CPU time 11.06 s against 4.06 s and 2.50 s, start-up 64 ms against 23 ms and 12 ms, peak memory 162 MB against 59 MB and 116 MB. It also lists what is not better: `git` and ripgrep launches, whole-repository text search of trees above the in-process limits, and `apply_edits` and the first outline of large files on the default launcher.
+- **Simulated sessions benchmark (`scripts/bench-sessions.mjs`, `scripts/lib/session-sim.mjs`, `bun run bench:sessions`, `docs/BENCHMARK*.md`)**
+  - Plays three scripted tasks (68 logical actions on this repository) for Antigravity, Claude Code, Codex, OpenCode and Pi three ways: with built-in tool calls only, and with one call per step to each batching server named on the command line. No model takes part; the calls are really run, so result sizes are measured, and tokens are estimated from bytes. The output is one table per agent with the rows of the README's Real-World Benchmarks.
+  - Every session is written as a `transcript.jsonl` that `batch-fast benchmark` reads. Paths, names and text are replaced while the transcript is built: file names become numbered placeholders and other text keeps only its shape and length.
+  - Against `agy-fast` 0.3.3 the simulation gives the same turns and result sizes for `batch-fast`, 0.4% more estimated quota per action on Antigravity and 4.0–4.3% less on the other agents, where `batch-fast` sends 1.5 KB of guidance through MCP. These are simulated numbers and an upper bound for the gain over built-in tools (-50% turns simulated, -33.7% measured upstream).
 
 ### Changed
 
@@ -62,7 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Documentation for multiple agents (`README*.md`, `docs/HOSTS*.md`, `SECURITY.md`, `CONTRIBUTING.md`, `docs/ANALYSIS_REPORT*.md`)**
   - The three READMEs describe the project as a plugin for multiple AI agents, list every supported agent in Quick Start, and credit the original project and the forks whose ideas were ported. `docs/HOSTS.md` gained Simplified and Traditional Chinese versions. The analysis reports are marked as Antigravity measurements.
 - **Real-World Benchmarks relabelled (`README*.md`)**
-  - The session data was recorded by upstream `agy-fast`; its column is now `Main Sessions (agy-fast)`, followed by an empty `Main Sessions (batch-fast)` column with a note, because no `batch-fast` sessions have been recorded. A new section shows the measured server benchmark.
+  - The session data was recorded by upstream `agy-fast`; its column is now `Main Sessions (agy-fast)`, followed by a `Main Sessions (batch-fast)` column. No `batch-fast` sessions have been recorded, so its values are projected and marked as such: upstream's `agy-fast` value times the ratio between the two servers in the Antigravity simulation (under 0.5% apart). New sections show the simulated sessions per agent and the measured server benchmark.
 
 ### Security
 
