@@ -44,6 +44,7 @@ let status = 1;
 try {
   const testArgs = [
     'test',
+    '--parallel',
     '--timeout',
     '30000',
     ...entries.map((file) => path.join(testDir, file))
