@@ -194,20 +194,19 @@ node scripts/install.mjs install --project /path/to/your-repo
 
 </details>
 
-### 本地 11 场会话基准（`batch-fast` 脱敏重放）
+### 按 AI Agent 划分的 A/B/C 模拟 MCP 工作流基准（`bun run bench:abc`）
 
-基于本机 **11 场脱敏基线会话**（`467` 轮含 Token 记录 / `774` 次操作；总计 `1,291` 次工具操作；合并 `77` 轮连续单工具链；零仓库名/路径/ID）进行的同数据集对照。因这些基线会话尚未开启 `batch-fast`，此处仅统计连续单工具链合并收益（未计入主动批量打包）；后续可通过 `bun dist/benchmark.mjs analyze --local --split-usage` 更新实测值：
+在完全相同的 **26 个编码操作**（12 次搜索、3 次大纲、3 份切片、3 文件 6 处编辑、2 条检查）上实测对比 **A（基线单操作）**、**B（原版 `agy-fast` Node `v26.13.1`）** 与 **C（`batch-fast` Bun `1.4.6` `--aot --trim`）**，并生成脱敏 `transcript.jsonl` 由 `bun dist/benchmark.mjs analyze` 评分（详情见 [docs/BENCHMARK.md](docs/BENCHMARK.md)）：
 
-| 核心指标 *（按“单位有效操作”归一化）* | 本机基线（11 场会话） | `batch-fast` *（被动重放）* | 变化 |
-| :--- | ---: | ---: | ---: |
-| **每 10 操作所需模型轮次** | 6.03 轮 | **5.04 轮** | **-16.4%** |
-| **每 10 操作上行请求数** *（LLM + 远端校验）* | 10.93 次 | **8.94 次** | **-18.2%** |
-| **Prompt Cache 命中率** *（失效尖峰占比）* | 93.1% *(3.6%)* | **93.1%** *(3.6%)* | 0.0 pp |
-| **每操作全价新增输入（未命中缓存）** | 6,531 tok | **6,073 tok** | **-7.0%** |
-| **每操作综合折算额度** *（权重 1 : 0.1 : 5）* | 21,351 eq | **19,404 eq** | **-9.1%** |
-| **每操作工具返回上传字节** *（本地实测）* | 1.37 KB | **1.15 KB** | **-16.1%** |
-| **每操作增量新增文本上传** *（增量同步口径）* | 22.3 KB | **20.8 KB** | **-6.7%** |
-| **每操作全量历史文本上传** *（无状态重传估算）* | 453.1 KB | **406.9 KB** | **-10.2%** |
+| AI Agent | 方案 | 工具调用次数 | 单操作工具返回 | 冷启动钩子 + 工作流耗时 | 总 CPU (`user+sys`) | 峰值 RSS |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **Google Antigravity** | A: 基线（单操作） | 26 | 4.02 KB | 106 ms *(无钩子)* | — | — |
+| **Google Antigravity** | B: `agy-fast`（原版, Node 26） | 6 | 1.14 KB (-71.6%) | 160 ms | 370 ms | 71.1 MB |
+| **Google Antigravity** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** (**快 3.2x**) | **140 ms (-62.2%)** | **42.3 MB (-40.5%)** |
+| **Claude Code / Desktop** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** | **140 ms** | **42.8 MB** |
+| **Codex CLI / ChatGPT Desktop** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** | **160 ms** | **42.3 MB** |
+| **Pi (`pi.dev`)** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.3 MB** |
+| **OpenCode (V2)** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.2 MB** |
 
 ### 运行时与单文件二进制基准（Bun Canary `--aot --trim`）
 

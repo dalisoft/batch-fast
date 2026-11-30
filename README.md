@@ -195,20 +195,19 @@ Across **10 days of sanitized real coding transcripts** (**14 baseline main sess
 
 </details>
 
-### Local 11-Session Benchmark (`batch-fast` De-Identified Replay)
+### A/B/C Simulated MCP Workflow by AI Agent (`bun run bench:abc`)
 
-Separate same-dataset comparison from **11 de-identified local baseline sessions** (`467` token-tracked turns / `774` ops; `1,291` total tool ops; `77` consecutive single-tool chain turns consolidated; zero repo names, paths, or IDs). Because `batch-fast` was not active during those baseline runs, this passive replay measures only chain-turn consolidation rather than full active LLM batching (`4.89×` packing); live `batch-fast` sessions will update this table via `bun dist/benchmark.mjs analyze --local --split-usage`:
+Reproducible same-workload benchmark (**26 coding operations**: 12 searches, 3 outlines, 3 slices, 6 hunks across 3 files, 2 checks) executed live across **A (`Baseline` single-op)**, **B (`agy-fast` original Node `v26.13.1`)**, and **C (`batch-fast` Bun `1.4.6` `--aot --trim`)**, scored with `bun dist/benchmark.mjs analyze` on de-identified `transcript.jsonl` files (see [docs/BENCHMARK.md](docs/BENCHMARK.md)):
 
-| Metric *(normalized per logical action)* | Local Baseline (11 sessions) | `batch-fast` *(passive replay)* | Delta |
-| :--- | ---: | ---: | ---: |
-| **LLM turns / 10 actions** | 6.03 | **5.04** | **-16.4%** |
-| **Upstream requests / 10 actions** *(LLM + remote checks)* | 10.93 | **8.94** | **-18.2%** |
-| **Prompt Cache hit rate** *(miss spikes)* | 93.1% *(3.6%)* | **93.1%** *(3.6%)* | 0.0 pp |
-| **Uncached fresh input / action** | 6,531 tok | **6,073 tok** | **-7.0%** |
-| **Est. billable quota / action** *(1 : 0.1 : 5)* | 21,351 eq | **19,404 eq** | **-9.1%** |
-| **Tool-return upload / action** *(actual local bytes)* | 1.37 KB | **1.15 KB** | **-16.1%** |
-| **Incremental text upload / action** *(fresh input est.)* | 22.3 KB | **20.8 KB** | **-6.7%** |
-| **Full-context text upload / action** *(stateless resend est.)* | 453.1 KB | **406.9 KB** | **-10.2%** |
+| AI Agent | Variant | Tool Calls | Tool-Return / op | Cold Hook + Workflow Wall | CPU (`user+sys`) | Peak RSS |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **Google Antigravity** | A: Baseline (single-op) | 26 | 4.02 KB | 106 ms *(no hook)* | — | — |
+| **Google Antigravity** | B: `agy-fast` (original, Node 26) | 6 | 1.14 KB (-71.6%) | 160 ms | 370 ms | 71.1 MB |
+| **Google Antigravity** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** (**3.2x faster**) | **140 ms (-62.2%)** | **42.3 MB (-40.5%)** |
+| **Claude Code / Desktop** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** | **140 ms** | **42.8 MB** |
+| **Codex CLI / ChatGPT Desktop** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** | **160 ms** | **42.3 MB** |
+| **Pi (`pi.dev`)** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.3 MB** |
+| **OpenCode (V2)** | C: **`batch-fast` (Bun AoT+trim)** | **6** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.2 MB** |
 
 ### Runtime & Single-Binary Benchmarks (Bun Canary `--aot --trim`)
 

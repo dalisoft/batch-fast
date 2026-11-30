@@ -64,6 +64,24 @@ Replaying all **151 batched MCP calls** end-to-end under `/usr/bin/time -l`:
 
 ---
 
+## A/B/C Simulated MCP Workflow Benchmark by AI Agent (26 Ops)
+
+Reproducible via `bun run bench:abc` ([scripts/bench-abc.mjs](../scripts/bench-abc.mjs)): executes the same **26-operation coding workflow** (12 searches, 3 outlines, 3x120L slices, 6 hunks across 3 files in `dryRun`, 2 check commands) across **A (`Baseline` single-op)**, **B (`agy-fast` original Node `v26.13.1`)**, and **C (`batch-fast` Bun `1.4.6` `--aot --trim`)**, emits de-identified `transcript.jsonl` files, scores them with `bun dist/benchmark.mjs analyze`, and measures cold hook + MCP workflow wall time, CPU time, and Peak RSS via `/usr/bin/time -l`:
+
+| AI Agent | Variant | Tool Calls (Turns/10 ops) | Tool-Return / op | Cold Hook + Workflow Wall | Total CPU (`user+sys`) | Peak RSS |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **Google Antigravity** | A: Baseline (single-op) | 26 (`10.00`) | 4.02 KB | 106 ms *(no hook)* | — | — |
+| **Google Antigravity** | B: `agy-fast` (original, Node 26) | 6 (`6.67`) | 1.14 KB (-71.6%) | 160 ms | 370 ms | 71.1 MB |
+| **Google Antigravity** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** (**3.2x faster**) | **140 ms (-62.2%)** | **42.3 MB (-40.5%)** |
+| **Claude Code / Desktop** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** | **140 ms** | **42.8 MB** |
+| **Codex CLI / ChatGPT Desktop** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** | **160 ms** | **42.3 MB** |
+| **Pi (`pi.dev`)** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.3 MB** |
+| **OpenCode (V2)** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.2 MB** |
+
+*(Original `agy-fast` targets Antigravity natively; `batch-fast` adds native `session-start` hook formats and MCP handshakes for Claude, Codex/ChatGPT, Pi, and OpenCode.)*
+
+---
+
 ## Key Optimizations
 
 1. **Static unified binary (`src/bin.ts`) + Bun AoT & `--trim`:** Zero `eval`, zero `new Function`, and zero dynamic `import()`, allowing Bun Canary's `--aot --trim` to compile hot paths ahead of time and strip **15.5 MB** of unused runtime APIs.
