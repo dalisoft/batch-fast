@@ -1,0 +1,28 @@
+# File and directory names (https://ls-lint.org). Identifiers inside files are Biome's job.
+ls:
+  .dir: kebab-case | regex:\.[a-z]+(-[a-z]+)*
+  .ts: kebab-case
+  .test.ts: kebab-case
+  .mjs: kebab-case
+  .js: kebab-case
+  # mcp_config.json is the file name Antigravity looks for in a plugin
+  .json: kebab-case | regex:mcp_config
+  .yml: kebab-case
+  .toml: kebab-case
+  .sh: kebab-case
+  .ps1: kebab-case
+  .svg: kebab-case
+  .png: kebab-case
+  .gif: kebab-case
+  # README.md, CHANGELOG.md, docs/HOSTS.md and their translations (README.zh-CN.md)
+  .md: SCREAMING_SNAKE_CASE
+  .zh-CN.md: SCREAMING_SNAKE_CASE
+  .zh-TW.md: SCREAMING_SNAKE_CASE
+
+ignore:
+  - .git
+  - node_modules
+  - dist-bin
+  - .tmp
+  - .claude
+  - .rumdl_cache
