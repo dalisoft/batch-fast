@@ -3,7 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { McpStdioServer, type McpToolDefinition } from './protocol/mcp.js';
-import { type ApplyEditsInput, runApplyEdits } from './tools/apply-edits.js';
+import {
+  type ApplyEditsInput,
+  isExperimentalBatchTuningEnabled,
+  runApplyEdits
+} from './tools/apply-edits.js';
 import { type BatchSearchInput, runBatchSearch } from './tools/batch-search.js';
 import {
   type QuickOutlineInput,
@@ -688,6 +692,7 @@ function buildApplyEditsToolDefinition(
     : ` verify cmd in cwd (${MCP_CALL_BUDGET_SEC}s max).`;
   const baseDesc = `Atomic multi-file edits. One edits entry per file; copy target or line bounds+anchor. Omit line bounds for a unique target. bestEffort commits valid files. dryRun validates.${verifyClause} diff=+-2 lines. 8800B max.`;
 
+  const experimentalTuning = isExperimentalBatchTuningEnabled();
   const properties: Record<string, unknown> = {
     bestEffort: { type: 'boolean' },
     cwd: { type: 'string' },
@@ -695,6 +700,11 @@ function buildApplyEditsToolDefinition(
     dryRun: { type: 'boolean' },
     edits: editsSchema
   };
+  if (experimentalTuning) {
+    properties.patternEdits = preferStringEdits
+      ? { type: 'string' }
+      : { items: { type: 'object' }, type: 'array' };
+  }
   if (!disableVerify) {
     properties.verify = { type: 'string' };
     properties.verifyTimeoutSec = {
@@ -712,10 +722,12 @@ function buildApplyEditsToolDefinition(
   return {
     description: preferStringEdits
       ? baseDesc
-      : `${baseDesc} create/hunks/delete/moveTo are mutually exclusive; overwrite replaces; replaceAll covers scope.`,
+      : experimentalTuning
+        ? `${baseDesc} patternEdits:[{pattern,replacement,glob,regex}].`
+        : `${baseDesc} create/hunks/delete/moveTo are mutually exclusive; overwrite replaces; replaceAll covers scope.`,
     inputSchema: {
       properties,
-      required: ['edits'],
+      ...(experimentalTuning ? {} : { required: ['edits'] }),
       type: 'object'
     },
     name: 'apply_edits'

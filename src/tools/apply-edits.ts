@@ -15,11 +15,13 @@ import {
 } from '../utils/exec-utils.js';
 import {
   detectUtf16Bom,
+  globToRegExp,
   hasUtf8Bom,
   isLikelyBinary,
   readTextFile,
   resolvePath,
-  toPosixPath
+  toPosixPath,
+  walkFiles
 } from '../utils/fs-utils.js';
 import {
   DEFAULT_INLINE_MAX_BYTES,
@@ -59,16 +61,37 @@ export interface VerifySpec {
   timeoutSec?: number;
 }
 
+export interface PatternEdit {
+  pattern: string;
+  replacement: string;
+  glob?: string;
+  regex?: boolean;
+  caseSensitive?: boolean;
+  expectedMatches?: number;
+  maxFiles?: number;
+}
+
 export interface ApplyEditsInput {
   cwd?: string;
   /** A JSON array string of file edits, or the array itself. */
-  edits: string | FileEdit[];
+  edits?: string | FileEdit[];
+  /** Opt-in (EXPERIMENTAL_BATCH_TUNING=1): pattern/glob multi-file edits. */
+  patternEdits?: string | PatternEdit[];
   dryRun?: boolean;
   bestEffort?: boolean;
   diff?: boolean;
   verify?: string | VerifySpec;
   verifyTimeoutSec?: number;
   maxVerifyChars?: number;
+}
+
+const EXPERIMENTAL_TRUTHY_RE = /^(?:1|true|yes|on)$/i;
+
+export function isExperimentalBatchTuningEnabled(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  const raw = env.EXPERIMENTAL_BATCH_TUNING?.trim();
+  return raw ? EXPERIMENTAL_TRUTHY_RE.test(raw) : false;
 }
 
 interface MatchSpan {
@@ -1922,9 +1945,251 @@ function packCompactDiffsWithinBudget(
   return truncated ? `${kept.join('\n')}${footer}` : kept.join('\n');
 }
 
+function escapeRegexLiteral(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function lineNumberAt(text: string, offset: number): number {
+  let line = 1;
+  for (let i = 0; i < offset; i++) {
+    if (text.charCodeAt(i) === 10) line++;
+  }
+  return line;
+}
+
+async function expandPatternEdits(
+  rawPatternEdits: unknown,
+  baseCwd: string
+): Promise<{ ok: true; edits: FileEdit[] } | { ok: false; error: string }> {
+  const parsed = parseMaybeJsonArray(rawPatternEdits);
+  if (!parsed.ok) {
+    return {
+      error: `Error: 'patternEdits' must be a non-empty array of pattern edit objects.`,
+      ok: false
+    };
+  }
+  if (parsed.value.length === 0) {
+    return {
+      error: `Error: 'patternEdits' must be a non-empty array (0 files modified).`,
+      ok: false
+    };
+  }
+
+  const walkRes = await walkFiles(baseCwd, { maxFiles: 5000, timeoutMs: 3000 });
+  const textCache = new Map<string, string | null>();
+  const readCandidateText = async (absPath: string): Promise<string | null> => {
+    if (textCache.has(absPath)) return textCache.get(absPath) ?? null;
+    try {
+      if (await isGitInternalPath(absPath)) {
+        textCache.set(absPath, null);
+        return null;
+      }
+      const rawBuf = await fs.readFile(absPath);
+      if (isLikelyBinary(rawBuf) || detectUtf16Bom(rawBuf) || !isUtf8(rawBuf)) {
+        textCache.set(absPath, null);
+        return null;
+      }
+      const { content: text } = await readTextFile(absPath);
+      const normalized = text.replace(/\r\n/g, '\n');
+      textCache.set(absPath, normalized);
+      return normalized;
+    } catch {
+      textCache.set(absPath, null);
+      return null;
+    }
+  };
+
+  const fileHunks = new Map<string, EditHunk[]>();
+  const globalTouchedFiles = new Set<string>();
+
+  for (let i = 0; i < parsed.value.length; i++) {
+    const item = parsed.value[i];
+    if (!isPlainObject(item)) {
+      return {
+        error: `Error: patternEdits[${i}] must be an object (0 files modified).`,
+        ok: false
+      };
+    }
+    const pattern = item.pattern;
+    const replacement = item.replacement;
+    if (typeof pattern !== 'string' || pattern.length === 0) {
+      return {
+        error: `Error: patternEdits[${i}].pattern must be a non-empty string (0 files modified).`,
+        ok: false
+      };
+    }
+    if (typeof replacement !== 'string') {
+      return {
+        error: `Error: patternEdits[${i}].replacement must be a string (0 files modified).`,
+        ok: false
+      };
+    }
+
+    const isRegex = item.regex === true;
+    const caseSensitive = item.caseSensitive !== false;
+    const flags = caseSensitive ? 'g' : 'gi';
+    let globalRe: RegExp;
+    let singleRe: RegExp;
+    try {
+      const source = isRegex ? pattern : escapeRegexLiteral(pattern);
+      globalRe = new RegExp(source, flags);
+      singleRe = new RegExp(source, caseSensitive ? '' : 'i');
+    } catch (err) {
+      return {
+        error: `Error: patternEdits[${i}].pattern invalid regex: ${err instanceof Error ? err.message : String(err)} (0 files modified).`,
+        ok: false
+      };
+    }
+
+    const maxFilesRaw =
+      typeof item.maxFiles === 'number' && Number.isFinite(item.maxFiles)
+        ? Math.trunc(item.maxFiles)
+        : 50;
+    const maxFiles = Math.max(1, Math.min(50, maxFilesRaw));
+
+    const expectedMatches =
+      item.expectedMatches !== undefined ? item.expectedMatches : undefined;
+    if (
+      expectedMatches !== undefined &&
+      (typeof expectedMatches !== 'number' ||
+        !Number.isInteger(expectedMatches) ||
+        expectedMatches < 0)
+    ) {
+      return {
+        error: `Error: patternEdits[${i}].expectedMatches must be a non-negative integer (0 files modified).`,
+        ok: false
+      };
+    }
+
+    const globRe =
+      typeof item.glob === 'string' && item.glob.trim().length > 0
+        ? globToRegExp(item.glob.trim())
+        : null;
+
+    let totalMatches = 0;
+    let matchedFilesForRule = 0;
+
+    for (const walkedPath of walkRes.files) {
+      const absPath = path.isAbsolute(walkedPath)
+        ? walkedPath
+        : path.resolve(baseCwd, walkedPath);
+      const relPosix = toPosixPath(path.relative(baseCwd, absPath));
+      if (globRe && !globRe.test(relPosix)) continue;
+      const content = await readCandidateText(absPath);
+      if (content === null) continue;
+
+      globalRe.lastIndex = 0;
+      const matches: Array<{ start: number; text: string }> = [];
+      let m: RegExpExecArray | null;
+      while ((m = globalRe.exec(content)) !== null) {
+        if (m[0].length === 0) {
+          return {
+            error: `Error: patternEdits[${i}].pattern matched empty string (0 files modified).`,
+            ok: false
+          };
+        }
+        matches.push({ start: m.index, text: m[0] });
+      }
+      if (matches.length === 0) continue;
+
+      matchedFilesForRule++;
+      if (matchedFilesForRule > maxFiles) {
+        return {
+          error: `Error: patternEdits[${i}] matched more than maxFiles (${maxFiles}) files (0 files modified).`,
+          ok: false
+        };
+      }
+      totalMatches += matches.length;
+      globalTouchedFiles.add(relPosix);
+
+      const hunks = fileHunks.get(relPosix) ?? [];
+      if (!isRegex && caseSensitive) {
+        hunks.push({ replaceAll: true, replacement, target: pattern });
+      } else {
+        for (const match of matches) {
+          const startLine = lineNumberAt(content, match.start);
+          const endLine = lineNumberAt(
+            content,
+            match.start + match.text.length
+          );
+          const rendered = isRegex
+            ? match.text.replace(singleRe, replacement)
+            : replacement;
+          hunks.push({
+            endLine,
+            replacement: rendered,
+            startLine,
+            target: match.text
+          });
+        }
+      }
+      fileHunks.set(relPosix, hunks);
+    }
+
+    if (expectedMatches !== undefined && totalMatches !== expectedMatches) {
+      return {
+        error: `Error: patternEdits[${i}] expectedMatches=${expectedMatches}, found ${totalMatches} (0 files modified).`,
+        ok: false
+      };
+    }
+    if (totalMatches === 0) {
+      return {
+        error: `Error: patternEdits[${i}] matched 0 occurrences (0 files modified).`,
+        ok: false
+      };
+    }
+  }
+
+  if (globalTouchedFiles.size > 50) {
+    return {
+      error: `Error: patternEdits matched ${globalTouchedFiles.size} files, exceeding max 50 files per call (0 files modified).`,
+      ok: false
+    };
+  }
+
+  const edits: FileEdit[] = [];
+  for (const [relPath, hunks] of fileHunks) {
+    edits.push({ hunks, path: relPath });
+  }
+  return { edits, ok: true };
+}
+
 export async function runApplyEdits(
   input: ApplyEditsInput
 ): Promise<{ text: string; isError: boolean }> {
+  if (input?.patternEdits !== undefined) {
+    if (!isExperimentalBatchTuningEnabled()) {
+      return {
+        isError: true,
+        text: 'Error: patternEdits requires EXPERIMENTAL_BATCH_TUNING=1.'
+      };
+    }
+    const baseCwd = input.cwd ? path.resolve(input.cwd) : process.cwd();
+    const expanded = await expandPatternEdits(input.patternEdits, baseCwd);
+    if (!expanded.ok) {
+      return { isError: true, text: expanded.error };
+    }
+    let baseEdits: FileEdit[] = [];
+    if (input.edits !== undefined) {
+      const parsedBase = parseMaybeJsonArray(input.edits);
+      if (!parsedBase.ok) {
+        return {
+          isError: true,
+          text: withValidationExample(
+            "Error: 'edits' must be a JSON array when combined with 'patternEdits'.",
+            TOOL_VALIDATION_EXAMPLES.apply_edits
+          )
+        };
+      }
+      baseEdits = parsedBase.value as FileEdit[];
+    }
+    return runApplyEdits({
+      ...input,
+      edits: [...baseEdits, ...expanded.edits],
+      patternEdits: undefined
+    });
+  }
+
   const parsedEdits = parseMaybeJsonArray(input?.edits);
   if (!parsedEdits.ok) {
     if (
