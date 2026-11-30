@@ -258,8 +258,11 @@ sending any data externally:
 node dist/benchmark.mjs analyze /path/to/transcripts
 node dist/benchmark.mjs analyze --local
 node dist/benchmark.mjs analyze --local --recent 10
-node dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
+node dist/benchmark.mjs analyze --local \
+  --since 2026-11-19T12:51:00+08:00 --split-usage
 
 # Compare before vs. after transcripts on the same benchmark tasks
-node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./after/transcript.jsonl
+node dist/benchmark.mjs compare \
+  --before ./before/transcript.jsonl \
+  --after ./after/transcript.jsonl
 ```

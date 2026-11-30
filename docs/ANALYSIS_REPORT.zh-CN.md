@@ -240,8 +240,11 @@ Antigravity 在工具执行前会先运行本地规则检查（耗时 10~80
 node dist/benchmark.mjs analyze /path/to/transcripts
 node dist/benchmark.mjs analyze --local
 node dist/benchmark.mjs analyze --local --recent 10
-node dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
+node dist/benchmark.mjs analyze --local \
+  --since 2026-11-19T12:51:00+08:00 --split-usage
 
 # 对同一任务在启用插件前后的轨迹做 A/B 指标对比
-node dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./after/transcript.jsonl
+node dist/benchmark.mjs compare \
+  --before ./before/transcript.jsonl \
+  --after ./after/transcript.jsonl
 ```
