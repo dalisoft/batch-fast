@@ -108,7 +108,7 @@ Usage:
 
 Options:
   --agent <list>     Comma-separated AI agents to configure as MCP
-                     (claude, antigravity, codex, opencode, cursor, windsurf, zed, all, none)
+                     (claude, antigravity, codex, opencode, cursor, windsurf, zed, pi, all, none)
                      May be passed multiple times.
   --no-agent         Install binary only; skip AI agent MCP configuration
   --bin-dir <dir>    Installation directory (default: ~/.local/bin)
@@ -351,6 +351,7 @@ agent_config_path() {
     cursor)      printf '%s' "${HOME}/.cursor/mcp.json" ;;
     windsurf)    printf '%s' "${HOME}/.codeium/windsurf/mcp_config.json" ;;
     zed)         printf '%s' "${HOME}/.config/zed/settings.json" ;;
+    pi)          printf '%s' "${HOME}/.pi/agent/mcp.json" ;;
   esac
 }
 
@@ -377,14 +378,17 @@ agent_detected() {
     zed)
       [ -d "${HOME}/.config/zed" ] || command -v zed >/dev/null 2>&1
       ;;
+    pi)
+      [ -d "${HOME}/.pi" ] || command -v pi >/dev/null 2>&1
+      ;;
     *)
       return 1
       ;;
   esac
 }
 
-SEL_1=0; SEL_2=0; SEL_3=0; SEL_4=0; SEL_5=0; SEL_6=0; SEL_7=0
-DET_1=0; DET_2=0; DET_3=0; DET_4=0; DET_5=0; DET_6=0; DET_7=0
+SEL_1=0; SEL_2=0; SEL_3=0; SEL_4=0; SEL_5=0; SEL_6=0; SEL_7=0; SEL_8=0
+DET_1=0; DET_2=0; DET_3=0; DET_4=0; DET_5=0; DET_6=0; DET_7=0; DET_8=0
 
 agent_detected claude      && DET_1=1 || true
 agent_detected antigravity && DET_2=1 || true
@@ -393,6 +397,7 @@ agent_detected opencode    && DET_4=1 || true
 agent_detected cursor      && DET_5=1 || true
 agent_detected windsurf    && DET_6=1 || true
 agent_detected zed         && DET_7=1 || true
+agent_detected pi          && DET_8=1 || true
 
 normalize_agent() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]'
@@ -407,10 +412,10 @@ if [ -n "${AGENTS_ARG}" ]; then
     case "${a}" in
       "") ;;
       none)
-        SEL_1=0; SEL_2=0; SEL_3=0; SEL_4=0; SEL_5=0; SEL_6=0; SEL_7=0
+        SEL_1=0; SEL_2=0; SEL_3=0; SEL_4=0; SEL_5=0; SEL_6=0; SEL_7=0; SEL_8=0
         ;;
       all)
-        SEL_1=1; SEL_2=1; SEL_3=1; SEL_4=1; SEL_5=1; SEL_6=1; SEL_7=1
+        SEL_1=1; SEL_2=1; SEL_3=1; SEL_4=1; SEL_5=1; SEL_6=1; SEL_7=1; SEL_8=1
         ;;
       claude|claude-code)          SEL_1=1 ;;
       antigravity|agy|gemini)      SEL_2=1 ;;
@@ -419,8 +424,9 @@ if [ -n "${AGENTS_ARG}" ]; then
       cursor)                      SEL_5=1 ;;
       windsurf)                    SEL_6=1 ;;
       zed)                         SEL_7=1 ;;
+      pi|pi-agent)                 SEL_8=1 ;;
       *)
-        echo "Error: Unknown agent '${raw}'. Valid: claude, antigravity, codex, opencode, cursor, windsurf, zed, all, none." >&2
+        echo "Error: Unknown agent '${raw}'. Valid: claude, antigravity, codex, opencode, cursor, windsurf, zed, pi, all, none." >&2
         exit 1
         ;;
     esac
@@ -429,13 +435,13 @@ if [ -n "${AGENTS_ARG}" ]; then
   IFS="${OLD_IFS}"
 else
   SEL_1="${DET_1}"; SEL_2="${DET_2}"; SEL_3="${DET_3}"
-  SEL_4="${DET_4}"; SEL_5="${DET_5}"; SEL_6="${DET_6}"; SEL_7="${DET_7}"
+  SEL_4="${DET_4}"; SEL_5="${DET_5}"; SEL_6="${DET_6}"; SEL_7="${DET_7}"; SEL_8="${DET_8}"
 
   if [ "${AUTO_YES}" -eq 0 ] && [ -r /dev/tty ]; then
     while true; do
       echo ""
       echo "Configure batch-fast MCP for AI Agents:"
-      for idx in 1 2 3 4 5 6 7; do
+      for idx in 1 2 3 4 5 6 7 8; do
         case "${idx}" in
           1) name="claude     "; cfg="${HOME}/.claude.json"; sel="${SEL_1}"; det="${DET_1}" ;;
           2) name="antigravity"; cfg="${HOME}/.gemini/antigravity/mcp_config.json"; sel="${SEL_2}"; det="${DET_2}" ;;
@@ -444,6 +450,7 @@ else
           5) name="cursor     "; cfg="${HOME}/.cursor/mcp.json"; sel="${SEL_5}"; det="${DET_5}" ;;
           6) name="windsurf   "; cfg="${HOME}/.codeium/windsurf/mcp_config.json"; sel="${SEL_6}"; det="${DET_6}" ;;
           7) name="zed        "; cfg="${HOME}/.config/zed/settings.json"; sel="${SEL_7}"; det="${DET_7}" ;;
+          8) name="pi         "; cfg="${HOME}/.pi/agent/mcp.json"; sel="${SEL_8}"; det="${DET_8}" ;;
         esac
         mark=" "
         [ "${sel}" -eq 1 ] && mark="x"
@@ -458,10 +465,10 @@ else
           break
           ;;
         a|A|all)
-          SEL_1=1; SEL_2=1; SEL_3=1; SEL_4=1; SEL_5=1; SEL_6=1; SEL_7=1
+          SEL_1=1; SEL_2=1; SEL_3=1; SEL_4=1; SEL_5=1; SEL_6=1; SEL_7=1; SEL_8=1
           ;;
         n|N|none)
-          SEL_1=0; SEL_2=0; SEL_3=0; SEL_4=0; SEL_5=0; SEL_6=0; SEL_7=0
+          SEL_1=0; SEL_2=0; SEL_3=0; SEL_4=0; SEL_5=0; SEL_6=0; SEL_7=0; SEL_8=0
           ;;
         *)
           for tok in $(printf '%s' "${reply}" | tr ',' ' '); do
@@ -473,6 +480,7 @@ else
               5) SEL_5=$((1 - SEL_5)) ;;
               6) SEL_6=$((1 - SEL_6)) ;;
               7) SEL_7=$((1 - SEL_7)) ;;
+              8) SEL_8=$((1 - SEL_8)) ;;
             esac
           done
           ;;
@@ -507,7 +515,12 @@ if mode == "opencode":
     mcp = data.get("mcp")
     if not isinstance(mcp, dict):
         mcp = {}
-    mcp["batch-fast"] = {"type": "local", "command": [bin_path], "enabled": True}
+    servers = mcp.get("servers")
+    if not isinstance(servers, dict):
+        servers = {}
+    mcp.pop("batch-fast", None)
+    servers["batch-fast"] = {"type": "local", "command": [bin_path], "disabled": False}
+    mcp["servers"] = servers
     data["mcp"] = mcp
 elif mode == "zed":
     cs = data.get("context_servers")
@@ -541,8 +554,10 @@ PY
       }
       if (!data || typeof data !== "object" || Array.isArray(data)) data = {};
       if (mode === "opencode") {
-        if (!data.mcp || typeof data.mcp !== "object") data.mcp = {};
-        data.mcp["batch-fast"] = { type: "local", command: [binPath], enabled: true };
+        if (!data.mcp || typeof data.mcp !== "object" || Array.isArray(data.mcp)) data.mcp = {};
+        delete data.mcp["batch-fast"];
+        if (!data.mcp.servers || typeof data.mcp.servers !== "object" || Array.isArray(data.mcp.servers)) data.mcp.servers = {};
+        data.mcp.servers["batch-fast"] = { type: "local", command: [binPath], disabled: false };
       } else if (mode === "zed") {
         if (!data.context_servers || typeof data.context_servers !== "object") data.context_servers = {};
         data.context_servers["batch-fast"] = { command: { path: binPath, args: [] } };
@@ -560,7 +575,7 @@ PY
   if [ ! -f "${cfg_path}" ]; then
     case "${mode}" in
       opencode)
-        printf '{\n  "mcp": {\n    "batch-fast": {\n      "type": "local",\n      "command": ["%s"],\n      "enabled": true\n    }\n  }\n}\n' "${BIN_PATH}" > "${cfg_path}"
+        printf '{\n  "mcp": {\n    "servers": {\n      "batch-fast": {\n        "type": "local",\n        "command": ["%s"],\n        "disabled": false\n      }\n    }\n  }\n}\n' "${BIN_PATH}" > "${cfg_path}"
         ;;
       zed)
         printf '{\n  "context_servers": {\n    "batch-fast": {\n      "command": { "path": "%s", "args": [] }\n    }\n  }\n}\n' "${BIN_PATH}" > "${cfg_path}"
@@ -649,6 +664,12 @@ if [ "${SEL_7}" -eq 1 ]; then
   p="$(agent_config_path zed)"
   merge_json_mcp "${p}" zed
   echo "Configured MCP for zed         -> ${p}"
+  CONFIGURED=$((CONFIGURED + 1))
+fi
+if [ "${SEL_8}" -eq 1 ]; then
+  p="$(agent_config_path pi)"
+  merge_json_mcp "${p}" standard
+  echo "Configured MCP for pi          -> ${p}"
   CONFIGURED=$((CONFIGURED + 1))
 fi
 

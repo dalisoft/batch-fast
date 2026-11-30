@@ -76,8 +76,11 @@ standalone binary with `bun run build:bin`). Optional:
 Downloads the prebuilt, SHA-256-verified Bun AoT (`--aot --trim`) binary for
 your OS/arch into `~/.local/bin/batch-fast` (zero Bun / Node / git required) and
 lets you interactively select or deselect which AI agents to configure as MCP
-(`claude`, `antigravity`, `codex`, `opencode`, `cursor`, `windsurf`, `zed`) — or
+(`claude`, `antigravity`, `codex`, `opencode`, `cursor`, `windsurf`, `zed`, `pi`) — or
 pass `--agent` non-interactively:
+(OpenCode entries are written under `mcp.servers` with `"disabled": false`;
+Pi entries go to `~/.pi/agent/mcp.json` as standard `mcpServers`, read by
+Pi's MCP adapter extension)
 
 **macOS / Linux:**
 

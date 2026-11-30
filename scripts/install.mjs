@@ -2530,10 +2530,12 @@ function renderMcpConfigSnippet(
       {
         $schema: 'https://opencode.ai/config.json',
         mcp: {
-          'agy-fast': {
-            command: ['node', ...args],
-            enabled: true,
-            type: 'local'
+          servers: {
+            'agy-fast': {
+              command: ['node', ...args],
+              disabled: false,
+              type: 'local'
+            }
           }
         },
         plugins: [toOpencodePluginPosix(mcpEntryPosix)]
@@ -2938,14 +2940,25 @@ async function installExternalHost(host, resolvedDst, opts) {
       .split(path.sep)
       .join('/');
     const prevMcp =
-      existing.mcp && typeof existing.mcp === 'object'
+      existing.mcp &&
+      typeof existing.mcp === 'object' &&
+      !Array.isArray(existing.mcp)
         ? { ...existing.mcp }
         : {};
-    prevMcp['agy-fast'] = {
+    // Drop legacy top-level `mcp['agy-fast']` entries from older installs.
+    delete prevMcp['agy-fast'];
+    const prevServers =
+      prevMcp.servers &&
+      typeof prevMcp.servers === 'object' &&
+      !Array.isArray(prevMcp.servers)
+        ? { ...prevMcp.servers }
+        : {};
+    prevServers['agy-fast'] = {
       command: ['node', mcpPosix],
-      enabled: true,
+      disabled: false,
       type: 'local'
     };
+    prevMcp.servers = prevServers;
     const prevPlugins = Array.isArray(existing.plugins)
       ? [...existing.plugins]
       : [];
@@ -3044,11 +3057,23 @@ async function uninstallExternalHost(host, opts) {
     if (!existing) return removed;
     let changed = false;
     const next = { ...existing };
-    if (next.mcp && typeof next.mcp === 'object' && 'agy-fast' in next.mcp) {
+    if (next.mcp && typeof next.mcp === 'object') {
       const mcp = { ...next.mcp };
-      delete mcp['agy-fast'];
+      if ('agy-fast' in mcp) {
+        delete mcp['agy-fast'];
+        changed = true;
+      }
+      if (
+        mcp.servers &&
+        typeof mcp.servers === 'object' &&
+        'agy-fast' in mcp.servers
+      ) {
+        const servers = { ...mcp.servers };
+        delete servers['agy-fast'];
+        mcp.servers = servers;
+        changed = true;
+      }
       next.mcp = mcp;
-      changed = true;
     }
     if (Array.isArray(next.plugins)) {
       const filtered = next.plugins.filter(

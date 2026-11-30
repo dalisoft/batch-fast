@@ -141,7 +141,7 @@ Usage:
 
 Options:
   -Agent <list>      Comma-separated AI agents to configure as MCP
-                     (claude, antigravity, codex, opencode, cursor, windsurf, zed, all, none)
+                     (claude, antigravity, codex, opencode, cursor, windsurf, zed, pi, all, none)
   -NoAgent           Install binary only; skip AI agent MCP configuration
   -BinDir <dir>      Installation directory (default: `$env:USERPROFILE\.local\bin)
   -Version <tag>     Pin release tag (e.g. v0.1.1-agy; default: latest -agy release)
@@ -240,7 +240,8 @@ Options:
     @{ Id = "opencode";    Path = (Join-Path $homeDir ".config\opencode\opencode.json");      Mode = "opencode"; Detected = ((Test-Path (Join-Path $homeDir ".config\opencode")) -or [bool](Get-Command opencode -ErrorAction SilentlyContinue)) },
     @{ Id = "cursor";      Path = (Join-Path $homeDir ".cursor\mcp.json");                    Mode = "standard"; Detected = ((Test-Path (Join-Path $homeDir ".cursor")) -or [bool](Get-Command cursor -ErrorAction SilentlyContinue)) },
     @{ Id = "windsurf";    Path = (Join-Path $homeDir ".codeium\windsurf\mcp_config.json");   Mode = "standard"; Detected = ((Test-Path (Join-Path $homeDir ".codeium\windsurf")) -or [bool](Get-Command windsurf -ErrorAction SilentlyContinue)) },
-    @{ Id = "zed";         Path = (Join-Path $homeDir ".config\zed\settings.json");           Mode = "zed";      Detected = ((Test-Path (Join-Path $homeDir ".config\zed")) -or [bool](Get-Command zed -ErrorAction SilentlyContinue)) }
+    @{ Id = "zed";         Path = (Join-Path $homeDir ".config\zed\settings.json");           Mode = "zed";      Detected = ((Test-Path (Join-Path $homeDir ".config\zed")) -or [bool](Get-Command zed -ErrorAction SilentlyContinue)) },
+    @{ Id = "pi";          Path = (Join-Path $homeDir ".pi\agent\mcp.json");                  Mode = "standard"; Detected = ((Test-Path (Join-Path $homeDir ".pi")) -or [bool](Get-Command pi -ErrorAction SilentlyContinue)) }
   )
 
   $selected = @{}
@@ -264,7 +265,9 @@ Options:
         "cursor"      { $selected["cursor"] = $true }
         "windsurf"    { $selected["windsurf"] = $true }
         "zed"         { $selected["zed"] = $true }
-        default       { throw "Unknown agent '$raw'. Valid: claude, antigravity, codex, opencode, cursor, windsurf, zed, all, none." }
+        "pi"          { $selected["pi"] = $true }
+        "pi-agent"    { $selected["pi"] = $true }
+        default       { throw "Unknown agent '$raw'. Valid: claude, antigravity, codex, opencode, cursor, windsurf, zed, pi, all, none." }
       }
     }
   } else {
@@ -321,7 +324,13 @@ Options:
       if ($data.ContainsKey("mcp") -and $null -ne $data["mcp"]) {
         foreach ($p in $data["mcp"].PSObject.Properties) { $mcp[$p.Name] = $p.Value }
       }
-      $mcp["batch-fast"] = @{ type = "local"; command = @($CommandPath); enabled = $true }
+      $null = $mcp.Remove("batch-fast")
+      $servers = @{}
+      if ($mcp.ContainsKey("servers") -and $null -ne $mcp["servers"]) {
+        foreach ($p in $mcp["servers"].PSObject.Properties) { $servers[$p.Name] = $p.Value }
+      }
+      $servers["batch-fast"] = @{ type = "local"; command = @($CommandPath); disabled = $false }
+      $mcp["servers"] = $servers
       $data["mcp"] = $mcp
     } elseif ($Mode -eq "zed") {
       $cs = @{}

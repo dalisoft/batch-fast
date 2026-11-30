@@ -65,7 +65,7 @@ describe('install-bin.sh standalone binary & MCP installer', () => {
         [
           installBinSh,
           '--agent',
-          'claude,antigravity,codex,opencode,cursor,windsurf,zed'
+          'claude,antigravity,codex,opencode,cursor,windsurf,zed,pi'
         ],
         {
           encoding: 'utf8',
@@ -124,9 +124,23 @@ describe('install-bin.sh standalone binary & MCP installer', () => {
           'utf8'
         )
       );
-      assert.equal(ocCfg.mcp['batch-fast'].type, 'local');
-      assert.deepEqual(ocCfg.mcp['batch-fast'].command, [installedBin]);
-      assert.equal(ocCfg.mcp['batch-fast'].enabled, true);
+      assert.equal(ocCfg.mcp.servers['batch-fast'].type, 'local');
+      assert.deepEqual(ocCfg.mcp.servers['batch-fast'].command, [installedBin]);
+      assert.equal(ocCfg.mcp.servers['batch-fast'].disabled, false);
+      assert.equal(ocCfg.mcp['batch-fast'], undefined);
+      assert.equal('enabled' in ocCfg.mcp.servers['batch-fast'], false);
+
+      // Verify pi
+      const piCfg = JSON.parse(
+        await fs.readFile(
+          path.join(homeDir, '.pi', 'agent', 'mcp.json'),
+          'utf8'
+        )
+      );
+      assert.deepEqual(piCfg.mcpServers['batch-fast'], {
+        args: [],
+        command: installedBin
+      });
 
       // Verify zed
       const zedCfg = JSON.parse(

@@ -1581,11 +1581,12 @@ describe('installer', () => {
         { encoding: 'utf8', env }
       );
       const opencodeCfg = JSON.parse(opencodeCfgOut);
-      assert.deepEqual(opencodeCfg.mcp['agy-fast'], {
+      assert.deepEqual(opencodeCfg.mcp.servers['agy-fast'], {
         command: ['node', expectedPosix],
-        enabled: true,
+        disabled: false,
         type: 'local'
       });
+      assert.equal(opencodeCfg.mcp['agy-fast'], undefined);
       assert.ok(
         Array.isArray(opencodeCfg.plugins) &&
           opencodeCfg.plugins[0].endsWith('/dist/opencode-plugin.mjs')
@@ -1642,7 +1643,10 @@ describe('installer', () => {
         await fs.writeFile(
           path.join(hostHome, '.config', 'opencode', 'opencode.json'),
           JSON.stringify({
-            mcp: { existing: { command: ['echo', 'hi'], type: 'local' } },
+            mcp: {
+              'agy-fast': { command: ['legacy'], enabled: true, type: 'local' },
+              servers: { existing: { command: ['echo', 'hi'], type: 'local' } }
+            },
             plugins: ['other-plugin']
           }),
           'utf8'
@@ -1684,8 +1688,9 @@ describe('installer', () => {
             'utf8'
           )
         );
-        assert.ok(ocJson.mcp.existing);
-        assert.ok(ocJson.mcp['agy-fast']);
+        assert.ok(ocJson.mcp.servers.existing);
+        assert.equal(ocJson.mcp.servers['agy-fast'].disabled, false);
+        assert.equal(ocJson.mcp['agy-fast'], undefined);
         assert.ok(ocJson.plugins.includes('other-plugin'));
 
         // Verify Claude Code MCP + SessionStart hook
@@ -1756,7 +1761,8 @@ describe('installer', () => {
             'utf8'
           )
         );
-        assert.ok(ocAfter.mcp.existing);
+        assert.ok(ocAfter.mcp.servers.existing);
+        assert.equal(ocAfter.mcp.servers['agy-fast'], undefined);
         assert.equal(ocAfter.mcp['agy-fast'], undefined);
         const codexAfter = await fs.readFile(
           path.join(hostHome, '.codex', 'config.toml'),
