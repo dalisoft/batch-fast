@@ -68,10 +68,27 @@ branching model so `main` stays releasable and safe for one-command installers
    git tag vX.Y.Z && git push origin vX.Y.Z
    ```
 
-   Pushing `vX.Y.Z` automatically triggers `.github/workflows/release.yml`,
-   which verifies the tag is on `main`, checks version parity & tests, extracts
-   notes from `CHANGELOG.md`, and publishes the GitHub Release (tags matching
-   `v*` are protected once pushed).
+   Pushing `vX.Y.Z` automatically triggers `.github/workflows/release-agy.yml`,
+   which verifies the tag, checks version parity & tests, extracts notes from
+   `CHANGELOG.md`, and publishes the GitHub Release (tags matching `v*` are
+   protected once pushed).
+
+4. Fast-forward/sync `dev` with `main`
+   (`git checkout dev && git merge main && git push origin dev`) so the next
+   release cycle stays conflict-free.
+
+## Agent End-of-Turn Formatting & Release Rules
+
+- After finishing **any** turn that creates or edits files, run:
+  `bun run lint:fix && bun run lint && bun run typecheck` (runs Biome, rumdl,
+  ls-lint, and TypeScript 7).
+- If `src/` changed, also run `bun run build && bun run test` (and
+  `bun run validate` if plugin manifests/hooks/rules changed).
+- Project-scoped `.claude/settings.json` configures a `Stop` hook running
+  `bun run lint:fix`, and `lefthook.yml` enforces `pre-commit` and `pre-push`
+  checks locally.
+- Use Conventional Commits (`feat:`, `fix:`, `perf:`, `BREAKING CHANGE:`) for
+  automated SemVer releases via `.github/workflows/release-agy.yml`.
 
 4. Fast-forward/sync `dev` with `main`
    (`git checkout dev && git merge main && git push origin dev`) so the next

@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "bun run lint:fix",
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}
