@@ -60,6 +60,9 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      released: ${{ steps.tag_release.outputs.released || steps.branch_release.outputs.released || 'false' }}
+      tag: ${{ steps.tag_release.outputs.tag || steps.branch_release.outputs.tag || '' }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -77,6 +80,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Publish tag release
+        id: tag_release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         env:
@@ -96,6 +100,7 @@ jobs:
           '
           if gh release view "${TAG_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             echo "Release ${TAG_NAME} already exists; skipping."
+            echo "released=false" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
           IS_PRE=$(bun -e 'console.log(process.env.TAG_NAME.includes("-") ? "true" : "false")')
@@ -123,8 +128,11 @@ jobs:
             ARGS+=(--generate-notes)
           fi
           gh "${ARGS[@]}"
+          echo "released=true" >> "${GITHUB_OUTPUT}"
+          echo "tag=${TAG_NAME}" >> "${GITHUB_OUTPUT}"
 
       - name: Automated Semantic Release (branch push)
+        id: branch_release
         if: "!startsWith(github.ref, 'refs/tags/')"
         shell: bash
         run: |
@@ -138,6 +146,7 @@ jobs:
           RELEASED=$(echo "${OUT}" | bun -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log(d.released ? "true" : "false")')
           if [ "${RELEASED}" != "true" ]; then
             echo "No releasable commits since last tag; skipping release."
+            echo "released=false" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
           NEXT_TAG=$(echo "${OUT}" | bun -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log(d.nextTag)')
@@ -155,3 +164,51 @@ jobs:
             ARGS+=(--latest)
           fi
           gh "${ARGS[@]}"
+          echo "released=true" >> "${GITHUB_OUTPUT}"
+          echo "tag=${NEXT_TAG}" >> "${GITHUB_OUTPUT}"
+
+  attach-binaries:
+    name: Build & Attach AoT Binary (${{ matrix.name }})
+    needs: publish
+    if: needs.publish.outputs.released == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: batch-fast-linux-x64-agy
+          - os: ubuntu-24.04-arm
+            name: batch-fast-linux-arm64-agy
+          - os: macos-latest
+            name: batch-fast-darwin-arm64-agy
+          - os: macos-15-intel
+            name: batch-fast-darwin-x64-agy
+          - os: windows-latest
+            name: batch-fast-windows-x64-agy.exe
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.publish.outputs.tag }}
+
+      - name: Setup Bun (canary for --aot --trim)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "canary"
+
+      - name: Build & smoke-test AoT binary
+        run: bun scripts/build-agy-bin.mjs --name "${{ matrix.name }}" --out-dir bin-dist
+
+      - name: Upload binary and checksum to GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload "${{ needs.publish.outputs.tag }}" \
+            "bin-dist/${{ matrix.name }}" \
+            "bin-dist/${{ matrix.name }}.sha256" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --clobber

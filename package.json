@@ -46,6 +46,7 @@
     "benchmark": "bun dist/benchmark.mjs",
     "build": "bun scripts/build.mjs",
     "build:bin": "bun scripts/build-bin.mjs",
+    "build:bin:agy": "bun scripts/build-agy-bin.mjs",
     "doctor": "bun scripts/install.mjs doctor",
     "install:plugin": "bun scripts/install.mjs install",
     "lint": "biome check . && rumdl check . && ls-lint",
