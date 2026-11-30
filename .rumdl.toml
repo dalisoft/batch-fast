@@ -16,15 +16,15 @@ siblings_only = true
 allowed_elements = [ "div", "p", "br", "details", "summary", "img", "picture", "source", "sup", "sub", "kbd", "a", "code" ]
 
 [MD013]
-# Docs: prose wraps at 80 (100 acceptable, 120 worst case); `rumdl check --fix`
-# reflows long lines. Tables are limited by MD060; code blocks and headings get
-# their own limits.
+# Docs: prose wraps at 80 (100 acceptable); `rumdl check --fix` reflows long
+# lines. Code blocks (JSON, shell, prompts) aim for 80 and must stay within 100.
+# Tables are limited by MD060; headings get their own limit.
 line-length = 80
 reflow = true
 tables = false
 code-spans = false
 heading-line-length = 100
-code-block-line-length = 120
+code-block-line-length = 100
 
 [MD060]
 enabled = true
