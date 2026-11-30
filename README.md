@@ -198,7 +198,7 @@ node scripts/install.mjs install --project /path/to/your-repo
 Paste this prompt into Antigravity:
 
 ```text
-Clone https://github.com/INK-Q/agy-fast.git to ~/.gemini/config/plugins/agy-fast,
+Clone https://github.com/dalisoft/batch-fast.git to ~/.gemini/config/plugins/agy-fast,
 and run `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`, and enable the agy-fast plugin.
 ```
 

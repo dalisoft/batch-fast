@@ -177,7 +177,7 @@ node scripts/install.mjs install --project /path/to/your-repo
 将以下指令直接发送给 Antigravity：
 
 ```text
-请将 https://github.com/INK-Q/agy-fast.git 克隆到 ~/.gemini/config/plugins/agy-fast，运行 `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor` 验证可用性，并启用 agy-fast 插件。
+请将 https://github.com/dalisoft/batch-fast.git 克隆到 ~/.gemini/config/plugins/agy-fast，运行 `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor` 验证可用性，并启用 agy-fast 插件。
 ```
 
 </details>
