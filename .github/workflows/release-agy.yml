@@ -55,14 +55,15 @@ jobs:
       - name: Run test suite
         run: bun run test
 
-  publish:
-    name: Semantic Release & Publish GitHub Release
+  prepare-release:
+    name: Prepare Semantic Release & Tag
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
       released: ${{ steps.tag_release.outputs.released || steps.branch_release.outputs.released || 'false' }}
       tag: ${{ steps.tag_release.outputs.tag || steps.branch_release.outputs.tag || '' }}
+      is_prerelease: ${{ steps.tag_release.outputs.is_prerelease || steps.branch_release.outputs.is_prerelease || 'true' }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -79,7 +80,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Publish tag release
+      - name: Prepare tag release
         id: tag_release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -104,6 +105,7 @@ jobs:
             exit 0
           fi
           IS_PRE=$(bun -e 'console.log(process.env.TAG_NAME.includes("-") ? "true" : "false")')
+          mkdir -p /tmp/release-meta
           bun -e '
             const fs = require("node:fs");
             const ver = process.env.TAG_NAME.replace(/^v/, "");
@@ -114,32 +116,23 @@ jobs:
             const rest = changelog.slice(m.index + m[0].length);
             const next = rest.search(/\n## \[/);
             const body = (next === -1 ? rest : rest.slice(0, next)).replace(/(?:\n+---+\s*)+$/, "").trim();
-            if (body) fs.writeFileSync("/tmp/release-notes.md", body + "\n", "utf8");
+            if (body) fs.writeFileSync("/tmp/release-meta/release-notes.md", body + "\n", "utf8");
           '
-          ARGS=(release create "${TAG_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag --title "${TAG_NAME}")
-          if [ "${IS_PRE}" = "true" ]; then
-            ARGS+=(--prerelease)
-          else
-            ARGS+=(--latest)
-          fi
-          if [ -s /tmp/release-notes.md ]; then
-            ARGS+=(--notes-file /tmp/release-notes.md)
-          else
-            ARGS+=(--generate-notes)
-          fi
-          gh "${ARGS[@]}"
           echo "released=true" >> "${GITHUB_OUTPUT}"
           echo "tag=${TAG_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "is_prerelease=${IS_PRE}" >> "${GITHUB_OUTPUT}"
 
-      - name: Automated Semantic Release (branch push)
+      - name: Prepare Semantic Release (branch push)
         id: branch_release
         if: "!startsWith(github.ref, 'refs/tags/')"
         shell: bash
         run: |
           set -euo pipefail
           CHANNEL="beta"
+          IS_PRE="true"
           if [ "${GITHUB_REF_NAME}" = "main" ]; then
             CHANNEL="stable"
+            IS_PRE="false"
           fi
           OUT=$(bun scripts/semantic-release.mjs --channel="${CHANNEL}")
           echo "${OUT}"
@@ -150,6 +143,8 @@ jobs:
             exit 0
           fi
           NEXT_TAG=$(echo "${OUT}" | bun -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log(d.nextTag)')
+          mkdir -p /tmp/release-meta
+          cp /tmp/release-notes.md /tmp/release-meta/release-notes.md
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json plugin.json src/mcp-server-core.ts CHANGELOG.md dist/
@@ -157,20 +152,23 @@ jobs:
           git tag -a "${NEXT_TAG}" -m "Release ${NEXT_TAG}"
           LEFTHOOK=0 git push origin "HEAD:${GITHUB_REF_NAME}"
           LEFTHOOK=0 git push origin "${NEXT_TAG}"
-          ARGS=(release create "${NEXT_TAG}" --repo "${GITHUB_REPOSITORY}" --verify-tag --title "${NEXT_TAG}" --notes-file /tmp/release-notes.md)
-          if [ "${CHANNEL}" = "beta" ]; then
-            ARGS+=(--prerelease)
-          else
-            ARGS+=(--latest)
-          fi
-          gh "${ARGS[@]}"
           echo "released=true" >> "${GITHUB_OUTPUT}"
           echo "tag=${NEXT_TAG}" >> "${GITHUB_OUTPUT}"
+          echo "is_prerelease=${IS_PRE}" >> "${GITHUB_OUTPUT}"
 
-  attach-binaries:
-    name: Build & Attach AoT Binary (${{ matrix.name }})
-    needs: publish
-    if: needs.publish.outputs.released == 'true'
+      - name: Upload release notes artifact
+        if: steps.tag_release.outputs.released == 'true' || steps.branch_release.outputs.released == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: /tmp/release-meta/release-notes.md
+          if-no-files-found: ignore
+          retention-days: 1
+
+  build-binaries:
+    name: Build AoT Binary (${{ matrix.name }})
+    needs: prepare-release
+    if: needs.prepare-release.outputs.released == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -187,13 +185,11 @@ jobs:
             name: batch-fast-darwin-x64-agy
           - os: windows-latest
             name: batch-fast-windows-x64-agy.exe
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ needs.publish.outputs.tag }}
+          ref: ${{ needs.prepare-release.outputs.tag }}
 
       - name: Setup Bun (canary for --aot --trim)
         uses: oven-sh/setup-bun@v2
@@ -203,12 +199,57 @@ jobs:
       - name: Build & smoke-test AoT binary
         run: bun scripts/build-agy-bin.mjs --name "${{ matrix.name }}" --out-dir bin-dist
 
-      - name: Upload binary and checksum to GitHub Release
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.name }}
+          path: |
+            bin-dist/${{ matrix.name }}
+            bin-dist/${{ matrix.name }}.sha256
+          retention-days: 1
+
+  publish-release:
+    name: Publish Immutable GitHub Release with Binaries
+    needs:
+      - prepare-release
+      - build-binaries
+    if: needs.prepare-release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG_NAME: ${{ needs.prepare-release.outputs.tag }}
+      IS_PRE: ${{ needs.prepare-release.outputs.is_prerelease }}
+    steps:
+      - name: Download release notes
+        uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: /tmp/release-meta
+        continue-on-error: true
+
+      - name: Download all platform binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          path: /tmp/release-assets
+          merge-multiple: true
+
+      - name: Create combined SHA256SUMS.txt & publish GitHub Release
         shell: bash
         run: |
           set -euo pipefail
-          gh release upload "${{ needs.publish.outputs.tag }}" \
-            "bin-dist/${{ matrix.name }}" \
-            "bin-dist/${{ matrix.name }}.sha256" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --clobber
+          cat /tmp/release-assets/*.sha256 | sort -k2 > /tmp/release-assets/SHA256SUMS.txt
+          ls -lh /tmp/release-assets
+          ARGS=(release create "${TAG_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag --title "${TAG_NAME}")
+          if [ "${IS_PRE}" = "true" ]; then
+            ARGS+=(--prerelease)
+          else
+            ARGS+=(--latest)
+          fi
+          if [ -s /tmp/release-meta/release-notes.md ]; then
+            ARGS+=(--notes-file /tmp/release-meta/release-notes.md)
+          else
+            ARGS+=(--generate-notes)
+          fi
+          gh "${ARGS[@]}" /tmp/release-assets/*
