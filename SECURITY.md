@@ -34,7 +34,8 @@ supported AI agents:
 - **Optional auto-updater** — checks GitHub Releases over HTTPS only (strictly
   `github.com` / `api.github.com` / `objects.githubusercontent.com`), stages
   updates in an isolated temp directory, runs an MCP smoke test before atomic
-  swap, and can be disabled with `AGY_FAST_AUTO_UPDATE=off` (or `0`).
+  swap, and can be disabled with `BATCH_FAST_AUTO_UPDATE=off` (or `0`; legacy
+  `AGY_FAST_AUTO_UPDATE` is also honored).
 
 ## Reporting a Vulnerability
 

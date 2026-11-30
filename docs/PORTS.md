@@ -48,7 +48,7 @@ Current Pi also supports stdio MCP servers natively
 ([Pi MCP docs](https://docs.pi.dev/latest/mcp)):
 
 ```bash
-pi mcp add agy-fast -- npx -y agy-fast mcp
+pi mcp add agy-fast -- npx -y batch-fast mcp
 ```
 
 Or generate a `mcp.json` snippet:
@@ -202,8 +202,19 @@ node scripts/install.mjs uninstall --host codex
   entries support `delete: true` and `moveTo: "<dest>"` (with full rollback on
   batch failure), and hunks support `startLine` + `endLine` +
   `anchorStart`/`anchorEnd` without repeating large `target` blocks.
-- **Workspace boundaries & verify policy (`agy-fast mcp` flags)**:
-  - `--workspace-boundary <auto|strict|off>` (env `AGY_FAST_WORKSPACE_BOUNDARY`)
-  - `--allowed-roots <path1:path2>` (env `AGY_FAST_ALLOWED_ROOTS`)
-  - `--disable-verify` (env `AGY_FAST_DISABLE_VERIFY`) — removes
-    `apply_edits.verify` from tool schema and blocks it at runtime.
+- **Workspace boundaries & verify policy (`batch-fast mcp` flags)**:
+  - `--workspace-boundary <auto|strict|off>` (env
+    `BATCH_FAST_WORKSPACE_BOUNDARY`, legacy alias `AGY_FAST_WORKSPACE_BOUNDARY`)
+  - `--allowed-roots <path1:path2>` (env `BATCH_FAST_ALLOWED_ROOTS`, legacy
+    alias `AGY_FAST_ALLOWED_ROOTS`)
+  - `--disable-verify` (env `BATCH_FAST_DISABLE_VERIFY`, legacy alias
+    `AGY_FAST_DISABLE_VERIFY`) — removes `apply_edits.verify` from tool schema
+    and blocks it at runtime.
+
+## Opt-in `EXPERIMENTAL_BATCH_TUNING`
+
+Set `EXPERIMENTAL_BATCH_TUNING=1` in the MCP server environment of any host
+(Pi, OpenCode, Claude, Codex, Antigravity) to expose `apply_edits.patternEdits`
+for atomic glob/regex multi-file refactors with an `expectedMatches` guard and
+inline `verify` (2 turns → 1 turn). Default behavior is unchanged when unset.
+See [BENCHMARK.md](BENCHMARK.md) for measured results.

@@ -87,7 +87,7 @@ irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 |
 **全平台通用（通过 Bun / `bunx`）：**
 
 ```bash
-bunx agy-fast install
+bunx batch-fast install
 ```
 
 > [!TIP]
@@ -110,16 +110,16 @@ bunx agy-fast install
 
 #### 独立纯 MCP 服务（任意标准 MCP 客户端）
 
-`agy-fast` 以 Antigravity 为一等公民（完整插件含 `SessionStart`
+`batch-fast` 以 Antigravity 为一等公民（完整插件含 `SessionStart`
 钩子、`rules/AGENTS.md` 与自动更新）；其他标准 MCP 客户端也可通过 `npx`
 直接挂载纯 MCP Stdio 服务：
 
 ```json
 {
   "mcpServers": {
-    "agy-fast": {
+    "batch-fast": {
       "command": "npx",
-      "args": ["-y", "agy-fast", "mcp"]
+      "args": ["-y", "batch-fast", "mcp"]
     }
   }
 }
@@ -127,7 +127,7 @@ bunx agy-fast install
 
 可选参数：传入 `"--tools", "batch_search,quick_outline,run_checks"`
 按需暴露工具子集，传入 `"--schema-compat=minimal"` 适配严格 JSON Schema
-子集宿主，或运行 `npx -y agy-fast mcp-config --rules`
+子集宿主，或运行 `npx -y batch-fast mcp-config --rules`
 输出宿主无关的精简路由规则。
 
 #### 本地克隆安装（全平台 / 多宿主通用）
@@ -190,7 +190,7 @@ Agent 活跃时间，详见脱敏报告
 [docs/ANALYSIS_REPORT.zh-CN.md](docs/ANALYSIS_REPORT.zh-CN.md)）的定量分析，任务慢的根因通常并非模型解码速度，而是
 4 项结构性开销：
 
-| 实测性能瓶颈 | 定量开销 | `agy-fast` 的解决方案 |
+| 实测性能瓶颈 | 定量开销 | `batch-fast` 的解决方案 |
 | :--- | :--- | :--- |
 | **每轮固定首字等待（TTFT）** | 中位数 `~6.1 秒`（占中位数轮次约 `79%`；`68.1%` 轮次输出 `<700` tokens） | 单次 MCP 调用平均打包 **4.89** 个逻辑操作（子代理达 **5.95×**），大幅削减无效往返轮次（每轮 `~6–8 秒`） |
 | **工具串行校验与细粒度拆分** | `52.5%` 的 `edit_file` 是同轮同文件拆分；`46.3%` 的 `run_command` 是只读搜索（中位数 `~2.0 秒` vs 本地 `rg` `2.1 ms`） | 在本地常驻 Stdio MCP 中一次合并最多 20 条搜索、50 个文件编辑 + `verify` 或 12 条并发检查命令 |
@@ -199,7 +199,7 @@ Agent 活跃时间，详见脱敏报告
 
 ### 混合执行架构
 
-`agy-fast` 不会取代原本就极快的内置读取，而是将“批量合并型操作”交给本地
+`batch-fast` 不会取代原本就极快的内置读取，而是将“批量合并型操作”交给本地
 MCP，同时把小文件与已知行段直接路由给本地白名单内置 `read_file`（`~7 ms`、单次
 `46 KB` 内联、零远端校验）：
 
@@ -354,7 +354,7 @@ bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./afte
 | 执行 ≥2 条独立构建、检查、测试或诊断命令 | **`run_checks`** | 受控并发执行，头尾折叠提取核心报错与测试汇总 |
 
 > [!NOTE]
-> **Antigravity 急加载：** Antigravity 是一等插件目标——`agy-fast` 为其提供
+> **Antigravity 急加载：** Antigravity 是一等插件目标——`batch-fast` 为其提供
 > `hooks.json` 钩子、`rules/AGENTS.md`
 > 规则、安装脚本与零延迟自动更新器。急加载模式下，宿主会为每次
 > `mcp_agy-fast_fast_*` 调用注入必填参数 `toolSummary`（详见
@@ -363,9 +363,9 @@ bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./afte
 > 宿主不受影响。请附带该参数（一段简短的调用目的说明），否则首轮调用会直接报
 > `missing property 'toolSummary'`。
 >
-> **标准 MCP 宿主（Codex、Claude Code 等）：** 通过 `npx -y agy-fast mcp`（或
+> **标准 MCP 宿主（Codex、Claude Code 等）：** 通过 `npx -y batch-fast mcp`（或
 > `node <插件目录>/scripts/install.mjs mcp`）自助挂载同一服务，并通过
-> `npx -y agy-fast mcp-config --rules`
+> `npx -y batch-fast mcp-config --rules`
 > 输出宿主无关的路由规则（或参见「快速开始」中的独立 MCP 小节）——无需手动接线
 > `dist/mcp-server.mjs`——并可选传 `--tools`（工具子集）与/或
 > `--schema-compat=minimal`（适配严格 JSON Schema
@@ -463,8 +463,8 @@ bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./afte
 | **配置自动更新策略** *（`auto` \| `notify` \| `off`）* | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs config --auto-update notify --interval 24` |
 | **切换 MCP 加载模式 / 编辑参数格式** *（`--tool-loading eager\|lazy`、`--edits-format auto\|array\|string`，自动更新保留）* | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs config --tool-loading lazy` *（或 `config --edits-format array`）* |
 | **CLI 直调模式** *（供 Swarm Worker 及无 MCP 环境通过 `run_command` 调用）* | `node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
-| **独立 MCP Stdio 服务** *（供标准 MCP 客户端挂载；透传 `--tools`、`--schema-compat=minimal`、`--cli`）* | `npx -y agy-fast mcp` *（或 `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs mcp`）* |
-| **生成 MCP 配置 / 通用规则** *（`--host mcp-only\|json\|generic\|antigravity`、`--tools`、`--rules`）* | `npx -y agy-fast mcp-config --rules` *（或 `node .../scripts/install.mjs mcp-config`）* |
+| **独立 MCP Stdio 服务** *（供标准 MCP 客户端挂载；透传 `--tools`、`--schema-compat=minimal`、`--cli`）* | `npx -y batch-fast mcp` *（或 `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs mcp`）* |
+| **生成 MCP 配置 / 通用规则** *（`--host mcp-only\|json\|generic\|antigravity`、`--tools`、`--rules`）* | `npx -y batch-fast mcp-config --rules` *（或 `node .../scripts/install.mjs mcp-config`）* |
 | **一键干净卸载** | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall` |
 
 > 在本地克隆目录中，也可直接使用 `./install.sh <子命令>`（macOS/Linux）或
@@ -488,17 +488,23 @@ bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./afte
 
 | 环境变量 | 可选值 / 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `AGY_FAST_AUTO_UPDATE` | `auto` *（默认）* \| `notify` \| `off` | 覆盖已保存的自动更新模式 |
-| `AGY_FAST_UPDATE_INTERVAL_HOURS` | `4` *（默认；`0.01..720`；CLI `--interval` 为 `1..720`）* | 后台检查间隔（小时） |
-| `AGY_FAST_UPDATE_CHANNEL` | `release` *（默认）* \| `main` | 跟踪稳定发版标签或 `main` 分支 |
-| `AGY_FAST_REPO` | Git 仓库地址 | 自定义镜像或 Fork 仓库地址 |
-| `AGY_FAST_TOOL_LOADING` | `eager` *（默认）* \| `lazy` | 覆盖安装/更新时写入 `mcp_config.json` 的 MCP 工具加载模式（亦支持 `config --tool-loading`） |
-| `AGY_FAST_CACHE_DIR` | 目录路径 *（默认 `~/.gemini/cache/agy-fast`）* | 覆盖本地缓存目录（存放 `config.json`、更新状态、锁文件与超限 `spills/` 溢写文件） |
-| `AGY_FAST_SPILL` | `1` *（默认）* \| `0` \| `off` | 开启/关闭超限结果自动溢写到 `<cache>/spills/`（针对截断的 `run_checks` / `apply_edits(verify)` / `batch_search` 保存完整输出；单文件上限 2 MiB、最多保留 20 份 FIFO 轮转） |
-| `AGY_FAST_EDITS_FORMAT` | `auto` *（默认）* \| `array` \| `string` | 控制 `apply_edits.edits` 参数格式策略（`auto` 在支持 `"eager": true` 的 CLI ≥1.5.8、桌面端 2.0、IDE 与第三方客户端统一走省 token 的强类型原生数组，在旧版懒加载 CLI 1.5.0–1.5.7 自动切换为 JSON 数组字符串以防 `[]` 丢参；服务端始终同时兼容两种格式） |
-| `AGY_FAST_HOST` | 如 `cli@1.5.14`、`ide@2.7.0`、`desktop@2.34.0` | 手动覆盖自动探测到的 Antigravity 宿主端类型与版本 |
-| `AGY_FAST_TOOLS` | 逗号分隔工具名 *（默认全部 5 个）* | 仅暴露指定的 MCP 工具子集（亦支持 `--tools <列表>`） |
-| `AGY_FAST_SCHEMA_COMPAT` | `standard` *（默认）* \| `minimal` | 从 `tools/list` 剥离数值/数组范围约束关键字（`minimum`/`maximum`/`minItems`/`maxItems`），适配严格 JSON Schema 子集宿主（亦支持 `--schema-compat=minimal`，运行时校验不受影响） |
+| `BATCH_FAST_AUTO_UPDATE` | `auto` *（默认）* \| `notify` \| `off` | 覆盖已保存的自动更新模式 |
+| `BATCH_FAST_UPDATE_INTERVAL_HOURS` | `4` *（默认；`0.01..720`；CLI `--interval` 为 `1..720`）* | 后台检查间隔（小时） |
+| `BATCH_FAST_UPDATE_CHANNEL` | `release` *（默认）* \| `main` | 跟踪稳定发版标签或 `main` 分支 |
+| `BATCH_FAST_REPO` | Git 仓库地址 | 自定义镜像或 Fork 仓库地址 |
+| `BATCH_FAST_TOOL_LOADING` | `eager` *（默认）* \| `lazy` | 覆盖安装/更新时写入 `mcp_config.json` 的 MCP 工具加载模式（亦支持 `config --tool-loading`） |
+| `BATCH_FAST_CACHE_DIR` | 目录路径 *（默认 `~/.gemini/cache/agy-fast`）* | 覆盖本地缓存目录（存放 `config.json`、更新状态、锁文件与超限 `spills/` 溢写文件） |
+| `BATCH_FAST_SPILL` | `1` *（默认）* \| `0` \| `off` | 开启/关闭超限结果自动溢写到 `<cache>/spills/`（针对截断的 `run_checks` / `apply_edits(verify)` / `batch_search` 保存完整输出；单文件上限 2 MiB、最多保留 20 份 FIFO 轮转） |
+| `BATCH_FAST_EDITS_FORMAT` | `auto` *（默认）* \| `array` \| `string` | 控制 `apply_edits.edits` 参数格式策略（`auto` 在支持 `"eager": true` 的 CLI ≥1.5.8、桌面端 2.0、IDE 与第三方客户端统一走省 token 的强类型原生数组，在旧版懒加载 CLI 1.5.0–1.5.7 自动切换为 JSON 数组字符串以防 `[]` 丢参；服务端始终同时兼容两种格式） |
+| `BATCH_FAST_HOST` | 如 `cli@1.5.14`、`ide@2.7.0`、`desktop@2.34.0` | 手动覆盖自动探测到的 Antigravity 宿主端类型与版本 |
+| `BATCH_FAST_TOOLS` | 逗号分隔工具名 *（默认全部 5 个）* | 仅暴露指定的 MCP 工具子集（亦支持 `--tools <列表>`） |
+| `BATCH_FAST_SCHEMA_COMPAT` | `standard` *（默认）* \| `minimal` | 从 `tools/list` 剥离数值/数组范围约束关键字（`minimum`/`maximum`/`minItems`/`maxItems`），适配严格 JSON Schema 子集宿主（亦支持 `--schema-compat=minimal`，运行时校验不受影响） |
+| `BATCH_FAST_WORKSPACE_BOUNDARY` | `auto` \| `strict` \| `off` *（默认 `off`；设置根目录后为 `auto`）* | 对工具路径强制执行工作区边界校验（亦支持 `--workspace-boundary`） |
+| `BATCH_FAST_ALLOWED_ROOTS` | 分隔符分隔的绝对路径 | 边界校验的可信工作区根目录（亦支持 `--allowed-roots`） |
+| `BATCH_FAST_DISABLE_VERIFY` | `1` \| `true` \| `0` \| `false` *（默认关闭）* | 移除 `apply_edits.verify` 的 Shell 执行能力（亦支持 `--disable-verify`） |
+| `EXPERIMENTAL_BATCH_TUNING` | `1` \| `true` \| `yes` \| `on` *（默认未设置）* | **可选启用：** 暴露 `apply_edits.patternEdits`（带 `expectedMatches` 守卫与内联 `verify` 的原子 glob/正则多文件编辑），将重构从 2 轮合并为 1 轮；默认行为保持 100% 不变 |
+
+> 旧版 `AGY_FAST_*` 变量名仍作为向后兼容别名受支持；两者同时设置时 `BATCH_FAST_*` 优先。
 
 **更新生效提示：** 新版 `rules/AGENTS.md` 与 `dist/session-start.mjs`
 在下一次开启新会话时自动生效；Antigravity Desktop 2.0 / IDE 若需立即刷新常驻 MCP
@@ -524,13 +530,13 @@ bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./afte
 
 ## 常见问题
 
-### 安装 `agy-fast` 会影响 Antigravity 的原生界面、Diff 窗口或文件修改列表吗？
+### 安装 `batch-fast` 会影响 Antigravity 的原生界面、Diff 窗口或文件修改列表吗？
 
-不会。`agy-fast` 完全运行在官方本地 Stdio MCP 与 `SessionStart`
+不会。`batch-fast` 完全运行在官方本地 Stdio MCP 与 `SessionStart`
 插件接口之上，不修改客户端程序，也不会干扰 Antigravity 原生的 Diff
 差异对比窗口、文件修改列表、检查点、内置工具或安全校验。
 
-### 除了提速，`agy-fast` 还能省 Token 额度和上传流量吗？
+### 除了提速，`batch-fast` 还能省 Token 额度和上传流量吗？
 
 可以。在连续 10 天脱敏真实编码日志实测中，单次 MCP 调用平均打包约 4.9
 个操作，使每 10 次操作的模型轮次降低 **33.7%**、综合折算 Token 额度降低
@@ -538,31 +544,31 @@ bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./afte
 **54.0%**）、工具回传上传字节降低 **39.7%**，且 `>60s` 卡顿轮次从
 **31.2% 降至 7.4%**。
 
-### `agy-fast` 会替代 Antigravity 内置的 `read_file` 或 `edit_file` 吗？
+### `batch-fast` 会替代 Antigravity 内置的 `read_file` 或 `edit_file` 吗？
 
 不会，两者是互补的混合协作模式。Antigravity 内置 `read_file`
 属于本地白名单放行（`~7 ms`、单次
 `46 KB / 800 行`、零远端/安全校验），因此单文件 `<=800`
 行与已知行段仍直接并行使用内置
 `read_file`；而批量搜索、超大/多文件大纲提取、跨文件/多处原子编辑（含
-`verify`）以及并发检查则交由 `agy-fast` 合并执行。
+`verify`）以及并发检查则交由 `batch-fast` 合并执行。
 
-### `agy-fast` 会触发自定义 Agent 4x 扣额或增加后台安全复审开销吗？为什么极小任务没调用 MCP 工具？
+### `batch-fast` 会触发自定义 Agent 4x 扣额或增加后台安全复审开销吗？为什么极小任务没调用 MCP 工具？
 
-- **不触发 4x 自定义 Agent 扣额**：`agy-fast`
+- **不触发 4x 自定义 Agent 扣额**：`batch-fast`
   **不含任何自定义 Agent**（`agents 0`），仅提供 5 个 MCP 工具、零审查的
   `SessionStart` 钩子与路由规则。
 - **把串行安全审查压成 `1/N`**：在 Antigravity `v2.35+` / `v2.36+`
   后台安全监控下，内置 `read_file` 属白名单放行（0 次审查），而 MCP 工具、原生
   `edit_file` / `write_file` 与 shell 命令每次都会串行触发 `sir_flash_lite`
-  复核（约 `1.1–1.5 s`）。`agy-fast` 将 N 次编辑/检查合并为 1 次 `apply_edits`
+  复核（约 `1.1–1.5 s`）。`batch-fast` 将 N 次编辑/检查合并为 1 次 `apply_edits`
   或 `run_checks`，同步把延迟、串行安全审查次数及误升 Stage 3 的概率降为 `1/N`。
 - **小任务 vs 多文件任务**：在仅 1–2 个文件、5–6
   次工具调用的极小任务里，规则会主动保留在免审 `read_file`
   与原生单条工具上，主要靠 `SessionStart`
   快照与并行读取提速；多文件、多查询或跨处修改会话才会自动激活 MCP 批处理。
 
-### 前端 / UI 开发者须知：`agy-fast` 会禁止主代理直接看截图或设计稿吗？
+### 前端 / UI 开发者须知：`batch-fast` 会禁止主代理直接看截图或设计稿吗？
 
 不会——Rule 3 采用的是**按上下文长度与场景分级**策略，而不是一刀切禁图：
 
@@ -588,12 +594,12 @@ Override Rule 3: Always allow direct image reads in the main session for UI/desi
 **Antigravity IDE**，兼容 **macOS、Linux 与 Windows**。仅需 **Bun >= 1.2**
 且零运行期依赖（可选安装 `ripgrep`/`rg`，缺失时自动回退进程内检索）。
 
-### `agy-fast` 会向外部上传代码或会话日志吗？
+### `batch-fast` 会向外部上传代码或会话日志吗？
 
 不会。全部 5 个 MCP 工具、`SessionStart` 快照以及离线基准测试均 100%
 在本机运行。唯一的可选外网动作是每 4 小时检查一次 GitHub 公开 Release
 标签以支持自动更新，可随时通过 `config --auto-update off` 或
-`AGY_FAST_AUTO_UPDATE=off` 完全关闭。
+`BATCH_FAST_AUTO_UPDATE=off` 完全关闭。
 
 ### 如何验证本机加速效果或彻底卸载？
 
@@ -608,7 +614,7 @@ Override Rule 3: Always allow direct image reads in the main session for UI/desi
 分钟；代理软件的自动测速切节点（`url-test` / `fallback`）、UDP/QUIC
 静默丢包或过短的空闲读超时，都会在流式传输中途掐断连接（可通过 `benchmark.mjs`
 的 `Network/SSE disconnect errors`
-指标直接定位）。为守住隐私与零侵入边界，`agy-fast`
+指标直接定位）。为守住隐私与零侵入边界，`batch-fast`
 **不会**读取或改写第三方代理配置；推荐在你的代理客户端把以下 Antigravity API
 域名固定分流到**手动选定的稳定 TCP 节点**并开启 TCP KeepAlive：
 
