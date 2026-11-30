@@ -630,3 +630,240 @@ for (const locale of ['en', 'zh']) {
     `Generated ${path.relative(rootDir, outPath)} (${(stat.size / 1024).toFixed(1)} KB)`
   );
 }
+
+const EXP_COPY = {
+  en: {
+    agyNote: '60 ms CPU · 434 B return · Node v26',
+    agyStat1Label: 'Local Wall',
+    agyStat1Val: '60 ms',
+    agyStat2Label: 'Tool Return',
+    agyStat2Val: '434 B',
+    agyStat3Label: '2 Turns',
+    agyStat3Val: '14.1s',
+    agySub: 'Original · Node 26 · 2 turns',
+    expBadge: '50ms wall',
+    expCmd: 'patternEdits + expectedMatches:3 + verify',
+    expDoneIn: 'Task Completed in 7.1s',
+    expFootDone: '✓ 7.1s · 1 turn · 40ms CPU (-33%) · 0 spills',
+    expFootWait: 'Executing 1-turn atomic patternEdits + verify...',
+    expNote:
+      'expectedMatches + verify · Pi · OpenCode · Claude · Codex · Antigravity',
+    expStat1Label: '1 vs 2 Turns',
+    expStat1Val: '-50%',
+    expStat2Label: '331 B Return',
+    expStat2Val: '-23.7%',
+    expStat3Label: '40 ms CPU',
+    expStat3Val: '-33.3%',
+    expSub: 'Opt-in patternEdits · 1 turn',
+    expTitle: 'With batch-fast (EXP)',
+    expTurnTitle: 'apply_edits(patternEdits+verify)',
+    footer:
+      'Opt-in EXPERIMENTAL_BATCH_TUNING=1: collapses deterministic multi-file refactors from 2 turns → 1 turn (~50% faster end-to-end) · bench:abc measured',
+    headerSub: '1-Turn Refactor + Verify',
+    headerTitle: 'batch-fast · EXPERIMENTAL_BATCH_TUNING=1',
+    outFile: 'demo-experimental-tuning.svg',
+    taskPill: 'Task: Rename symbol across 3 files → Verify build & tests'
+  },
+  zh: {
+    agyNote: '60 ms CPU · 434 B 返回 · Node v26',
+    agyStat1Label: '本地耗时',
+    agyStat1Val: '60 ms',
+    agyStat2Label: '工具返回',
+    agyStat2Val: '434 B',
+    agyStat3Label: '2 轮完成',
+    agyStat3Val: '14.1s',
+    agySub: '原版 · Node 26 · 2 轮',
+    expBadge: '50ms 耗时',
+    expCmd: 'patternEdits + expectedMatches:3 + verify',
+    expDoneIn: '任务耗时 7.1s 完成',
+    expFootDone: '✓ 7.1s · 1 轮 · 40ms CPU (-33%) · 0 溢盘',
+    expFootWait: '正在执行单轮原子 patternEdits + verify...',
+    expNote: '原子 expectedMatches + verify · 5 大 AI Agent',
+    expStat1Label: '1 轮 vs 2 轮',
+    expStat1Val: '-50%',
+    expStat2Label: '331 B 返回',
+    expStat2Val: '-23.7%',
+    expStat3Label: '40 ms CPU',
+    expStat3Val: '-33.3%',
+    expSub: '实验性 patternEdits · 单轮',
+    expTitle: '使用 batch-fast (实验性)',
+    expTurnTitle: 'apply_edits(patternEdits+verify)',
+    footer:
+      '可选启用 EXPERIMENTAL_BATCH_TUNING=1：确定性多文件重构从 2 轮合并为 1 轮（端到端提速约 50%）· bench:abc 实测',
+    headerSub: '单轮重构 + 校验',
+    headerTitle: 'batch-fast · EXPERIMENTAL_BATCH_TUNING=1',
+    outFile: 'demo-experimental-tuning-zh.svg',
+    taskPill: '任务：跨 3 文件重命名符号 → 构建与测试校验'
+  }
+};
+
+function buildExpCss() {
+  return `
+    .exp-hdr-bar { animation: expHdr 10s linear infinite; }
+    @keyframes expHdr { 0% { transform: scaleX(0); } 11.05%, 100% { transform: scaleX(1); } }
+    .exp-t1-bar { animation: expT1Bar 10s linear infinite; }
+    @keyframes expT1Bar { 0% { transform: scaleX(0); opacity: 1; } 11.05% { transform: scaleX(1); opacity: 1; } 11.06%, 100% { opacity: 0; } }
+    .exp-wait { animation: expWait 10s step-end infinite; }
+    @keyframes expWait { 0% { opacity: 1; } 11.05% { opacity: 0; } 100% { opacity: 0; } }
+    .exp-done { animation: expDone 10s step-end infinite; }
+    @keyframes expDone { 0% { opacity: 0; } 11.05% { opacity: 1; } 100% { opacity: 1; } }
+    .exp-sum { animation: expSum 10s ease-out infinite; }
+    @keyframes expSum { 0%, 10.8% { opacity: 0; } 12.8%, 100% { opacity: 1; } }
+  `;
+}
+
+function renderExperimentalColumn(c, ec) {
+  const x = 884;
+  const y = 68;
+  const w = 412;
+  const h = 506;
+  const accent = '#34D399';
+  const saved = (48.2 - 7.1).toFixed(1);
+
+  const turnEls = `<text x="${x + w - 108}" y="${y + 28}" text-anchor="middle" fill="#CBD5E1" font-size="11" font-weight="600">${esc(c.turnWord)} 1/1</text>`;
+  const timerEls = `<text x="${x + w - 40}" y="${y + 28}" text-anchor="middle" fill="${accent}" font-size="11" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">7.1s</text>`;
+
+  let out = renderChrome(
+    x,
+    y,
+    w,
+    h,
+    ec.expTitle,
+    ec.expSub,
+    turnEls,
+    timerEls,
+    accent,
+    'exp-hdr-bar'
+  );
+
+  const rowX = x + 14;
+  const rowW = w - 28;
+  const snapY = y + 66;
+  out += `
+    <rect x="${rowX}" y="${snapY}" width="${rowW}" height="52" rx="8" fill="#101E36" stroke="#1E3A5F" stroke-width="1.2" />
+    <text x="${rowX + 12}" y="${snapY + 21}" fill="#38BDF8" font-size="12" font-weight="700">⚡ ${esc(c.snapTitle)}</text>
+    <rect x="${rowX + rowW - 94}" y="${snapY + 9}" width="84" height="17" rx="8.5" fill="${accent}22" />
+    <text x="${rowX + rowW - 52}" y="${snapY + 21}" text-anchor="middle" fill="${accent}" font-size="10" font-weight="700">${esc(c.snapBadgeBf)}</text>
+    <text x="${rowX + 12}" y="${snapY + 39}" fill="#94A3B8" font-size="10.5">${esc(c.snapSub)}</text>
+  `;
+
+  const t1Y = snapY + 62;
+  out += `
+    <rect x="${rowX}" y="${t1Y}" width="${rowW}" height="58" rx="8" fill="#11192C" stroke="#1E293B" stroke-width="1.2" />
+    <rect x="${rowX + 10}" y="${t1Y + 10}" width="26" height="17" rx="5" fill="#064E3B" />
+    <text x="${rowX + 23}" y="${t1Y + 22}" text-anchor="middle" fill="#34D399" font-size="10.5" font-weight="700">T1</text>
+    <text x="${rowX + 44}" y="${t1Y + 22.5}" fill="#F1F5F9" font-size="10.8" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(ec.expTurnTitle)}</text>
+    <rect x="${rowX + rowW - 110}" y="${t1Y + 9}" width="66" height="17" rx="8.5" fill="${accent}22" />
+    <text x="${rowX + rowW - 77}" y="${t1Y + 21}" text-anchor="middle" fill="${accent}" font-size="9.5" font-weight="600">${esc(ec.expBadge)}</text>
+    <text x="${rowX + rowW - 10}" y="${t1Y + 22}" text-anchor="end" fill="#94A3B8" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">7.1s</text>
+    <text x="${rowX + 12}" y="${t1Y + 42}" fill="#94A3B8" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(ec.expCmd)}</text>
+    <rect class="bar exp-t1-bar" opacity="0" x="${rowX + 10}" y="${t1Y + 53}" width="${rowW - 20}" height="2.5" rx="1.25" fill="${accent}" />
+  `;
+
+  const sumY = t1Y + 76;
+  const sumH = 242;
+  const boxW = 114;
+  const boxGap = 11;
+  const boxStart = rowX + 10;
+
+  out += `
+    <g class="exp-sum" opacity="1">
+      <rect x="${rowX}" y="${sumY}" width="${rowW}" height="${sumH}" rx="10" fill="#0D2229" stroke="${accent}66" stroke-width="1.3" />
+      <circle cx="${rowX + 26}" cy="${sumY + 28}" r="11" fill="${accent}" />
+      <path d="M${rowX + 21} ${sumY + 28} l3.5 3.5 l6.5 -7" stroke="#0B1120" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="${rowX + 46}" y="${sumY + 26}" fill="#F8FAFC" font-size="14" font-weight="700">${esc(ec.expDoneIn)}</text>
+      <text class="fast-sub-wait" opacity="0" x="${rowX + 46}" y="${sumY + 42}" fill="${accent}" font-size="11">${esc(c.doneSubWait)}</text>
+      <text class="fast-sub-final" opacity="1" x="${rowX + 46}" y="${sumY + 42}" fill="${accent}" font-size="11">${esc(c.doneSubFinal(saved))}</text>
+
+      <rect x="${boxStart}" y="${sumY + 72}" width="${boxW}" height="74" rx="8" fill="#0F172A" stroke="#1E293B" stroke-width="1" />
+      <text x="${boxStart + boxW / 2}" y="${sumY + 104}" text-anchor="middle" fill="${accent}" font-size="17" font-weight="700">${esc(ec.expStat1Val)}</text>
+      <text x="${boxStart + boxW / 2}" y="${sumY + 126}" text-anchor="middle" fill="#94A3B8" font-size="10.5">${esc(ec.expStat1Label)}</text>
+
+      <rect x="${boxStart + boxW + boxGap}" y="${sumY + 72}" width="${boxW}" height="74" rx="8" fill="#0F172A" stroke="#1E293B" stroke-width="1" />
+      <text x="${boxStart + boxW + boxGap + boxW / 2}" y="${sumY + 104}" text-anchor="middle" fill="${accent}" font-size="17" font-weight="700">${esc(ec.expStat2Val)}</text>
+      <text x="${boxStart + boxW + boxGap + boxW / 2}" y="${sumY + 126}" text-anchor="middle" fill="#94A3B8" font-size="10.5">${esc(ec.expStat2Label)}</text>
+
+      <rect x="${boxStart + (boxW + boxGap) * 2}" y="${sumY + 72}" width="${boxW}" height="74" rx="8" fill="#0F172A" stroke="#1E293B" stroke-width="1" />
+      <text x="${boxStart + (boxW + boxGap) * 2 + boxW / 2}" y="${sumY + 104}" text-anchor="middle" fill="${accent}" font-size="17" font-weight="700">${esc(ec.expStat3Val)}</text>
+      <text x="${boxStart + (boxW + boxGap) * 2 + boxW / 2}" y="${sumY + 126}" text-anchor="middle" fill="#94A3B8" font-size="10.5">${esc(ec.expStat3Label)}</text>
+
+      <text x="${rowX + rowW / 2}" y="${sumY + 196}" text-anchor="middle" fill="#94A3B8" font-size="10.5">${esc(ec.expNote)}</text>
+    </g>
+
+    <line x1="${x + 14}" y1="${y + h - 38}" x2="${x + w - 14}" y2="${y + h - 38}" stroke="#1E293B" stroke-width="1" />
+    <text class="exp-wait" opacity="0" x="${x + 16}" y="${y + h - 16}" fill="#94A3B8" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(ec.expFootWait)}</text>
+    <text class="exp-done" opacity="1" x="${x + 16}" y="${y + h - 16}" fill="${accent}" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(ec.expFootDone)}</text>
+  `;
+  return out;
+}
+
+function buildExperimentalSvg(locale) {
+  const c = COPY[locale];
+  const ec = EXP_COPY[locale];
+  const fontStack =
+    locale === 'zh'
+      ? "'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', -apple-system, sans-serif"
+      : "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif";
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${esc(ec.headerTitle)}">
+  <style>
+    ${buildWindowCss()}
+    ${buildExpCss()}
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; }
+    }
+  </style>
+  <g font-family="${fontStack}">
+    <rect width="${WIDTH}" height="${HEIGHT}" fill="#0B1120" />
+    ${DOT_GRID_SVG}
+
+    <rect x="24" y="14" width="32" height="32" rx="8" fill="#111C33" stroke="#1E293B" stroke-width="1.2" />
+    <path d="M40 20 L48 37 L43 37 L40 31 L37 37 L32 37 Z" fill="#F8FAFC" />
+    <circle cx="40" cy="39" r="2" fill="#34D399" />
+    <text x="68" y="36" fill="#F8FAFC" font-size="16.5" font-weight="700">${esc(ec.headerTitle)}</text>
+    <text x="515" y="36" fill="#94A3B8" font-size="13">${esc(ec.headerSub)}</text>
+
+    <rect x="758" y="16" width="538" height="28" rx="14" fill="#111C33" stroke="#1E3A5F" stroke-width="1.2" />
+    <text x="1027" y="34" text-anchor="middle" fill="#CBD5E1" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(ec.taskPill)}</text>
+
+    ${renderBaseColumn(c)}
+    ${renderFastColumn({
+      accent: '#38BDF8',
+      c,
+      footDone: c.agyFootDone,
+      footWait: c.agyFootWait,
+      noteText: ec.agyNote,
+      prefix: 'agy',
+      snapBadge: c.snapBadgeAgy,
+      stat1Label: ec.agyStat1Label,
+      stat1Val: ec.agyStat1Val,
+      stat2Label: ec.agyStat2Label,
+      stat2Val: ec.agyStat2Val,
+      stat3Label: ec.agyStat3Label,
+      stat3Val: ec.agyStat3Val,
+      sub: ec.agySub,
+      t1Badge: c.agyBadge1,
+      t1Dur: 6.7,
+      t2Badge: c.agyBadge2,
+      t2Dur: 7.4,
+      title: c.agyTitle,
+      totalSec: 14.1,
+      x: 454
+    })}
+    ${renderExperimentalColumn(c, ec)}
+
+    <text x="${WIDTH / 2}" y="${HEIGHT - 16}" text-anchor="middle" fill="#64748B" font-size="11.2">${esc(ec.footer)}</text>
+  </g>
+</svg>
+`;
+}
+
+for (const locale of ['en', 'zh']) {
+  const svg = buildExperimentalSvg(locale);
+  const outPath = path.join(assetsDir, EXP_COPY[locale].outFile);
+  await fs.writeFile(outPath, svg, 'utf8');
+  const stat = await fs.stat(outPath);
+  console.log(
+    `Generated ${path.relative(rootDir, outPath)} (${(stat.size / 1024).toFixed(1)} KB)`
+  );
+}
