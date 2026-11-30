@@ -5,6 +5,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [0.0.1-agy] - 2026-11-30
+
+### Added
+
+- **Multi-agent ports:** First-class support for **Pi (`pi.dev`)**, **OpenCode
+  (V2)**, **Claude Code & Claude Desktop**, **Codex CLI & ChatGPT Desktop**,
+  and **Google Antigravity** (`scripts/install.mjs --host ...`,
+  `src/adapters/`).
+- **Bun single-binary & runtime fast paths:** Static `src/bin.ts` entrypoint
+  with Bun Canary `--aot --trim` (`41.32 MB`, `15.5 MB` trimmed),
+  `Bun.spawn`/`Bun.which`/`Bun.file` fast paths, and single-pass `rg --json`
+  with `abortOnTruncate` 2-pass fallback.
+- **Opt-in `EXPERIMENTAL_BATCH_TUNING=1`:** Unlocks `apply_edits.patternEdits`
+  for 1-turn atomic multi-file pattern/glob refactors with `expectedMatches`
+  guards and inline `verify` (`-50%` turns, `-23.7%` tool-return bytes, `-33.3%`
+  CPU in `bench:abc`).
+- **Modern Bun + TypeScript 7 toolchain:** Migrated to `bun.lock`, `Bun.build`,
+  `bun test`, TypeScript 7 (`@types/bun`), Biome, rumdl, ls-lint, and lefthook,
+  plus `ci-agy.yml` and automated SemVer `release-agy.yml`.
+- **Reproducible benchmarks & vector SVG demos:** Added `scripts/bench-abc.mjs`,
+  `docs/BENCHMARK.md`, and animated 3-way comparison vector SVGs.
+
+---
+
 ## [0.3.3] - 2026-11-29
 
 ### Added
