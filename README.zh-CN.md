@@ -75,13 +75,15 @@ ESM 产物 `dist/*.mjs`，或可通过 `bun run build:bin`
 **macOS / Linux：**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.sh | sh
+curl -fsSL \
+  https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.sh | sh
 ```
 
 **Windows（PowerShell）：**
 
 ```powershell
-irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 | iex
+irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 `
+  | iex
 ```
 
 **全平台通用（通过 Bun / `bunx`）：**
@@ -139,7 +141,8 @@ node scripts/install.mjs install --host pi              # Pi (pi.dev)
 node scripts/install.mjs install --host opencode        # OpenCode V2
 node scripts/install.mjs install --host claude-code     # Claude Code
 node scripts/install.mjs install --host claude-desktop  # Claude Desktop
-node scripts/install.mjs install --host codex           # Codex CLI / ChatGPT Desktop
+# Codex CLI / ChatGPT Desktop
+node scripts/install.mjs install --host codex
 node scripts/install.mjs install                        # Google Antigravity
 ```
 
@@ -149,12 +152,14 @@ Antigravity 会自动发现 `~/.gemini/config/plugins/` 下的插件：
 
 ```bash
 # macOS / Linux
-git clone https://github.com/dalisoft/batch-fast.git ~/.gemini/config/plugins/agy-fast
+git clone https://github.com/dalisoft/batch-fast.git \
+  ~/.gemini/config/plugins/agy-fast
 ```
 
 ```powershell
 # Windows (PowerShell)
-git clone https://github.com/dalisoft/batch-fast.git "$env:USERPROFILE\.gemini\config\plugins\agy-fast"
+git clone https://github.com/dalisoft/batch-fast.git `
+  "$env:USERPROFILE\.gemini\config\plugins\agy-fast"
 ```
 
 #### 使用 `agy` 官方 CLI 安装
@@ -177,7 +182,10 @@ node scripts/install.mjs install --project /path/to/your-repo
 将以下指令直接发送给 Antigravity：
 
 ```text
-请将 https://github.com/dalisoft/batch-fast.git 克隆到 ~/.gemini/config/plugins/agy-fast，运行 `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor` 验证可用性，并启用 agy-fast 插件。
+请将 https://github.com/dalisoft/batch-fast.git 克隆到
+~/.gemini/config/plugins/agy-fast，运行
+`node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`
+验证可用性，并启用 agy-fast 插件。
 ```
 
 </details>
@@ -336,11 +344,15 @@ bun dist/benchmark.mjs analyze --local
 # 仅分析最近修改的 10 个本地会话
 bun dist/benchmark.mjs analyze --local --recent 10
 
-# 按插件安装时间切分（兼容旧对话续聊），对比“已用 vs 未用 batch-fast”
-bun dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
+# 按插件安装时间切分（兼容旧对话续聊），
+# 对比“已用 vs 未用 batch-fast”
+bun dist/benchmark.mjs analyze --local \
+  --since 2026-11-19T12:51:00+08:00 --split-usage
 
 # 对比同一任务启用插件前后的指标变化
-bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./after/transcript.jsonl
+bun dist/benchmark.mjs compare \
+  --before ./before/transcript.jsonl \
+  --after ./after/transcript.jsonl
 ```
 
 ## 5 个核心 MCP 工具
@@ -428,7 +440,12 @@ bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./afte
 ```json
 {
   "queries": [
-    { "type": "regex", "pattern": "export (async )?function", "fileType": "typescript", "outputMode": "files_with_matches" },
+    {
+      "type": "regex",
+      "pattern": "export (async )?function",
+      "fileType": "typescript",
+      "outputMode": "files_with_matches"
+    },
     { "type": "fuzzy", "pattern": "mcp server" },
     { "type": "git", "pattern": "status --short" }
   ]
@@ -440,8 +457,21 @@ bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./afte
 ```json
 {
   "edits": [
-    { "path": "src/a.ts", "hunks": [{ "target": "oldCall()", "replacement": "newCall()" }] },
-    { "path": "src/b.ts", "hunks": [{ "target": "v1", "replacement": "v2", "startLine": 10, "endLine": 25 }] }
+    {
+      "path": "src/a.ts",
+      "hunks": [{ "target": "oldCall()", "replacement": "newCall()" }]
+    },
+    {
+      "path": "src/b.ts",
+      "hunks": [
+        {
+          "target": "v1",
+          "replacement": "v2",
+          "startLine": 10,
+          "endLine": 25
+        }
+      ]
+    }
   ],
   "bestEffort": true,
   "verify": "bun run typecheck"
@@ -586,7 +616,8 @@ bun dist/benchmark.mjs compare --before ./before/transcript.jsonl --after ./afte
 ---
 trigger: always_on
 ---
-Override Rule 3: Always allow direct image reads in the main session for UI/design review.
+Override Rule 3: Always allow direct image reads in the main session for
+UI/design review.
 ```
 
 ### 支持哪些 Antigravity 客户端与操作系统？
@@ -674,8 +705,10 @@ bun install
 bun run typecheck   # TypeScript 严格类型检查
 bun run build       # 使用 Bun.build 打包 src/*.ts -> dist/*.mjs
 bun run build:bin   # 编译独立单文件二进制 -> bin-dist/
-bun run test        # 运行单元测试、MCP 协议测试、Hook 测试、基准测试与安装器测试
-bun run bench:stress # 运行 11 场景端到端压测与性能基准套件（传 --real-repo=<path> 可启用第 12 实仓场景）
+bun run test        # 单元、MCP 协议、Hook、基准与安装器测试
+# 11 场景端到端压测与性能基准
+# （--real-repo=<path> 启用第 12 实仓场景）
+bun run bench:stress
 bun run validate    # 运行 `agy plugin validate --strict .`
 ```
 
