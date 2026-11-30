@@ -184,16 +184,16 @@ These numbers were measured by upstream [`agy-fast`](https://github.com/INK-Q/ag
 
 | Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`agy-fast`) | Main Sessions (`batch-fast`) ¹ | Delta *(`agy-fast` vs. baseline)* | `≥150k` Long Context | Subagents |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **LLM turns / 10 actions** | 5.23 | **3.47** | — | **-33.7%** | **-38.2%** | **-58.8%** |
-| **Upstream requests / 10 actions** *(LLM + remote checks)* | 9.82 | **6.05** | — | **-38.4%** | **-42.6%** | **-62.0%** |
-| **Prompt Cache hit rate** *(miss spikes)* | 89.6% *(7.5%)* | **94.0%** *(4.8%)* | — | **+4.4 pp** | **95.0%** *(3.3%)* | 92.4% *(2.8%)* |
-| **Uncached fresh input / action** | 10,413 tok | **4,822 tok** | — | **-53.7%** | **-61.5%** | **-51.3%** |
-| **Est. billable quota / action** *(1 : 0.1 : 5)* | 22,458 eq | **15,387 eq** | — | **-31.5%** | **-36.5%** | **-54.0%** |
-| **Tool-return upload / action** *(actual local bytes)* | 5.06 KB | **3.05 KB** | — | **-39.7%** | **-42.6%** | **-13.3%** |
-| **Incremental text upload / action** *(fresh input est.)* | 35.6 KB | **16.5 KB** | — | **-53.7%** | **-61.6%** | **-51.3%** |
-| **Full-context text upload / action** *(stateless resend est.)* | 342.2 KB | **276.2 KB** | — | **-19.3%** | **-21.9%** | **-58.9%** |
+| **LLM turns / 10 actions** | 5.23 | **3.47** | *3.47* | **-33.7%** | **-38.2%** | **-58.8%** |
+| **Upstream requests / 10 actions** *(LLM + remote checks)* | 9.82 | **6.05** | *6.05* | **-38.4%** | **-42.6%** | **-62.0%** |
+| **Prompt Cache hit rate** *(miss spikes)* | 89.6% *(7.5%)* | **94.0%** *(4.8%)* | *94.0%* | **+4.4 pp** | **95.0%** *(3.3%)* | 92.4% *(2.8%)* |
+| **Uncached fresh input / action** | 10,413 tok | **4,822 tok** | *4,838 tok* | **-53.7%** | **-61.5%** | **-51.3%** |
+| **Est. billable quota / action** *(1 : 0.1 : 5)* | 22,458 eq | **15,387 eq** | *15,442 eq* | **-31.5%** | **-36.5%** | **-54.0%** |
+| **Tool-return upload / action** *(actual local bytes)* | 5.06 KB | **3.05 KB** | *3.05 KB* | **-39.7%** | **-42.6%** | **-13.3%** |
+| **Incremental text upload / action** *(fresh input est.)* | 35.6 KB | **16.5 KB** | *16.6 KB* | **-53.7%** | **-61.6%** | **-51.3%** |
+| **Full-context text upload / action** *(stateless resend est.)* | 342.2 KB | **276.2 KB** | *277.2 KB* | **-19.3%** | **-21.9%** | **-58.9%** |
 
-¹ **Not measured.** No `batch-fast` coding sessions have been recorded yet, so the column is left empty instead of repeating upstream's numbers. For the same tool calls `batch-fast` returns results of the same size as `agy-fast` 0.3.3 (see [Result size](docs/BENCHMARK.md#result-size)), so these token-side numbers are expected to carry over unchanged, not to improve. What has been measured for `batch-fast` is the server itself: see [Server Benchmark](#server-benchmark-agy-fast-033-vs-batch-fast) below.
+¹ **Projected, not measured.** No `batch-fast` coding sessions have been recorded. Each value is upstream's measured `agy-fast` value multiplied by the ratio between `batch-fast` and `agy-fast` 0.3.3 when both play the same scripted sessions as an Antigravity client (see [Simulated Sessions by Agent](#simulated-sessions-by-agent)). The two differ by less than 0.5%: turns and requests are identical, and `batch-fast` adds about 0.4% of input because its tool list, rules and start snapshot are slightly longer. On Antigravity `batch-fast` does not improve these numbers; what it changes is the server itself (see [Server Benchmark](#server-benchmark-agy-fast-033-vs-batch-fast)) and the agents it runs in.
 
 **Production hardening highlights (`v0.2.x`):**
 - **0 disk spills** across 134 consecutive `v0.2.x` MCP calls — strict `≤8.8 KB` UTF-8 inline cap prevents Antigravity's `output.txt` spill-to-disk extra turns.
@@ -208,6 +208,78 @@ These numbers were measured by upstream [`agy-fast`](https://github.com/INK-Q/ag
 - **Fixed prompt overhead:** `rules/AGENTS.md` + `SessionStart` snapshot add **~1.7k tokens** once per session (cached from turn 2 onward, `~170` eq tokens/turn). Avoiding a single redundant turn (`~44k` eq tokens) or blind full-file read pays back this overhead **>20×**.
 
 </details>
+
+### Simulated Sessions by Agent
+
+To compare the three setups under the same conditions in every agent, `bun run bench:sessions` plays three scripted tasks (**68 logical actions** on this repository) three ways: with the agent's built-in tools only (at most two calls per turn), with one `agy-fast` 0.3.3 call per step, and with one `batch-fast` call per step. **No model takes part.** A fixed script decides the calls, the calls are really run, result sizes are measured and tokens are estimated from bytes. Every session is written as a `transcript.jsonl` that the offline analyzer reads, with paths, names and text replaced while it is built.
+
+These are simulated numbers, not sessions with a model. The script batches everything a step allows, so the gains are an upper bound: where the simulation gives **-50%** turns, upstream measured **-33.7%** in real sessions. Method and assumptions: [docs/BENCHMARK.md](docs/BENCHMARK.md#simulated-sessions).
+
+**Antigravity**
+
+| Metric *(per logical action)* | Baseline | `agy-fast` 0.3.3 | `batch-fast` | Δ `agy-fast` 0.3.3 | Δ `batch-fast` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **LLM turns / 10 actions** | 6.18 | **3.09** | **3.09** | -50.0% | -50.0% |
+| **Upstream requests / 10 actions (LLM + remote checks)** | 9.12 | **5.74** | **5.74** | -37.1% | -37.1% |
+| **Prompt Cache hit rate (modelled)** | 90.7% | **83.8%** | **83.8%** | -6.9 pp | -6.9 pp |
+| **Uncached fresh input / action** | 2,035 tok | **997 tok** | **1,000 tok** | -51.0% | -50.8% |
+| **Est. billable quota / action (1 : 0.1 : 5)** | 4,365 eq | **1,741 eq** | **1,747 eq** | -60.1% | -60.0% |
+| **Tool-return upload / action (actual bytes)** | 4.82 KB | **0.89 KB** | **0.89 KB** | -81.6% | -81.6% |
+| **Incremental text upload / action** | 6.8 KB | **3.3 KB** | **3.3 KB** | -51.0% | -50.8% |
+| **Full-context text upload / action** | 73.2 KB | **20.6 KB** | **20.7 KB** | -71.8% | -71.7% |
+
+**Claude Code**
+
+| Metric *(per logical action)* | Baseline | `agy-fast` 0.3.3 | `batch-fast` | Δ `agy-fast` 0.3.3 | Δ `batch-fast` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **LLM turns / 10 actions** | 6.18 | **3.09** | **3.09** | -50.0% | -50.0% |
+| **Prompt Cache hit rate (modelled)** | 90.7% | **83.8%** | **83.7%** | -6.9 pp | -7.0 pp |
+| **Uncached fresh input / action** | 2,114 tok | **983 tok** | **937 tok** | -53.5% | -55.7% |
+| **Est. billable quota / action (1 : 0.1 : 5)** | 4,501 eq | **1,722 eq** | **1,649 eq** | -61.7% | -63.4% |
+| **Tool-return upload / action (actual bytes)** | 5.09 KB | **0.89 KB** | **0.89 KB** | -82.5% | -82.5% |
+| **Incremental text upload / action** | 7.1 KB | **3.3 KB** | **3.1 KB** | -53.5% | -55.7% |
+| **Full-context text upload / action** | 75.7 KB | **20.3 KB** | **19.2 KB** | -73.2% | -74.6% |
+
+**Codex**
+
+| Metric *(per logical action)* | Baseline | `agy-fast` 0.3.3 | `batch-fast` | Δ `agy-fast` 0.3.3 | Δ `batch-fast` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **LLM turns / 10 actions** | 6.18 | **3.09** | **3.09** | -50.0% | -50.0% |
+| **Prompt Cache hit rate (modelled)** | 90.8% | **83.8%** | **83.7%** | -7.0 pp | -7.1 pp |
+| **Uncached fresh input / action** | 1,858 tok | **982 tok** | **937 tok** | -47.1% | -49.6% |
+| **Est. billable quota / action (1 : 0.1 : 5)** | 4,005 eq | **1,716 eq** | **1,645 eq** | -57.2% | -58.9% |
+| **Tool-return upload / action (actual bytes)** | 4.24 KB | **0.89 KB** | **0.89 KB** | -79.1% | -79.1% |
+| **Incremental text upload / action** | 6.2 KB | **3.3 KB** | **3.1 KB** | -47.1% | -49.6% |
+| **Full-context text upload / action** | 67.4 KB | **20.3 KB** | **19.2 KB** | -69.9% | -71.5% |
+
+**OpenCode**
+
+| Metric *(per logical action)* | Baseline | `agy-fast` 0.3.3 | `batch-fast` | Δ `agy-fast` 0.3.3 | Δ `batch-fast` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **LLM turns / 10 actions** | 6.18 | **3.09** | **3.09** | -50.0% | -50.0% |
+| **Prompt Cache hit rate (modelled)** | 90.7% | **83.8%** | **83.7%** | -6.9 pp | -7.0 pp |
+| **Uncached fresh input / action** | 2,111 tok | **982 tok** | **936 tok** | -53.5% | -55.7% |
+| **Est. billable quota / action (1 : 0.1 : 5)** | 4,479 eq | **1,713 eq** | **1,640 eq** | -61.8% | -63.4% |
+| **Tool-return upload / action (actual bytes)** | 5.09 KB | **0.89 KB** | **0.89 KB** | -82.5% | -82.5% |
+| **Incremental text upload / action** | 7.0 KB | **3.3 KB** | **3.1 KB** | -53.5% | -55.7% |
+| **Full-context text upload / action** | 75.6 KB | **20.3 KB** | **19.2 KB** | -73.2% | -74.6% |
+
+**Pi**
+
+| Metric *(per logical action)* | Baseline | `agy-fast` 0.3.3 | `batch-fast` | Δ `agy-fast` 0.3.3 | Δ `batch-fast` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **LLM turns / 10 actions** | 6.18 | **3.09** | **3.09** | -50.0% | -50.0% |
+| **Prompt Cache hit rate (modelled)** | 90.8% | **83.8%** | **83.7%** | -7.0 pp | -7.1 pp |
+| **Uncached fresh input / action** | 1,857 tok | **982 tok** | **938 tok** | -47.1% | -49.5% |
+| **Est. billable quota / action (1 : 0.1 : 5)** | 4,001 eq | **1,713 eq** | **1,644 eq** | -57.2% | -58.9% |
+| **Tool-return upload / action (actual bytes)** | 4.24 KB | **0.89 KB** | **0.89 KB** | -79.1% | -79.1% |
+| **Incremental text upload / action** | 6.2 KB | **3.3 KB** | **3.1 KB** | -47.1% | -49.5% |
+| **Full-context text upload / action** | 67.4 KB | **20.3 KB** | **19.2 KB** | -69.9% | -71.4% |
+
+- **`batch-fast` and `agy-fast` batch the same way**, so turns and result sizes are equal. The 4–5% less input outside Antigravity comes from guidance: `batch-fast` sends about 1.5 KB of routing guidance through MCP, while `agy-fast` supports Antigravity only and is counted here with its 6.2 KB rules file.
+- **Most of the tool-return gap is outlines.** Without a server the script reads the whole file (up to 800 lines) where a server returns an outline; that is 9 of the 68 actions.
+- **The cache hit rate is modelled, and it points the other way from the real measurement.** The model assumes a perfect cache, so fewer turns make the uncached first turn weigh more. Upstream measured **+4.4 pp** in real sessions.
+- **Upstream requests** appear for Antigravity only: it checks edits, shell commands and server calls remotely before running them.
 
 ### Server Benchmark: `agy-fast` 0.3.3 vs `batch-fast`
 
@@ -471,6 +543,7 @@ bun run build       # Bundle src/*.ts -> dist/*.mjs with esbuild
 bun run test        # Run unit, MCP protocol, hook, benchmark, and installer tests
 bun run bench:stress # Run 11-scenario end-to-end stress & performance benchmark (+ optional --real-repo=<path> scenario 12)
 bun run bench:compare "<name>::<command>[::<arg>...]" ...  # Compare servers on time, CPU and memory (docs/BENCHMARK.md)
+bun run bench:sessions "<name>::<plugin dir>::<runtime>" ...  # Simulate sessions with and without a batching server, per agent (docs/BENCHMARK.md)
 bun run validate    # Run `agy plugin validate --strict .`
 ```
 
