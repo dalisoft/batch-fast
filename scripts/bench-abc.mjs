@@ -1,0 +1,419 @@
+#!/usr/bin/env bun
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const cwd = process.cwd();
+const rawArgs = process.argv.slice(2);
+let origMcp = path.join(cwd, "dist", "mcp-server.mjs");
+let origHook = path.join(cwd, "dist", "session-start.mjs");
+let aotBin = path.join(cwd, "bin-dist", "batch-fast-aot");
+
+for (const arg of rawArgs) {
+  if (arg.startsWith("--orig-mcp=")) origMcp = path.resolve(arg.slice("--orig-mcp=".length));
+  else if (arg.startsWith("--orig-hook=")) origHook = path.resolve(arg.slice("--orig-hook=".length));
+  else if (arg.startsWith("--aot-bin=")) aotBin = path.resolve(arg.slice("--aot-bin=".length));
+}
+
+const editDir = fs.mkdtempSync(path.join(os.tmpdir(), "batch-fast-abc-edits-"));
+const transcriptDir = path.join(cwd, ".tmp", "bench-abc");
+fs.mkdirSync(transcriptDir, { recursive: true });
+
+const AGENTS = [
+  {
+    id: "antigravity",
+    label: "Google Antigravity",
+    clientName: "antigravity",
+    hookArgs: ["session-start"],
+    hookInput: JSON.stringify({ workspacePaths: [cwd] }),
+    eagerSummary: true,
+  },
+  {
+    id: "claude",
+    label: "Claude Code / Desktop",
+    clientName: "claude-code",
+    hookArgs: ["session-start", "--format", "claude"],
+    hookInput: JSON.stringify({ cwd }),
+    eagerSummary: false,
+  },
+  {
+    id: "codex",
+    label: "Codex CLI / ChatGPT Desktop",
+    clientName: "codex-cli",
+    hookArgs: ["session-start", "--format=codex"],
+    hookInput: JSON.stringify({ cwd }),
+    eagerSummary: false,
+  },
+  {
+    id: "pi",
+    label: "Pi (pi.dev)",
+    clientName: "pi-coding-agent",
+    hookArgs: ["session-start", "--format", "text"],
+    hookInput: JSON.stringify({ cwd }),
+    eagerSummary: false,
+  },
+  {
+    id: "opencode",
+    label: "OpenCode (V2)",
+    clientName: "opencode",
+    hookArgs: ["session-start", "--format", "text"],
+    hookInput: JSON.stringify({ cwd }),
+    eagerSummary: false,
+  },
+];
+
+function resetEditFixtures() {
+  for (let i = 0; i < 3; i++) {
+    const filePath = path.join(editDir, `mod_${i}.ts`);
+    fs.writeFileSync(
+      filePath,
+      `export function fn_${i}(x: number): number {\n  const a = x + ${i};\n  const b = a * 2;\n  return b;\n}\n`,
+      "utf8",
+    );
+  }
+}
+
+function parseTimeL(stderr) {
+  const timeMatch = /([\d.]+)\s+real\s+([\d.]+)\s+user\s+([\d.]+)\s+sys/.exec(stderr || "");
+  const rssMatch = /(\d+)\s+maximum resident set size/.exec(stderr || "");
+  const footMatch = /(\d+)\s+peak memory footprint/.exec(stderr || "");
+  const realMs = timeMatch ? Math.round(Number.parseFloat(timeMatch[1]) * 1000) : 0;
+  const userMs = timeMatch ? Math.round(Number.parseFloat(timeMatch[2]) * 1000) : 0;
+  const sysMs = timeMatch ? Math.round(Number.parseFloat(timeMatch[3]) * 1000) : 0;
+  const peakRssMb = rssMatch ? Number((Number.parseInt(rssMatch[1], 10) / (1024 * 1024)).toFixed(1)) : 0;
+  const peakFootprintMb = footMatch ? Number((Number.parseInt(footMatch[1], 10) / (1024 * 1024)).toFixed(1)) : 0;
+  return { realMs, cpuMs: userMs + sysMs, peakRssMb, peakFootprintMb };
+}
+
+function buildBatchedRequests(clientName, eagerSummary) {
+  const wrap = (args) => (eagerSummary ? { ...args, toolSummary: "abc bench" } : args);
+  const reqs = [
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-03-26", clientInfo: { name: clientName, version: "1.0.0" } },
+    },
+    // Turn 1: 6 text/regex/git searches
+    {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: {
+        name: "batch_search",
+        arguments: wrap({
+          cwd,
+          queries: [
+            { type: "text", pattern: "resolveHostCompat" },
+            { type: "text", pattern: "DEFAULT_INLINE_MAX_BYTES" },
+            { type: "regex", pattern: "export (async )?function" },
+            { type: "regex", pattern: "interface .*Options" },
+            { type: "git", pattern: "status --short" },
+            { type: "git", pattern: "log -n 3 --oneline" },
+          ],
+        }),
+      },
+    },
+    // Turn 2: 6 more searches (text + regex + symbol + refs)
+    {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: {
+        name: "batch_search",
+        arguments: wrap({
+          cwd,
+          queries: [
+            { type: "text", pattern: "getRipgrepBinary" },
+            { type: "text", pattern: "bunSpawn" },
+            { type: "regex", pattern: "throw new Error" },
+            { type: "regex", pattern: "validateReadonlyGitArgs" },
+            { type: "symbol", pattern: "extractSymbolsFromLines" },
+            { type: "refs", pattern: "extractSymbolsFromLines" },
+          ],
+        }),
+      },
+    },
+    // Turn 3: 3 outlines
+    {
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: {
+        name: "quick_outline",
+        arguments: wrap({
+          cwd,
+          paths: ["src/mcp-server-core.ts", "src/tools/batch-search.ts", "src/utils/exec-utils.ts"],
+        }),
+      },
+    },
+    // Turn 4: 3 slices
+    {
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: {
+        name: "read_slices",
+        arguments: wrap({
+          cwd,
+          slices: [
+            { path: "src/mcp-server-core.ts", ranges: [[1, 120]] },
+            { path: "src/tools/batch-search.ts", ranges: [[1, 120]] },
+            { path: "src/utils/exec-utils.ts", ranges: [[1, 120]] },
+          ],
+        }),
+      },
+    },
+    // Turn 5: 6 hunks across 3 files (batched apply_edits)
+    {
+      jsonrpc: "2.0",
+      id: 6,
+      method: "tools/call",
+      params: {
+        name: "apply_edits",
+        arguments: wrap({
+          cwd: editDir,
+          dryRun: true,
+          edits: [0, 1, 2].map((i) => ({
+            path: path.join(editDir, `mod_${i}.ts`),
+            hunks: [
+              { target: `const a = x + ${i};`, replacement: `const a = x + ${i + 10};` },
+              { target: `const b = a * 2;`, replacement: `const b = a * 3;` },
+            ],
+          })),
+        }),
+      },
+    },
+    // Turn 6: 2 checks (run_checks)
+    {
+      jsonrpc: "2.0",
+      id: 7,
+      method: "tools/call",
+      params: {
+        name: "run_checks",
+        arguments: wrap({
+          cwd,
+          commands: [
+            { name: "chk1", command: `${process.execPath} -e "console.log('ok1')"` },
+            { name: "chk2", command: `${process.execPath} -e "console.log('ok2')"` },
+          ],
+        }),
+      },
+    },
+  ];
+  return reqs;
+}
+
+function runMcpWorkflow(bin, args, clientName, eagerSummary) {
+  resetEditFixtures();
+  const reqs = buildBatchedRequests(clientName, eagerSummary);
+  const payload = reqs.map((r) => JSON.stringify(r)).join("\n") + "\n";
+  const res = spawnSync("/usr/bin/time", ["-l", bin, ...args], {
+    cwd,
+    input: payload,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  if (res.status !== 0) {
+    throw new Error(`${bin} ${args.join(" ")} failed (${res.status}): ${res.stderr}`);
+  }
+  const lines = res.stdout.trim().split("\n").filter(Boolean);
+  if (lines.length !== reqs.length) {
+    throw new Error(`${bin}: expected ${reqs.length} responses, got ${lines.length}`);
+  }
+  let toolReturnBytes = 0;
+  const callReturns = [];
+  for (let i = 1; i < lines.length; i++) {
+    const msg = JSON.parse(lines[i]);
+    if (msg.result?.isError) {
+      throw new Error(`${bin} tool error on id=${msg.id}: ${msg.result.content?.[0]?.text}`);
+    }
+    const text = msg.result?.content?.[0]?.text || "";
+    const bytes = Buffer.byteLength(text, "utf8");
+    toolReturnBytes += bytes;
+    callReturns.push({ name: reqs[i].params.name, bytes });
+  }
+  return { ...parseTimeL(res.stderr), toolReturnBytes, callReturns };
+}
+
+function runHookTimed(bin, hookArgs, hookInput) {
+  const res = spawnSync("/usr/bin/time", ["-l", bin, ...hookArgs], {
+    cwd,
+    input: hookInput,
+    encoding: "utf8",
+    env: { ...process.env, AGY_FAST_AUTO_UPDATE: "off", CLAUDE_PROJECT_DIR: cwd },
+  });
+  if (res.status !== 0 || !res.stdout.trim()) {
+    throw new Error(`Hook ${bin} ${hookArgs.join(" ")} failed (${res.status}): ${res.stderr}`);
+  }
+  return parseTimeL(res.stderr);
+}
+
+function runSingleOpBaseline() {
+  resetEditFixtures();
+  // Execute the exact 26 operations individually (no batching): 12 rg/git spawns, 6 fs reads, 6 fs edits, 2 node checks
+  const t0 = performance.now();
+  let toolReturnBytes = 0;
+  const searchCmds = [
+    ["rg", ["--no-config", "--fixed-strings", "resolveHostCompat", "src"]],
+    ["rg", ["--no-config", "--fixed-strings", "DEFAULT_INLINE_MAX_BYTES", "src"]],
+    ["rg", ["--no-config", "export (async )?function", "src"]],
+    ["rg", ["--no-config", "interface .*Options", "src"]],
+    ["git", ["status", "--short"]],
+    ["git", ["log", "-n", "3", "--oneline"]],
+    ["rg", ["--no-config", "--fixed-strings", "getRipgrepBinary", "src"]],
+    ["rg", ["--no-config", "--fixed-strings", "bunSpawn", "src"]],
+    ["rg", ["--no-config", "throw new Error", "src"]],
+    ["rg", ["--no-config", "validateReadonlyGitArgs", "src"]],
+    ["rg", ["--no-config", "extractSymbolsFromLines", "src"]],
+    ["rg", ["--no-config", "extractSymbolsFromLines", "src"]],
+  ];
+  for (const [cmd, args] of searchCmds) {
+    const r = spawnSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+    toolReturnBytes += Buffer.byteLength((r.stdout || "").slice(0, 12_000), "utf8");
+  }
+  for (const f of ["src/mcp-server-core.ts", "src/tools/batch-search.ts", "src/utils/exec-utils.ts"]) {
+    const raw = fs.readFileSync(path.join(cwd, f), "utf8");
+    toolReturnBytes += Buffer.byteLength(raw.slice(0, 24_000), "utf8");
+    const lines = raw.split("\n").slice(0, 120).join("\n");
+    toolReturnBytes += Buffer.byteLength(lines, "utf8");
+  }
+  for (let i = 0; i < 3; i++) {
+    const fp = path.join(editDir, `mod_${i}.ts`);
+    let txt = fs.readFileSync(fp, "utf8");
+    txt = txt.replace(`const a = x + ${i};`, `const a = x + ${i + 10};`);
+    fs.writeFileSync(fp, txt, "utf8");
+    toolReturnBytes += 64;
+    txt = fs.readFileSync(fp, "utf8");
+    txt = txt.replace(`const b = a * 2;`, `const b = a * 3;`);
+    fs.writeFileSync(fp, txt, "utf8");
+    toolReturnBytes += 64;
+  }
+  for (const msg of ["ok1", "ok2"]) {
+    const r = spawnSync(process.execPath, ["-e", `console.log('${msg}')`], { cwd, encoding: "utf8" });
+    toolReturnBytes += Buffer.byteLength(r.stdout || "", "utf8");
+  }
+  const realMs = Math.round(performance.now() - t0);
+  return { realMs, toolReturnBytes, ops: 26, turns: 26 };
+}
+
+function writeDeidentifiedTranscript(outPath, variant, totalTurns, toolCallsList, hasSnapshot) {
+  const lines = [];
+  let tMs = 1_700_000_000_000;
+  if (hasSnapshot) {
+    lines.push(JSON.stringify({ type: "USER_INPUT", timestamp: tMs, content: "[de-identified prompt]\n[agy-fast startup snapshot]" }));
+  } else {
+    lines.push(JSON.stringify({ type: "USER_INPUT", timestamp: tMs, content: "[de-identified prompt]" }));
+  }
+  tMs += 200;
+  for (let i = 0; i < toolCallsList.length; i++) {
+    const call = toolCallsList[i];
+    lines.push(
+      JSON.stringify({
+        type: "PLANNER_RESPONSE",
+        timestamp: tMs,
+        input_tokens: 4500 + i * 300,
+        cache_read_tokens: i === 0 ? 0 : 12_000 + i * 1500,
+        output_tokens: 180,
+        tool_calls: [{ name: call.name, arguments: call.args || {} }],
+      }),
+    );
+    tMs += 400;
+  }
+  fs.writeFileSync(outPath, lines.join("\n") + "\n", "utf8");
+  const check = spawnSync(process.execPath, [path.join(cwd, "dist", "benchmark.mjs"), "analyze", outPath, "--json"], {
+    cwd,
+    encoding: "utf8",
+  });
+  if (check.status !== 0) {
+    throw new Error(`benchmark analyze failed on ${variant}: ${check.stderr}`);
+  }
+  return JSON.parse(check.stdout);
+}
+
+try {
+  // Warmup
+  runMcpWorkflow(aotBin, ["mcp"], "antigravity", true);
+
+  const baseline = runSingleOpBaseline();
+  const baselineCalls = Array.from({ length: 26 }, (_, i) => ({
+    name: i < 12 ? "grep_search" : i < 18 ? "view_file" : i < 24 ? "edit_file" : "run_command",
+  }));
+  const baseTranscript = writeDeidentifiedTranscript(
+    path.join(transcriptDir, "baseline.jsonl"),
+    "baseline",
+    26,
+    baselineCalls,
+    false,
+  );
+
+  const batchedCalls = [
+    { name: "mcp_agy-fast_fast_search", args: { queries: new Array(6).fill({}) } },
+    { name: "mcp_agy-fast_fast_search", args: { queries: new Array(6).fill({}) } },
+    { name: "mcp_agy-fast_fast_outline", args: { paths: ["a", "b", "c"] } },
+    { name: "mcp_agy-fast_fast_read_slices", args: { slices: [{}, {}, {}] } },
+    { name: "mcp_agy-fast_fast_edit", args: { edits: [{ hunks: [{}, {}] }, { hunks: [{}, {}] }, { hunks: [{}, {}] }] } },
+    { name: "mcp_agy-fast_fast_run_checks", args: { commands: [{}, {}] } },
+  ];
+
+  const agyTranscript = writeDeidentifiedTranscript(
+    path.join(transcriptDir, "agy-fast.jsonl"),
+    "agy-fast",
+    6,
+    batchedCalls,
+    true,
+  );
+  const bfTranscript = writeDeidentifiedTranscript(
+    path.join(transcriptDir, "batch-fast.jsonl"),
+    "batch-fast",
+    6,
+    batchedCalls,
+    true,
+  );
+
+  // Run Original agy-fast (Node 26) once (Antigravity native)
+  const origHookRes = fs.existsSync(origHook)
+    ? runHookTimed(process.execPath, [origHook], JSON.stringify({ workspacePaths: [cwd] }))
+    : null;
+  const origMcpRes = runMcpWorkflow(process.execPath, [origMcp], "antigravity", true);
+
+  const perAgent = [];
+  for (const agent of AGENTS) {
+    const hookRes = runHookTimed(aotBin, agent.hookArgs, agent.hookInput);
+    const mcpRes = runMcpWorkflow(aotBin, ["mcp"], agent.clientName, agent.eagerSummary);
+    perAgent.push({
+      agent: agent.label,
+      baseline: {
+        turnsPer10: baseTranscript.turnsPer10LogicalOps,
+        toolCalls: 26,
+        toolReturnKbPerOp: Number((baseline.toolReturnBytes / 1024 / 26).toFixed(2)),
+        wallMs: baseline.realMs,
+      },
+      origAgyFast:
+        agent.id === "antigravity"
+          ? {
+              turnsPer10: agyTranscript.turnsPer10LogicalOps,
+              toolCalls: 6,
+              toolReturnKbPerOp: Number((origMcpRes.toolReturnBytes / 1024 / 26).toFixed(2)),
+              wallMs: (origHookRes?.realMs || 0) + origMcpRes.realMs,
+              cpuMs: (origHookRes?.cpuMs || 0) + origMcpRes.cpuMs,
+              peakRssMb: Math.max(origHookRes?.peakRssMb || 0, origMcpRes.peakRssMb),
+            }
+          : null,
+      batchFast: {
+        turnsPer10: bfTranscript.turnsPer10LogicalOps,
+        toolCalls: 6,
+        toolReturnKbPerOp: Number((mcpRes.toolReturnBytes / 1024 / 26).toFixed(2)),
+        wallMs: hookRes.realMs + mcpRes.realMs,
+        cpuMs: hookRes.cpuMs + mcpRes.cpuMs,
+        peakRssMb: Math.max(hookRes.peakRssMb, mcpRes.peakRssMb),
+      },
+    });
+  }
+
+  console.log(JSON.stringify({ perAgent }, null, 2));
+} finally {
+  fs.rmSync(editDir, { recursive: true, force: true });
+  fs.rmSync(transcriptDir, { recursive: true, force: true });
+}

@@ -54,6 +54,7 @@
     "uninstall:plugin": "bun scripts/install.mjs uninstall",
     "doctor": "bun scripts/install.mjs doctor",
     "benchmark": "bun dist/benchmark.mjs",
+    "bench:abc": "bun scripts/bench-abc.mjs",
     "bench:stress": "bun run build && node scripts/stress-benchmark.mjs"
   },
   "keywords": [
