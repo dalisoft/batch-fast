@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { getFastEnv } from './env.js';
 import { sliceUtf8Bytes } from './output-filter.js';
 
 export type SpillToolName = 'run_checks' | 'apply_edits' | 'batch_search';
@@ -39,9 +40,7 @@ export function isSpillEnabled(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform
 ): boolean {
-  const raw = getEnvValue(env, 'AGY_FAST_SPILL', platform)
-    ?.trim()
-    .toLowerCase();
+  const raw = getFastEnv(env, 'SPILL', platform)?.trim().toLowerCase();
   if (!raw) return true;
   return !DISABLED_VALUES.has(raw);
 }
@@ -86,7 +85,7 @@ function resolveSpillPaths(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform
 ): ResolvedSpillPaths | null {
-  const customCache = getEnvValue(env, 'AGY_FAST_CACHE_DIR', platform)?.trim();
+  const customCache = getFastEnv(env, 'CACHE_DIR', platform)?.trim();
   if (customCache) {
     if (hasUnsafeControlChars(customCache)) return null;
     const cacheDir = path.resolve(customCache);

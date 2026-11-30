@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getFastEnv } from './utils/env.js';
 import {
   formatSessionStartCompatNotice,
   readSavedEditsFormat,
@@ -59,7 +60,7 @@ function parseHookFormat(
       raw = arg.slice('--format='.length);
     }
   }
-  const candidate = (raw ?? env.AGY_FAST_HOOK_FORMAT ?? 'antigravity')
+  const candidate = (raw ?? getFastEnv(env, 'HOOK_FORMAT') ?? 'antigravity')
     .trim()
     .toLowerCase();
   if (

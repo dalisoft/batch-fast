@@ -16,6 +16,7 @@ import {
   runReadSlices
 } from './tools/read-slices.js';
 import { type RunChecksInput, runChecks } from './tools/run-checks.js';
+import { getFastEnv } from './utils/env.js';
 import { MCP_CALL_BUDGET_SEC } from './utils/exec-utils.js';
 import {
   type EditsFormatMode,
@@ -309,10 +310,10 @@ export function parseMcpServerCliArgs(
     };
   }
   if (tools === undefined) {
-    const envTools = env.AGY_FAST_TOOLS?.trim();
+    const envTools = getFastEnv(env, 'TOOLS')?.trim();
     if (envTools) {
       try {
-        tools = parseToolFilter(envTools, 'AGY_FAST_TOOLS');
+        tools = parseToolFilter(envTools, 'BATCH_FAST_TOOLS');
       } catch (err) {
         return {
           error: err instanceof Error ? err.message : String(err),
@@ -321,24 +322,21 @@ export function parseMcpServerCliArgs(
       }
     }
   }
-  if (
-    workspaceBoundary === undefined &&
-    env.AGY_FAST_WORKSPACE_BOUNDARY?.trim()
-  ) {
-    const parsedBoundary = parseWorkspaceBoundaryMode(
-      env.AGY_FAST_WORKSPACE_BOUNDARY
-    );
+  const rawBoundary = getFastEnv(env, 'WORKSPACE_BOUNDARY')?.trim();
+  if (workspaceBoundary === undefined && rawBoundary) {
+    const parsedBoundary = parseWorkspaceBoundaryMode(rawBoundary);
     if (!parsedBoundary) {
       return {
-        error: `Invalid AGY_FAST_WORKSPACE_BOUNDARY value ${JSON.stringify(env.AGY_FAST_WORKSPACE_BOUNDARY)} (expected: auto | strict | off).`,
+        error: `Invalid BATCH_FAST_WORKSPACE_BOUNDARY value ${JSON.stringify(rawBoundary)} (expected: auto | strict | off).`,
         ok: false
       };
     }
     workspaceBoundary = parsedBoundary;
   }
-  if (allowedRoots === undefined && env.AGY_FAST_ALLOWED_ROOTS?.trim()) {
+  const rawAllowedRoots = getFastEnv(env, 'ALLOWED_ROOTS')?.trim();
+  if (allowedRoots === undefined && rawAllowedRoots) {
     try {
-      allowedRoots = parseAllowedRootsList(env.AGY_FAST_ALLOWED_ROOTS);
+      allowedRoots = parseAllowedRootsList(rawAllowedRoots);
     } catch (err) {
       return {
         error: err instanceof Error ? err.message : String(err),
@@ -346,13 +344,12 @@ export function parseMcpServerCliArgs(
       };
     }
   }
-  if (disableVerify === undefined && env.AGY_FAST_DISABLE_VERIFY?.trim()) {
-    const parsedDisable = parseBooleanFlagEnvStrict(
-      env.AGY_FAST_DISABLE_VERIFY
-    );
+  const rawDisableVerify = getFastEnv(env, 'DISABLE_VERIFY')?.trim();
+  if (disableVerify === undefined && rawDisableVerify) {
+    const parsedDisable = parseBooleanFlagEnvStrict(rawDisableVerify);
     if (parsedDisable === null) {
       return {
-        error: `Invalid AGY_FAST_DISABLE_VERIFY value ${JSON.stringify(env.AGY_FAST_DISABLE_VERIFY)} (expected boolean).`,
+        error: `Invalid BATCH_FAST_DISABLE_VERIFY value ${JSON.stringify(rawDisableVerify)} (expected boolean).`,
         ok: false
       };
     }
@@ -404,17 +401,17 @@ export function printMcpServerHelp(): void {
       'Options:',
       '  --tools <list>',
       '      Comma-separated subset of MCP tools to expose',
-      `      (valid: ${ALL_MCP_TOOLS.join(', ')}; env: AGY_FAST_TOOLS).`,
+      `      (valid: ${ALL_MCP_TOOLS.join(', ')}; env: BATCH_FAST_TOOLS).`,
       '  --schema-compat <standard|minimal>',
-      '      Schema keyword profile for tools/list (env: AGY_FAST_SCHEMA_COMPAT).',
+      '      Schema keyword profile for tools/list (env: BATCH_FAST_SCHEMA_COMPAT).',
       "      'minimal' strips numeric/array range keywords (minimum/maximum/minItems/maxItems)",
       '      for strict JSON Schema subset hosts while keeping all runtime checks intact.',
       '  --workspace-boundary <auto|strict|off>',
-      '      Enforce workspace boundary checks on tool paths (env: AGY_FAST_WORKSPACE_BOUNDARY).',
+      '      Enforce workspace boundary checks on tool paths (env: BATCH_FAST_WORKSPACE_BOUNDARY).',
       '  --allowed-roots <paths>',
-      '      Delimiter-separated absolute workspace roots (env: AGY_FAST_ALLOWED_ROOTS).',
+      '      Delimiter-separated absolute workspace roots (env: BATCH_FAST_ALLOWED_ROOTS).',
       '  --disable-verify',
-      '      Disable apply_edits.verify shell execution (env: AGY_FAST_DISABLE_VERIFY).',
+      '      Disable apply_edits.verify shell execution (env: BATCH_FAST_DISABLE_VERIFY).',
       '  -h, --help',
       '      Show this help message.',
       ''
@@ -948,7 +945,7 @@ export function createAgyFastServer(
     !selectedTools || selectedTools.has(name);
   const schemaCompat: SchemaCompatMode =
     options.schemaCompat ??
-    parseSchemaCompatMode(env.AGY_FAST_SCHEMA_COMPAT) ??
+    parseSchemaCompatMode(getFastEnv(env, 'SCHEMA_COMPAT')) ??
     'standard';
   const applySchemaCompat = (def: McpToolDefinition): McpToolDefinition =>
     schemaCompat === 'minimal'
@@ -959,19 +956,21 @@ export function createAgyFastServer(
     env
   });
 
+  const rawEnvAllowedRoots = getFastEnv(env, 'ALLOWED_ROOTS')?.trim();
   const explicitAllowedRoots: string[] = options.allowedRoots
     ? options.allowedRoots.map((r) => path.resolve(r))
-    : env.AGY_FAST_ALLOWED_ROOTS?.trim()
-      ? parseAllowedRootsList(env.AGY_FAST_ALLOWED_ROOTS)
+    : rawEnvAllowedRoots
+      ? parseAllowedRootsList(rawEnvAllowedRoots)
       : [];
   const boundaryMode: WorkspaceBoundaryMode =
     options.workspaceBoundary ??
-    parseWorkspaceBoundaryMode(env.AGY_FAST_WORKSPACE_BOUNDARY) ??
+    parseWorkspaceBoundaryMode(getFastEnv(env, 'WORKSPACE_BOUNDARY')) ??
     (explicitAllowedRoots.length > 0 ? 'auto' : 'off');
+  const rawEnvDisableVerify = getFastEnv(env, 'DISABLE_VERIFY')?.trim();
   const disableVerify =
     options.disableVerify ??
-    (env.AGY_FAST_DISABLE_VERIFY?.trim()
-      ? parseBooleanFlagEnvStrict(env.AGY_FAST_DISABLE_VERIFY) === true
+    (rawEnvDisableVerify
+      ? parseBooleanFlagEnvStrict(rawEnvDisableVerify) === true
       : false);
   const trustedMcpRoots: string[] = [];
 
@@ -1063,7 +1062,7 @@ export function createAgyFastServer(
       if (boundaryMode === 'strict') {
         return {
           error:
-            "Error: Workspace boundary is in 'strict' mode, but no trusted roots were provided via MCP roots/list or --allowed-roots / AGY_FAST_ALLOWED_ROOTS.",
+            "Error: Workspace boundary is in 'strict' mode, but no trusted roots were provided via MCP roots/list or --allowed-roots / BATCH_FAST_ALLOWED_ROOTS.",
           ok: false
         };
       }

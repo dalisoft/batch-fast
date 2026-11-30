@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { promises as fs, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { getFastEnv } from './env.js';
 import { execBinaryAsync, withNonInteractiveGitEnv } from './exec-utils.js';
 
 export const DEFAULT_REPO_URL = 'https://github.com/INK-Q/agy-fast.git';
@@ -206,7 +207,7 @@ export function getUpdaterPaths(
   env: NodeJS.ProcessEnv = process.env,
   pluginDir?: string
 ): UpdaterPaths {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = getFastEnv(env, 'CACHE_DIR')?.trim();
   const cacheDir = custom
     ? path.resolve(custom)
     : path.join(getHomeDir(env), '.gemini', 'cache', 'agy-fast');
@@ -462,11 +463,13 @@ export async function resolveUpdaterSettings(
   env: NodeJS.ProcessEnv = process.env
 ): Promise<ResolvedUpdaterSettings> {
   const cfg = await readUpdaterConfig(env);
-  const envMode = parseAutoUpdateMode(env.AGY_FAST_AUTO_UPDATE);
+  const envMode = parseAutoUpdateMode(getFastEnv(env, 'AUTO_UPDATE'));
   const cfgMode = parseAutoUpdateMode(cfg.autoUpdate);
   const mode: AutoUpdateMode = envMode ?? cfgMode ?? 'auto';
 
-  const envHours = Number.parseFloat(env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? '');
+  const envHours = Number.parseFloat(
+    getFastEnv(env, 'UPDATE_INTERVAL_HOURS') ?? ''
+  );
   const rawHours =
     Number.isFinite(envHours) && envHours >= 0.01
       ? envHours
@@ -476,17 +479,17 @@ export async function resolveUpdaterSettings(
         : DEFAULT_CHECK_INTERVAL_HOURS;
   const checkIntervalHours = Math.max(0.01, Math.min(24 * 30, rawHours));
 
-  const envChan = parseUpdateChannel(env.AGY_FAST_UPDATE_CHANNEL);
+  const envChan = parseUpdateChannel(getFastEnv(env, 'UPDATE_CHANNEL'));
   const cfgChan = parseUpdateChannel(cfg.channel);
   const channel: UpdateChannel = envChan ?? cfgChan ?? 'release';
 
-  const envToolLoading = parseToolLoadingMode(env.AGY_FAST_TOOL_LOADING);
+  const envToolLoading = parseToolLoadingMode(getFastEnv(env, 'TOOL_LOADING'));
   const cfgToolLoading = parseToolLoadingMode(cfg.toolLoading);
   const toolLoading: ToolLoadingMode =
     envToolLoading ?? cfgToolLoading ?? 'eager';
 
   const repoUrl =
-    env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
+    getFastEnv(env, 'REPO')?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
 
   return {
     channel,
@@ -993,6 +996,7 @@ export async function verifyStagedPlugin(stagingDir: string): Promise<{
   const mcpPath = path.join(stagingDir, 'dist', 'mcp-server.mjs');
   const cleanMcpEnv = { ...process.env };
   delete cleanMcpEnv.AGY_FAST_TOOLS;
+  delete cleanMcpEnv.BATCH_FAST_TOOLS;
   const smokeOk = await new Promise<boolean>((resolve) => {
     const child = spawn(process.execPath, [mcpPath], {
       env: cleanMcpEnv,

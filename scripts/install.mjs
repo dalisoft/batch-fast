@@ -99,15 +99,21 @@ function getGlobalPluginDir() {
   return path.join(getHomeDir(), '.gemini', 'config', 'plugins', PLUGIN_NAME);
 }
 
+function fastEnv(suffix) {
+  const primary = process.env[`BATCH_FAST_${suffix}`];
+  if (primary !== undefined && primary.trim() !== '') return primary;
+  return process.env[`AGY_FAST_${suffix}`];
+}
+
 function getUpdaterCacheDir() {
-  const custom = process.env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = fastEnv('CACHE_DIR')?.trim();
   return custom
     ? path.resolve(custom)
     : path.join(getHomeDir(), '.gemini', 'cache', PLUGIN_NAME);
 }
 
 async function getUpdaterStatePath(targetDir) {
-  const custom = process.env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = fastEnv('CACHE_DIR')?.trim();
   const cacheDir = getUpdaterCacheDir();
   if (custom || !targetDir || !String(targetDir).trim()) {
     return path.join(cacheDir, 'update-state.json');
@@ -603,6 +609,7 @@ async function removeTargetPath(targetPath, stat, { quiet = false } = {}) {
 async function verifyMcpServerLive(mcpScriptPath) {
   const cleanMcpEnv = { ...process.env };
   delete cleanMcpEnv.AGY_FAST_TOOLS;
+  delete cleanMcpEnv.BATCH_FAST_TOOLS;
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [mcpScriptPath], {
       env: cleanMcpEnv,
@@ -690,7 +697,11 @@ async function verifySessionStartLive(hookScriptPath, sampleWorkspace) {
   const start = Date.now();
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [hookScriptPath], {
-      env: { ...process.env, AGY_FAST_AUTO_UPDATE: 'off' },
+      env: {
+        ...process.env,
+        AGY_FAST_AUTO_UPDATE: 'off',
+        BATCH_FAST_AUTO_UPDATE: 'off'
+      },
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true
     });
@@ -826,9 +837,7 @@ function parseToolLoadingValue(raw) {
 async function resolveEffectiveToolLoading(explicitOverride = '') {
   const explicit = parseToolLoadingValue(explicitOverride);
   if (explicit) return explicit;
-  const fromEnv = parseToolLoadingValue(
-    process.env.AGY_FAST_TOOL_LOADING || ''
-  );
+  const fromEnv = parseToolLoadingValue(fastEnv('TOOL_LOADING') || '');
   if (fromEnv) return fromEnv;
   const cfgPath = path.join(getUpdaterCacheDir(), 'config.json');
   const cfg = (await readJsonSafe(cfgPath)) || {};
@@ -1562,19 +1571,18 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     (await readJsonSafe(path.join(cacheDir, 'config.json'))) || {};
   const updaterState = (await readJsonSafe(statePath)) || {};
   const effectiveAutoMode =
-    process.env.AGY_FAST_AUTO_UPDATE?.trim().toLowerCase() ||
+    fastEnv('AUTO_UPDATE')?.trim().toLowerCase() ||
     updaterCfg.autoUpdate ||
     'auto';
   const effectiveInterval =
-    process.env.AGY_FAST_UPDATE_INTERVAL_HOURS?.trim() ||
+    fastEnv('UPDATE_INTERVAL_HOURS')?.trim() ||
     updaterCfg.checkIntervalHours ||
     4;
   const effectiveChannel =
-    process.env.AGY_FAST_UPDATE_CHANNEL?.trim().toLowerCase() ||
+    fastEnv('UPDATE_CHANNEL')?.trim().toLowerCase() ||
     updaterCfg.channel ||
     'release';
-  const rawEnvEditsFormat =
-    process.env.AGY_FAST_EDITS_FORMAT?.trim().toLowerCase() || '';
+  const rawEnvEditsFormat = fastEnv('EDITS_FORMAT')?.trim().toLowerCase() || '';
   const validEnvEditsFormat = ['auto', 'array', 'string'].includes(
     rawEnvEditsFormat
   )
@@ -1590,7 +1598,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   const effectiveEditsFormat =
     validEnvEditsFormat || validCfgEditsFormat || 'auto';
   const effectiveToolLoading =
-    parseToolLoadingValue(process.env.AGY_FAST_TOOL_LOADING || '') ||
+    parseToolLoadingValue(fastEnv('TOOL_LOADING') || '') ||
     parseToolLoadingValue(updaterCfg.toolLoading) ||
     'eager';
   const installedMcpCfg = await readJsonSafe(
@@ -1604,7 +1612,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   const eagerToolCount = EXPECTED_MCP_TOOLS.filter(
     (t) => installedToolsMap?.[t]?.eager === true
   ).length;
-  const rawHostOverride = process.env.AGY_FAST_HOST?.trim() || '';
+  const rawHostOverride = fastEnv('HOST')?.trim() || '';
   const validHostOverride =
     /^(?:cli|desktop|app|antigravity|ide|unknown)(?:[@\-/\s]v?\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)?$/i.test(
       rawHostOverride

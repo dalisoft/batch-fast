@@ -1,6 +1,7 @@
 import fs, { promises as fsp } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { getFastEnv } from './env.js';
 import { MCP_CALL_BUDGET_SEC } from './exec-utils.js';
 import { DEFAULT_INLINE_MAX_BYTES } from './output-filter.js';
 
@@ -304,7 +305,7 @@ export function detectHostIdentity(signals: HostSignals = {}): HostIdentity {
       ? signals.modelName.trim()
       : undefined;
 
-  const override = parseHostOverride(env.AGY_FAST_HOST);
+  const override = parseHostOverride(getFastEnv(env, 'HOST'));
   if (override) {
     return {
       modelName,
@@ -431,7 +432,7 @@ export function resolveHostCompat(
     if (rule.reason) reasons.push(rule.reason);
   }
 
-  const envMode = parseEditsFormatMode(env.AGY_FAST_EDITS_FORMAT);
+  const envMode = parseEditsFormatMode(getFastEnv(env, 'EDITS_FORMAT'));
   const cfgMode = parseEditsFormatMode(signals.configEditsFormat);
 
   let editsFormat: ResolvedEditsFormat = 'array';
@@ -497,7 +498,7 @@ export function formatHostSummary(compat: ResolvedHostCompat): string {
 }
 
 function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = getFastEnv(env, 'CACHE_DIR')?.trim();
   const home =
     process.platform === 'win32'
       ? env.USERPROFILE || env.HOME || os.homedir()

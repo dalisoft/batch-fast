@@ -19,6 +19,7 @@ import {
   runReadSlices
 } from '../tools/read-slices.js';
 import { type RunChecksInput, runChecks } from '../tools/run-checks.js';
+import { getFastEnv } from '../utils/env.js';
 import { buildWorkspaceSnapshot } from '../utils/snapshot.js';
 
 export interface PiToolContext {
@@ -132,14 +133,15 @@ async function dispatchTool(
 
 export function createPiExtension(options: CreatePiExtensionOptions = {}) {
   const env = options.env ?? process.env;
+  const envTools = getFastEnv(env, 'TOOLS')?.trim();
   const enabledTools: Set<AgyFastToolName> = options.tools
     ? new Set(options.tools)
-    : env.AGY_FAST_TOOLS?.trim()
-      ? parseToolFilter(env.AGY_FAST_TOOLS.trim(), 'AGY_FAST_TOOLS')
+    : envTools
+      ? parseToolFilter(envTools, 'BATCH_FAST_TOOLS')
       : new Set(ALL_MCP_TOOLS);
   const schemaCompat: SchemaCompatMode =
     options.schemaCompat ??
-    parseSchemaCompatMode(env.AGY_FAST_SCHEMA_COMPAT) ??
+    parseSchemaCompatMode(getFastEnv(env, 'SCHEMA_COMPAT')) ??
     'standard';
 
   return function agyFastPiExtension(pi: PiExtensionAPI): void {
