@@ -1,0 +1,12 @@
+{
+  "[json]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[markdown]": {
+    "editor.defaultFormatter": "rvben.rumdl"
+  },
+  "[typescript][jabascript]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "npm.packageManager": "bun"
+}
