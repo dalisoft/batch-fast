@@ -275,6 +275,124 @@ function runMcpWorkflow(bin, args, clientName, eagerSummary) {
   return { ...parseTimeL(res.stderr), callReturns, toolReturnBytes };
 }
 
+function runRefactorAbc(bin, args, experimentalTuning) {
+  resetEditFixtures();
+  const initReq = {
+    id: 1,
+    jsonrpc: '2.0',
+    method: 'initialize',
+    params: {
+      clientInfo: { name: 'antigravity', version: '1.0.0' },
+      protocolVersion: '2025-03-26'
+    }
+  };
+  const verifyCmd = `${process.execPath} -e "console.log('refactor-verified')"`;
+  const reqs = experimentalTuning
+    ? [
+        initReq,
+        {
+          id: 2,
+          jsonrpc: '2.0',
+          method: 'tools/call',
+          params: {
+            arguments: {
+              cwd: editDir,
+              patternEdits: [
+                {
+                  expectedMatches: 3,
+                  glob: 'mod_*.ts',
+                  pattern: 'const b = a * 2;',
+                  replacement: 'const b = a * 3;'
+                }
+              ],
+              toolSummary: 'refactor 1-turn',
+              verify: verifyCmd
+            },
+            name: 'apply_edits'
+          }
+        }
+      ]
+    : [
+        initReq,
+        {
+          id: 2,
+          jsonrpc: '2.0',
+          method: 'tools/call',
+          params: {
+            arguments: {
+              cwd: editDir,
+              queries: [{ pattern: 'const b = a * 2;', type: 'text' }],
+              toolSummary: 'search refactor target'
+            },
+            name: 'batch_search'
+          }
+        },
+        {
+          id: 3,
+          jsonrpc: '2.0',
+          method: 'tools/call',
+          params: {
+            arguments: {
+              cwd: editDir,
+              edits: [0, 1, 2].map((i) => ({
+                hunks: [
+                  {
+                    replacement: 'const b = a * 3;',
+                    target: 'const b = a * 2;'
+                  }
+                ],
+                path: path.join(editDir, `mod_${i}.ts`)
+              })),
+              toolSummary: 'apply refactor edits',
+              verify: verifyCmd
+            },
+            name: 'apply_edits'
+          }
+        }
+      ];
+
+  const payload = `${reqs.map((r) => JSON.stringify(r)).join('\n')}\n`;
+  const env = { ...process.env };
+  if (experimentalTuning) env.EXPERIMENTAL_BATCH_TUNING = '1';
+  else delete env.EXPERIMENTAL_BATCH_TUNING;
+
+  const res = spawnSync('/usr/bin/time', ['-l', bin, ...args], {
+    cwd: editDir,
+    encoding: 'utf8',
+    env,
+    input: payload,
+    maxBuffer: 32 * 1024 * 1024
+  });
+  if (res.status !== 0) {
+    throw new Error(`refactorAbc failed (${res.status}): ${res.stderr}`);
+  }
+  const lines = res.stdout.trim().split('\n').filter(Boolean);
+  let toolReturnBytes = 0;
+  for (const line of lines) {
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed.id >= 2) {
+        if (parsed.result?.isError) {
+          throw new Error(
+            `refactorAbc tool error: ${parsed.result?.content?.[0]?.text}`
+          );
+        }
+        toolReturnBytes += Buffer.byteLength(
+          JSON.stringify(parsed.result ?? {}),
+          'utf8'
+        );
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith('refactorAbc')) throw e;
+    }
+  }
+  return {
+    ...parseTimeL(res.stderr),
+    toolCalls: reqs.length - 1,
+    toolReturnBytes
+  };
+}
+
 function runHookTimed(bin, hookArgs, hookInput) {
   const res = spawnSync('/usr/bin/time', ['-l', bin, ...hookArgs], {
     cwd,
@@ -536,7 +654,14 @@ try {
     });
   }
 
-  console.log(JSON.stringify({ perAgent }, null, 2));
+  const bfBunMcp = path.join(cwd, 'dist', 'mcp-server.mjs');
+  const refactorAbc = {
+    agyFast2Turn: runRefactorAbc(process.execPath, [origMcp], false),
+    batchFast1TurnExp: runRefactorAbc(process.execPath, [bfBunMcp], true),
+    batchFast2Turn: runRefactorAbc(process.execPath, [bfBunMcp], false)
+  };
+
+  console.log(JSON.stringify({ perAgent, refactorAbc }, null, 2));
 } finally {
   fs.rmSync(editDir, { force: true, recursive: true });
   fs.rmSync(transcriptDir, { force: true, recursive: true });
