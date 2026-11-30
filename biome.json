@@ -65,7 +65,14 @@
   },
   "markdown": {
     "formatter": {
-      "enabled": false
+      "enabled": true,
+      "formatEmbeds": true,
+      "indentStyle": "space",
+      "indentWidth": 2,
+      "lineEnding": "auto",
+      "lineWidth": 80,
+      "proseWrap": "always",
+      "trailingNewline": true
     },
     "linter": {
       "enabled": false

@@ -19,13 +19,14 @@ allowed_elements = [ "div", "p", "br", "details", "summary", "img", "picture", "
 line-length = 80
 reflow = true
 tables = false
+code-blocks = false
 code-spans = false
 heading-line-length = 100
 code-block-line-length = 100
 
 [MD060]
 enabled = true
-style = "aligned-no-space"
+style = "aligned"
 
 [MD096]
 enabled = true
