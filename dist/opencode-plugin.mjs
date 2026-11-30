@@ -1,6 +1,4 @@
 // agy-fast OpenCode V2 Plugin (bundled zero-dependency ESM)
-
-
 // src/utils/snapshot.ts
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -22,11 +20,10 @@ var DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024;
 var WINDOWS_CODEPAGE_LABELS = {
   866: "ibm866",
   874: "windows-874",
-  936: "gb18030",
-  54936: "gb18030",
-  950: "big5",
   932: "shift_jis",
+  936: "gb18030",
   949: "euc-kr",
+  950: "big5",
   1250: "windows-1250",
   1251: "windows-1251",
   1252: "windows-1252",
@@ -36,33 +33,42 @@ var WINDOWS_CODEPAGE_LABELS = {
   1256: "windows-1256",
   1257: "windows-1257",
   1258: "windows-1258",
+  54936: "gb18030",
   65001: "utf-8"
 };
 var strictUtf8Decoder = new TextDecoder("utf-8", { fatal: true });
 var cachedWindowsFallbackEncoding;
-var fallbackDecoderCache = /* @__PURE__ */ new Map();
+var fallbackDecoderCache = new Map;
 function parseWindowsCodePage(output) {
   const match = /\b(\d{3,5})\b/.exec(output);
-  if (!match) return null;
+  if (!match)
+    return null;
   const cp = Number.parseInt(match[1], 10);
   const mapped = WINDOWS_CODEPAGE_LABELS[cp];
   return mapped && mapped !== "utf-8" ? mapped : null;
 }
 function stripTrailingIncompleteUtf8(buf) {
-  if (buf.length === 0) return buf;
+  if (buf.length === 0)
+    return buf;
   let i = buf.length - 1;
   const minIdx = Math.max(0, buf.length - 4);
   while (i >= minIdx && (buf[i] & 192) === 128) {
     i--;
   }
-  if (i < minIdx) return buf;
+  if (i < minIdx)
+    return buf;
   const lead = buf[i];
-  if ((lead & 128) === 0) return buf;
+  if ((lead & 128) === 0)
+    return buf;
   let expectedLen = 0;
-  if ((lead & 224) === 192) expectedLen = 2;
-  else if ((lead & 240) === 224) expectedLen = 3;
-  else if ((lead & 248) === 240) expectedLen = 4;
-  else return buf;
+  if ((lead & 224) === 192)
+    expectedLen = 2;
+  else if ((lead & 240) === 224)
+    expectedLen = 3;
+  else if ((lead & 248) === 240)
+    expectedLen = 4;
+  else
+    return buf;
   return buf.length - i < expectedLen ? buf.subarray(0, i) : buf;
 }
 function getWindowsSystem32Binary(name) {
@@ -76,7 +82,7 @@ function getWindowsSystem32Binary(name) {
   return { bin: name, cwd: process.cwd() };
 }
 function getWindowsFallbackEncoding() {
-  if (cachedWindowsFallbackEncoding !== void 0) {
+  if (cachedWindowsFallbackEncoding !== undefined) {
     return cachedWindowsFallbackEncoding;
   }
   try {
@@ -94,13 +100,13 @@ function getWindowsFallbackEncoding() {
         return cachedWindowsFallbackEncoding;
       }
     }
-  } catch {
-  }
+  } catch {}
   cachedWindowsFallbackEncoding = null;
   return null;
 }
 function decodeProcessOutput(buf, truncated = false, fallbackEncoding) {
-  if (buf.length === 0) return "";
+  if (buf.length === 0)
+    return "";
   const candidate = truncated ? stripTrailingIncompleteUtf8(buf) : buf;
   try {
     return strictUtf8Decoder.decode(candidate);
@@ -142,13 +148,13 @@ function decodeProcessOutput(buf, truncated = false, fallbackEncoding) {
   }
 }
 function killChildTree(pid, detached) {
-  if (!pid) return null;
+  if (!pid)
+    return null;
   if (process.platform === "win32") {
     const fallbackKill = () => {
       try {
         process.kill(pid, "SIGTERM");
-      } catch {
-      }
+      } catch {}
     };
     try {
       const { bin: taskkillBin, cwd } = getWindowsSystem32Binary("taskkill.exe");
@@ -170,8 +176,7 @@ function killChildTree(pid, detached) {
     } else {
       process.kill(pid, "SIGTERM");
     }
-  } catch {
-  }
+  } catch {}
   const sigkillTimer = setTimeout(() => {
     try {
       if (detached) {
@@ -179,8 +184,7 @@ function killChildTree(pid, detached) {
       } else {
         process.kill(pid, "SIGKILL");
       }
-    } catch {
-    }
+    } catch {}
   }, 400);
   sigkillTimer.unref();
   return sigkillTimer;
@@ -192,10 +196,10 @@ async function readBoundedStream(stream, maxOutputBytes, opts) {
   const reader = stream.getReader();
   let cancelled = false;
   opts?.registerCancel?.(() => {
-    if (cancelled) return;
+    if (cancelled)
+      return;
     cancelled = true;
-    void reader.cancel().catch(() => {
-    });
+    reader.cancel().catch(() => {});
   });
   const chunks = [];
   let totalBytes = 0;
@@ -203,8 +207,10 @@ async function readBoundedStream(stream, maxOutputBytes, opts) {
   try {
     while (!cancelled) {
       const { value, done } = await reader.read();
-      if (done) break;
-      if (!value || value.byteLength === 0) continue;
+      if (done)
+        break;
+      if (!value || value.byteLength === 0)
+        continue;
       if (totalBytes >= maxOutputBytes) {
         truncated = true;
         if (opts?.abortOnTruncate) {
@@ -227,12 +233,10 @@ async function readBoundedStream(stream, maxOutputBytes, opts) {
         totalBytes += value.byteLength;
       }
     }
-  } catch {
-  } finally {
+  } catch {} finally {
     try {
       reader.releaseLock();
-    } catch {
-    }
+    } catch {}
   }
   if (chunks.length === 0) {
     return { buf: Buffer.alloc(0), truncated };
@@ -259,21 +263,21 @@ function bunSpawnAndCollect(bin, args, options) {
       proc = bunSpawn([bin, ...args], {
         cwd: options.cwd,
         env: options.env ?? process.env,
+        stderr: "pipe",
         stdin: "ignore",
         stdout: "pipe",
-        stderr: "pipe",
         windowsHide: true
       });
     } catch (err) {
       resolve({
+        durationMs: Date.now() - startMs,
+        error: err instanceof Error ? err.message : String(err),
         exitCode: null,
         signal: null,
-        timedOut: false,
-        durationMs: Date.now() - startMs,
-        stdout: "",
         stderr: "",
-        truncated: false,
-        error: err instanceof Error ? err.message : String(err)
+        stdout: "",
+        timedOut: false,
+        truncated: false
       });
       return;
     }
@@ -282,20 +286,20 @@ function bunSpawnAndCollect(bin, args, options) {
     const streamCancels = [];
     const clearTimers = () => {
       clearTimeout(timer);
-      if (sigkillTimer) clearTimeout(sigkillTimer);
-      if (settleFallbackTimer) clearTimeout(settleFallbackTimer);
+      if (sigkillTimer)
+        clearTimeout(sigkillTimer);
+      if (settleFallbackTimer)
+        clearTimeout(settleFallbackTimer);
     };
     const killAndEscalate = (onStall) => {
       try {
         proc.kill("SIGTERM");
-      } catch {
-      }
+      } catch {}
       if (!sigkillTimer) {
         sigkillTimer = setTimeout(() => {
           try {
             proc.kill("SIGKILL");
-          } catch {
-          }
+          } catch {}
         }, 400);
         sigkillTimer.unref();
       }
@@ -305,20 +309,23 @@ function bunSpawnAndCollect(bin, args, options) {
       }
     };
     const abortForTruncation = () => {
-      if (abortedForTruncation || settled) return;
+      if (abortedForTruncation || settled)
+        return;
       abortedForTruncation = true;
-      for (const cancel of streamCancels) cancel();
+      for (const cancel of streamCancels)
+        cancel();
       killAndEscalate(() => {
-        if (settled) return;
+        if (settled)
+          return;
         settled = true;
         clearTimers();
         resolve({
+          durationMs: Date.now() - startMs,
           exitCode: null,
           signal: "SIGKILL",
-          timedOut: false,
-          durationMs: Date.now() - startMs,
-          stdout: "",
           stderr: "",
+          stdout: "",
+          timedOut: false,
           truncated: true
         });
       });
@@ -326,16 +333,17 @@ function bunSpawnAndCollect(bin, args, options) {
     const timer = setTimeout(() => {
       timedOut = true;
       killAndEscalate(() => {
-        if (settled) return;
+        if (settled)
+          return;
         settled = true;
         clearTimers();
         resolve({
+          durationMs: Date.now() - startMs,
           exitCode: null,
           signal: "SIGKILL",
-          timedOut: true,
-          durationMs: Date.now() - startMs,
-          stdout: "",
           stderr: "",
+          stdout: "",
+          timedOut: true,
           truncated: abortedForTruncation
         });
       });
@@ -345,44 +353,43 @@ function bunSpawnAndCollect(bin, args, options) {
       abortOnTruncate: true,
       onTruncate: abortForTruncation,
       registerCancel: (cancel) => streamCancels.push(cancel)
-    } : void 0;
-    void Promise.all([
+    } : undefined;
+    Promise.all([
       proc.exited,
       readBoundedStream(proc.stdout, maxOutputBytes, streamOpts),
       readBoundedStream(proc.stderr, maxOutputBytes, streamOpts)
-    ]).then(
-      ([exitedCode, outRes, errRes]) => {
-        if (settled) return;
-        settled = true;
-        clearTimers();
-        const signal = proc.signalCode ? proc.signalCode : null;
-        const exitCode = signal ? null : proc.exitCode ?? exitedCode;
-        resolve({
-          exitCode,
-          signal,
-          timedOut,
-          durationMs: Date.now() - startMs,
-          stdout: decodeProcessOutput(outRes.buf, outRes.truncated),
-          stderr: decodeProcessOutput(errRes.buf, errRes.truncated),
-          truncated: abortedForTruncation || outRes.truncated || errRes.truncated
-        });
-      },
-      (err) => {
-        if (settled) return;
-        settled = true;
-        clearTimers();
-        resolve({
-          exitCode: null,
-          signal: null,
-          timedOut,
-          durationMs: Date.now() - startMs,
-          stdout: "",
-          stderr: "",
-          truncated: abortedForTruncation,
-          error: err instanceof Error ? err.message : String(err)
-        });
-      }
-    );
+    ]).then(([exitedCode, outRes, errRes]) => {
+      if (settled)
+        return;
+      settled = true;
+      clearTimers();
+      const signal = proc.signalCode ? proc.signalCode : null;
+      const exitCode = signal ? null : proc.exitCode ?? exitedCode;
+      resolve({
+        durationMs: Date.now() - startMs,
+        exitCode,
+        signal,
+        stderr: decodeProcessOutput(errRes.buf, errRes.truncated),
+        stdout: decodeProcessOutput(outRes.buf, outRes.truncated),
+        timedOut,
+        truncated: abortedForTruncation || outRes.truncated || errRes.truncated
+      });
+    }, (err) => {
+      if (settled)
+        return;
+      settled = true;
+      clearTimers();
+      resolve({
+        durationMs: Date.now() - startMs,
+        error: err instanceof Error ? err.message : String(err),
+        exitCode: null,
+        signal: null,
+        stderr: "",
+        stdout: "",
+        timedOut,
+        truncated: abortedForTruncation
+      });
+    });
   });
 }
 function execBinaryAsync(bin, args, options) {
@@ -391,12 +398,71 @@ function execBinaryAsync(bin, args, options) {
   }
   return spawnAndCollect(bin, args, false, options);
 }
+var WINDOWS_PS_BENIGN_FLAGS = new Set([
+  "-noprofile",
+  "-nop",
+  "-noninteractive",
+  "-noni",
+  "-nologo",
+  "-nol"
+]);
+var WINDOWS_UNWRAP_SAFE_BINS = new Set([
+  "git",
+  "rg",
+  "node",
+  "npm",
+  "npx",
+  "pnpm",
+  "yarn",
+  "bun",
+  "deno",
+  "python",
+  "python3",
+  "py",
+  "pip",
+  "pip3",
+  "pytest",
+  "uv",
+  "ruff",
+  "mypy",
+  "flake8",
+  "black",
+  "go",
+  "cargo",
+  "rustc",
+  "rustup",
+  "java",
+  "javac",
+  "mvn",
+  "gradle",
+  "tsc",
+  "tsx",
+  "eslint",
+  "prettier",
+  "vitest",
+  "jest",
+  "biome",
+  "dotnet",
+  "cmake",
+  "make",
+  "ninja",
+  "gcc",
+  "g++",
+  "clang",
+  "gh",
+  "docker",
+  "kubectl",
+  "terraform",
+  "agy"
+]);
 function hasDefinedEnvKey(env, key, platform) {
-  if (env[key] !== void 0) return true;
-  if (platform !== "win32") return false;
+  if (env[key] !== undefined)
+    return true;
+  if (platform !== "win32")
+    return false;
   const upper = key.toUpperCase();
   for (const existing of Object.keys(env)) {
-    if (existing.toUpperCase() === upper && env[existing] !== void 0) {
+    if (existing.toUpperCase() === upper && env[existing] !== undefined) {
       return true;
     }
   }
@@ -429,22 +495,22 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     try {
       child = spawn(commandOrBin, args, {
         cwd: options.cwd,
-        shell,
         detached,
-        windowsHide: true,
+        env: options.env ?? process.env,
+        shell,
         stdio: ["ignore", "pipe", "pipe"],
-        env: options.env ?? process.env
+        windowsHide: true
       });
     } catch (err) {
       resolve({
+        durationMs: Date.now() - startMs,
+        error: err instanceof Error ? err.message : String(err),
         exitCode: null,
         signal: null,
-        timedOut: false,
-        durationMs: Date.now() - startMs,
-        stdout: "",
         stderr: "",
-        truncated: false,
-        error: err instanceof Error ? err.message : String(err)
+        stdout: "",
+        timedOut: false,
+        truncated: false
       });
       return;
     }
@@ -464,24 +530,28 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     }, Math.max(100, options.timeoutMs));
     timer.unref();
     const finish = (exitCode, signal, error) => {
-      if (settled) return;
+      if (settled)
+        return;
       settled = true;
       clearTimeout(timer);
-      if (sigkillTimer) clearTimeout(sigkillTimer);
-      if (settleFallbackTimer) clearTimeout(settleFallbackTimer);
+      if (sigkillTimer)
+        clearTimeout(sigkillTimer);
+      if (settleFallbackTimer)
+        clearTimeout(settleFallbackTimer);
       resolve({
+        durationMs: Date.now() - startMs,
+        error,
         exitCode,
         signal,
-        timedOut,
-        durationMs: Date.now() - startMs,
-        stdout: decodeProcessOutput(Buffer.concat(stdoutChunks), stdoutTruncated),
         stderr: decodeProcessOutput(Buffer.concat(stderrChunks), stderrTruncated),
-        truncated: abortedForTruncation || stdoutTruncated || stderrTruncated,
-        error
+        stdout: decodeProcessOutput(Buffer.concat(stdoutChunks), stdoutTruncated),
+        timedOut,
+        truncated: abortedForTruncation || stdoutTruncated || stderrTruncated
       });
     };
     const abortForTruncation = () => {
-      if (abortedForTruncation || settled) return;
+      if (abortedForTruncation || settled)
+        return;
       abortedForTruncation = true;
       if (!sigkillTimer) {
         sigkillTimer = killChildTree(child.pid, detached);
@@ -498,7 +568,8 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     child.stdout?.on("data", (chunk) => {
       if (stdoutBytes >= maxOutputBytes) {
         stdoutTruncated = true;
-        if (abortOnTruncate) abortForTruncation();
+        if (abortOnTruncate)
+          abortForTruncation();
         return;
       }
       const remaining = maxOutputBytes - stdoutBytes;
@@ -506,7 +577,8 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
         stdoutChunks.push(chunk.subarray(0, remaining));
         stdoutBytes += remaining;
         stdoutTruncated = true;
-        if (abortOnTruncate) abortForTruncation();
+        if (abortOnTruncate)
+          abortForTruncation();
       } else {
         stdoutChunks.push(chunk);
         stdoutBytes += chunk.length;
@@ -515,7 +587,8 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     child.stderr?.on("data", (chunk) => {
       if (stderrBytes >= maxOutputBytes) {
         stderrTruncated = true;
-        if (abortOnTruncate) abortForTruncation();
+        if (abortOnTruncate)
+          abortForTruncation();
         return;
       }
       const remaining = maxOutputBytes - stderrBytes;
@@ -523,7 +596,8 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
         stderrChunks.push(chunk.subarray(0, remaining));
         stderrBytes += remaining;
         stderrTruncated = true;
-        if (abortOnTruncate) abortForTruncation();
+        if (abortOnTruncate)
+          abortForTruncation();
       } else {
         stderrChunks.push(chunk);
         stderrBytes += chunk.length;
@@ -539,7 +613,7 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
 }
 
 // src/utils/fs-utils.ts
-var DEFAULT_IGNORE_DIRS = /* @__PURE__ */ new Set([
+var DEFAULT_IGNORE_DIRS = new Set([
   ".git",
   ".hg",
   ".svn",
@@ -568,17 +642,21 @@ var DEFAULT_IGNORE_DIRS = /* @__PURE__ */ new Set([
 
 // src/utils/output-filter.ts
 function sliceUtf8Bytes(text, maxBytes) {
-  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return "";
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0)
+    return "";
   const limit = Math.trunc(maxBytes);
-  if (limit <= 0) return "";
-  if (Buffer.byteLength(text, "utf8") <= limit) return text;
+  if (limit <= 0)
+    return "";
+  if (Buffer.byteLength(text, "utf8") <= limit)
+    return text;
   let bytes = 0;
   let endIndex = 0;
-  for (let i = 0; i < text.length; ) {
+  for (let i = 0;i < text.length; ) {
     const cp = text.codePointAt(i);
     const unitLen = cp > 65535 ? 2 : 1;
     const chBytes = cp <= 127 ? 1 : cp <= 2047 ? 2 : cp <= 65535 ? 3 : 4;
-    if (bytes + chBytes > limit) break;
+    if (bytes + chBytes > limit)
+      break;
     bytes += chBytes;
     i += unitLen;
     endIndex = i;
@@ -586,26 +664,28 @@ function sliceUtf8Bytes(text, maxBytes) {
   return text.slice(0, endIndex);
 }
 function truncateWithByteNotice(text, maxBytes) {
-  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return "";
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0)
+    return "";
   const limit = Math.trunc(maxBytes);
-  if (limit <= 0) return "";
+  if (limit <= 0)
+    return "";
   const totalBytes = Buffer.byteLength(text, "utf8");
-  if (totalBytes <= limit) return text;
+  if (totalBytes <= limit)
+    return text;
   if (limit < 56) {
-    if (limit <= 3) return sliceUtf8Bytes(text, limit);
+    if (limit <= 3)
+      return sliceUtf8Bytes(text, limit);
     return `${sliceUtf8Bytes(text, limit - 3)}...`;
   }
-  const maxNoticeBytes = Buffer.byteLength(
-    `
-... [truncated: showed ${totalBytes} of ${totalBytes} bytes]`,
-    "utf8"
-  );
+  const maxNoticeBytes = Buffer.byteLength(`
+... [truncated: showed ${totalBytes} of ${totalBytes} bytes]`, "utf8");
   const cutoffBytes = Math.max(0, limit - maxNoticeBytes);
   if (cutoffBytes < 8) {
     return `${sliceUtf8Bytes(text, limit - 3)}...`;
   }
   let slice = sliceUtf8Bytes(text, cutoffBytes);
-  const lastNewline = slice.lastIndexOf("\n");
+  const lastNewline = slice.lastIndexOf(`
+`);
   if (lastNewline > 0 && Buffer.byteLength(slice.slice(0, lastNewline), "utf8") > cutoffBytes * 0.6) {
     slice = slice.slice(0, lastNewline);
   }
@@ -615,10 +695,13 @@ function truncateWithByteNotice(text, maxBytes) {
   return Buffer.byteLength(result, "utf8") <= limit ? result : sliceUtf8Bytes(result, limit);
 }
 function sliceSafeChars(text, maxChars) {
-  if (!Number.isFinite(maxChars) || maxChars <= 0) return "";
+  if (!Number.isFinite(maxChars) || maxChars <= 0)
+    return "";
   const limit = Math.trunc(maxChars);
-  if (limit <= 0) return "";
-  if (text.length <= limit) return text;
+  if (limit <= 0)
+    return "";
+  if (text.length <= limit)
+    return text;
   let end = limit;
   const lastCode = text.charCodeAt(end - 1);
   if (lastCode >= 55296 && lastCode <= 56319) {
@@ -654,22 +737,24 @@ async function findGitEntry(workspaceDir) {
     try {
       await fs.lstat(candidate);
       return candidate;
-    } catch {
-    }
+    } catch {}
     const parent = path2.dirname(cur);
-    if (parent === cur) return null;
+    if (parent === cur)
+      return null;
     cur = parent;
   }
 }
 async function readBranchFromGitEntry(gitEntry) {
-  if (!gitEntry) return null;
+  if (!gitEntry)
+    return null;
   try {
     const st = await fs.stat(gitEntry);
     let gitDir = gitEntry;
     if (st.isFile()) {
       const ptr = await fs.readFile(gitEntry, "utf8");
       const m = /^gitdir:\s*(.+)$/im.exec(ptr.trim());
-      if (!m?.[1]) return null;
+      if (!m?.[1])
+        return null;
       gitDir = path2.resolve(path2.dirname(gitEntry), m[1].trim());
     }
     const headRaw = (await fs.readFile(path2.join(gitDir, "HEAD"), "utf8")).trim();
@@ -683,8 +768,8 @@ function parsePorcelainBranchHeader(headerLine) {
   const body = headerLine.slice(3).trim();
   const unbornMatch = /^(?:No commits yet|Initial commit) on (.+)$/.exec(body);
   if (unbornMatch?.[1]) {
-    const branchOnly2 = unbornMatch[1].split("...")[0]?.trim() || "HEAD";
-    return { branch: branchOnly2, isUnborn: true };
+    const branchOnly = unbornMatch[1].split("...")[0]?.trim() || "HEAD";
+    return { branch: branchOnly, isUnborn: true };
   }
   if (/^HEAD\s*\(no branch\)$/i.test(body)) {
     return { branch: "HEAD", isUnborn: false };
@@ -694,24 +779,25 @@ function parsePorcelainBranchHeader(headerLine) {
 }
 async function resolveNestedRepoInfo(workspaceDir, gitEntry) {
   if (path2.dirname(gitEntry) === path2.resolve(workspaceDir)) {
-    return { nestingDepth: 0, effectiveGitEntry: gitEntry };
+    return { effectiveGitEntry: gitEntry, nestingDepth: 0 };
   }
   const realWorkspace = await fs.realpath(workspaceDir).catch(() => path2.resolve(workspaceDir));
   const realEntry = await findGitEntry(realWorkspace);
   if (!realEntry) {
-    return { nestingDepth: 0, effectiveGitEntry: gitEntry };
+    return { effectiveGitEntry: gitEntry, nestingDepth: 0 };
   }
   const rel = path2.relative(path2.dirname(realEntry), realWorkspace);
   if (!rel || rel.startsWith("..") || path2.isAbsolute(rel)) {
-    return { nestingDepth: 0, effectiveGitEntry: realEntry };
+    return { effectiveGitEntry: realEntry, nestingDepth: 0 };
   }
   return {
-    nestingDepth: rel.split(path2.sep).filter(Boolean).length,
-    effectiveGitEntry: realEntry
+    effectiveGitEntry: realEntry,
+    nestingDepth: rel.split(path2.sep).filter(Boolean).length
   };
 }
 function toWorkspaceRelativeStatusLine(line, nestingDepth) {
-  if (nestingDepth <= 0 || line.length < 4) return line;
+  if (nestingDepth <= 0 || line.length < 4)
+    return line;
   let containsWorkspace = false;
   const strip = (p) => {
     const quoted = p.startsWith('"');
@@ -729,7 +815,8 @@ function toWorkspaceRelativeStatusLine(line, nestingDepth) {
   const rawBody = line.slice(3);
   const isRenameOrCopy = code[0] === "R" || code[0] === "C";
   const rest = isRenameOrCopy ? rawBody.split(" -> ").map(strip).join(" -> ") : strip(rawBody);
-  if (containsWorkspace && (code === "??" || code === "!!")) return null;
+  if (containsWorkspace && (code === "??" || code === "!!"))
+    return null;
   return `${line.slice(0, 3)}${rest}`;
 }
 async function getGitSummary(workspaceDir, timeoutMs, gitExec = execBinaryAsync) {
@@ -738,44 +825,39 @@ async function getGitSummary(workspaceDir, timeoutMs, gitExec = execBinaryAsync)
   if (!hasExplicitGitEnv && !gitEntry) {
     return null;
   }
-  const { nestingDepth, effectiveGitEntry } = gitEntry ? await resolveNestedRepoInfo(workspaceDir, gitEntry) : { nestingDepth: 0, effectiveGitEntry: null };
+  const { nestingDepth, effectiveGitEntry } = gitEntry ? await resolveNestedRepoInfo(workspaceDir, gitEntry) : { effectiveGitEntry: null, nestingDepth: 0 };
   const isNested = nestingDepth > 0;
   const gitEnv = withNonInteractiveGitEnv();
   const [statusRes, logRes, headTreeRes] = await Promise.all([
-    gitExec(
-      "git",
-      [
-        ...HARDENED_GIT_BASE_ARGS,
-        "status",
-        "--porcelain=v1",
-        "--branch",
-        ...isNested ? ["--", "."] : []
-      ],
-      {
-        cwd: workspaceDir,
-        timeoutMs,
-        maxOutputBytes: 32768,
-        env: gitEnv
-      }
-    ),
+    gitExec("git", [
+      ...HARDENED_GIT_BASE_ARGS,
+      "status",
+      "--porcelain=v1",
+      "--branch",
+      ...isNested ? ["--", "."] : []
+    ], {
+      cwd: workspaceDir,
+      env: gitEnv,
+      maxOutputBytes: 32768,
+      timeoutMs
+    }),
     gitExec("git", [...HARDENED_GIT_BASE_ARGS, "log", "-n", "3", "--format=%h %s"], {
       cwd: workspaceDir,
-      timeoutMs,
+      env: gitEnv,
       maxOutputBytes: 8192,
-      env: gitEnv
+      timeoutMs
     }),
-    // Nested only: does HEAD contain the workspace directory at all? (single tree lookup)
-    isNested ? gitExec(
-      "git",
-      [...HARDENED_GIT_BASE_ARGS, "rev-parse", "--verify", "--quiet", "HEAD:./"],
-      { cwd: workspaceDir, timeoutMs, maxOutputBytes: 256, env: gitEnv }
-    ) : null
+    isNested ? gitExec("git", [
+      ...HARDENED_GIT_BASE_ARGS,
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "HEAD:./"
+    ], { cwd: workspaceDir, env: gitEnv, maxOutputBytes: 256, timeoutMs }) : null
   ]);
   const statusOk = !statusRes.error && !statusRes.timedOut && statusRes.exitCode === 0;
   const logOk = !logRes.error && !logRes.timedOut && logRes.exitCode === 0;
-  const headConfirmedMissing = Boolean(
-    headTreeRes && !headTreeRes.error && !headTreeRes.timedOut && headTreeRes.exitCode !== 0
-  );
+  const headConfirmedMissing = Boolean(headTreeRes && !headTreeRes.error && !headTreeRes.timedOut && headTreeRes.exitCode !== 0);
   const fallbackBranch = !statusOk && effectiveGitEntry ? await readBranchFromGitEntry(effectiveGitEntry) : null;
   if (!statusOk && !logOk && !(statusRes.timedOut && fallbackBranch)) {
     return null;
@@ -803,19 +885,20 @@ async function getGitSummary(workspaceDir, timeoutMs, gitExec = execBinaryAsync)
     if (isNested) {
       const relLines = rawLines.map((l) => toWorkspaceRelativeStatusLine(l, nestingDepth));
       const workspaceReportedUntracked = relLines.some((l) => l === null);
-      const hasTrackedChange = relLines.some(
-        (l) => l !== null && l.trim() !== "" && !/^(?:\?\?|!!) /.test(l)
-      );
-      if ((headConfirmedMissing || workspaceReportedUntracked) && !hasTrackedChange) return null;
+      const hasTrackedChange = relLines.some((l) => l !== null && l.trim() !== "" && !/^(?:\?\?|!!) /.test(l));
+      if ((headConfirmedMissing || workspaceReportedUntracked) && !hasTrackedChange)
+        return null;
       rawLines = relLines.filter((l) => l !== null);
     }
     statusLines = rawLines.filter((l) => {
       const trimmed = l.trim();
-      if (!trimmed) return false;
+      if (!trimmed)
+        return false;
       if (trimmed.startsWith("?? ")) {
         const rawPath = trimmed.slice(3).replace(/^"/, "");
         const topSeg = rawPath.split("/")[0]?.replace(/\/$/, "");
-        if (topSeg && DEFAULT_IGNORE_DIRS.has(topSeg)) return false;
+        if (topSeg && DEFAULT_IGNORE_DIRS.has(topSeg))
+          return false;
       }
       return true;
     });
@@ -824,7 +907,8 @@ async function getGitSummary(workspaceDir, timeoutMs, gitExec = execBinaryAsync)
   }
   const logLines = logOk ? logRes.stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : [];
   const branchNotes = [];
-  if (isUnborn) branchNotes.push("unborn, no commits yet");
+  if (isUnborn)
+    branchNotes.push("unborn, no commits yet");
   if (isNested) {
     branchNotes.push(`repo root: ${Array.from({ length: nestingDepth }, () => "..").join("/")}`);
   }
@@ -832,9 +916,7 @@ async function getGitSummary(workspaceDir, timeoutMs, gitExec = execBinaryAsync)
     `Git: branch \`${branch}\`${branchNotes.length > 0 ? ` (${branchNotes.join("; ")})` : ""}`
   ];
   if (!statusOk) {
-    parts.push(
-      statusRes.timedOut ? "Working tree: unknown (git status timed out)" : "Working tree: unknown (git status failed)"
-    );
+    parts.push(statusRes.timedOut ? "Working tree: unknown (git status timed out)" : "Working tree: unknown (git status failed)");
   } else if (statusLines.length === 0) {
     parts.push("Working tree: clean");
   } else {
@@ -844,7 +926,7 @@ async function getGitSummary(workspaceDir, timeoutMs, gitExec = execBinaryAsync)
     const maxItems = 8;
     const shown = [];
     let currentLen = prefix.length;
-    for (let i = 0; i < Math.min(statusLines.length, maxItems); i++) {
+    for (let i = 0;i < Math.min(statusLines.length, maxItems); i++) {
       const raw = statusLines[i].trim();
       const item = raw.length > 100 ? `${sliceSafeChars(raw, 97)}...` : raw;
       const sepLen = shown.length > 0 ? 2 : 0;
@@ -860,14 +942,14 @@ async function getGitSummary(workspaceDir, timeoutMs, gitExec = execBinaryAsync)
     parts.push(`${prefix}${shown.join(", ")}${more}`);
   }
   if (logLines.length > 0) {
-    parts.push(
-      `Recent commits:
-${logLines.map((l) => `  - ${sliceSafeChars(l, 72)}`).join("\n")}`
-    );
+    parts.push(`Recent commits:
+${logLines.map((l) => `  - ${sliceSafeChars(l, 72)}`).join(`
+`)}`);
   }
-  return parts.join("\n");
+  return parts.join(`
+`);
 }
-var SNAPSHOT_COLLAPSE_DIRS = /* @__PURE__ */ new Set([
+var SNAPSHOT_COLLAPSE_DIRS = new Set([
   "tmp",
   "temp",
   "output",
@@ -880,7 +962,7 @@ var SNAPSHOT_COLLAPSE_DIRS = /* @__PURE__ */ new Set([
   "coverage",
   "logs"
 ]);
-var SNAPSHOT_PRIORITY_SUBDIRS = /* @__PURE__ */ new Set([
+var SNAPSHOT_PRIORITY_SUBDIRS = new Set([
   "src",
   "app",
   "lib",
@@ -893,7 +975,7 @@ var SNAPSHOT_PRIORITY_SUBDIRS = /* @__PURE__ */ new Set([
   "test",
   "scripts"
 ]);
-var SNAPSHOT_ALWAYS_SKIP_DIRS = /* @__PURE__ */ new Set([
+var SNAPSHOT_ALWAYS_SKIP_DIRS = new Set([
   "appdata",
   "application data",
   "application support",
@@ -913,7 +995,7 @@ var SNAPSHOT_ALWAYS_SKIP_DIRS = /* @__PURE__ */ new Set([
   "syswow64",
   "winsxs"
 ]);
-var SNAPSHOT_HOME_ROOT_SKIP_DIRS = /* @__PURE__ */ new Set([
+var SNAPSHOT_HOME_ROOT_SKIP_DIRS = new Set([
   "desktop",
   "documents",
   "downloads",
@@ -964,13 +1046,9 @@ var SNAPSHOT_HOME_ROOT_SKIP_DIRS = /* @__PURE__ */ new Set([
   "private",
   "system"
 ]);
-var DEFAULT_IGNORE_DIRS_LOWER = new Set(
-  [...DEFAULT_IGNORE_DIRS].map((d) => d.toLowerCase())
-);
-var SNAPSHOT_COLLAPSE_DIRS_LOWER = new Set(
-  [...SNAPSHOT_COLLAPSE_DIRS].map((d) => d.toLowerCase())
-);
-var SNAPSHOT_SKIP_FILES = /* @__PURE__ */ new Set([
+var DEFAULT_IGNORE_DIRS_LOWER = new Set([...DEFAULT_IGNORE_DIRS].map((d) => d.toLowerCase()));
+var SNAPSHOT_COLLAPSE_DIRS_LOWER = new Set([...SNAPSHOT_COLLAPSE_DIRS].map((d) => d.toLowerCase()));
+var SNAPSHOT_SKIP_FILES = new Set([
   ".ds_store",
   "thumbs.db",
   "desktop.ini",
@@ -988,7 +1066,7 @@ function normalizePathForCompare(p) {
   return process.platform === "win32" || process.platform === "darwin" ? trimmed.toLowerCase() : trimmed;
 }
 async function boundedRealpath(p, deadlineMs) {
-  if (deadlineMs === void 0) {
+  if (deadlineMs === undefined) {
     return fs.realpath(p).catch(() => p);
   }
   const res = await raceWithDeadline(fs.realpath(p), deadlineMs);
@@ -996,11 +1074,13 @@ async function boundedRealpath(p, deadlineMs) {
 }
 async function isHomeOrSystemRoot(workspaceDir, deadlineMs, env = process.env) {
   const resolved = path2.resolve(workspaceDir);
-  if (path2.parse(resolved).root === resolved) return true;
-  if (isSystemUserParentPath(resolved)) return true;
+  if (path2.parse(resolved).root === resolved)
+    return true;
+  if (isSystemUserParentPath(resolved))
+    return true;
   const isFullAbsPath = (p) => process.platform === "win32" ? /^(?:[A-Za-z]:[\\/]|\\\\[^\\])/.test(p) : path2.isAbsolute(p);
   const driveHome = process.platform === "win32" && typeof env.HOMEDRIVE === "string" && typeof env.HOMEPATH === "string" && env.HOMEDRIVE.trim() && env.HOMEPATH.trim() ? `${env.HOMEDRIVE.trim()}${env.HOMEPATH.trim()}` : "";
-  const homeCandidates = /* @__PURE__ */ new Set();
+  const homeCandidates = new Set;
   for (const cand of [env.HOME, env.USERPROFILE, driveHome]) {
     if (typeof cand === "string" && cand.trim() && isFullAbsPath(cand.trim())) {
       homeCandidates.add(path2.resolve(cand.trim()));
@@ -1012,23 +1092,26 @@ async function isHomeOrSystemRoot(workspaceDir, deadlineMs, env = process.env) {
       if (osHome && isFullAbsPath(osHome)) {
         homeCandidates.add(path2.resolve(osHome));
       }
-    } catch {
-    }
+    } catch {}
   }
   const resolvedKey = normalizePathForCompare(resolved);
   for (const cand of homeCandidates) {
-    if (normalizePathForCompare(cand) === resolvedKey) return true;
+    if (normalizePathForCompare(cand) === resolvedKey)
+      return true;
   }
   const candList = [...homeCandidates];
   const [realWorkspace, ...realCands] = await Promise.all([
     boundedRealpath(resolved, deadlineMs),
     ...candList.map((cand) => boundedRealpath(cand, deadlineMs))
   ]);
-  if (path2.parse(realWorkspace).root === realWorkspace) return true;
-  if (isSystemUserParentPath(realWorkspace)) return true;
-  const wsKeys = /* @__PURE__ */ new Set([resolvedKey, normalizePathForCompare(realWorkspace)]);
+  if (path2.parse(realWorkspace).root === realWorkspace)
+    return true;
+  if (isSystemUserParentPath(realWorkspace))
+    return true;
+  const wsKeys = new Set([resolvedKey, normalizePathForCompare(realWorkspace)]);
   for (const realCand of realCands) {
-    if (wsKeys.has(normalizePathForCompare(realCand))) return true;
+    if (wsKeys.has(normalizePathForCompare(realCand)))
+      return true;
   }
   return false;
 }
@@ -1046,12 +1129,16 @@ function shouldSkipSnapshotEntry(name, isDir, isSymlink, isHomeRoot) {
     return true;
   }
   if (isDir || isSymlink) {
-    if (isAlwaysSkippedDirName(name)) return true;
-    if (isHomeRoot && SNAPSHOT_HOME_ROOT_SKIP_DIRS.has(lower)) return true;
+    if (isAlwaysSkippedDirName(name))
+      return true;
+    if (isHomeRoot && SNAPSHOT_HOME_ROOT_SKIP_DIRS.has(lower))
+      return true;
   }
   if (isDir) {
-    if (name.startsWith(".")) return true;
-    if (DEFAULT_IGNORE_DIRS_LOWER.has(lower)) return true;
+    if (name.startsWith("."))
+      return true;
+    if (DEFAULT_IGNORE_DIRS_LOWER.has(lower))
+      return true;
   }
   return false;
 }
@@ -1059,8 +1146,7 @@ var TIMEOUT_SENTINEL = Symbol("snapshot-timeout");
 async function raceWithDeadline(promise, deadlineMs) {
   const remaining = deadlineMs - performance.now();
   if (remaining <= 0) {
-    void promise.catch(() => {
-    });
+    promise.catch(() => {});
     return { ok: false, timedOut: true };
   }
   let timer;
@@ -1070,166 +1156,159 @@ async function raceWithDeadline(promise, deadlineMs) {
   try {
     const res = await Promise.race([promise, timeoutPromise]);
     if (res === TIMEOUT_SENTINEL) {
-      void promise.catch(() => {
-      });
+      promise.catch(() => {});
       return { ok: false, timedOut: true };
     }
     return { ok: true, value: res };
   } catch {
     return { ok: false, timedOut: false };
   } finally {
-    if (timer !== void 0) clearTimeout(timer);
+    if (timer !== undefined)
+      clearTimeout(timer);
   }
 }
 function isIgnoredSnapshotSubdir(name) {
   const lower = name.toLowerCase();
-  if (name.startsWith(".") || DEFAULT_IGNORE_DIRS_LOWER.has(lower)) return true;
-  if (isAlwaysSkippedDirName(name)) return true;
+  if (name.startsWith(".") || DEFAULT_IGNORE_DIRS_LOWER.has(lower))
+    return true;
+  if (isAlwaysSkippedDirName(name))
+    return true;
   if (lower === "playwright-report" || lower === "test-results" || lower.startsWith("dist-") || lower.startsWith("build-")) {
     return true;
   }
   return false;
 }
-var MANIFEST_SKIP_SUBDIRS_LOWER = new Set(
-  [
-    "docs",
-    "doc",
-    "assets",
-    "scripts",
-    "test",
-    "tests",
-    "fixtures",
-    "examples",
-    ...SNAPSHOT_COLLAPSE_DIRS
-  ].map((d) => d.toLowerCase())
-);
+var MANIFEST_SKIP_SUBDIRS_LOWER = new Set([
+  "docs",
+  "doc",
+  "assets",
+  "scripts",
+  "test",
+  "tests",
+  "fixtures",
+  "examples",
+  ...SNAPSHOT_COLLAPSE_DIRS
+].map((d) => d.toLowerCase()));
 function shortEntryName(name, maxLen = 28) {
   return name.length > maxLen ? `${sliceSafeChars(name, maxLen - 3)}...` : name;
 }
 async function getTwoLevelTree(workspaceDir, topRes, isHomeRoot, deadlineMs) {
   if (!topRes.ok) {
-    return topRes.timedOut ? "Layout (2 levels):\n  ... (scan timed out)" : null;
+    return topRes.timedOut ? `Layout (2 levels):
+  ... (scan timed out)` : null;
   }
   const topEntries = topRes.value;
-  const filteredTop = topEntries.filter(
-    (e) => !shouldSkipSnapshotEntry(
-      e.name,
-      e.isDirectory(),
-      e.isSymbolicLink(),
-      isHomeRoot
-    )
-  ).sort((a, b) => {
-    if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1;
+  const filteredTop = topEntries.filter((e) => !shouldSkipSnapshotEntry(e.name, e.isDirectory(), e.isSymbolicLink(), isHomeRoot)).sort((a, b) => {
+    if (a.isDirectory() !== b.isDirectory())
+      return a.isDirectory() ? -1 : 1;
     const aCollapse = a.isDirectory() && SNAPSHOT_COLLAPSE_DIRS_LOWER.has(a.name.toLowerCase());
     const bCollapse = b.isDirectory() && SNAPSHOT_COLLAPSE_DIRS_LOWER.has(b.name.toLowerCase());
-    if (aCollapse !== bCollapse) return aCollapse ? 1 : -1;
+    if (aCollapse !== bCollapse)
+      return aCollapse ? 1 : -1;
     return a.name.localeCompare(b.name);
   });
-  if (filteredTop.length === 0) return null;
+  if (filteredTop.length === 0)
+    return null;
   const lines = [];
   const maxTop = 20;
   const shownTop = filteredTop.slice(0, maxTop);
   if (isHomeRoot) {
     for (const entry of shownTop) {
-      lines.push(
-        entry.isDirectory() ? `  ${entry.name}/` : `  ${shortEntryName(entry.name)}`
-      );
+      lines.push(entry.isDirectory() ? `  ${entry.name}/` : `  ${shortEntryName(entry.name)}`);
     }
     if (filteredTop.length > maxTop) {
       lines.push(`  ... (+${filteredTop.length - maxTop} more top-level entries)`);
     }
     return `Layout (1 level):
-${lines.join("\n")}`;
+${lines.join(`
+`)}`;
   }
   const subResults = new Array(shownTop.length);
   let nextIdx = 0;
   const workerCount = Math.min(4, shownTop.length);
-  await Promise.all(
-    Array.from({ length: workerCount }, async () => {
-      while (true) {
-        const idx = nextIdx++;
-        if (idx >= shownTop.length) break;
-        const entry = shownTop[idx];
-        if (!entry.isDirectory()) {
-          subResults[idx] = {
-            name: shortEntryName(entry.name),
-            isDir: false,
-            collapsedCount: null,
-            children: [],
-            more: 0,
-            timedOut: false
-          };
-          continue;
-        }
-        if (performance.now() >= deadlineMs) {
-          subResults[idx] = {
-            name: `${entry.name}/`,
-            isDir: true,
-            collapsedCount: null,
-            children: [],
-            more: 0,
-            timedOut: true
-          };
-          continue;
-        }
-        const subRes = await raceWithDeadline(
-          fs.readdir(path2.join(workspaceDir, entry.name), {
-            withFileTypes: true
-          }),
-          deadlineMs
-        );
-        if (!subRes.ok) {
-          subResults[idx] = {
-            name: `${entry.name}/`,
-            isDir: true,
-            collapsedCount: null,
-            children: [],
-            more: 0,
-            timedOut: subRes.timedOut
-          };
-          continue;
-        }
-        const valid = subRes.value.filter(
-          (s) => !isSkippedMetadataFile(s.name) && !(s.isDirectory() && isIgnoredSnapshotSubdir(s.name)) && !(s.isSymbolicLink() && isAlwaysSkippedDirName(s.name))
-        ).sort((a, b) => {
-          if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1;
-          if (a.isDirectory() && b.isDirectory()) {
-            const aPrio = SNAPSHOT_PRIORITY_SUBDIRS.has(a.name);
-            const bPrio = SNAPSHOT_PRIORITY_SUBDIRS.has(b.name);
-            if (aPrio !== bPrio) return aPrio ? -1 : 1;
-          }
-          return a.name.localeCompare(b.name);
-        });
-        if (SNAPSHOT_COLLAPSE_DIRS_LOWER.has(entry.name.toLowerCase())) {
-          subResults[idx] = {
-            name: `${entry.name}/`,
-            isDir: true,
-            collapsedCount: valid.length,
-            children: [],
-            more: 0,
-            timedOut: false
-          };
-          continue;
-        }
-        const maxSub = 6;
-        const children = valid.slice(0, maxSub).map((s) => {
-          const base = shortEntryName(s.name);
-          return s.isDirectory() ? `${base}/` : base;
-        });
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (true) {
+      const idx = nextIdx++;
+      if (idx >= shownTop.length)
+        break;
+      const entry = shownTop[idx];
+      if (!entry.isDirectory()) {
         subResults[idx] = {
-          name: `${entry.name}/`,
-          isDir: true,
+          children: [],
           collapsedCount: null,
-          children,
-          more: Math.max(0, valid.length - maxSub),
+          isDir: false,
+          more: 0,
+          name: shortEntryName(entry.name),
           timedOut: false
         };
+        continue;
       }
-    })
-  );
+      if (performance.now() >= deadlineMs) {
+        subResults[idx] = {
+          children: [],
+          collapsedCount: null,
+          isDir: true,
+          more: 0,
+          name: `${entry.name}/`,
+          timedOut: true
+        };
+        continue;
+      }
+      const subRes = await raceWithDeadline(fs.readdir(path2.join(workspaceDir, entry.name), {
+        withFileTypes: true
+      }), deadlineMs);
+      if (!subRes.ok) {
+        subResults[idx] = {
+          children: [],
+          collapsedCount: null,
+          isDir: true,
+          more: 0,
+          name: `${entry.name}/`,
+          timedOut: subRes.timedOut
+        };
+        continue;
+      }
+      const valid = subRes.value.filter((s) => !isSkippedMetadataFile(s.name) && !(s.isDirectory() && isIgnoredSnapshotSubdir(s.name)) && !(s.isSymbolicLink() && isAlwaysSkippedDirName(s.name))).sort((a, b) => {
+        if (a.isDirectory() !== b.isDirectory())
+          return a.isDirectory() ? -1 : 1;
+        if (a.isDirectory() && b.isDirectory()) {
+          const aPrio = SNAPSHOT_PRIORITY_SUBDIRS.has(a.name);
+          const bPrio = SNAPSHOT_PRIORITY_SUBDIRS.has(b.name);
+          if (aPrio !== bPrio)
+            return aPrio ? -1 : 1;
+        }
+        return a.name.localeCompare(b.name);
+      });
+      if (SNAPSHOT_COLLAPSE_DIRS_LOWER.has(entry.name.toLowerCase())) {
+        subResults[idx] = {
+          children: [],
+          collapsedCount: valid.length,
+          isDir: true,
+          more: 0,
+          name: `${entry.name}/`,
+          timedOut: false
+        };
+        continue;
+      }
+      const maxSub = 6;
+      const children = valid.slice(0, maxSub).map((s) => {
+        const base = shortEntryName(s.name);
+        return s.isDirectory() ? `${base}/` : base;
+      });
+      subResults[idx] = {
+        children,
+        collapsedCount: null,
+        isDir: true,
+        more: Math.max(0, valid.length - maxSub),
+        name: `${entry.name}/`,
+        timedOut: false
+      };
+    }
+  }));
   let timedOutDirs = 0;
   for (const item of subResults) {
-    if (item.timedOut) timedOutDirs++;
+    if (item.timedOut)
+      timedOutDirs++;
     if (!item.isDir) {
       lines.push(`  ${item.name}`);
     } else if (item.collapsedCount !== null) {
@@ -1245,170 +1324,157 @@ ${lines.join("\n")}`;
     lines.push(`  ... (+${filteredTop.length - maxTop} more top-level entries)`);
   }
   if (timedOutDirs > 0) {
-    lines.push(
-      `  ... (${timedOutDirs} dir${timedOutDirs === 1 ? "" : "s"} skipped; scan timed out)`
-    );
+    lines.push(`  ... (${timedOutDirs} dir${timedOutDirs === 1 ? "" : "s"} skipped; scan timed out)`);
   }
   return `Layout (2 levels):
-${lines.join("\n")}`;
+${lines.join(`
+`)}`;
 }
 async function detectManifestsInDir(dirPath, prefix, knownFiles) {
   const hints = [];
   const hasFile = (name) => !knownFiles || knownFiles.has(name);
   await Promise.all([
-    // package.json
     (async () => {
-      if (!hasFile("package.json")) return;
+      if (!hasFile("package.json"))
+        return;
       try {
         const raw = await fs.readFile(path2.join(dirPath, "package.json"), "utf8");
         const pkg = JSON.parse(raw);
         const pkgName = typeof pkg.name === "string" ? pkg.name.trim() : "";
         const scriptNames = pkg.scripts && typeof pkg.scripts === "object" && !Array.isArray(pkg.scripts) ? Object.keys(pkg.scripts).slice(0, 12) : [];
         const label = pkgName ? `${prefix}package.json (${pkgName})` : `${prefix}package.json`;
-        hints.push(
-          scriptNames.length > 0 ? `${label} scripts: ${scriptNames.join(", ")}` : label
-        );
-      } catch {
-      }
+        hints.push(scriptNames.length > 0 ? `${label} scripts: ${scriptNames.join(", ")}` : label);
+      } catch {}
     })(),
-    // Makefile (root only to avoid noisy nested Makefiles)
     (async () => {
-      if (prefix) return;
+      if (prefix)
+        return;
       for (const name of ["Makefile", "makefile"]) {
-        if (!hasFile(name)) continue;
+        if (!hasFile(name))
+          continue;
         try {
           const raw = await fs.readFile(path2.join(dirPath, name), "utf8");
           const targets = [];
           for (const line of raw.split(/\r?\n/)) {
             const m = /^([A-Za-z0-9_.-]+)\s*:(?!=)/.exec(line);
             if (m && m[1] && !m[1].startsWith(".")) {
-              if (!targets.includes(m[1])) targets.push(m[1]);
-              if (targets.length >= 10) break;
+              if (!targets.includes(m[1]))
+                targets.push(m[1]);
+              if (targets.length >= 10)
+                break;
             }
           }
-          hints.push(
-            targets.length > 0 ? `${name} targets: ${targets.join(", ")}` : name
-          );
+          hints.push(targets.length > 0 ? `${name} targets: ${targets.join(", ")}` : name);
           break;
-        } catch {
-        }
+        } catch {}
       }
     })(),
-    // pom.xml (Maven)
     (async () => {
-      if (!hasFile("pom.xml")) return;
+      if (!hasFile("pom.xml"))
+        return;
       try {
         const raw = await fs.readFile(path2.join(dirPath, "pom.xml"), "utf8");
         const stripped = raw.replace(/<parent>[\s\S]*?<\/parent>/i, "");
         const m = /<artifactId>\s*([^<\s]+)\s*<\/artifactId>/i.exec(stripped);
-        hints.push(
-          m?.[1] ? `${prefix}pom.xml (${m[1]}, maven)` : `${prefix}pom.xml (maven)`
-        );
-      } catch {
-      }
+        hints.push(m?.[1] ? `${prefix}pom.xml (${m[1]}, maven)` : `${prefix}pom.xml (maven)`);
+      } catch {}
     })(),
-    // build.gradle / build.gradle.kts
     (async () => {
       for (const name of ["build.gradle.kts", "build.gradle"]) {
-        if (!hasFile(name)) continue;
+        if (!hasFile(name))
+          continue;
         try {
           await fs.access(path2.join(dirPath, name));
           hints.push(`${prefix}${name} (gradle)`);
           break;
-        } catch {
-        }
+        } catch {}
       }
     })(),
-    // pyproject.toml
     (async () => {
-      if (!hasFile("pyproject.toml")) return;
+      if (!hasFile("pyproject.toml"))
+        return;
       try {
         const raw = await fs.readFile(path2.join(dirPath, "pyproject.toml"), "utf8");
         const tools = [];
-        if (/\[tool\.pytest/.test(raw)) tools.push("pytest");
-        if (/\[tool\.ruff/.test(raw)) tools.push("ruff");
-        if (/\[tool\.mypy/.test(raw)) tools.push("mypy");
-        if (/\[tool\.poetry/.test(raw)) tools.push("poetry");
-        if (/\[tool\.uv/.test(raw)) tools.push("uv");
-        hints.push(
-          tools.length > 0 ? `${prefix}pyproject.toml (${tools.join(", ")})` : `${prefix}pyproject.toml`
-        );
-      } catch {
-      }
+        if (/\[tool\.pytest/.test(raw))
+          tools.push("pytest");
+        if (/\[tool\.ruff/.test(raw))
+          tools.push("ruff");
+        if (/\[tool\.mypy/.test(raw))
+          tools.push("mypy");
+        if (/\[tool\.poetry/.test(raw))
+          tools.push("poetry");
+        if (/\[tool\.uv/.test(raw))
+          tools.push("uv");
+        hints.push(tools.length > 0 ? `${prefix}pyproject.toml (${tools.join(", ")})` : `${prefix}pyproject.toml`);
+      } catch {}
     })(),
-    // Cargo.toml
     (async () => {
-      if (!hasFile("Cargo.toml")) return;
+      if (!hasFile("Cargo.toml"))
+        return;
       try {
         const raw = await fs.readFile(path2.join(dirPath, "Cargo.toml"), "utf8");
         const isWorkspace = /\[workspace\]/.test(raw);
-        hints.push(
-          isWorkspace ? `${prefix}Cargo.toml (workspace)` : `${prefix}Cargo.toml`
-        );
-      } catch {
-      }
+        hints.push(isWorkspace ? `${prefix}Cargo.toml (workspace)` : `${prefix}Cargo.toml`);
+      } catch {}
     })(),
-    // go.mod
     (async () => {
-      if (!hasFile("go.mod")) return;
+      if (!hasFile("go.mod"))
+        return;
       try {
         const raw = await fs.readFile(path2.join(dirPath, "go.mod"), "utf8");
         const m = /^module\s+(\S+)/m.exec(raw);
         hints.push(m?.[1] ? `${prefix}go.mod (${m[1]})` : `${prefix}go.mod`);
-      } catch {
-      }
+      } catch {}
     })()
   ]);
   return hints;
 }
 async function getProjectManifestSummary(workspaceDir, topRes, isHomeRoot, deadlineMs) {
-  const rootKnownFiles = topRes.ok ? new Set(topRes.value.filter((e) => !e.isDirectory()).map((e) => e.name)) : void 0;
-  const rootRes = await raceWithDeadline(
-    detectManifestsInDir(workspaceDir, "", rootKnownFiles),
-    deadlineMs
-  );
+  const rootKnownFiles = topRes.ok ? new Set(topRes.value.filter((e) => !e.isDirectory()).map((e) => e.name)) : undefined;
+  const rootRes = await raceWithDeadline(detectManifestsInDir(workspaceDir, "", rootKnownFiles), deadlineMs);
   const rootHints = rootRes.ok ? [...rootRes.value].sort() : [];
   const subHints = [];
   if (!isHomeRoot && performance.now() < deadlineMs && topRes.ok) {
-    const subdirs = topRes.value.filter(
-      (e) => e.isDirectory() && !shouldSkipSnapshotEntry(e.name, true, false, isHomeRoot) && !MANIFEST_SKIP_SUBDIRS_LOWER.has(e.name.toLowerCase())
-    ).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8);
+    const subdirs = topRes.value.filter((e) => e.isDirectory() && !shouldSkipSnapshotEntry(e.name, true, false, isHomeRoot) && !MANIFEST_SKIP_SUBDIRS_LOWER.has(e.name.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8);
     let nextIdx = 0;
     const workerCount = Math.min(4, subdirs.length);
-    await Promise.all(
-      Array.from({ length: workerCount }, async () => {
-        while (true) {
-          const idx = nextIdx++;
-          if (idx >= subdirs.length || performance.now() >= deadlineMs) break;
-          const d = subdirs[idx];
-          const res = await raceWithDeadline(
-            detectManifestsInDir(path2.join(workspaceDir, d.name), `${d.name}/`),
-            deadlineMs
-          );
-          if (res.ok) {
-            subHints.push(...res.value);
-          }
+    await Promise.all(Array.from({ length: workerCount }, async () => {
+      while (true) {
+        const idx = nextIdx++;
+        if (idx >= subdirs.length || performance.now() >= deadlineMs)
+          break;
+        const d = subdirs[idx];
+        const res = await raceWithDeadline(detectManifestsInDir(path2.join(workspaceDir, d.name), `${d.name}/`), deadlineMs);
+        if (res.ok) {
+          subHints.push(...res.value);
         }
-      })
-    );
+      }
+    }));
   }
   subHints.sort();
   const allHints = [...rootHints, ...subHints];
-  if (allHints.length === 0) return null;
+  if (allHints.length === 0)
+    return null;
   return `Project:
-${allHints.slice(0, 6).map((h) => `  - ${h}`).join("\n")}`;
+${allHints.slice(0, 6).map((h) => `  - ${h}`).join(`
+`)}`;
 }
 function fitSectionToChars(section, budget, marker) {
-  if (!Number.isFinite(budget) || budget <= 0) return "";
+  if (!Number.isFinite(budget) || budget <= 0)
+    return "";
   const limit = Math.trunc(budget);
-  if (limit <= 0) return "";
-  if (section.length <= limit) return section;
+  if (limit <= 0)
+    return "";
+  if (section.length <= limit)
+    return section;
   if (limit <= marker.length + 1) {
     return sliceSafeChars(section, limit);
   }
   const cutoff = limit - marker.length - 1;
   let trimmed = sliceSafeChars(section, cutoff);
-  const lastNl = trimmed.lastIndexOf("\n");
+  const lastNl = trimmed.lastIndexOf(`
+`);
   if (lastNl > 0) {
     trimmed = trimmed.slice(0, lastNl);
   }
@@ -1416,17 +1482,21 @@ function fitSectionToChars(section, budget, marker) {
 ${marker}`;
 }
 function fitSectionToBytes(section, budgetBytes, marker) {
-  if (!Number.isFinite(budgetBytes) || budgetBytes <= 0) return "";
+  if (!Number.isFinite(budgetBytes) || budgetBytes <= 0)
+    return "";
   const limit = Math.trunc(budgetBytes);
-  if (limit <= 0) return "";
-  if (Buffer.byteLength(section, "utf8") <= limit) return section;
+  if (limit <= 0)
+    return "";
+  if (Buffer.byteLength(section, "utf8") <= limit)
+    return section;
   const markerBytes = Buffer.byteLength(marker, "utf8");
   if (limit <= markerBytes + 1) {
     return sliceUtf8Bytes(section, limit);
   }
   const cutoffBytes = limit - markerBytes - 1;
   let trimmed = sliceUtf8Bytes(section, cutoffBytes);
-  const lastNl = trimmed.lastIndexOf("\n");
+  const lastNl = trimmed.lastIndexOf(`
+`);
   if (lastNl > 0) {
     trimmed = trimmed.slice(0, lastNl);
   }
@@ -1441,14 +1511,12 @@ async function buildWorkspaceSnapshot(workspaceDir, options = {}) {
   const scanTimeoutMs = typeof options.scanTimeoutMs === "number" && Number.isFinite(options.scanTimeoutMs) ? Math.max(1, Math.trunc(options.scanTimeoutMs)) : DEFAULT_SCAN_TIMEOUT_MS;
   const scanDeadline = performance.now() + scanTimeoutMs;
   const statRes = await raceWithDeadline(fs.stat(workspaceDir), scanDeadline);
-  if (!statRes.ok || !statRes.value.isDirectory()) return null;
+  if (!statRes.ok || !statRes.value.isDirectory())
+    return null;
   const gitPromise = getGitSummary(workspaceDir, gitTimeoutMs, options.gitExec);
   const [isHomeRoot, topRes] = await Promise.all([
     isHomeOrSystemRoot(workspaceDir, scanDeadline),
-    raceWithDeadline(
-      fs.readdir(workspaceDir, { withFileTypes: true }),
-      scanDeadline
-    )
+    raceWithDeadline(fs.readdir(workspaceDir, { withFileTypes: true }), scanDeadline)
   ]);
   const [gitSummary, treeSummary, projectSummary] = await Promise.all([
     gitPromise,
@@ -1456,11 +1524,11 @@ async function buildWorkspaceSnapshot(workspaceDir, options = {}) {
     getProjectManifestSummary(workspaceDir, topRes, isHomeRoot, scanDeadline)
   ]);
   const header = `[agy-fast startup snapshot] Workspace: ${workspaceDir}`;
-  const sections = [header, gitSummary, projectSummary, treeSummary].filter(
-    (s) => Boolean(s)
-  );
-  if (sections.length <= 1) return null;
-  const full = sections.join("\n");
+  const sections = [header, gitSummary, projectSummary, treeSummary].filter((s) => Boolean(s));
+  if (sections.length <= 1)
+    return null;
+  const full = sections.join(`
+`);
   if (full.length <= maxChars && Buffer.byteLength(full, "utf8") <= maxBytes) {
     return full;
   }
@@ -1482,28 +1550,21 @@ async function buildWorkspaceSnapshot(workspaceDir, options = {}) {
     const otherPresent = Boolean(gitSummary || treeSummary);
     const projectBytes = Buffer.byteLength(projectSummary, "utf8");
     const projectCap = otherPresent ? Math.min(projectBytes, Math.max(80, Math.floor(availableForBodies * 0.25))) : budgetLeft;
-    projectPart = fitSectionToBytes(
-      projectSummary,
-      Math.min(budgetLeft, projectCap),
-      "  ... [project capped]"
-    );
+    projectPart = fitSectionToBytes(projectSummary, Math.min(budgetLeft, projectCap), "  ... [project capped]");
     budgetLeft -= Buffer.byteLength(projectPart, "utf8");
   }
   if (gitSummary && budgetLeft > 0) {
     const gitBytes = Buffer.byteLength(gitSummary, "utf8");
     const gitCap = treeSummary ? Math.min(gitBytes, Math.max(100, Math.floor(budgetLeft * 0.48))) : budgetLeft;
-    gitPart = fitSectionToBytes(
-      gitSummary,
-      Math.min(budgetLeft, gitCap),
-      "  ... [git capped]"
-    );
+    gitPart = fitSectionToBytes(gitSummary, Math.min(budgetLeft, gitCap), "  ... [git capped]");
     budgetLeft -= Buffer.byteLength(gitPart, "utf8");
   }
   if (treeSummary && budgetLeft > 0) {
     treePart = fitSectionToBytes(treeSummary, budgetLeft, suffix);
     budgetLeft -= Buffer.byteLength(treePart, "utf8");
   }
-  let assembled = [header, gitPart, projectPart, treePart].filter(Boolean).join("\n");
+  let assembled = [header, gitPart, projectPart, treePart].filter(Boolean).join(`
+`);
   if (assembled.length > maxChars) {
     assembled = fitSectionToChars(assembled, maxChars, suffix);
   }
@@ -1523,19 +1584,21 @@ var OPENCODE_ROUTING_RULES = [
   "- `batch_search`: pack >=2 text/regex/glob/fuzzy/read-only git queries into 1 call (`pattern` required; glob uses `*`/`{a,b}`, no `|`).",
   "- `apply_edits`: apply >=2 hunks/files atomically (`create` XOR `hunks`; omit bounds on unique blocks; `bestEffort: true` for >=3 files) + optional inline `verify`.",
   '- `run_checks`: run >=2 independent non-interactive shell commands concurrently (`outputMode: "compact"` default; single short commands stay on `bash`).'
-].join("\n");
+].join(`
+`);
 var AgyFastPlugin = async (ctx = {}) => {
-  const snapshotCache = /* @__PURE__ */ new Map();
+  const snapshotCache = new Map;
   const defaultDir = typeof ctx?.directory === "string" && ctx.directory.trim() || typeof ctx?.worktree === "string" && ctx.worktree.trim() || process.cwd();
   return {
     "experimental.chat.system.transform": async (_input, output) => {
-      if (!output || !Array.isArray(output.system)) return;
+      if (!output || !Array.isArray(output.system))
+        return;
       let snapshot = snapshotCache.get(defaultDir);
-      if (snapshot === void 0) {
+      if (snapshot === undefined) {
         snapshot = await buildWorkspaceSnapshot(defaultDir, {
-          maxChars: MAX_SNAPSHOT_BYTES,
+          gitTimeoutMs: 800,
           maxBytes: MAX_SNAPSHOT_BYTES,
-          gitTimeoutMs: 800
+          maxChars: MAX_SNAPSHOT_BYTES
         }).catch(() => null) ?? "";
         snapshotCache.set(defaultDir, snapshot);
       }

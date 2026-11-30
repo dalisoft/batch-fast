@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 // agy-fast Background & CLI Auto-Updater (zero-dependency ESM)
-
-
 // src/updater.ts
 import path3 from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/utils/updater-core.ts
-import crypto from "node:crypto";
 import { spawn as spawn2 } from "node:child_process";
+import crypto from "node:crypto";
 import { promises as fs, realpathSync } from "node:fs";
 import os from "node:os";
 import path2 from "node:path";
@@ -28,11 +26,10 @@ var DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024;
 var WINDOWS_CODEPAGE_LABELS = {
   866: "ibm866",
   874: "windows-874",
-  936: "gb18030",
-  54936: "gb18030",
-  950: "big5",
   932: "shift_jis",
+  936: "gb18030",
   949: "euc-kr",
+  950: "big5",
   1250: "windows-1250",
   1251: "windows-1251",
   1252: "windows-1252",
@@ -42,33 +39,42 @@ var WINDOWS_CODEPAGE_LABELS = {
   1256: "windows-1256",
   1257: "windows-1257",
   1258: "windows-1258",
+  54936: "gb18030",
   65001: "utf-8"
 };
 var strictUtf8Decoder = new TextDecoder("utf-8", { fatal: true });
 var cachedWindowsFallbackEncoding;
-var fallbackDecoderCache = /* @__PURE__ */ new Map();
+var fallbackDecoderCache = new Map;
 function parseWindowsCodePage(output) {
   const match = /\b(\d{3,5})\b/.exec(output);
-  if (!match) return null;
+  if (!match)
+    return null;
   const cp = Number.parseInt(match[1], 10);
   const mapped = WINDOWS_CODEPAGE_LABELS[cp];
   return mapped && mapped !== "utf-8" ? mapped : null;
 }
 function stripTrailingIncompleteUtf8(buf) {
-  if (buf.length === 0) return buf;
+  if (buf.length === 0)
+    return buf;
   let i = buf.length - 1;
   const minIdx = Math.max(0, buf.length - 4);
   while (i >= minIdx && (buf[i] & 192) === 128) {
     i--;
   }
-  if (i < minIdx) return buf;
+  if (i < minIdx)
+    return buf;
   const lead = buf[i];
-  if ((lead & 128) === 0) return buf;
+  if ((lead & 128) === 0)
+    return buf;
   let expectedLen = 0;
-  if ((lead & 224) === 192) expectedLen = 2;
-  else if ((lead & 240) === 224) expectedLen = 3;
-  else if ((lead & 248) === 240) expectedLen = 4;
-  else return buf;
+  if ((lead & 224) === 192)
+    expectedLen = 2;
+  else if ((lead & 240) === 224)
+    expectedLen = 3;
+  else if ((lead & 248) === 240)
+    expectedLen = 4;
+  else
+    return buf;
   return buf.length - i < expectedLen ? buf.subarray(0, i) : buf;
 }
 function getWindowsSystem32Binary(name) {
@@ -82,7 +88,7 @@ function getWindowsSystem32Binary(name) {
   return { bin: name, cwd: process.cwd() };
 }
 function getWindowsFallbackEncoding() {
-  if (cachedWindowsFallbackEncoding !== void 0) {
+  if (cachedWindowsFallbackEncoding !== undefined) {
     return cachedWindowsFallbackEncoding;
   }
   try {
@@ -100,13 +106,13 @@ function getWindowsFallbackEncoding() {
         return cachedWindowsFallbackEncoding;
       }
     }
-  } catch {
-  }
+  } catch {}
   cachedWindowsFallbackEncoding = null;
   return null;
 }
 function decodeProcessOutput(buf, truncated = false, fallbackEncoding) {
-  if (buf.length === 0) return "";
+  if (buf.length === 0)
+    return "";
   const candidate = truncated ? stripTrailingIncompleteUtf8(buf) : buf;
   try {
     return strictUtf8Decoder.decode(candidate);
@@ -148,13 +154,13 @@ function decodeProcessOutput(buf, truncated = false, fallbackEncoding) {
   }
 }
 function killChildTree(pid, detached) {
-  if (!pid) return null;
+  if (!pid)
+    return null;
   if (process.platform === "win32") {
     const fallbackKill = () => {
       try {
         process.kill(pid, "SIGTERM");
-      } catch {
-      }
+      } catch {}
     };
     try {
       const { bin: taskkillBin, cwd } = getWindowsSystem32Binary("taskkill.exe");
@@ -176,8 +182,7 @@ function killChildTree(pid, detached) {
     } else {
       process.kill(pid, "SIGTERM");
     }
-  } catch {
-  }
+  } catch {}
   const sigkillTimer = setTimeout(() => {
     try {
       if (detached) {
@@ -185,8 +190,7 @@ function killChildTree(pid, detached) {
       } else {
         process.kill(pid, "SIGKILL");
       }
-    } catch {
-    }
+    } catch {}
   }, 400);
   sigkillTimer.unref();
   return sigkillTimer;
@@ -198,10 +202,10 @@ async function readBoundedStream(stream, maxOutputBytes, opts) {
   const reader = stream.getReader();
   let cancelled = false;
   opts?.registerCancel?.(() => {
-    if (cancelled) return;
+    if (cancelled)
+      return;
     cancelled = true;
-    void reader.cancel().catch(() => {
-    });
+    reader.cancel().catch(() => {});
   });
   const chunks = [];
   let totalBytes = 0;
@@ -209,8 +213,10 @@ async function readBoundedStream(stream, maxOutputBytes, opts) {
   try {
     while (!cancelled) {
       const { value, done } = await reader.read();
-      if (done) break;
-      if (!value || value.byteLength === 0) continue;
+      if (done)
+        break;
+      if (!value || value.byteLength === 0)
+        continue;
       if (totalBytes >= maxOutputBytes) {
         truncated = true;
         if (opts?.abortOnTruncate) {
@@ -233,12 +239,10 @@ async function readBoundedStream(stream, maxOutputBytes, opts) {
         totalBytes += value.byteLength;
       }
     }
-  } catch {
-  } finally {
+  } catch {} finally {
     try {
       reader.releaseLock();
-    } catch {
-    }
+    } catch {}
   }
   if (chunks.length === 0) {
     return { buf: Buffer.alloc(0), truncated };
@@ -265,21 +269,21 @@ function bunSpawnAndCollect(bin, args, options) {
       proc = bunSpawn([bin, ...args], {
         cwd: options.cwd,
         env: options.env ?? process.env,
+        stderr: "pipe",
         stdin: "ignore",
         stdout: "pipe",
-        stderr: "pipe",
         windowsHide: true
       });
     } catch (err) {
       resolve({
+        durationMs: Date.now() - startMs,
+        error: err instanceof Error ? err.message : String(err),
         exitCode: null,
         signal: null,
-        timedOut: false,
-        durationMs: Date.now() - startMs,
-        stdout: "",
         stderr: "",
-        truncated: false,
-        error: err instanceof Error ? err.message : String(err)
+        stdout: "",
+        timedOut: false,
+        truncated: false
       });
       return;
     }
@@ -288,20 +292,20 @@ function bunSpawnAndCollect(bin, args, options) {
     const streamCancels = [];
     const clearTimers = () => {
       clearTimeout(timer);
-      if (sigkillTimer) clearTimeout(sigkillTimer);
-      if (settleFallbackTimer) clearTimeout(settleFallbackTimer);
+      if (sigkillTimer)
+        clearTimeout(sigkillTimer);
+      if (settleFallbackTimer)
+        clearTimeout(settleFallbackTimer);
     };
     const killAndEscalate = (onStall) => {
       try {
         proc.kill("SIGTERM");
-      } catch {
-      }
+      } catch {}
       if (!sigkillTimer) {
         sigkillTimer = setTimeout(() => {
           try {
             proc.kill("SIGKILL");
-          } catch {
-          }
+          } catch {}
         }, 400);
         sigkillTimer.unref();
       }
@@ -311,20 +315,23 @@ function bunSpawnAndCollect(bin, args, options) {
       }
     };
     const abortForTruncation = () => {
-      if (abortedForTruncation || settled) return;
+      if (abortedForTruncation || settled)
+        return;
       abortedForTruncation = true;
-      for (const cancel of streamCancels) cancel();
+      for (const cancel of streamCancels)
+        cancel();
       killAndEscalate(() => {
-        if (settled) return;
+        if (settled)
+          return;
         settled = true;
         clearTimers();
         resolve({
+          durationMs: Date.now() - startMs,
           exitCode: null,
           signal: "SIGKILL",
-          timedOut: false,
-          durationMs: Date.now() - startMs,
-          stdout: "",
           stderr: "",
+          stdout: "",
+          timedOut: false,
           truncated: true
         });
       });
@@ -332,16 +339,17 @@ function bunSpawnAndCollect(bin, args, options) {
     const timer = setTimeout(() => {
       timedOut = true;
       killAndEscalate(() => {
-        if (settled) return;
+        if (settled)
+          return;
         settled = true;
         clearTimers();
         resolve({
+          durationMs: Date.now() - startMs,
           exitCode: null,
           signal: "SIGKILL",
-          timedOut: true,
-          durationMs: Date.now() - startMs,
-          stdout: "",
           stderr: "",
+          stdout: "",
+          timedOut: true,
           truncated: abortedForTruncation
         });
       });
@@ -351,44 +359,43 @@ function bunSpawnAndCollect(bin, args, options) {
       abortOnTruncate: true,
       onTruncate: abortForTruncation,
       registerCancel: (cancel) => streamCancels.push(cancel)
-    } : void 0;
-    void Promise.all([
+    } : undefined;
+    Promise.all([
       proc.exited,
       readBoundedStream(proc.stdout, maxOutputBytes, streamOpts),
       readBoundedStream(proc.stderr, maxOutputBytes, streamOpts)
-    ]).then(
-      ([exitedCode, outRes, errRes]) => {
-        if (settled) return;
-        settled = true;
-        clearTimers();
-        const signal = proc.signalCode ? proc.signalCode : null;
-        const exitCode = signal ? null : proc.exitCode ?? exitedCode;
-        resolve({
-          exitCode,
-          signal,
-          timedOut,
-          durationMs: Date.now() - startMs,
-          stdout: decodeProcessOutput(outRes.buf, outRes.truncated),
-          stderr: decodeProcessOutput(errRes.buf, errRes.truncated),
-          truncated: abortedForTruncation || outRes.truncated || errRes.truncated
-        });
-      },
-      (err) => {
-        if (settled) return;
-        settled = true;
-        clearTimers();
-        resolve({
-          exitCode: null,
-          signal: null,
-          timedOut,
-          durationMs: Date.now() - startMs,
-          stdout: "",
-          stderr: "",
-          truncated: abortedForTruncation,
-          error: err instanceof Error ? err.message : String(err)
-        });
-      }
-    );
+    ]).then(([exitedCode, outRes, errRes]) => {
+      if (settled)
+        return;
+      settled = true;
+      clearTimers();
+      const signal = proc.signalCode ? proc.signalCode : null;
+      const exitCode = signal ? null : proc.exitCode ?? exitedCode;
+      resolve({
+        durationMs: Date.now() - startMs,
+        exitCode,
+        signal,
+        stderr: decodeProcessOutput(errRes.buf, errRes.truncated),
+        stdout: decodeProcessOutput(outRes.buf, outRes.truncated),
+        timedOut,
+        truncated: abortedForTruncation || outRes.truncated || errRes.truncated
+      });
+    }, (err) => {
+      if (settled)
+        return;
+      settled = true;
+      clearTimers();
+      resolve({
+        durationMs: Date.now() - startMs,
+        error: err instanceof Error ? err.message : String(err),
+        exitCode: null,
+        signal: null,
+        stderr: "",
+        stdout: "",
+        timedOut,
+        truncated: abortedForTruncation
+      });
+    });
   });
 }
 function execBinaryAsync(bin, args, options) {
@@ -397,12 +404,71 @@ function execBinaryAsync(bin, args, options) {
   }
   return spawnAndCollect(bin, args, false, options);
 }
+var WINDOWS_PS_BENIGN_FLAGS = new Set([
+  "-noprofile",
+  "-nop",
+  "-noninteractive",
+  "-noni",
+  "-nologo",
+  "-nol"
+]);
+var WINDOWS_UNWRAP_SAFE_BINS = new Set([
+  "git",
+  "rg",
+  "node",
+  "npm",
+  "npx",
+  "pnpm",
+  "yarn",
+  "bun",
+  "deno",
+  "python",
+  "python3",
+  "py",
+  "pip",
+  "pip3",
+  "pytest",
+  "uv",
+  "ruff",
+  "mypy",
+  "flake8",
+  "black",
+  "go",
+  "cargo",
+  "rustc",
+  "rustup",
+  "java",
+  "javac",
+  "mvn",
+  "gradle",
+  "tsc",
+  "tsx",
+  "eslint",
+  "prettier",
+  "vitest",
+  "jest",
+  "biome",
+  "dotnet",
+  "cmake",
+  "make",
+  "ninja",
+  "gcc",
+  "g++",
+  "clang",
+  "gh",
+  "docker",
+  "kubectl",
+  "terraform",
+  "agy"
+]);
 function hasDefinedEnvKey(env, key, platform) {
-  if (env[key] !== void 0) return true;
-  if (platform !== "win32") return false;
+  if (env[key] !== undefined)
+    return true;
+  if (platform !== "win32")
+    return false;
   const upper = key.toUpperCase();
   for (const existing of Object.keys(env)) {
-    if (existing.toUpperCase() === upper && env[existing] !== void 0) {
+    if (existing.toUpperCase() === upper && env[existing] !== undefined) {
       return true;
     }
   }
@@ -435,22 +501,22 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     try {
       child = spawn(commandOrBin, args, {
         cwd: options.cwd,
-        shell,
         detached,
-        windowsHide: true,
+        env: options.env ?? process.env,
+        shell,
         stdio: ["ignore", "pipe", "pipe"],
-        env: options.env ?? process.env
+        windowsHide: true
       });
     } catch (err) {
       resolve({
+        durationMs: Date.now() - startMs,
+        error: err instanceof Error ? err.message : String(err),
         exitCode: null,
         signal: null,
-        timedOut: false,
-        durationMs: Date.now() - startMs,
-        stdout: "",
         stderr: "",
-        truncated: false,
-        error: err instanceof Error ? err.message : String(err)
+        stdout: "",
+        timedOut: false,
+        truncated: false
       });
       return;
     }
@@ -470,24 +536,28 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     }, Math.max(100, options.timeoutMs));
     timer.unref();
     const finish = (exitCode, signal, error) => {
-      if (settled) return;
+      if (settled)
+        return;
       settled = true;
       clearTimeout(timer);
-      if (sigkillTimer) clearTimeout(sigkillTimer);
-      if (settleFallbackTimer) clearTimeout(settleFallbackTimer);
+      if (sigkillTimer)
+        clearTimeout(sigkillTimer);
+      if (settleFallbackTimer)
+        clearTimeout(settleFallbackTimer);
       resolve({
+        durationMs: Date.now() - startMs,
+        error,
         exitCode,
         signal,
-        timedOut,
-        durationMs: Date.now() - startMs,
-        stdout: decodeProcessOutput(Buffer.concat(stdoutChunks), stdoutTruncated),
         stderr: decodeProcessOutput(Buffer.concat(stderrChunks), stderrTruncated),
-        truncated: abortedForTruncation || stdoutTruncated || stderrTruncated,
-        error
+        stdout: decodeProcessOutput(Buffer.concat(stdoutChunks), stdoutTruncated),
+        timedOut,
+        truncated: abortedForTruncation || stdoutTruncated || stderrTruncated
       });
     };
     const abortForTruncation = () => {
-      if (abortedForTruncation || settled) return;
+      if (abortedForTruncation || settled)
+        return;
       abortedForTruncation = true;
       if (!sigkillTimer) {
         sigkillTimer = killChildTree(child.pid, detached);
@@ -504,7 +574,8 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     child.stdout?.on("data", (chunk) => {
       if (stdoutBytes >= maxOutputBytes) {
         stdoutTruncated = true;
-        if (abortOnTruncate) abortForTruncation();
+        if (abortOnTruncate)
+          abortForTruncation();
         return;
       }
       const remaining = maxOutputBytes - stdoutBytes;
@@ -512,7 +583,8 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
         stdoutChunks.push(chunk.subarray(0, remaining));
         stdoutBytes += remaining;
         stdoutTruncated = true;
-        if (abortOnTruncate) abortForTruncation();
+        if (abortOnTruncate)
+          abortForTruncation();
       } else {
         stdoutChunks.push(chunk);
         stdoutBytes += chunk.length;
@@ -521,7 +593,8 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     child.stderr?.on("data", (chunk) => {
       if (stderrBytes >= maxOutputBytes) {
         stderrTruncated = true;
-        if (abortOnTruncate) abortForTruncation();
+        if (abortOnTruncate)
+          abortForTruncation();
         return;
       }
       const remaining = maxOutputBytes - stderrBytes;
@@ -529,7 +602,8 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
         stderrChunks.push(chunk.subarray(0, remaining));
         stderrBytes += remaining;
         stderrTruncated = true;
-        if (abortOnTruncate) abortForTruncation();
+        if (abortOnTruncate)
+          abortForTruncation();
       } else {
         stderrChunks.push(chunk);
         stderrBytes += chunk.length;
@@ -547,7 +621,7 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
 // src/utils/updater-core.ts
 var DEFAULT_REPO_URL = "https://github.com/INK-Q/agy-fast.git";
 var DEFAULT_CHECK_INTERVAL_HOURS = 4;
-var LOCK_STALE_MS = 10 * 60 * 1e3;
+var LOCK_STALE_MS = 10 * 60 * 1000;
 var UPDATER_RUNTIME_FILES = [
   "plugin.json",
   "mcp_config.json",
@@ -585,11 +659,14 @@ var EAGER_MCP_TOOLS = [
 function getHomeDir(env = process.env, platform = process.platform) {
   if (platform === "win32") {
     const userProfile = env.USERPROFILE?.trim();
-    if (userProfile) return userProfile;
+    if (userProfile)
+      return userProfile;
     const driveHome = env.HOMEDRIVE && env.HOMEPATH ? `${env.HOMEDRIVE}${env.HOMEPATH}`.trim() : "";
-    if (driveHome) return driveHome;
+    if (driveHome)
+      return driveHome;
     const home = env.HOME?.trim();
-    if (home) return home;
+    if (home)
+      return home;
     return os.homedir();
   }
   return env.HOME?.trim() || env.USERPROFILE?.trim() || os.homedir();
@@ -627,13 +704,7 @@ function getUpdaterPaths(env = process.env, pluginDir) {
   const cacheDir = custom ? path2.resolve(custom) : path2.join(getHomeDir(env), ".gemini", "cache", "agy-fast");
   let stateDir = cacheDir;
   if (!custom && pluginDir && pluginDir.trim()) {
-    const defaultGlobalPluginDir = path2.join(
-      getHomeDir(env),
-      ".gemini",
-      "config",
-      "plugins",
-      "agy-fast"
-    );
+    const defaultGlobalPluginDir = path2.join(getHomeDir(env), ".gemini", "config", "plugins", "agy-fast");
     const canonPlugin = canonicalizePathForStateKey(pluginDir);
     const canonDefault = canonicalizePathForStateKey(defaultGlobalPluginDir);
     if (canonPlugin !== canonDefault) {
@@ -643,14 +714,15 @@ function getUpdaterPaths(env = process.env, pluginDir) {
   }
   return {
     cacheDir,
-    stateFile: path2.join(stateDir, "update-state.json"),
     configFile: path2.join(cacheDir, "config.json"),
-    lockFile: path2.join(stateDir, "update.lock")
+    lockFile: path2.join(stateDir, "update.lock"),
+    stateFile: path2.join(stateDir, "update-state.json")
   };
 }
 function parseSemver(raw) {
   const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(raw.trim());
-  if (!m) return null;
+  if (!m)
+    return null;
   return [
     Number.parseInt(m[1], 10),
     Number.parseInt(m[2], 10),
@@ -660,9 +732,11 @@ function parseSemver(raw) {
 function compareSemver(a, b) {
   const pa = parseSemver(a);
   const pb = parseSemver(b);
-  if (!pa || !pb) return a.localeCompare(b);
-  for (let i = 0; i < 3; i++) {
-    if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
+  if (!pa || !pb)
+    return a.localeCompare(b);
+  for (let i = 0;i < 3; i++) {
+    if (pa[i] !== pb[i])
+      return pa[i] > pb[i] ? 1 : -1;
   }
   return 0;
 }
@@ -670,24 +744,29 @@ function pickLatestSemverTag(lsRemoteOutput) {
   let best = null;
   for (const rawLine of lsRemoteOutput.split(/\r?\n/)) {
     const line = rawLine.trim();
-    if (!line) continue;
+    if (!line)
+      continue;
     const parts = line.split(/\s+/);
-    if (parts.length < 2) continue;
+    if (parts.length < 2)
+      continue;
     const sha = parts[0];
     const ref = parts[1];
-    if (!ref.startsWith("refs/tags/") || ref.endsWith("^{}")) continue;
+    if (!ref.startsWith("refs/tags/") || ref.endsWith("^{}"))
+      continue;
     const tag = ref.slice("refs/tags/".length);
     const parsed = parseSemver(tag);
-    if (!parsed) continue;
+    if (!parsed)
+      continue;
     const version = `${parsed[0]}.${parsed[1]}.${parsed[2]}`;
     if (!best || compareSemver(version, best.version) > 0) {
-      best = { tag, version, commitSha: sha };
+      best = { commitSha: sha, tag, version };
     }
   }
   return best;
 }
 function parseAutoUpdateMode(raw) {
-  if (!raw) return null;
+  if (!raw)
+    return null;
   const norm = raw.trim().toLowerCase();
   if (norm === "auto" || norm === "on" || norm === "1" || norm === "true") {
     return "auto";
@@ -701,10 +780,13 @@ function parseAutoUpdateMode(raw) {
   return null;
 }
 function parseUpdateChannel(raw) {
-  if (!raw) return null;
+  if (!raw)
+    return null;
   const norm = raw.trim().toLowerCase();
-  if (norm === "release" || norm === "stable") return "release";
-  if (norm === "main" || norm === "nightly" || norm === "edge") return "main";
+  if (norm === "release" || norm === "stable")
+    return "release";
+  if (norm === "main" || norm === "nightly" || norm === "edge")
+    return "main";
   return null;
 }
 async function readJsonFile(filePath) {
@@ -714,8 +796,7 @@ async function readJsonFile(filePath) {
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       return parsed;
     }
-  } catch {
-  }
+  } catch {}
   return null;
 }
 var tmpWriteSeq = 0;
@@ -730,8 +811,7 @@ async function writeJsonAtomically(filePath, data) {
     try {
       await fs.copyFile(tmpPath, filePath);
     } finally {
-      await fs.rm(tmpPath, { force: true }).catch(() => {
-      });
+      await fs.rm(tmpPath, { force: true }).catch(() => {});
     }
   }
 }
@@ -753,41 +833,34 @@ async function writeUpdateState(patch, env = process.env, pluginDir) {
 async function skipUpdateVersion(rawVersion, env = process.env, pluginDir) {
   const parsed = parseSemver(rawVersion);
   if (!parsed) {
-    throw new Error(
-      `Invalid version '${rawVersion}'. Expected semver like 0.3.1 or v0.3.1.`
-    );
+    throw new Error(`Invalid version '${rawVersion}'. Expected semver like 0.3.1 or v0.3.1.`);
   }
   const version = `${parsed[0]}.${parsed[1]}.${parsed[2]}`;
-  const state = await writeUpdateState(
-    {
-      skippedVersion: version,
-      notifiedAvailableVersion: version
-    },
-    env,
-    pluginDir
-  );
-  return { version, state };
+  const state = await writeUpdateState({
+    notifiedAvailableVersion: version,
+    skippedVersion: version
+  }, env, pluginDir);
+  return { state, version };
 }
 async function clearSkippedVersion(env = process.env, pluginDir) {
-  return writeUpdateState(
-    {
-      skippedVersion: void 0,
-      notifiedAvailableVersion: void 0
-    },
-    env,
-    pluginDir
-  );
+  return writeUpdateState({
+    notifiedAvailableVersion: undefined,
+    skippedVersion: undefined
+  }, env, pluginDir);
 }
 function parseToolLoadingMode(raw) {
-  if (typeof raw !== "string") return null;
+  if (typeof raw !== "string")
+    return null;
   const v = raw.trim().toLowerCase();
-  if (v === "eager" || v === "lazy") return v;
+  if (v === "eager" || v === "lazy")
+    return v;
   return null;
 }
 async function applyToolLoadingToMcpConfig(pluginDir, mode) {
   const mcpPath = path2.join(pluginDir, "mcp_config.json");
   const cfg = await readJsonFile(mcpPath);
-  if (!cfg) return false;
+  if (!cfg)
+    return false;
   const servers = cfg.mcpServers;
   if (!servers || typeof servers !== "object" || Array.isArray(servers)) {
     return false;
@@ -825,18 +898,16 @@ async function resolveUpdaterSettings(env = process.env) {
   const toolLoading = envToolLoading ?? cfgToolLoading ?? "eager";
   const repoUrl = env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
   return {
-    mode,
-    checkIntervalHours,
-    checkIntervalMs: Math.round(checkIntervalHours * 3600 * 1e3),
     channel,
+    checkIntervalHours,
+    checkIntervalMs: Math.round(checkIntervalHours * 3600 * 1000),
+    mode,
     repoUrl,
     toolLoading
   };
 }
 async function readInstalledVersion(pluginDir) {
-  const manifest = await readJsonFile(
-    path2.join(pluginDir, "plugin.json")
-  );
+  const manifest = await readJsonFile(path2.join(pluginDir, "plugin.json"));
   if (manifest && typeof manifest.version === "string" && manifest.version.trim()) {
     return manifest.version.trim();
   }
@@ -854,7 +925,8 @@ async function detectInstallKind(pluginDir) {
   const resolved = path2.resolve(pluginDir);
   try {
     const lst = await fs.lstat(resolved);
-    if (lst.isSymbolicLink()) return "symlink";
+    if (lst.isSymbolicLink())
+      return "symlink";
   } catch {
     return "copied";
   }
@@ -864,8 +936,8 @@ async function detectInstallKind(pluginDir) {
   if (hasGit) {
     const statusRes = await execBinaryAsync("git", ["status", "--porcelain"], {
       cwd: resolved,
-      timeoutMs: 4e3,
-      env: withNonInteractiveGitEnv()
+      env: withNonInteractiveGitEnv(),
+      timeoutMs: 4000
     });
     if (statusRes.error || statusRes.exitCode !== 0 || statusRes.stdout.trim() !== "") {
       return "git-dirty";
@@ -881,15 +953,15 @@ async function detectInstallKind(pluginDir) {
   return "copied";
 }
 function extractGithubSlug(repoUrl) {
-  const m = /^(?:https?:\/\/|ssh:\/\/git@|git@)github\.com[:/]([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i.exec(
-    repoUrl.trim()
-  );
-  if (!m?.[1] || m[1].includes("..")) return null;
+  const m = /^(?:https?:\/\/|ssh:\/\/git@|git@)github\.com[:/]([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i.exec(repoUrl.trim());
+  if (!m?.[1] || m[1].includes(".."))
+    return null;
   return m[1];
 }
 function buildGithubReleaseUrl(repoUrl, ref, commitSha) {
   const slug = extractGithubSlug(repoUrl);
-  if (!slug) return void 0;
+  if (!slug)
+    return;
   const trimmedRef = ref?.trim();
   if (trimmedRef && parseSemver(trimmedRef)) {
     return `https://github.com/${slug}/releases/tag/${encodeURIComponent(trimmedRef)}`;
@@ -920,9 +992,9 @@ function validateRepoUrl(rawUrl) {
 }
 async function fetchLatestRemoteVersion(opts) {
   const safeRepoUrl = validateRepoUrl(opts.repoUrl);
-  const timeoutMs = opts.timeoutMs ?? 8e3;
+  const timeoutMs = opts.timeoutMs ?? 8000;
   const gitEnv = withNonInteractiveGitEnv(opts.env);
-  const doFetch = opts.fetchFn ?? (typeof fetch === "function" ? fetch : void 0);
+  const doFetch = opts.fetchFn ?? (typeof fetch === "function" ? fetch : undefined);
   const slug = extractGithubSlug(safeRepoUrl);
   const ghHeaders = {
     Accept: "application/vnd.github+json",
@@ -931,37 +1003,28 @@ async function fetchLatestRemoteVersion(opts) {
   let gitUnavailableOrFailed = false;
   if (opts.channel === "release") {
     let confirmedUntagged = false;
-    const tagsRes = await execBinaryAsync(
-      "git",
-      ["ls-remote", "--tags", "--refs", "--", safeRepoUrl],
-      { cwd: os.tmpdir(), timeoutMs, env: gitEnv }
-    );
+    const tagsRes = await execBinaryAsync("git", ["ls-remote", "--tags", "--refs", "--", safeRepoUrl], { cwd: os.tmpdir(), env: gitEnv, timeoutMs });
     if (!tagsRes.error && !tagsRes.timedOut && tagsRes.exitCode === 0) {
       const latest = pickLatestSemverTag(tagsRes.stdout);
       if (latest) {
         return {
-          ref: latest.tag,
-          version: latest.version,
           commitSha: latest.commitSha,
+          ref: latest.tag,
           releaseUrl: buildGithubReleaseUrl(safeRepoUrl, latest.tag, latest.commitSha),
-          source: "git-tags"
+          source: "git-tags",
+          version: latest.version
         };
       }
       confirmedUntagged = true;
     } else {
       gitUnavailableOrFailed = true;
       if (!slug || !doFetch) {
-        throw new Error(
-          tagsRes.stderr.trim() || tagsRes.error || (tagsRes.timedOut ? `Timed out checking releases from: ${safeRepoUrl}` : `Unable to reach update source: ${safeRepoUrl}`)
-        );
+        throw new Error(tagsRes.stderr.trim() || tagsRes.error || (tagsRes.timedOut ? `Timed out checking releases from: ${safeRepoUrl}` : `Unable to reach update source: ${safeRepoUrl}`));
       }
-      const relRes = await doFetch(
-        `https://api.github.com/repos/${slug}/releases/latest`,
-        {
-          headers: ghHeaders,
-          signal: AbortSignal.timeout(timeoutMs)
-        }
-      );
+      const relRes = await doFetch(`https://api.github.com/repos/${slug}/releases/latest`, {
+        headers: ghHeaders,
+        signal: AbortSignal.timeout(timeoutMs)
+      });
       let checkTagsApi = false;
       if (relRes.ok) {
         const json = await relRes.json();
@@ -970,14 +1033,11 @@ async function fetchLatestRemoteVersion(opts) {
           if (parsed) {
             const tag = json.tag_name.trim();
             return {
+              publishedAt: typeof json.published_at === "string" ? json.published_at : undefined,
               ref: tag,
-              version: `${parsed[0]}.${parsed[1]}.${parsed[2]}`,
-              releaseUrl: sanitizeGithubHtmlUrl(
-                json.html_url,
-                buildGithubReleaseUrl(safeRepoUrl, tag)
-              ),
-              publishedAt: typeof json.published_at === "string" ? json.published_at : void 0,
-              source: "github-api"
+              releaseUrl: sanitizeGithubHtmlUrl(json.html_url, buildGithubReleaseUrl(safeRepoUrl, tag)),
+              source: "github-api",
+              version: `${parsed[0]}.${parsed[1]}.${parsed[2]}`
             };
           }
         }
@@ -985,22 +1045,15 @@ async function fetchLatestRemoteVersion(opts) {
       } else if (relRes.status === 404) {
         checkTagsApi = true;
       } else {
-        throw new Error(
-          `GitHub releases API returned HTTP ${relRes.status} for ${slug}`
-        );
+        throw new Error(`GitHub releases API returned HTTP ${relRes.status} for ${slug}`);
       }
       if (checkTagsApi) {
-        const tagsApiRes = await doFetch(
-          `https://api.github.com/repos/${slug}/tags?per_page=30`,
-          {
-            headers: ghHeaders,
-            signal: AbortSignal.timeout(timeoutMs)
-          }
-        );
+        const tagsApiRes = await doFetch(`https://api.github.com/repos/${slug}/tags?per_page=30`, {
+          headers: ghHeaders,
+          signal: AbortSignal.timeout(timeoutMs)
+        });
         if (!tagsApiRes.ok) {
-          throw new Error(
-            `GitHub tags API returned HTTP ${tagsApiRes.status} for ${slug}`
-          );
+          throw new Error(`GitHub tags API returned HTTP ${tagsApiRes.status} for ${slug}`);
         }
         const rawTags = await tagsApiRes.json();
         if (!Array.isArray(rawTags)) {
@@ -1008,27 +1061,30 @@ async function fetchLatestRemoteVersion(opts) {
         }
         let best = null;
         for (const item of rawTags) {
-          if (!item || typeof item !== "object") continue;
+          if (!item || typeof item !== "object")
+            continue;
           const rec = item;
-          if (typeof rec.name !== "string") continue;
+          if (typeof rec.name !== "string")
+            continue;
           const parsed = parseSemver(rec.name);
-          if (!parsed) continue;
+          if (!parsed)
+            continue;
           const version = `${parsed[0]}.${parsed[1]}.${parsed[2]}`;
           if (!best || compareSemver(version, best.version) > 0) {
             best = {
+              commitSha: typeof rec.commit?.sha === "string" ? rec.commit.sha : undefined,
               tag: rec.name.trim(),
-              version,
-              commitSha: typeof rec.commit?.sha === "string" ? rec.commit.sha : void 0
+              version
             };
           }
         }
         if (best) {
           return {
-            ref: best.tag,
-            version: best.version,
             commitSha: best.commitSha,
+            ref: best.tag,
             releaseUrl: buildGithubReleaseUrl(safeRepoUrl, best.tag, best.commitSha),
-            source: "github-api"
+            source: "github-api",
+            version: best.version
           };
         }
         confirmedUntagged = true;
@@ -1040,11 +1096,7 @@ async function fetchLatestRemoteVersion(opts) {
   }
   let headErr = "";
   if (!gitUnavailableOrFailed) {
-    const headRes = await execBinaryAsync(
-      "git",
-      ["ls-remote", "--", safeRepoUrl, "refs/heads/main", "HEAD"],
-      { cwd: os.tmpdir(), timeoutMs, env: gitEnv }
-    );
+    const headRes = await execBinaryAsync("git", ["ls-remote", "--", safeRepoUrl, "refs/heads/main", "HEAD"], { cwd: os.tmpdir(), env: gitEnv, timeoutMs });
     if (!headRes.error && !headRes.timedOut && headRes.exitCode === 0) {
       const entries = headRes.stdout.trim().split(/\r?\n/).map((line) => line.trim().split(/\s+/)).filter((parts) => parts.length >= 2 && Boolean(parts[0]));
       const mainEntry = entries.find((parts) => parts[1] === "refs/heads/main");
@@ -1052,43 +1104,35 @@ async function fetchLatestRemoteVersion(opts) {
       if (chosen?.[0]) {
         const ref = mainEntry ? "main" : "HEAD";
         return {
-          ref,
-          version: null,
           commitSha: chosen[0],
+          ref,
           releaseUrl: buildGithubReleaseUrl(safeRepoUrl, ref, chosen[0]),
-          source: "git-main"
+          source: "git-main",
+          version: null
         };
       }
     }
     headErr = headRes.stderr.trim() || headRes.error || (headRes.timedOut ? `Timed out checking main branch from: ${safeRepoUrl}` : "");
   }
   if (slug && doFetch) {
-    const commitRes = await doFetch(
-      `https://api.github.com/repos/${slug}/commits/main`,
-      {
-        headers: ghHeaders,
-        signal: AbortSignal.timeout(timeoutMs)
-      }
-    );
+    const commitRes = await doFetch(`https://api.github.com/repos/${slug}/commits/main`, {
+      headers: ghHeaders,
+      signal: AbortSignal.timeout(timeoutMs)
+    });
     if (!commitRes.ok) {
-      throw new Error(
-        `GitHub commits API returned HTTP ${commitRes.status} for ${slug}`
-      );
+      throw new Error(`GitHub commits API returned HTTP ${commitRes.status} for ${slug}`);
     }
     const json = await commitRes.json();
     if (typeof json.sha === "string" && json.sha.trim()) {
       const sha = json.sha.trim();
-      const publishedAt = typeof json.commit?.committer?.date === "string" ? json.commit.committer.date : typeof json.commit?.author?.date === "string" ? json.commit.author.date : void 0;
+      const publishedAt = typeof json.commit?.committer?.date === "string" ? json.commit.committer.date : typeof json.commit?.author?.date === "string" ? json.commit.author.date : undefined;
       return {
-        ref: "main",
-        version: null,
         commitSha: sha,
-        releaseUrl: sanitizeGithubHtmlUrl(
-          json.html_url,
-          buildGithubReleaseUrl(safeRepoUrl, "main", sha)
-        ),
         publishedAt,
-        source: "github-api"
+        ref: "main",
+        releaseUrl: sanitizeGithubHtmlUrl(json.html_url, buildGithubReleaseUrl(safeRepoUrl, "main", sha)),
+        source: "github-api",
+        version: null
       };
     }
   }
@@ -1097,32 +1141,37 @@ async function fetchLatestRemoteVersion(opts) {
 async function verifyStagedPlugin(stagingDir) {
   for (const rel of UPDATER_RUNTIME_FILES) {
     if (!await pathExists(path2.join(stagingDir, rel))) {
-      return { ok: false, version: "0.0.0", reason: `Missing required file: ${rel}` };
+      return {
+        ok: false,
+        reason: `Missing required file: ${rel}`,
+        version: "0.0.0"
+      };
     }
   }
-  const manifest = await readJsonFile(
-    path2.join(stagingDir, "plugin.json")
-  );
+  const manifest = await readJsonFile(path2.join(stagingDir, "plugin.json"));
   if (!manifest || manifest.name !== "agy-fast" || typeof manifest.version !== "string" || !parseSemver(manifest.version)) {
-    return { ok: false, version: "0.0.0", reason: "Invalid staged plugin.json manifest" };
+    return {
+      ok: false,
+      reason: "Invalid staged plugin.json manifest",
+      version: "0.0.0"
+    };
   }
   const mcpPath = path2.join(stagingDir, "dist", "mcp-server.mjs");
   const cleanMcpEnv = { ...process.env };
   delete cleanMcpEnv.AGY_FAST_TOOLS;
   const smokeOk = await new Promise((resolve) => {
     const child = spawn2(process.execPath, [mcpPath], {
+      env: cleanMcpEnv,
       stdio: ["pipe", "pipe", "ignore"],
-      windowsHide: true,
-      env: cleanMcpEnv
+      windowsHide: true
     });
     let stdout = "";
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       resolve(false);
-    }, 6e3);
+    }, 6000);
     timer.unref();
-    child.stdin.on("error", () => {
-    });
+    child.stdin.on("error", () => {});
     child.stdout.on("data", (d) => {
       stdout += d.toString();
     });
@@ -1137,7 +1186,8 @@ async function verifyStagedPlugin(stagingDir) {
         return;
       }
       try {
-        const lines = stdout.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+        const lines = stdout.trim().split(`
+`).filter(Boolean).map((l) => JSON.parse(l));
         const listResp = lines.find((m) => m.id === 2);
         const tools = listResp?.result?.tools?.map((t) => t.name) ?? [];
         resolve(tools.length >= 4);
@@ -1146,14 +1196,18 @@ async function verifyStagedPlugin(stagingDir) {
       }
     });
     const initMsg = JSON.stringify({
-      jsonrpc: "2.0",
       id: 1,
+      jsonrpc: "2.0",
       method: "initialize",
-      params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "updater", version: "1" } }
+      params: {
+        capabilities: {},
+        clientInfo: { name: "updater", version: "1" },
+        protocolVersion: "2024-11-05"
+      }
     });
     const listMsg = JSON.stringify({
-      jsonrpc: "2.0",
       id: 2,
+      jsonrpc: "2.0",
       method: "tools/list",
       params: {}
     });
@@ -1165,8 +1219,8 @@ ${listMsg}
   if (!smokeOk) {
     return {
       ok: false,
-      version: manifest.version,
-      reason: "Staged MCP server smoke check failed"
+      reason: "Staged MCP server smoke check failed",
+      version: manifest.version
     };
   }
   return { ok: true, version: manifest.version };
@@ -1190,8 +1244,7 @@ async function syncRuntimeFilesAtomically(srcRoot, dstRoot) {
     try {
       await fs.copyFile(src, tmp);
     } catch (err) {
-      await fs.rm(tmp, { force: true }).catch(() => {
-      });
+      await fs.rm(tmp, { force: true }).catch(() => {});
       throw err;
     }
     try {
@@ -1200,14 +1253,14 @@ async function syncRuntimeFilesAtomically(srcRoot, dstRoot) {
       try {
         await fs.copyFile(tmp, dst);
       } finally {
-        await fs.rm(tmp, { force: true }).catch(() => {
-        });
+        await fs.rm(tmp, { force: true }).catch(() => {});
       }
     }
   }
 }
 function isProcessDead(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
+  if (!Number.isInteger(pid) || pid <= 0)
+    return false;
   try {
     process.kill(pid, 0);
     return false;
@@ -1218,21 +1271,23 @@ function isProcessDead(pid) {
 async function acquireUpdateLock(lockPath) {
   await fs.mkdir(path2.dirname(lockPath), { recursive: true });
   const token = `${process.pid}-${Date.now()}-${++tmpWriteSeq}-${Math.random().toString(36).slice(2, 10)}`;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0;attempt < 2; attempt++) {
     try {
       const handle = await fs.open(lockPath, "wx");
       try {
-        await handle.writeFile(
-          JSON.stringify({ pid: process.pid, token, createdAt: (/* @__PURE__ */ new Date()).toISOString() }),
-          "utf8"
-        );
+        await handle.writeFile(JSON.stringify({
+          createdAt: new Date().toISOString(),
+          pid: process.pid,
+          token
+        }), "utf8");
       } finally {
         await handle.close();
       }
       return token;
     } catch (err) {
       const code = err?.code;
-      if (code !== "EEXIST") return null;
+      if (code !== "EEXIST")
+        return null;
       try {
         const st = await fs.stat(lockPath);
         let stale = Date.now() - st.mtimeMs > LOCK_STALE_MS;
@@ -1246,10 +1301,8 @@ async function acquireUpdateLock(lockPath) {
           const claimedPath = `${lockPath}.stale.${process.pid}.${++tmpWriteSeq}`;
           try {
             await fs.rename(lockPath, claimedPath);
-            await fs.rm(claimedPath, { force: true }).catch(() => {
-            });
-          } catch {
-          }
+            await fs.rm(claimedPath, { force: true }).catch(() => {});
+          } catch {}
           continue;
         }
       } catch {
@@ -1266,8 +1319,7 @@ async function releaseUpdateLock(lockPath, token) {
     if (info?.token === token) {
       await fs.rm(lockPath, { force: true });
     }
-  } catch {
-  }
+  } catch {}
 }
 async function runPluginUpdate(opts) {
   const env = opts.env ?? process.env;
@@ -1276,241 +1328,209 @@ async function runPluginUpdate(opts) {
   const settings = await resolveUpdaterSettings(env);
   const repoUrl = opts.repoUrl?.trim() || settings.repoUrl;
   const channel = opts.channel ?? settings.channel;
-  const timeoutMs = opts.timeoutMs ?? 12e3;
+  const timeoutMs = opts.timeoutMs ?? 12000;
   const currentVersion = await readInstalledVersion(pluginDir);
   const installKind = await detectInstallKind(pluginDir);
   if (opts.background && settings.mode === "off") {
     return {
-      status: "skipped-disabled",
       currentVersion,
-      latestVersion: null,
       installKind,
-      message: "Auto-update is disabled."
+      latestVersion: null,
+      message: "Auto-update is disabled.",
+      status: "skipped-disabled"
     };
   }
   const lockToken = await acquireUpdateLock(paths.lockFile);
   if (!lockToken) {
     return {
-      status: "skipped-locked",
       currentVersion,
-      latestVersion: null,
       installKind,
-      message: "Another update check is already in progress."
+      latestVersion: null,
+      message: "Another update check is already in progress.",
+      status: "skipped-locked"
     };
   }
-  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const nowIso = new Date().toISOString();
   let stagingDir = "";
   try {
     const remote = await fetchLatestRemoteVersion({
-      repoUrl,
       channel,
-      timeoutMs,
       env,
-      fetchFn: opts.fetchFn
+      fetchFn: opts.fetchFn,
+      repoUrl,
+      timeoutMs
     });
     const prevState = await readUpdateState(env, pluginDir);
     const hasNewerSemver = remote.version !== null && compareSemver(remote.version, currentVersion) > 0;
     const hasNewerMainCommit = remote.version === null && Boolean(remote.commitSha) && remote.commitSha !== prevState.lastAppliedCommit;
     if (!opts.force && !hasNewerSemver && !hasNewerMainCommit) {
       const clearStaleSkip = Boolean(prevState.skippedVersion) && compareSemver(prevState.skippedVersion, currentVersion) <= 0;
-      await writeUpdateState(
-        {
-          lastCheckAt: nowIso,
-          latestVersion: remote.version ?? currentVersion,
-          latestRef: remote.ref,
-          availableVersion: void 0,
-          availableRef: void 0,
-          availableCommit: void 0,
-          availableReleaseUrl: void 0,
-          availableInstallKind: void 0,
-          availableReason: void 0,
-          ...clearStaleSkip ? { skippedVersion: void 0 } : {},
-          lastError: void 0
-        },
-        env,
-        pluginDir
-      );
-      return {
-        status: "up-to-date",
-        currentVersion,
-        latestVersion: remote.version ?? currentVersion,
+      await writeUpdateState({
+        availableCommit: undefined,
+        availableInstallKind: undefined,
+        availableReason: undefined,
+        availableRef: undefined,
+        availableReleaseUrl: undefined,
+        availableVersion: undefined,
+        lastCheckAt: nowIso,
         latestRef: remote.ref,
+        latestVersion: remote.version ?? currentVersion,
+        ...clearStaleSkip ? { skippedVersion: undefined } : {},
+        lastError: undefined
+      }, env, pluginDir);
+      return {
         commitSha: remote.commitSha,
-        releaseUrl: remote.releaseUrl,
-        publishedAt: remote.publishedAt,
+        currentVersion,
         installKind,
-        message: `agy-fast v${currentVersion} is already up to date.`
+        latestRef: remote.ref,
+        latestVersion: remote.version ?? currentVersion,
+        message: `agy-fast v${currentVersion} is already up to date.`,
+        publishedAt: remote.publishedAt,
+        releaseUrl: remote.releaseUrl,
+        status: "up-to-date"
       };
     }
-    const isSkippedInBackground = Boolean(
-      opts.background && !opts.force && remote.version && prevState.skippedVersion === remote.version
-    );
+    const isSkippedInBackground = Boolean(opts.background && !opts.force && remote.version && prevState.skippedVersion === remote.version);
     const effectiveNotifyOnly = opts.checkOnly || isSkippedInBackground || opts.background && settings.mode === "notify" || installKind === "symlink" || installKind === "git-dirty" || installKind === "dev-source";
     if (effectiveNotifyOnly) {
-      const reason = installKind === "symlink" ? "linked dev install" : installKind === "git-dirty" ? "uncommitted local changes" : installKind === "dev-source" ? "local source repo" : isSkippedInBackground ? "skipped by user" : settings.mode === "notify" ? "notify mode" : void 0;
+      const reason = installKind === "symlink" ? "linked dev install" : installKind === "git-dirty" ? "uncommitted local changes" : installKind === "dev-source" ? "local source repo" : isSkippedInBackground ? "skipped by user" : settings.mode === "notify" ? "notify mode" : undefined;
       const shouldClearSkip = Boolean(prevState.skippedVersion) && (remote.version !== null && compareSemver(remote.version, prevState.skippedVersion) > 0 || compareSemver(prevState.skippedVersion, currentVersion) <= 0);
-      await writeUpdateState(
-        {
-          lastCheckAt: nowIso,
-          latestVersion: remote.version ?? void 0,
-          latestRef: remote.ref,
-          availableVersion: remote.version ?? void 0,
-          availableRef: remote.ref,
-          availableCommit: remote.commitSha,
-          availableReleaseUrl: remote.releaseUrl,
-          availableInstallKind: installKind,
-          availableReason: reason,
-          ...shouldClearSkip ? { skippedVersion: void 0 } : {},
-          lastError: void 0
-        },
-        env,
-        pluginDir
-      );
-      return {
-        status: "available",
-        currentVersion,
-        latestVersion: remote.version,
+      await writeUpdateState({
+        availableCommit: remote.commitSha,
+        availableInstallKind: installKind,
+        availableReason: reason,
+        availableRef: remote.ref,
+        availableReleaseUrl: remote.releaseUrl,
+        availableVersion: remote.version ?? undefined,
+        lastCheckAt: nowIso,
         latestRef: remote.ref,
+        latestVersion: remote.version ?? undefined,
+        ...shouldClearSkip ? { skippedVersion: undefined } : {},
+        lastError: undefined
+      }, env, pluginDir);
+      return {
         commitSha: remote.commitSha,
-        releaseUrl: remote.releaseUrl,
-        publishedAt: remote.publishedAt,
+        currentVersion,
         installKind,
-        message: remote.version ? `Update available: v${currentVersion} -> v${remote.version}${reason ? ` (${reason})` : ""}.` : `Update available on branch '${remote.ref}'${reason ? ` (${reason})` : ""}.`
+        latestRef: remote.ref,
+        latestVersion: remote.version,
+        message: remote.version ? `Update available: v${currentVersion} -> v${remote.version}${reason ? ` (${reason})` : ""}.` : `Update available on branch '${remote.ref}'${reason ? ` (${reason})` : ""}.`,
+        publishedAt: remote.publishedAt,
+        releaseUrl: remote.releaseUrl,
+        status: "available"
       };
     }
-    stagingDir = path2.join(
-      paths.cacheDir,
-      `staging-${process.pid}-${Date.now()}`
-    );
+    stagingDir = path2.join(paths.cacheDir, `staging-${process.pid}-${Date.now()}`);
     await fs.mkdir(paths.cacheDir, { recursive: true });
     const gitEnv = withNonInteractiveGitEnv(env);
     const safeRepoUrl = validateRepoUrl(repoUrl);
-    const cloneArgs = remote.ref === "HEAD" ? ["clone", "--depth", "1", "--", safeRepoUrl, stagingDir] : ["clone", "--depth", "1", "--branch", remote.ref, "--", safeRepoUrl, stagingDir];
+    const cloneArgs = remote.ref === "HEAD" ? ["clone", "--depth", "1", "--", safeRepoUrl, stagingDir] : [
+      "clone",
+      "--depth",
+      "1",
+      "--branch",
+      remote.ref,
+      "--",
+      safeRepoUrl,
+      stagingDir
+    ];
     const cloneRes = await execBinaryAsync("git", cloneArgs, {
       cwd: paths.cacheDir,
-      timeoutMs: Math.max(timeoutMs, 3e4),
-      env: gitEnv
+      env: gitEnv,
+      timeoutMs: Math.max(timeoutMs, 30000)
     });
     if (cloneRes.error || cloneRes.timedOut || cloneRes.exitCode !== 0) {
-      throw new Error(
-        cloneRes.stderr.trim() || cloneRes.error || `git clone failed for ${remote.ref}`
-      );
+      throw new Error(cloneRes.stderr.trim() || cloneRes.error || `git clone failed for ${remote.ref}`);
     }
     const stagedCheck = await verifyStagedPlugin(stagingDir);
     if (!stagedCheck.ok) {
       throw new Error(stagedCheck.reason || "Staged plugin validation failed");
     }
     if (!opts.force && remote.version === null && (compareSemver(stagedCheck.version, currentVersion) < 0 || compareSemver(stagedCheck.version, currentVersion) === 0 && !prevState.lastAppliedCommit)) {
-      await writeUpdateState(
-        {
-          lastCheckAt: nowIso,
-          latestVersion: stagedCheck.version,
-          latestRef: remote.ref,
-          availableVersion: void 0,
-          availableRef: void 0,
-          availableCommit: void 0,
-          availableReleaseUrl: void 0,
-          availableInstallKind: void 0,
-          availableReason: void 0,
-          lastAppliedCommit: remote.commitSha,
-          lastError: void 0
-        },
-        env,
-        pluginDir
-      );
-      return {
-        status: "up-to-date",
-        currentVersion,
-        latestVersion: stagedCheck.version,
+      await writeUpdateState({
+        availableCommit: undefined,
+        availableInstallKind: undefined,
+        availableReason: undefined,
+        availableRef: undefined,
+        availableReleaseUrl: undefined,
+        availableVersion: undefined,
+        lastAppliedCommit: remote.commitSha,
+        lastCheckAt: nowIso,
+        lastError: undefined,
         latestRef: remote.ref,
+        latestVersion: stagedCheck.version
+      }, env, pluginDir);
+      return {
         commitSha: remote.commitSha,
-        releaseUrl: remote.releaseUrl,
-        publishedAt: remote.publishedAt,
+        currentVersion,
         installKind,
-        message: `agy-fast v${currentVersion} is already up to date.`
+        latestRef: remote.ref,
+        latestVersion: stagedCheck.version,
+        message: `agy-fast v${currentVersion} is already up to date.`,
+        publishedAt: remote.publishedAt,
+        releaseUrl: remote.releaseUrl,
+        status: "up-to-date"
       };
     }
     if (installKind === "git-clone") {
-      const fetchRes = await execBinaryAsync(
-        "git",
-        ["fetch", "--depth", "1", stagingDir, "HEAD"],
-        { cwd: pluginDir, timeoutMs: Math.max(timeoutMs, 2e4), env: gitEnv }
-      );
+      const fetchRes = await execBinaryAsync("git", ["fetch", "--depth", "1", stagingDir, "HEAD"], { cwd: pluginDir, env: gitEnv, timeoutMs: Math.max(timeoutMs, 20000) });
       if (fetchRes.error || fetchRes.timedOut || fetchRes.exitCode !== 0) {
-        throw new Error(
-          fetchRes.stderr.trim() || fetchRes.error || (fetchRes.timedOut ? "git fetch timed out in plugin clone" : "git fetch failed in plugin clone")
-        );
+        throw new Error(fetchRes.stderr.trim() || fetchRes.error || (fetchRes.timedOut ? "git fetch timed out in plugin clone" : "git fetch failed in plugin clone"));
       }
-      const checkoutRes = await execBinaryAsync(
-        "git",
-        ["checkout", "-q", "FETCH_HEAD"],
-        { cwd: pluginDir, timeoutMs: 1e4, env: gitEnv }
-      );
+      const checkoutRes = await execBinaryAsync("git", ["checkout", "-q", "FETCH_HEAD"], { cwd: pluginDir, env: gitEnv, timeoutMs: 1e4 });
       if (checkoutRes.error || checkoutRes.timedOut || checkoutRes.exitCode !== 0) {
-        throw new Error(
-          checkoutRes.stderr.trim() || checkoutRes.error || (checkoutRes.timedOut ? "git checkout timed out in plugin clone" : "git checkout failed in plugin clone")
-        );
+        throw new Error(checkoutRes.stderr.trim() || checkoutRes.error || (checkoutRes.timedOut ? "git checkout timed out in plugin clone" : "git checkout failed in plugin clone"));
       }
     } else {
       await applyToolLoadingToMcpConfig(stagingDir, settings.toolLoading);
       await syncRuntimeFilesAtomically(stagingDir, pluginDir);
     }
-    await writeUpdateState(
-      {
-        lastCheckAt: nowIso,
-        latestVersion: stagedCheck.version,
-        latestRef: remote.ref,
-        availableVersion: void 0,
-        availableRef: void 0,
-        availableCommit: void 0,
-        availableReleaseUrl: void 0,
-        availableInstallKind: void 0,
-        availableReason: void 0,
-        skippedVersion: void 0,
-        lastAppliedVersion: stagedCheck.version,
-        lastAppliedFrom: currentVersion,
-        lastAppliedAt: nowIso,
-        lastAppliedCommit: remote.commitSha,
-        notifiedAppliedVersion: opts.background ? void 0 : stagedCheck.version,
-        lastError: void 0
-      },
-      env,
-      pluginDir
-    );
-    return {
-      status: "updated",
-      currentVersion,
-      latestVersion: stagedCheck.version,
+    await writeUpdateState({
+      availableCommit: undefined,
+      availableInstallKind: undefined,
+      availableReason: undefined,
+      availableRef: undefined,
+      availableReleaseUrl: undefined,
+      availableVersion: undefined,
+      lastAppliedAt: nowIso,
+      lastAppliedCommit: remote.commitSha,
+      lastAppliedFrom: currentVersion,
+      lastAppliedVersion: stagedCheck.version,
+      lastCheckAt: nowIso,
+      lastError: undefined,
       latestRef: remote.ref,
+      latestVersion: stagedCheck.version,
+      notifiedAppliedVersion: opts.background ? undefined : stagedCheck.version,
+      skippedVersion: undefined
+    }, env, pluginDir);
+    return {
       commitSha: remote.commitSha,
-      releaseUrl: remote.releaseUrl,
-      publishedAt: remote.publishedAt,
+      currentVersion,
       installKind,
-      message: `Updated agy-fast v${currentVersion} -> v${stagedCheck.version} (${installKind}).`
+      latestRef: remote.ref,
+      latestVersion: stagedCheck.version,
+      message: `Updated agy-fast v${currentVersion} -> v${stagedCheck.version} (${installKind}).`,
+      publishedAt: remote.publishedAt,
+      releaseUrl: remote.releaseUrl,
+      status: "updated"
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    await writeUpdateState(
-      {
-        lastCheckAt: nowIso,
-        lastError: errMsg.slice(0, 300)
-      },
-      env,
-      pluginDir
-    ).catch(() => {
-    });
+    await writeUpdateState({
+      lastCheckAt: nowIso,
+      lastError: errMsg.slice(0, 300)
+    }, env, pluginDir).catch(() => {});
     return {
-      status: "error",
       currentVersion,
-      latestVersion: null,
+      error: errMsg,
       installKind,
+      latestVersion: null,
       message: `Update check failed: ${errMsg}`,
-      error: errMsg
+      status: "error"
     };
   } finally {
     if (stagingDir) {
-      await fs.rm(stagingDir, { recursive: true, force: true }).catch(() => {
-      });
+      await fs.rm(stagingDir, { force: true, recursive: true }).catch(() => {});
     }
     await releaseUpdateLock(paths.lockFile, lockToken);
   }
@@ -1526,10 +1546,7 @@ function requireFlagValue(args, idx, flag) {
 }
 function parseCliArgs(argv) {
   const args = argv.slice(2);
-  const defaultPluginDir = path3.resolve(
-    path3.dirname(fileURLToPath(import.meta.url)),
-    ".."
-  );
+  const defaultPluginDir = path3.resolve(path3.dirname(fileURLToPath(import.meta.url)), "..");
   let pluginDir = defaultPluginDir;
   let background = false;
   let checkOnly = false;
@@ -1539,7 +1556,7 @@ function parseCliArgs(argv) {
   let clearSkip = false;
   let channel;
   let repoUrl;
-  for (let i = 0; i < args.length; i++) {
+  for (let i = 0;i < args.length; i++) {
     const a = args[i];
     if (a === "--background") {
       background = true;
@@ -1560,7 +1577,8 @@ function parseCliArgs(argv) {
     } else if (a === "--channel") {
       const val = requireFlagValue(args, i, "--channel");
       const parsed = parseUpdateChannel(val);
-      if (!parsed) throw new Error(`Invalid --channel value (expected 'release' or 'main')`);
+      if (!parsed)
+        throw new Error(`Invalid --channel value (expected 'release' or 'main')`);
       channel = parsed;
       i++;
     } else if (a === "--repo") {
@@ -1571,15 +1589,15 @@ function parseCliArgs(argv) {
     }
   }
   return {
-    pluginDir,
     background,
+    channel,
     checkOnly,
+    clearSkip,
     force,
     json,
-    skipVersion,
-    clearSkip,
-    channel,
-    repoUrl
+    pluginDir,
+    repoUrl,
+    skipVersion
   };
 }
 async function main() {
@@ -1587,40 +1605,32 @@ async function main() {
   if (opts.clearSkip) {
     await clearSkippedVersion(process.env, opts.pluginDir);
     const res = {
-      status: "cleared-skip",
-      message: "Cleared skipped agy-fast version preference."
+      message: "Cleared skipped agy-fast version preference.",
+      status: "cleared-skip"
     };
-    process.stdout.write(
-      opts.json ? `${JSON.stringify(res, null, 2)}
+    process.stdout.write(opts.json ? `${JSON.stringify(res, null, 2)}
 ` : `${res.message}
-`
-    );
+`);
     return;
   }
   if (opts.skipVersion) {
-    const { version } = await skipUpdateVersion(
-      opts.skipVersion,
-      process.env,
-      opts.pluginDir
-    );
+    const { version } = await skipUpdateVersion(opts.skipVersion, process.env, opts.pluginDir);
     const res = {
-      status: "skipped-version",
+      message: `Skipped agy-fast v${version}. You will be notified again when a newer release is published.`,
       skippedVersion: version,
-      message: `Skipped agy-fast v${version}. You will be notified again when a newer release is published.`
+      status: "skipped-version"
     };
-    process.stdout.write(
-      opts.json ? `${JSON.stringify(res, null, 2)}
+    process.stdout.write(opts.json ? `${JSON.stringify(res, null, 2)}
 ` : `${res.message}
-`
-    );
+`);
     return;
   }
   const result = await runPluginUpdate({
-    pluginDir: opts.pluginDir,
     background: opts.background,
+    channel: opts.channel,
     checkOnly: opts.checkOnly,
     force: opts.force,
-    channel: opts.channel,
+    pluginDir: opts.pluginDir,
     repoUrl: opts.repoUrl
   });
   if (opts.background) {
@@ -1641,10 +1651,8 @@ main().catch((err) => {
   if (!process.argv.includes("--background")) {
     const errMsg = err instanceof Error ? err.message : String(err);
     if (process.argv.includes("--json")) {
-      process.stdout.write(
-        `${JSON.stringify({ status: "error", message: errMsg, error: errMsg }, null, 2)}
-`
-      );
+      process.stdout.write(`${JSON.stringify({ error: errMsg, message: errMsg, status: "error" }, null, 2)}
+`);
     } else {
       process.stderr.write(`Error: ${errMsg}
 `);
