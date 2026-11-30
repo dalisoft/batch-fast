@@ -16,12 +16,12 @@ anonymized execution transcripts and millisecond-resolution runtime event logs.
 
 ### 1.1 Sample Scope
 
-| Data Source | Sample Size | Measured Signals |
-| :--- | :--- | :--- |
-| Session transcripts (`transcript.jsonl`) | **55 real sessions**, **8,446 LLM turns**, **17,302 tool calls**, **103 complete multi-turn tasks** | Active task duration, turn counts, tool batch sizes, effective throughput, and prompt cache hit rates |
-| Untruncated transcripts (`transcript_full.jsonl`) | **38 complete sessions** (with a 25-session deep subset) | Time breakdown by operation type, tool output volume in bytes, duplicate reads, tool failure rates, and shell command categories |
-| Millisecond runtime event logs | **100 main-model HTTP requests**, **129 remote safety evaluations**, **397 local safety checks**, **73 consecutive file-edit intervals** | Network RTT, Time to First Token (TTFT), per-tool remote check latency, and local disk edit latency |
-| Local runtime cold-start benchmarks | **10 runs** each across 5 runtimes (macOS Apple Silicon) | Cold-start latency for `rg`, `sh`, `zsh`, `python3`, and `node` |
+| Data Source                                       | Sample Size                                                                                                                              | Measured Signals                                                                                                                 |
+|:--------------------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------|
+| Session transcripts (`transcript.jsonl`)          | **55 real sessions**, **8,446 LLM turns**, **17,302 tool calls**, **103 complete multi-turn tasks**                                      | Active task duration, turn counts, tool batch sizes, effective throughput, and prompt cache hit rates                            |
+| Untruncated transcripts (`transcript_full.jsonl`) | **38 complete sessions** (with a 25-session deep subset)                                                                                 | Time breakdown by operation type, tool output volume in bytes, duplicate reads, tool failure rates, and shell command categories |
+| Millisecond runtime event logs                    | **100 main-model HTTP requests**, **129 remote safety evaluations**, **397 local safety checks**, **73 consecutive file-edit intervals** | Network RTT, Time to First Token (TTFT), per-tool remote check latency, and local disk edit latency                              |
+| Local runtime cold-start benchmarks               | **10 runs** each across 5 runtimes (macOS Apple Silicon)                                                                                 | Cold-start latency for `rg`, `sh`, `zsh`, `python3`, and `node`                                                                  |
 
 - **Total active time**: 239,461 seconds (66.52 hours), excluding user input
   pauses.
@@ -39,27 +39,27 @@ anonymized execution transcripts and millisecond-resolution runtime event logs.
 
 ### 2.1 Single-Agent Active Time Components (198,902 s)
 
-| Component | Estimated Time (s) | Share | Measurement Basis |
-| :--- | ---: | ---: | :--- |
-| Main-model Time to First Token (fixed per-turn TTFT) | 49,883 – 64,593 | **25.1% – 32.5%** | 8,218 turns × measured P50 `6.07s` / mean `7.86s` |
-| Model reasoning and token decoding | 84,509 – 99,219 | **42.5% – 49.9%** | 10,874,534 total output tokens |
-| Multi-tool stream buffer wait | 19,475 | **9.8%** | Delay between first and last tool creation within the same turn |
-| Tool stage: remote safety evaluation (serial) | ~12,001 | **6.0%** (**39.6%** of tool stage) | ~7,454 triggered calls × mean `1.61s` |
-| Tool stage: local disk, build, test, and external execution | ~18,324 | **9.2%** (**60.4%** of tool stage) | Actual execution work |
-| **Total (single-agent active time)** | **198,902** | **100.0%** | **54.7 tok/s single-agent active (45.4 tok/s across 239,461 s total active time)** |
+| Component                                                   | Estimated Time (s) |                              Share | Measurement Basis                                                                  |
+|:------------------------------------------------------------|-------------------:|-----------------------------------:|:-----------------------------------------------------------------------------------|
+| Main-model Time to First Token (fixed per-turn TTFT)        |    49,883 – 64,593 |                  **25.1% – 32.5%** | 8,218 turns × measured P50 `6.07s` / mean `7.86s`                                  |
+| Model reasoning and token decoding                          |    84,509 – 99,219 |                  **42.5% – 49.9%** | 10,874,534 total output tokens                                                     |
+| Multi-tool stream buffer wait                               |             19,475 |                           **9.8%** | Delay between first and last tool creation within the same turn                    |
+| Tool stage: remote safety evaluation (serial)               |            ~12,001 | **6.0%** (**39.6%** of tool stage) | ~7,454 triggered calls × mean `1.61s`                                              |
+| Tool stage: local disk, build, test, and external execution |            ~18,324 | **9.2%** (**60.4%** of tool stage) | Actual execution work                                                              |
+| **Total (single-agent active time)**                        |        **198,902** |                         **100.0%** | **54.7 tok/s single-agent active (45.4 tok/s across 239,461 s total active time)** |
 
 ### 2.2 Time by Operation Category (38 Complete Sessions)
 
-| Category | Turns | Tool Calls | LLM Time (s) | Stream Wait (s) | Tool Exec (s) | Total (s) | Share (excl. orchestration) |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| File edits and writes (`code_edit`) | 740 | 2,744 | 16,071 | 10,253 | 6,221 | 32,545 | **30.2%** |
-| Read-only file inspection (`read_only`) | 1,816 | 3,848 | 24,103 | 1,011 | 1,395 | 26,509 | **24.6%** |
-| Build, test, and ops commands (`shell_build_ops`) | 736 | 1,135 | 9,041 | 906 | 5,352 | 15,299 | **14.2%** |
-| Shell-based search and read-only checks (`search_explore`) | 644 | 1,154 | 11,900 | 748 | 1,672 | 14,320 | **13.3%** |
-| Final text responses (`final_text`) | 288 | 0 | 12,045 | 0 | 77 | 12,122 | **11.2%** |
-| Planning and user questions (`planning_ux`) | 38 | 38 | 2,701 | 597 | 111 | 3,409 | **3.2%** |
-| Browser actions (`browser`) | 135 | 135 | 1,473 | 46 | 566 | 2,085 | **1.9%** |
-| Other (`other`) | 109 | 202 | 1,337 | 90 | 168 | 1,595 | **1.5%** |
+| Category                                                   | Turns | Tool Calls | LLM Time (s) | Stream Wait (s) | Tool Exec (s) | Total (s) | Share (excl. orchestration) |
+|:-----------------------------------------------------------|------:|-----------:|-------------:|----------------:|--------------:|----------:|----------------------------:|
+| File edits and writes (`code_edit`)                        |   740 |      2,744 |       16,071 |          10,253 |         6,221 |    32,545 |                   **30.2%** |
+| Read-only file inspection (`read_only`)                    | 1,816 |      3,848 |       24,103 |           1,011 |         1,395 |    26,509 |                   **24.6%** |
+| Build, test, and ops commands (`shell_build_ops`)          |   736 |      1,135 |        9,041 |             906 |         5,352 |    15,299 |                   **14.2%** |
+| Shell-based search and read-only checks (`search_explore`) |   644 |      1,154 |       11,900 |             748 |         1,672 |    14,320 |                   **13.3%** |
+| Final text responses (`final_text`)                        |   288 |          0 |       12,045 |               0 |            77 |    12,122 |                   **11.2%** |
+| Planning and user questions (`planning_ux`)                |    38 |         38 |        2,701 |             597 |           111 |     3,409 |                    **3.2%** |
+| Browser actions (`browser`)                                |   135 |        135 |        1,473 |              46 |           566 |     2,085 |                    **1.9%** |
+| Other (`other`)                                            |   109 |        202 |        1,337 |              90 |           168 |     1,595 |                    **1.5%** |
 
 Three
 categories—**file editing (30.2%), file reading (24.6%), and shell search (13.3%)**—account
@@ -74,13 +74,13 @@ for **68.1%** of single-agent active time.
 Grouping all 8,446 LLM turns by `output_tokens` shows strong length sensitivity:
 
 | Output Token Bucket | Turns (Share) | Mean Output (tok) | Median Turn Time (s) | Mean Turn Time (s) | Effective TPS |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| `0 - 100` | 788 (9.3%) | 76 | 8.0 | 16.8 | **4.5** |
-| `100 - 300` | 2,747 (32.5%) | 189 | 8.0 | 13.0 | **14.5** |
-| `300 - 700` | 2,214 (26.2%) | 452 | 9.0 | 12.2 | **37.0** |
-| `700 - 1500` | 1,078 (12.8%) | 1,017 | 13.0 | 18.0 | **56.6** |
-| `1500 - 4000` | 940 (11.1%) | 2,469 | 17.0 | 25.2 | **97.9** |
-| `4000+` | 679 (8.0%) | 8,185 | 38.0 | 52.7 | **155.2** |
+|:--------------------|--------------:|------------------:|---------------------:|-------------------:|--------------:|
+| `0 - 100`           |    788 (9.3%) |                76 |                  8.0 |               16.8 |       **4.5** |
+| `100 - 300`         | 2,747 (32.5%) |               189 |                  8.0 |               13.0 |      **14.5** |
+| `300 - 700`         | 2,214 (26.2%) |               452 |                  9.0 |               12.2 |      **37.0** |
+| `700 - 1500`        | 1,078 (12.8%) |             1,017 |                 13.0 |               18.0 |      **56.6** |
+| `1500 - 4000`       |   940 (11.1%) |             2,469 |                 17.0 |               25.2 |      **97.9** |
+| `4000+`             |    679 (8.0%) |             8,185 |                 38.0 |               52.7 |     **155.2** |
 
 From millisecond event logs:
 
@@ -210,14 +210,14 @@ specification:
 
 ### 4.2 Mapping Problems to Solutions
 
-| Finding | `agy-fast` Solution | Implementation Summary |
-| :--- | :--- | :--- |
-| Finding 4: 46.3% of shell calls are read-only searches and git checks | **`batch_search` (MCP tool 1)** | Runs up to 20 mixed `text`, `regex`, `glob`, `fuzzy`, and read-only `git` queries concurrently in one call. Uses `rg` (2.1 ms cold start) with automatic pure-Node.js fallback, strict read-only git allowlist/flag validation, and a hard `<=8.8 KB` UTF-8 inline cap. |
-| Findings 2, 3, 4: 52.5% of `edit_file` calls are same-file splits; edit and verify take separate turns | **`apply_edits` (MCP tool 2)** | Applies multiple non-contiguous edits across up to 50 files atomically (or per-file atomic via `bestEffort: true` with closest-line/drifted-line recovery hints; preserves CRLF, file permissions, and symlinks; supports line-range narrowing and optional inline `verify` command). |
-| Finding 5: `read_file` accounts for 81.9% of returned context bytes | **`quick_outline` & `read_slices` (MCP tools 3 & 4)** | Extracts multi-language symbol outlines across 15 formats (TS/JS, HTML/Vue/Svelte, CSS/SCSS/Less, Python, Godot GDScript, Go, Rust, C/C++/Java/Kotlin/C#/Swift, Shell, Markdown, JSON/YAML) for up to 40 files per call (`quick_outline` uses a flat `paths` array; `read_slices` also piggybacks tiny targeted slices under `<=8.8 KB`). Keeps parallel built-in `read_file` for `1–2` files (`<=800` lines) and known line ranges where the local allowlist is already ~7 ms (`46 KB/call`). |
-| Findings 2, 4, 6: Sequential check commands and verbose pass logs | **`run_checks` (MCP tool 5)** | Executes up to 12 independent build/typecheck/lint/test commands concurrently with bounded concurrency, shared timeout budgets, ANSI stripping, Windows wrapper unwrapping, 1-line pass summaries in `compact` mode, and Head-Tail error folding on failure. |
-| Finding 4: 49.2 s average cold-start exploration in turns 1–3 | **`SessionStart` snapshot hook** | Runs once at session start (~35–50 ms) to inject a <=1.5 KB repository snapshot (git branch, uncommitted changes, last 3 commits, 2-level layout, detected project scripts). Positioned at session start so prompt caching reuses it on every turn. Zero per-tool hooks (`PreToolUse`/`PostToolUse`). |
-| Findings 1, 4: Excess turns and lazy-loaded MCP schema-read overhead | **5 compact tools + eager loading + inline schemas in `rules/AGENTS.md`** | Exposes 5 compact composite tools (`<=1280 B` per-tool schema under `agy-fast_fast` with `"eager": true` for zero-lookup direct calls on eager hosts) and inlines quick schemas in `rules/AGENTS.md` (`~6.2 KB`) so lazy hosts also skip spending a turn reading `<tool>.json` files. |
+| Finding                                                                                                | `agy-fast` Solution                                                       | Implementation Summary                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+|:-------------------------------------------------------------------------------------------------------|:--------------------------------------------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Finding 4: 46.3% of shell calls are read-only searches and git checks                                  | **`batch_search` (MCP tool 1)**                                           | Runs up to 20 mixed `text`, `regex`, `glob`, `fuzzy`, and read-only `git` queries concurrently in one call. Uses `rg` (2.1 ms cold start) with automatic pure-Node.js fallback, strict read-only git allowlist/flag validation, and a hard `<=8.8 KB` UTF-8 inline cap.                                                                                                                                                                                                                        |
+| Findings 2, 3, 4: 52.5% of `edit_file` calls are same-file splits; edit and verify take separate turns | **`apply_edits` (MCP tool 2)**                                            | Applies multiple non-contiguous edits across up to 50 files atomically (or per-file atomic via `bestEffort: true` with closest-line/drifted-line recovery hints; preserves CRLF, file permissions, and symlinks; supports line-range narrowing and optional inline `verify` command).                                                                                                                                                                                                          |
+| Finding 5: `read_file` accounts for 81.9% of returned context bytes                                    | **`quick_outline` & `read_slices` (MCP tools 3 & 4)**                     | Extracts multi-language symbol outlines across 15 formats (TS/JS, HTML/Vue/Svelte, CSS/SCSS/Less, Python, Godot GDScript, Go, Rust, C/C++/Java/Kotlin/C#/Swift, Shell, Markdown, JSON/YAML) for up to 40 files per call (`quick_outline` uses a flat `paths` array; `read_slices` also piggybacks tiny targeted slices under `<=8.8 KB`). Keeps parallel built-in `read_file` for `1–2` files (`<=800` lines) and known line ranges where the local allowlist is already ~7 ms (`46 KB/call`). |
+| Findings 2, 4, 6: Sequential check commands and verbose pass logs                                      | **`run_checks` (MCP tool 5)**                                             | Executes up to 12 independent build/typecheck/lint/test commands concurrently with bounded concurrency, shared timeout budgets, ANSI stripping, Windows wrapper unwrapping, 1-line pass summaries in `compact` mode, and Head-Tail error folding on failure.                                                                                                                                                                                                                                   |
+| Finding 4: 49.2 s average cold-start exploration in turns 1–3                                          | **`SessionStart` snapshot hook**                                          | Runs once at session start (~35–50 ms) to inject a <=1.5 KB repository snapshot (git branch, uncommitted changes, last 3 commits, 2-level layout, detected project scripts). Positioned at session start so prompt caching reuses it on every turn. Zero per-tool hooks (`PreToolUse`/`PostToolUse`).                                                                                                                                                                                          |
+| Findings 1, 4: Excess turns and lazy-loaded MCP schema-read overhead                                   | **5 compact tools + eager loading + inline schemas in `rules/AGENTS.md`** | Exposes 5 compact composite tools (`<=1280 B` per-tool schema under `agy-fast_fast` with `"eager": true` for zero-lookup direct calls on eager hosts) and inlines quick schemas in `rules/AGENTS.md` (`~6.2 KB`) so lazy hosts also skip spending a turn reading `<tool>.json` files.                                                                                                                                                                                                          |
 
 ### 4.3 Runtime and Distribution Design
 
@@ -239,13 +239,13 @@ standalone, zero-dependency ESM modules targeting **Node.js / Bun**:
 Relative to the 55-session single-agent baseline (mean 39.4 turns / 79.2 tool
 calls / 17.6 min):
 
-| Metric | Baseline | Target Direction with `agy-fast` |
-| :--- | :--- | :--- |
-| First-3-turn cold-start exploration | 49.2 s mean | **-40% to -65%** via `SessionStart` snapshot |
-| Edit-stage tool calls | 3.71 calls/turn (52.5% same-file splits) | **-60% to -75%** via `apply_edits` + inline `verify` |
-| Read-only search shell calls | 46.3% of `run_command` | **-65% to -80%** via `batch_search` |
-| Total LLM turns per task | 39.4 mean (19 median) | **-35% to -50%** via batching + routing rules |
-| Inter-turn gaps > 60 s | 11.1% (556 / 5,024 transitions) | Reduced by eliminating long serial tool waits |
+| Metric                              | Baseline                                 | Target Direction with `agy-fast`                     |
+|:------------------------------------|:-----------------------------------------|:-----------------------------------------------------|
+| First-3-turn cold-start exploration | 49.2 s mean                              | **-40% to -65%** via `SessionStart` snapshot         |
+| Edit-stage tool calls               | 3.71 calls/turn (52.5% same-file splits) | **-60% to -75%** via `apply_edits` + inline `verify` |
+| Read-only search shell calls        | 46.3% of `run_command`                   | **-65% to -80%** via `batch_search`                  |
+| Total LLM turns per task            | 39.4 mean (19 median)                    | **-35% to -50%** via batching + routing rules        |
+| Inter-turn gaps > 60 s              | 11.1% (556 / 5,024 transitions)          | Reduced by eliminating long serial tool waits        |
 
 ### Reproduce on Your Own Transcripts
 

@@ -23,18 +23,18 @@ bundles (`dist/mcp-server.mjs`, `dist/session-start.mjs`) against
 
 ## Latency Comparison
 
-| Operation | Original `agy-fast` (Node `v26.13.1`) | Bun `1.4.6` AoT+trim (2-pass `rg`) | Bun `1.4.6` AoT+trim (1-pass `rg`) | Speedup vs. Original |
-| --- | ---: | ---: | ---: | ---: |
-| **Cold MCP startup** (`initialize` + `tools/list`) | 69.1 ms | 11.8 ms | **12.3 ms** | **5.6x faster** |
-| **Cold `session-start` hook** | 87.1 ms | 20.1 ms | **20.1 ms** | **4.3x faster** |
-| **`batch_search`: `text`** (`resolveHostCompat`) | 16.0 ms | 13.4 ms | **7.7 ms** | **2.1x faster** |
-| **`batch_search`: `regex`** (`export function`) | 16.3 ms | 13.4 ms | **7.9 ms** | **2.1x faster** |
-| **`batch_search`: `symbol`** (`extractSymbolsFromLines`) | 15.5 ms | 6.6 ms | **6.6 ms** | **2.3x faster** |
-| **`batch_search`: `refs`** (`extractSymbolsFromLines`) | 14.7 ms | 6.7 ms | **6.8 ms** | **2.2x faster** |
-| **`batch_search`: single-file `text`** (`mcp-server-core.ts`) | 4.3 ms | 0.2 ms | **0.2 ms** | **21.7x faster** |
-| **`batch_search`: mixed 4-query** (`text+regex+symbol+git`) | 37.8 ms | 19.5 ms | **13.3 ms** | **2.8x faster** |
-| **`read_slices`** (2 files x 120 lines) | 1.0 ms | 0.4 ms | **0.4 ms** | **2.5x faster** |
-| **`quick_outline`** (3 files) | 7.8 ms | 4.0 ms | **3.8 ms** | **2.1x faster** |
+| Operation                                                     | Original `agy-fast` (Node `v26.13.1`) | Bun `1.4.6` AoT+trim (2-pass `rg`) | Bun `1.4.6` AoT+trim (1-pass `rg`) | Speedup vs. Original |
+|---------------------------------------------------------------|--------------------------------------:|-----------------------------------:|-----------------------------------:|---------------------:|
+| **Cold MCP startup** (`initialize` + `tools/list`)            |                               69.1 ms |                            11.8 ms |                        **12.3 ms** |      **5.6x faster** |
+| **Cold `session-start` hook**                                 |                               87.1 ms |                            20.1 ms |                        **20.1 ms** |      **4.3x faster** |
+| **`batch_search`: `text`** (`resolveHostCompat`)              |                               16.0 ms |                            13.4 ms |                         **7.7 ms** |      **2.1x faster** |
+| **`batch_search`: `regex`** (`export function`)               |                               16.3 ms |                            13.4 ms |                         **7.9 ms** |      **2.1x faster** |
+| **`batch_search`: `symbol`** (`extractSymbolsFromLines`)      |                               15.5 ms |                             6.6 ms |                         **6.6 ms** |      **2.3x faster** |
+| **`batch_search`: `refs`** (`extractSymbolsFromLines`)        |                               14.7 ms |                             6.7 ms |                         **6.8 ms** |      **2.2x faster** |
+| **`batch_search`: single-file `text`** (`mcp-server-core.ts`) |                                4.3 ms |                             0.2 ms |                         **0.2 ms** |     **21.7x faster** |
+| **`batch_search`: mixed 4-query** (`text+regex+symbol+git`)   |                               37.8 ms |                            19.5 ms |                        **13.3 ms** |      **2.8x faster** |
+| **`read_slices`** (2 files x 120 lines)                       |                                1.0 ms |                             0.4 ms |                         **0.4 ms** |      **2.5x faster** |
+| **`quick_outline`** (3 files)                                 |                                7.8 ms |                             4.0 ms |                         **3.8 ms** |      **2.1x faster** |
 
 ---
 
@@ -45,14 +45,14 @@ bundles (`dist/mcp-server.mjs`, `dist/session-start.mjs`) against
   **20 consecutive `batch_search` `mixed 4-query` calls** (`text` + `regex` +
   `symbol` + `git`), including all spawned `rg` and `git` child processes.
 
-| Metric | Original `agy-fast` (Node `v26.13.1`) | Bun `1.4.6` AoT+trim (2-pass `rg`) | Bun `1.4.6` AoT+trim (1-pass `rg`) | Change vs. Original |
-| --- | ---: | ---: | ---: | ---: |
-| **Idle RSS** (`initialize` + `tools/list`) | 47.9 MB | 29.0 MB | **28.8 MB** | **-39.9%** |
-| **Idle Peak Footprint** | 18.8 MB | 15.1 MB | **14.8 MB** | **-21.3%** |
-| **Load Peak RSS** (20x `mixed 4-query`) | 111.5 MB | 75.0 MB | **69.8 MB** | **-37.4%** |
-| **Load Peak Footprint** (20x `mixed 4-query`) | 83.5 MB | 57.6 MB | **52.9 MB** | **-36.6%** |
-| **Total CPU Time (`user + sys`)** (20x `mixed 4-query`) | 1520 ms (`820u + 700s`) | 990 ms (`470u + 520s`) | **680 ms (`330u + 350s`)** | **-55.3%** |
-| **Wall Time** (20x `mixed 4-query`) | 530 ms | 210 ms | **170 ms** | **3.1x faster** |
+| Metric                                                  | Original `agy-fast` (Node `v26.13.1`) | Bun `1.4.6` AoT+trim (2-pass `rg`) | Bun `1.4.6` AoT+trim (1-pass `rg`) | Change vs. Original |
+|---------------------------------------------------------|--------------------------------------:|-----------------------------------:|-----------------------------------:|--------------------:|
+| **Idle RSS** (`initialize` + `tools/list`)              |                               47.9 MB |                            29.0 MB |                        **28.8 MB** |          **-39.9%** |
+| **Idle Peak Footprint**                                 |                               18.8 MB |                            15.1 MB |                        **14.8 MB** |          **-21.3%** |
+| **Load Peak RSS** (20x `mixed 4-query`)                 |                              111.5 MB |                            75.0 MB |                        **69.8 MB** |          **-37.4%** |
+| **Load Peak Footprint** (20x `mixed 4-query`)           |                               83.5 MB |                            57.6 MB |                        **52.9 MB** |          **-36.6%** |
+| **Total CPU Time (`user + sys`)** (20x `mixed 4-query`) |               1520 ms (`820u + 700s`) |             990 ms (`470u + 520s`) |         **680 ms (`330u + 350s`)** |          **-55.3%** |
+| **Wall Time** (20x `mixed 4-query`)                     |                                530 ms |                             210 ms |                         **170 ms** |     **3.1x faster** |
 
 ---
 
@@ -73,12 +73,12 @@ Derived from `bun dist/benchmark.mjs analyze --local --json` across
 
 Replaying all **151 batched MCP calls** end-to-end under `/usr/bin/time -l`:
 
-| Metric (151 batched MCP calls) | Original `agy-fast` (Node `v26.13.1`) | `batch-fast` (Bun `1.4.6` `--aot --trim`) | Delta |
-| --- | ---: | ---: | ---: |
-| **Wall Time** | 1,000 ms | **450 ms** | **2.2x faster** (-55.0%) |
-| **Total CPU Time (`user + sys`)** | 3,860 ms (`2,480u + 1,380s`) | **2,940 ms (`1,920u + 1,020s`)** | **-23.8%** |
-| **Peak RSS** | 144.6 MB | **78.0 MB** | **-46.1%** |
-| **Peak Footprint** | 118.7 MB | **60.4 MB** | **-49.1%** |
+| Metric (151 batched MCP calls)    | Original `agy-fast` (Node `v26.13.1`) | `batch-fast` (Bun `1.4.6` `--aot --trim`) |                    Delta |
+|-----------------------------------|--------------------------------------:|------------------------------------------:|-------------------------:|
+| **Wall Time**                     |                              1,000 ms |                                **450 ms** | **2.2x faster** (-55.0%) |
+| **Total CPU Time (`user + sys`)** |          3,860 ms (`2,480u + 1,380s`) |          **2,940 ms (`1,920u + 1,020s`)** |               **-23.8%** |
+| **Peak RSS**                      |                              144.6 MB |                               **78.0 MB** |               **-46.1%** |
+| **Peak Footprint**                |                              118.7 MB |                               **60.4 MB** |               **-49.1%** |
 
 ---
 
@@ -94,15 +94,15 @@ hunks across 3 files in `dryRun`, 2 check commands) across
 measures cold hook + MCP workflow wall time, CPU time, and Peak RSS via
 `/usr/bin/time -l`:
 
-| AI Agent | Variant | Tool Calls (Turns/10 ops) | Tool-Return / op | Cold Hook + Workflow Wall | Total CPU (`user+sys`) | Peak RSS |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| **Google Antigravity** | A: Baseline (single-op) | 26 (`10.00`) | 4.02 KB | 106 ms *(no hook)* | — | — |
-| **Google Antigravity** | B: `agy-fast` (original, Node 26) | 6 (`6.67`) | 1.14 KB (-71.6%) | 160 ms | 370 ms | 71.1 MB |
-| **Google Antigravity** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** (**3.2x faster**) | **140 ms (-62.2%)** | **42.3 MB (-40.5%)** |
-| **Claude Code / Desktop** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** | **140 ms** | **42.8 MB** |
-| **Codex CLI / ChatGPT Desktop** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** | **160 ms** | **42.3 MB** |
-| **Pi (`pi.dev`)** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.3 MB** |
-| **OpenCode (V2)** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.2 MB** |
+| AI Agent                        | Variant                            | Tool Calls (Turns/10 ops) |     Tool-Return / op |   Cold Hook + Workflow Wall | Total CPU (`user+sys`) |             Peak RSS |
+|:--------------------------------|:-----------------------------------|--------------------------:|---------------------:|----------------------------:|-----------------------:|---------------------:|
+| **Google Antigravity**          | A: Baseline (single-op)            |              26 (`10.00`) |              4.02 KB |          106 ms *(no hook)* |                      — |                    — |
+| **Google Antigravity**          | B: `agy-fast` (original, Node 26)  |                6 (`6.67`) |     1.14 KB (-71.6%) |                      160 ms |                 370 ms |              71.1 MB |
+| **Google Antigravity**          | C: **`batch-fast` (Bun AoT+trim)** |            **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** (**3.2x faster**) |    **140 ms (-62.2%)** | **42.3 MB (-40.5%)** |
+| **Claude Code / Desktop**       | C: **`batch-fast` (Bun AoT+trim)** |            **6 (`6.67`)** | **1.14 KB (-71.6%)** |                   **50 ms** |             **140 ms** |          **42.8 MB** |
+| **Codex CLI / ChatGPT Desktop** | C: **`batch-fast` (Bun AoT+trim)** |            **6 (`6.67`)** | **1.14 KB (-71.6%)** |                   **50 ms** |             **160 ms** |          **42.3 MB** |
+| **Pi (`pi.dev`)**               | C: **`batch-fast` (Bun AoT+trim)** |            **6 (`6.67`)** | **1.14 KB (-71.6%)** |                   **50 ms** |             **150 ms** |          **42.3 MB** |
+| **OpenCode (V2)**               | C: **`batch-fast` (Bun AoT+trim)** |            **6 (`6.67`)** | **1.14 KB (-71.6%)** |                   **50 ms** |             **150 ms** |          **42.2 MB** |
 
 *(Original `agy-fast` targets Antigravity natively; `batch-fast` adds native
 `session-start` hook formats and MCP handshakes for Claude, Codex/ChatGPT, Pi,
@@ -118,11 +118,11 @@ inside the `≤1280 B` schema budget. Default behavior
 
 Measured on a 3-file symbol refactor + inline `verify` (`bun run bench:abc`):
 
-| Variant | MCP Calls (Turns) | Tool-Return Bytes | Wall Time | CPU (`user+sys`) | Peak RSS |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| `agy-fast` (Node 26, `batch_search` + `apply_edits`) | 2 | 434 B | 60 ms | 60 ms | 31.2 MB |
-| `batch-fast` default (Bun, `batch_search` + `apply_edits`) | 2 | 434 B | 50 ms | 60 ms | 31.6 MB |
-| **`batch-fast` (`EXPERIMENTAL_BATCH_TUNING=1`, `patternEdits`)** | **1 (-50%)** | **331 B (-23.7%)** | **50 ms** | **40 ms (-33.3%)** | **31.0 MB** |
+| Variant                                                          | MCP Calls (Turns) |  Tool-Return Bytes | Wall Time |   CPU (`user+sys`) |    Peak RSS |
+|:-----------------------------------------------------------------|------------------:|-------------------:|----------:|-------------------:|------------:|
+| `agy-fast` (Node 26, `batch_search` + `apply_edits`)             |                 2 |              434 B |     60 ms |              60 ms |     31.2 MB |
+| `batch-fast` default (Bun, `batch_search` + `apply_edits`)       |                 2 |              434 B |     50 ms |              60 ms |     31.6 MB |
+| **`batch-fast` (`EXPERIMENTAL_BATCH_TUNING=1`, `patternEdits`)** |      **1 (-50%)** | **331 B (-23.7%)** | **50 ms** | **40 ms (-33.3%)** | **31.0 MB** |
 
 Collapsing `search → edit → verify` from 2 LLM turns to 1 turn saves an entire
 LLM TTFT/streaming round-trip (~6.5s) on deterministic refactors while
