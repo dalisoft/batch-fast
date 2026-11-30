@@ -47,6 +47,22 @@ native UI, diff viewer, or safety checks.
   <img src="assets/demo-before-after.svg" alt="batch-fast 3-way comparison (Baseline vs. agy-fast vs. batch-fast): 6 turns (48.2s) reduced to 2 turns (14.1s agy-fast / 13.9s batch-fast, 50ms local wall, 42.3 MB RSS, 5 AI Agents)" width="100%" />
 </p>
 
+<details>
+<summary>Opt-in <code>EXPERIMENTAL_BATCH_TUNING=1</code> demo (~50% faster than <code>agy-fast</code>: 2 turns → 1 turn on refactors)</summary>
+
+Set `EXPERIMENTAL_BATCH_TUNING=1` on the MCP server to enable
+`apply_edits.patternEdits` (`[{ pattern, replacement, glob?, regex?,
+expectedMatches?, maxFiles? }]`) while keeping default behavior 100% unchanged.
+Deterministic multi-file refactors collapse from **2 turns → 1 turn (-50%
+turns, -23.7% tool-return bytes, -33.3% CPU)** with atomic `expectedMatches`
+guards and inline `verify`.
+
+<p align="center">
+  <img src="assets/demo-experimental-tuning.svg" alt="batch-fast EXPERIMENTAL_BATCH_TUNING=1 1-turn refactor demo: 6 turns (48.2s) and 2 turns (14.1s) reduced to 1 turn (7.1s, -50% turns, -23.7% return, -33.3% CPU)" width="100%" />
+</p>
+
+</details>
+
 ## Quick Start
 
 **Requirements:** **Bun >= 1.2** (no `bun install` needed — pre-built,

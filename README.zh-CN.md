@@ -44,6 +44,21 @@ Pi、OpenCode、Claude、Codex 与 Antigravity 的零依赖本地批量 MCP
   <img src="assets/demo-before-after-zh.svg" alt="batch-fast 三方对比演示（基线 vs. agy-fast vs. batch-fast）：6 轮 48.2s 降至 2 轮（agy-fast 14.1s / batch-fast 13.9s，50ms 本地耗时，42.3 MB 峰值 RSS，支持 5 大 AI Agent）" width="100%" />
 </p>
 
+<details>
+<summary>可选启用 <code>EXPERIMENTAL_BATCH_TUNING=1</code> 演示（比 <code>agy-fast</code> 快约 50%：重构从 2 轮降至 1 轮）</summary>
+
+在 MCP 服务端设置 `EXPERIMENTAL_BATCH_TUNING=1` 即可启用
+`apply_edits.patternEdits`（`[{ pattern, replacement, glob?, regex?,
+expectedMatches?, maxFiles? }]`），同时保持默认行为 100% 不变。确定性多文件重构可从
+**2 轮合并为 1 轮（轮次 -50%、工具返回体积 -23.7%、CPU -33.3%）**，并保留原子
+`expectedMatches` 校验与内联 `verify`。
+
+<p align="center">
+  <img src="assets/demo-experimental-tuning-zh.svg" alt="batch-fast EXPERIMENTAL_BATCH_TUNING=1 单轮重构演示：6 轮 48.2s 与 2 轮 14.1s 降至 1 轮 7.1s（轮次 -50%，返回 -23.7%，CPU -33.3%）" width="100%" />
+</p>
+
+</details>
+
 ## 快速开始
 
 **环境要求：Bun >= 1.2**（无需执行 `bun install`，仓库已附带未混淆的零依赖单文件
