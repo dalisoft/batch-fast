@@ -52,6 +52,8 @@
     "build": "bun scripts/build.mjs",
     "build:bin": "bun scripts/build-bin.mjs",
     "typecheck": "tsc --noEmit",
+    "lint": "biome check . && rumdl check . && ls-lint",
+    "lint:fix": "biome check --write . && rumdl check --fix .",
     "test": "bun run build && bun scripts/test.mjs",
     "validate": "agy plugin validate --strict .",
     "install:plugin": "bun scripts/install.mjs install",
@@ -61,7 +63,8 @@
     "benchmark": "bun dist/benchmark.mjs",
     "bench:stress": "bun run build && bun scripts/stress-benchmark.mjs",
     "bench:compare": "bun scripts/bench-compare.mjs",
-    "bench:sessions": "bun scripts/bench-sessions.mjs"
+    "bench:sessions": "bun scripts/bench-sessions.mjs",
+    "prepare": "bun scripts/install-git-hooks.mjs"
   },
   "keywords": [
     "antigravity",

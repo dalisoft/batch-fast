@@ -1,0 +1,47 @@
+# Git hooks (https://lefthook.dev), installed by `bun install` through the "prepare" script
+# (scripts/install-git-hooks.mjs). Skip them once with `LEFTHOOK=0 git commit ...`.
+
+skip_lfs: true
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: Biome
+      glob: "*.{js,mjs,cjs,ts,mts,cts,json,jsonc}"
+      run: bun run biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+
+    - name: Markdown
+      glob: "*.md"
+      run: bun run rumdl check --fix {staged_files}
+      stage_fixed: true
+
+    - name: File names
+      run: bun run ls-lint
+
+    - name: Typecheck
+      glob: "*.{ts,mts,cts}"
+      run: bun run typecheck
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: Biome
+      glob: "*.{js,mjs,cjs,ts,mts,cts,json,jsonc}"
+      run: bun run biome check --no-errors-on-unmatched --files-ignore-unknown=true {push_files}
+
+    - name: Markdown
+      glob: "*.md"
+      run: bun run rumdl check {push_files}
+
+    - name: File names
+      run: bun run ls-lint
+
+    - name: Typecheck
+      glob: "*.{ts,mts,cts}"
+      run: bun run typecheck
+
+    # One job, so the build and the tests do not write dist/ and .tmp/ at the same time
+    - name: Bundles and tests
+      glob: "*.{ts,mts,cts,mjs,json}"
+      run: bun run build && git diff --exit-code --stat -- dist && bun scripts/test.mjs
