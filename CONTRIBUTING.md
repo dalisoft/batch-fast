@@ -25,9 +25,16 @@ Thanks for contributing! `batch-fast` uses a protected **`main` + `dev`** branch
 
    ```bash
    bun run typecheck
+   bun run lint
    bun run build
    bun run test
    ```
+
+   `bun run lint` runs Biome (code and JSON), rumdl (Markdown) and ls-lint (file names);
+   `bun run lint:fix` applies their safe fixes. `bun install` also installs lefthook git hooks
+   (`lefthook.yml`) that run the same checks on commit and the build and tests on push. Skip them
+   once with `LEFTHOOK=0`. If git is set up with your own hooks directory (`core.hooksPath`), the
+   hooks are not installed; run `bunx lefthook install` yourself if you want them.
 
    If you also changed `plugin.json`, `mcp_config.json`, `hooks.json`, or `rules/AGENTS.md`, run:
 

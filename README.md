@@ -572,6 +572,8 @@ bun install
 bun run typecheck   # Strict TypeScript check
 bun run build       # Bundle src/*.ts -> dist/*.mjs with Bun's bundler
 bun run test        # Run unit, MCP protocol, hook, benchmark, and installer tests
+bun run lint        # Biome (code, JSON), rumdl (Markdown) and ls-lint (file names)
+bun run lint:fix    # Apply their safe fixes
 bun run bench:stress # Run 11-scenario end-to-end stress & performance benchmark (+ optional --real-repo=<path> scenario 12)
 bun run bench:compare "<name>::<command>[::<arg>...]" ...  # Compare servers on time, CPU and memory (docs/BENCHMARK.md)
 bun run bench:sessions "<name>::<plugin dir>::<runtime>" ...  # Simulate sessions with and without a batching server, per agent (docs/BENCHMARK.md)

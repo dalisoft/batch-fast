@@ -570,6 +570,8 @@ bun install
 bun run typecheck   # TypeScript 嚴格型別檢查
 bun run build       # 使用 Bun 打包器打包 src/*.ts -> dist/*.mjs
 bun run test        # 執行單元測試、MCP 協議測試、Hook 測試、基準測試與安裝器測試
+bun run lint        # Biome（程式碼、JSON）、rumdl（Markdown）與 ls-lint（檔名）檢查
+bun run lint:fix    # 套用它們的安全修正
 bun run bench:stress # 執行 11 場景端對端壓測與效能基準套件（傳入 --real-repo=<path> 可啟用第 12 實倉場景）
 bun run bench:compare "<name>::<command>[::<arg>...]" ...  # 比較多個伺服器的耗時、CPU 與記憶體（docs/BENCHMARK.zh-TW.md）
 bun run bench:sessions "<name>::<plugin dir>::<runtime>" ...  # 依代理模擬有、無打包伺服器的工作階段（docs/BENCHMARK.zh-TW.md）
