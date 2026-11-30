@@ -251,8 +251,8 @@ describe("apply_edits", () => {
     });
     assert.equal(anchored.isError, false);
     const updated = await fs.readFile(dupFile, "utf8");
-    assert.match(updated, /one\(\) \{\n  return value;/);
-    assert.match(updated, /two\(\) \{\n  return 2;/);
+    assert.match(updated, /one\(\) \{\n {2}return value;/);
+    assert.match(updated, /two\(\) \{\n {2}return 2;/);
   });
 
   it("supports replaceAll, merges duplicate file entries, and rejects overlapping hunks", async () => {
@@ -1352,7 +1352,7 @@ describe("apply_edits", () => {
     assert.equal(missRes.isError, true);
     assert.match(missRes.text, /Closest match near line 54/);
     assert.match(missRes.text, /54: if \(validationProblems\.length > 0\) \{/);
-    assert.match(missRes.text, /55:   const formatted = renderStructuredDiagnosticReport/);
+    assert.match(missRes.text, /55: {3}const formatted = renderStructuredDiagnosticReport/);
 
     // 2. Non-existent verify.cwd fails BEFORE modifying any files on disk
     const safeFile = path.join(subDir, "safe.ts");
@@ -2603,7 +2603,7 @@ describe("apply_edits", () => {
       });
       assert.equal(okRes.isError, false, okRes.text);
       assert.match(okRes.text, /auto-shifted L13-14->L13-L15, L5-10->L48-L50/);
-      assert.match(okRes.text, /-  return 'beta_v1';\n\+  return 'beta_v2';/);
+      assert.match(okRes.text, /- {2}return 'beta_v1';\n\+ {2}return 'beta_v2';/);
       const updated = await fs.readFile(f, "utf8");
       assert.match(updated, /return 'alpha_v2';/);
       assert.match(updated, /return 'beta_v2';/);

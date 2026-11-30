@@ -267,7 +267,7 @@ describe("session-start hook", () => {
       assert.match(msg, /Git: branch `main`/);
       assert.match(msg, /Modified \(55\):/);
       assert.match(msg, /\(\+\d+ more\)/);
-      assert.match(msg, /Project:\n  - package\.json \(monorepo-heavy\) scripts: build, test, lint/);
+      assert.match(msg, /Project:\n {2}- package\.json \(monorepo-heavy\) scripts: build, test, lint/);
       assert.match(msg, /Layout \(2 levels\):/);
       assert.match(msg, /packages\//);
     } finally {
@@ -853,7 +853,7 @@ describe("session-start hook", () => {
 
       const snap = await buildWorkspaceSnapshot(monoRoot);
       assert.ok(snap);
-      assert.match(snap, /Project:\n  - package\.json \(root-workspace\) scripts: test/);
+      assert.match(snap, /Project:\n {2}- package\.json \(root-workspace\) scripts: test/);
       assert.match(snap, /Git: branch `HEAD`/);
     } finally {
       await fs.rm(monoRoot, { recursive: true, force: true });

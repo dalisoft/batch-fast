@@ -255,7 +255,7 @@ describe("batch_search", () => {
     assert.equal(res.isError, false);
     assert.match(res.text, /src\/api\/routes\.ts/);
     assert.match(res.text, /1: export function getUsers/);
-    assert.match(res.text, /2-   return fetchUsers/);
+    assert.match(res.text, /2- {3}return fetchUsers/);
     assert.match(res.text, /src\/utils\.py/);
     assert.match(res.text, /initial commit/);
     assert.doesNotMatch(res.text, /ignored-pkg/);
@@ -999,33 +999,33 @@ describe("batch_search", () => {
       // Q1: match past col 650 is windowed with leading + trailing "..." and visible
       const q1Line = sections[0]!.split("\n").find((l) => l.startsWith("  1: "));
       assert.ok(q1Line, sections[0]);
-      assert.match(q1Line, /^  1: \.\.\..*EXACT_COL650_PHRASE.*\.\.\.$/);
+      assert.match(q1Line, /^ {2}1: \.\.\..*EXACT_COL650_PHRASE.*\.\.\.$/);
       assert.ok(q1Line.length <= 260, `Expected compact window, got ${q1Line.length} chars`);
 
       // Q2: case-insensitive regex past col 300 is visible
       const q2Line = sections[1]!.split("\n").find((l) => l.startsWith("  2: "));
       assert.ok(q2Line, sections[1]);
-      assert.match(q2Line, /^  2: \.\.\..*CaseMixed_Regex_777.*\.\.\.$/);
+      assert.match(q2Line, /^ {2}2: \.\.\..*CaseMixed_Regex_777.*\.\.\.$/);
 
       // Q3: match inside [0, 240] preserves exact prefix truncation (no leading "...")
       const q3Line = sections[2]!.split("\n").find((l) => l.startsWith("  3: "));
       assert.ok(q3Line, sections[2]);
-      assert.match(q3Line, /^  3: short_prefix_NEEDLE_EARLY .*\.\.\.$/);
-      assert.doesNotMatch(q3Line, /^  3: \.\.\./);
+      assert.match(q3Line, /^ {2}3: short_prefix_NEEDLE_EARLY .*\.\.\.$/);
+      assert.doesNotMatch(q3Line, /^ {2}3: \.\.\./);
 
       // Q4: match at end of long line has leading "..." and no trailing "..."
       const q4Line = sections[3]!.split("\n").find((l) => l.startsWith("  4: "));
       assert.ok(q4Line, sections[3]);
-      assert.match(q4Line, /^  4: \.\.\..*END_OF_LINE_ANCHOR$/);
+      assert.match(q4Line, /^ {2}4: \.\.\..*END_OF_LINE_ANCHOR$/);
       assert.doesNotMatch(q4Line, /\.\.\.$/);
 
       // Q5: CJK + 4-byte emoji UTF-8 byte-to-UTF-16 conversion accuracy + context line prefix trimming
       const q5MatchLine = sections[4]!.split("\n").find((l) => l.startsWith("  5: "));
       const q5CtxLine = sections[4]!.split("\n").find((l) => l.startsWith("  6- "));
       assert.ok(q5MatchLine, sections[4]);
-      assert.match(q5MatchLine, /^  5: \.\.\..*🎯CJK_EMOJI_TARGET🎉.*\.\.\.$/);
+      assert.match(q5MatchLine, /^ {2}5: \.\.\..*🎯CJK_EMOJI_TARGET🎉.*\.\.\.$/);
       assert.ok(q5CtxLine, sections[4]);
-      assert.match(q5CtxLine, /^  6- ctx_long_line_c+\.\.\.$/);
+      assert.match(q5CtxLine, /^ {2}6- ctx_long_line_c+\.\.\.$/);
       assert.ok(q5CtxLine.length <= 255, `Expected context prefix trim <= 255, got ${q5CtxLine.length}`);
 
       // Q6: multiline match across two long lines windows line 7 around MULTI_LINE_START and keeps line 8 prefix
@@ -1033,8 +1033,8 @@ describe("batch_search", () => {
       const q6Line8 = sections[5]!.split("\n").find((l) => l.startsWith("  8: "));
       assert.ok(q6Line7, sections[5]);
       assert.ok(q6Line8, sections[5]);
-      assert.match(q6Line7, /^  7: \.\.\..*MULTI_LINE_START$/);
-      assert.match(q6Line8, /^  8: MULTI_LINE_ENDn+\.\.\.$/);
+      assert.match(q6Line7, /^ {2}7: \.\.\..*MULTI_LINE_START$/);
+      assert.match(q6Line8, /^ {2}8: MULTI_LINE_ENDn+\.\.\.$/);
     } finally {
       await fs.rm(longDir, { recursive: true, force: true });
     }
@@ -1072,7 +1072,7 @@ describe("batch_search", () => {
             continue;
           }
           if (line.startsWith("  ... (+")) continue;
-          const m = /^  (\d+)([:-]) /.exec(line);
+          const m = /^ {2}(\d+)([:-]) /.exec(line);
           if (m) {
             const ln = Number(m[1]);
             if (m[2] === ":") matchNums.push(ln);
@@ -1513,7 +1513,7 @@ describe("batch_search", () => {
 
       let supportsInlineModifiers = false;
       try {
-        new RegExp("(?-m:^foo)");
+        /(?-m:^foo)/;
         supportsInlineModifiers = true;
       } catch {
         // Node < 24 does not support ES2025 inline RegExp modifiers
@@ -2050,7 +2050,7 @@ describe("batch_search", () => {
           "## Query 4 [def] boot (in missing-dir)\nERROR: Path does not exist: missing-dir",
         );
         // The failures above do not affect the other queries of the batch
-        assert.match(sections[4]!, /\n__tests__\/boot\.test\.ts\n  L1-L3 \[function\] boot\n/);
+        assert.match(sections[4]!, /\n__tests__\/boot\.test\.ts\n {2}L1-L3 \[function\] boot\n/);
       });
     }
 
@@ -2082,13 +2082,13 @@ describe("batch_search", () => {
           );
           assert.equal(res.isError, false);
           assert.match(res.text, /## Query 1 \[def\] onlyInHuge\n\(no definitions; try type 'refs' or 'text'\)/);
-          assert.match(res.text, /mod00\.ts\n  L1-L22 \[function\] dup\n  1: export function dup\(\): void \{/);
+          assert.match(res.text, /mod00\.ts\n {2}L1-L22 \[function\] dup\n {2}1: export function dup\(\): void \{/);
           assert.ok(Buffer.byteLength(res.text, "utf8") <= 8_800, `${Buffer.byteLength(res.text, "utf8")} bytes`);
           // One wide body uses up the inline allowance; the rest fall back to previews so that
           // every definition is still listed instead of being cut off by the byte budget
           assert.equal(res.text.match(/^ {2}22: \}$/gm)?.length, 1);
           assert.equal(res.text.match(/^ {2}\.\.\. \[\+19 lines; read L1-L22\]$/gm)?.length, 11);
-          assert.match(res.text, /\nmod11\.ts\n  L1-L22 \[function\] dup\n/);
+          assert.match(res.text, /\nmod11\.ts\n {2}L1-L22 \[function\] dup\n/);
           assert.doesNotMatch(res.text, /truncated/);
         }
       } finally {
@@ -2113,7 +2113,7 @@ describe("batch_search", () => {
           assert.equal(res.isError, false);
           assert.equal(res.text.match(/^ {2}\[in caller\d+ L1-L3\]$/gm)?.length, 15);
           assert.equal(res.text.match(/^ {2}2: {3}sharedTarget\(\);$/gm)?.length, 17);
-          assert.match(res.text, /use14\.ts\n  \[in caller14 L1-L3\]\n  2:   sharedTarget\(\);\nuse15\.ts\n  2:   sharedTarget\(\);\nuse16\.ts\n  2:   sharedTarget\(\);$/);
+          assert.match(res.text, /use14\.ts\n {2}\[in caller14 L1-L3\]\n {2}2: {3}sharedTarget\(\);\nuse15\.ts\n {2}2: {3}sharedTarget\(\);\nuse16\.ts\n {2}2: {3}sharedTarget\(\);$/);
         }
       } finally {
         await fs.rm(cwd, { recursive: true, force: true });
@@ -2130,9 +2130,9 @@ describe("batch_search", () => {
           stdio: ["pipe", "pipe", "pipe"],
         });
       const out = cli(["--def", "Store.Lookup", "--refs", "Lookup", "--type", "def", "--pattern", "helper"]);
-      assert.match(out, /## Query 1 \[def\] Store\.Lookup\npkg\/store\.go\n  L9-L11 \[method\] Store\.Lookup\n/);
-      assert.match(out, /## Query 2 \[refs\] Lookup\npkg\/store\.go\n  \[in Use L13-L15\]\n/);
-      assert.match(out, /## Query 3 \[def\] helper\nsrc\/util\.ts\n  L1-L3 \[function\] helper\n/);
+      assert.match(out, /## Query 1 \[def\] Store\.Lookup\npkg\/store\.go\n {2}L9-L11 \[method\] Store\.Lookup\n/);
+      assert.match(out, /## Query 2 \[refs\] Lookup\npkg\/store\.go\n {2}\[in Use L13-L15\]\n/);
+      assert.match(out, /## Query 3 \[def\] helper\nsrc\/util\.ts\n {2}L1-L3 \[function\] helper\n/);
       assert.throws(
         () => cli(["--type", "symbol", "--pattern", "helper"]),
         /Invalid --type: symbol \(expected text, regex, glob, fuzzy, git, def, or refs\)/,

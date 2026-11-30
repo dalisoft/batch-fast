@@ -215,7 +215,7 @@ describe("MCP Stdio Server end-to-end", () => {
     assert.deepEqual(byId.get(2)?.result, {});
 
     const toolList = (
-      byId.get(3)?.result as {
+      byId.get(3)!.result as {
         tools: Array<{ name: string; inputSchema: unknown }>;
       }
     ).tools;
@@ -238,28 +238,28 @@ describe("MCP Stdio Server end-to-end", () => {
     }
 
     const searchText = (
-      byId.get(4)?.result as { content: Array<{ text: string }> }
+      byId.get(4)!.result as { content: Array<{ text: string }> }
     ).content[0]?.text;
     assert.match(searchText ?? "", /demo\.ts/);
 
     const sliceText = (
-      byId.get(5)?.result as { content: Array<{ text: string }> }
+      byId.get(5)!.result as { content: Array<{ text: string }> }
     ).content[0]?.text;
     assert.match(sliceText ?? "", /\[function\] greet/);
 
     const editText = (
-      byId.get(6)?.result as { content: Array<{ text: string }> }
+      byId.get(6)!.result as { content: Array<{ text: string }> }
     ).content[0]?.text;
     assert.match(editText ?? "", /Applied edits to 1 file/);
     assert.match(await fs.readFile(path.join(tmpDir, "demo.ts"), "utf8"), /hello \$\{name\}/);
 
     const checkText = (
-      byId.get(7)?.result as { content: Array<{ text: string }> }
+      byId.get(7)!.result as { content: Array<{ text: string }> }
     ).content[0]?.text;
     assert.match(checkText ?? "", /Checks: 1\/1 passed/);
 
     const outlineText = (
-      byId.get(8)?.result as { content: Array<{ text: string }> }
+      byId.get(8)!.result as { content: Array<{ text: string }> }
     ).content[0]?.text;
     assert.match(outlineText ?? "", /## Outline: demo\.ts/);
     assert.match(outlineText ?? "", /\[function\] greet/);

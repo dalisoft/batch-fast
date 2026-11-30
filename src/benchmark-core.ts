@@ -570,7 +570,7 @@ function parseSafeShellSegments(cmd: string): ShellToken[][] | null {
     }
 
     // Check for fd-prefixed redirection like `2>/dev/null`, `2>&1`, `1>file`
-    let savedPos = i;
+    const savedPos = i;
     let hasFdPrefix = false;
     while (i < len && cmd[i]! >= "0" && cmd[i]! <= "9") {
       i += 1;

@@ -110,7 +110,7 @@ function scanBracesOnLine(
   let inDouble = false;
   let inRegex = false;
   let inRegexClass = false;
-  let escape = false;
+  let escaped = false;
   let lastCodeChar = "";
 
   for (let i = 0; i < line.length; i++) {
@@ -125,14 +125,14 @@ function scanBracesOnLine(
       continue;
     }
 
-    if (escape) {
-      escape = false;
+    if (escaped) {
+      escaped = false;
       continue;
     }
 
     if (inRegex) {
       if (ch === "\\") {
-        escape = true;
+        escaped = true;
       } else if (ch === "[") {
         inRegexClass = true;
       } else if (ch === "]") {
@@ -146,7 +146,7 @@ function scanBracesOnLine(
 
     if (state.inBacktick) {
       if (ch === "\\" && lang !== "go") {
-        escape = true;
+        escaped = true;
       } else if (ch === "`") {
         state.inBacktick = false;
         lastCodeChar = "`";
@@ -159,7 +159,7 @@ function scanBracesOnLine(
     }
 
     if (inSingle) {
-      if (ch === "\\") escape = true;
+      if (ch === "\\") escaped = true;
       else if (ch === "'") {
         inSingle = false;
         lastCodeChar = "'";
@@ -168,7 +168,7 @@ function scanBracesOnLine(
     }
 
     if (inDouble) {
-      if (ch === "\\") escape = true;
+      if (ch === "\\") escaped = true;
       else if (ch === '"') {
         inDouble = false;
         lastCodeChar = '"';
@@ -1226,7 +1226,7 @@ function extractGoSymbols(lines: string[]): SymbolEntry[] {
 function extractRustSymbols(lines: string[]): SymbolEntry[] {
   const symbols: SymbolEntry[] = [];
   const re =
-    /^([ \t]*)(?:pub(?:\([^)]*\))?\s+)?(?:(?:async|unsafe|const|extern(?:\s+"[^"]*")?)\s+)*(fn|struct|enum|trait|impl|mod)(?:\s+|\s*(?=<))([A-Za-z_<][\w:<>,+'&\s]*?)(?:\s*[\({;]|$)/;
+    /^([ \t]*)(?:pub(?:\([^)]*\))?\s+)?(?:(?:async|unsafe|const|extern(?:\s+"[^"]*")?)\s+)*(fn|struct|enum|trait|impl|mod)(?:\s+|\s*(?=<))([A-Za-z_<][\w:<>,+'&\s]*?)(?:\s*[({;]|$)/;
   const commentState: ScanState = {
     inBlockComment: false,
     templateExprStack: [],
@@ -1266,7 +1266,7 @@ function extractCLikeSymbols(lines: string[]): SymbolEntry[] {
     /^([ \t]{0,4})(?:(?:public|private|protected|internal|static|final|override|virtual|inline|async|suspend|open|mutating)\s+)*(?:fun|func)\s+([A-Za-z_]\w*)/;
   // C / C++ / Java / C# functions and class methods (return-type + name + '(')
   const cMethodRe =
-    /^([ \t]{0,4})(?:(?:public|private|protected|internal|static|final|abstract|override|virtual|inline|constexpr|extern|async|synchronized|native|unsigned|signed|const)\s+)*(?:[A-Za-z_~][\w:<>,\[\]\s*&]*?\s+)([A-Za-z_~][\w:]*)\s*\([^;]*$/;
+    /^([ \t]{0,4})(?:(?:public|private|protected|internal|static|final|abstract|override|virtual|inline|constexpr|extern|async|synchronized|native|unsigned|signed|const)\s+)*(?:[A-Za-z_~][\w:<>,[\]\s*&]*?\s+)([A-Za-z_~][\w:]*)\s*\([^;]*$/;
   const excludedNames = new Set([
     "if",
     "for",
@@ -1545,7 +1545,7 @@ function extractCssSymbols(lines: string[], compactOnly = false): SymbolEntry[] 
         d === 0 &&
         !seen.has(i + 1) &&
         i - lastAddedLine >= 10 &&
-        /^[.#\[a-zA-Z*:]/.test(trimmed) &&
+        /^[.#[a-zA-Z*:]/.test(trimmed) &&
         trimmed.includes("{") &&
         !trimmed.startsWith("@")
       ) {
@@ -1698,16 +1698,16 @@ function findMatchingBrace(
   const limit = Math.min(text.length, start + maxLookahead);
   let depth = 0;
   let quote: string | null = null;
-  let escape = false;
+  let escaped = false;
   for (let i = start; i < limit; i++) {
     const ch = text[i]!;
-    if (escape) {
-      escape = false;
+    if (escaped) {
+      escaped = false;
       continue;
     }
     if (quote) {
       if (ch === "\\") {
-        escape = true;
+        escaped = true;
       } else if (ch === quote) {
         quote = null;
       }
@@ -1732,16 +1732,16 @@ function findClosingMustache(
 ): number {
   const limit = Math.min(text.length, start + maxLookahead);
   let quote: string | null = null;
-  let escape = false;
+  let escaped = false;
   for (let i = start + 2; i + 1 < limit; i++) {
     const ch = text[i]!;
-    if (escape) {
-      escape = false;
+    if (escaped) {
+      escaped = false;
       continue;
     }
     if (quote) {
       if (ch === "\\") {
-        escape = true;
+        escaped = true;
       } else if (ch === quote) {
         quote = null;
       }
@@ -3026,7 +3026,7 @@ export async function runReadSlices(
     }
   }
 
-  let slices: SliceRequest[] = [];
+  const slices: SliceRequest[] = [];
   const parseSliceShorthand = (
     raw: string,
     label: string,

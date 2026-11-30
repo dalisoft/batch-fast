@@ -232,17 +232,17 @@ export function tokenizeArgs(input: string): string[] {
   const tokens: string[] = [];
   let current = "";
   let quote: "'" | '"' | null = null;
-  let escape = false;
+  let escaped = false;
 
   for (let i = 0; i < input.length; i++) {
     const ch = input[i]!;
-    if (escape) {
+    if (escaped) {
       current += ch;
-      escape = false;
+      escaped = false;
       continue;
     }
     if (ch === "\\" && quote !== "'") {
-      escape = true;
+      escaped = true;
       continue;
     }
     if (quote) {

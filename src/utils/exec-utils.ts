@@ -322,7 +322,7 @@ const WINDOWS_UNWRAP_SAFE_BINS = new Set([
 ]);
 
 const WINDOWS_UNWRAP_FORBIDDEN_META_RE =
-  /[|;&><`$(){}@%!^*\r\n'#,?\[\]~\x00-\x08\x0b\x0c\x0e-\x1f\u0085\u00a0\u2013-\u2015\u2018-\u201f\u2028\u2029\u3000]/;
+  /[|;&><`$(){}@%!^*\r\n'#,?[\]~\x00-\x08\x0b\x0c\x0e-\x1f\u0085\u00a0\u2013-\u2015\u2018-\u201f\u2028\u2029\u3000]/;
 
 function hasSafeBalancedDoubleQuotes(text: string): boolean {
   if (/\\+"/.test(text)) return false;

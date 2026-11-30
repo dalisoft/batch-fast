@@ -282,7 +282,7 @@ export class McpStdioServer {
 
     const msg = raw as JsonRpcRequest;
     const hasId =
-      Object.prototype.hasOwnProperty.call(msg, "id") && msg.id !== undefined;
+      Object.hasOwn(msg, "id") && msg.id !== undefined;
     const id = hasId ? (msg.id ?? null) : null;
     const method = typeof msg.method === "string" ? msg.method : "";
 

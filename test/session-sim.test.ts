@@ -5,7 +5,6 @@ import { pathToFileURL } from "node:url";
 import { analyzeTranscriptSessions, parseTranscriptJsonl } from "../src/benchmark-core.js";
 
 const ROOT = process.cwd();
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sim: any = await import(pathToFileURL(path.join(ROOT, "scripts", "lib", "session-sim.mjs")).href);
 
 /** A small repository: eight source files that define names used by their neighbours. */

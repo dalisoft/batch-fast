@@ -687,7 +687,7 @@ describe("read_slices", () => {
     assert.equal(sliceRes.isError, false);
     assert.match(sliceRes.text, /L1 \[class_name\] Inventory/);
     assert.match(sliceRes.text, /L2-L4 \[class\] Slot/);
-    assert.match(sliceRes.text, /  L3-L4 \[method\] empty/);
+    assert.match(sliceRes.text, / {2}L3-L4 \[method\] empty/);
     assert.match(sliceRes.text, /L6-L7 \[function\] sync_slots/);
   });
 
