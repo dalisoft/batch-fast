@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [0.2.0-agy] - 2026-11-30
+
+### Added
+
+- feat(install): add standalone AoT binary & multi-agent MCP installers (`fc5076a`)
+
+### Other
+
+- docs(readme): document standalone AoT binary curl and PowerShell installers (`1f67f17`)
+
+---
+
 ## [0.1.1-agy] - 2026-11-30
 
 ### Fixed & Improved
