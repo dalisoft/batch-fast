@@ -303,6 +303,20 @@ async function readBoundedStream(
   return { buf: Buffer.concat(chunks), truncated };
 }
 
+function hasExplicitPathOverride(env: NodeJS.ProcessEnv): boolean {
+  for (const k of Object.keys(env)) {
+    if (k.toLowerCase() === 'path') return true;
+  }
+  return false;
+}
+
+function getEnvPath(env: NodeJS.ProcessEnv): string {
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toLowerCase() === 'path') return v ?? '';
+  }
+  return '';
+}
+
 function bunSpawnAndCollect(
   bin: string,
   args: string[],
@@ -311,6 +325,25 @@ function bunSpawnAndCollect(
   const startMs = Date.now();
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   const abortOnTruncate = options.abortOnTruncate === true;
+
+  if (
+    options.env &&
+    !bin.includes('/') &&
+    !bin.includes('\\') &&
+    hasExplicitPathOverride(options.env) &&
+    !resolveBinaryFromPathSync(bin, options.env)
+  ) {
+    return Promise.resolve({
+      durationMs: Date.now() - startMs,
+      error: `spawn ${bin} ENOENT`,
+      exitCode: null,
+      signal: null,
+      stderr: '',
+      stdout: '',
+      timedOut: false,
+      truncated: false
+    });
+  }
 
   return new Promise<ExecResult>((resolve) => {
     let timedOut = false;
@@ -1346,12 +1379,15 @@ let cachedRgBinaryPath: string | null = null;
 let cachedGitBinaryPath: string | null = null;
 let pendingRgProbe: Promise<boolean> | null = null;
 
-function resolveBinaryFromPathSync(binName: string): string | null {
-  const rawPath = process.env.PATH || '';
+function resolveBinaryFromPathSync(
+  binName: string,
+  env: NodeJS.ProcessEnv = process.env
+): string | null {
+  const rawPath = getEnvPath(env);
   const dirs = rawPath.split(path.delimiter).filter(Boolean);
   const exts =
     process.platform === 'win32'
-      ? (process.env.PATHEXT || '.EXE;.CMD;.BAT;.COM')
+      ? (env.PATHEXT || process.env.PATHEXT || '.EXE;.CMD;.BAT;.COM')
           .split(';')
           .filter(Boolean)
       : [''];
