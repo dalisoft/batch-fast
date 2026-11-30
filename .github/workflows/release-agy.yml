@@ -1,0 +1,157 @@
+name: Release (agy-port)
+
+on:
+  push:
+    branches:
+      - agy-port
+      - main
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-agy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify (Typecheck, Lint, Build, Test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint (Biome, rumdl, ls-lint)
+        run: bun run lint
+
+      - name: Build bundles
+        run: bun run build
+
+      - name: Check dist/ bundles are up to date
+        run: |
+          if ! git diff --exit-code -- dist/; then
+            echo "::error::dist/*.mjs bundles are out of sync with src/. Run 'bun run build' and commit the updated dist/ files."
+            exit 1
+          fi
+
+      - name: Run test suite
+        run: bun run test
+
+  publish:
+    name: Semantic Release & Publish GitHub Release
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Publish tag release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          bun -e '
+            const fs = require("node:fs");
+            const tag = process.env.TAG_NAME || "";
+            const expected = tag.replace(/^v/, "");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+            const plugin = JSON.parse(fs.readFileSync("plugin.json", "utf8")).version;
+            if (!expected || pkg !== expected || plugin !== expected) {
+              console.error(`Version mismatch: tag=${tag}, package.json=${pkg}, plugin.json=${plugin}`);
+              process.exit(1);
+            }
+          '
+          if gh release view "${TAG_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "Release ${TAG_NAME} already exists; skipping."
+            exit 0
+          fi
+          IS_PRE=$(bun -e 'console.log(process.env.TAG_NAME.includes("-") ? "true" : "false")')
+          bun -e '
+            const fs = require("node:fs");
+            const ver = process.env.TAG_NAME.replace(/^v/, "");
+            const changelog = fs.readFileSync("CHANGELOG.md", "utf8").replace(/\r\n/g, "\n");
+            const escaped = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const m = new RegExp(`^## \\[${escaped}\\][^\\n]*$`, "m").exec(changelog);
+            if (!m) process.exit(0);
+            const rest = changelog.slice(m.index + m[0].length);
+            const next = rest.search(/\n## \[/);
+            const body = (next === -1 ? rest : rest.slice(0, next)).replace(/(?:\n+---+\s*)+$/, "").trim();
+            if (body) fs.writeFileSync("/tmp/release-notes.md", body + "\n", "utf8");
+          '
+          ARGS=(release create "${TAG_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag --title "${TAG_NAME}")
+          if [ "${IS_PRE}" = "true" ]; then
+            ARGS+=(--prerelease)
+          else
+            ARGS+=(--latest)
+          fi
+          if [ -s /tmp/release-notes.md ]; then
+            ARGS+=(--notes-file /tmp/release-notes.md)
+          else
+            ARGS+=(--generate-notes)
+          fi
+          gh "${ARGS[@]}"
+
+      - name: Automated Semantic Release (branch push)
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        shell: bash
+        run: |
+          set -euo pipefail
+          CHANNEL="beta"
+          if [ "${GITHUB_REF_NAME}" = "main" ]; then
+            CHANNEL="stable"
+          fi
+          OUT=$(bun scripts/semantic-release.mjs --channel="${CHANNEL}")
+          echo "${OUT}"
+          RELEASED=$(echo "${OUT}" | bun -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log(d.released ? "true" : "false")')
+          if [ "${RELEASED}" != "true" ]; then
+            echo "No releasable commits since last tag; skipping release."
+            exit 0
+          fi
+          NEXT_TAG=$(echo "${OUT}" | bun -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log(d.nextTag)')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json plugin.json src/mcp-server-core.ts CHANGELOG.md dist/
+          git commit -m "chore(release): ${NEXT_TAG} [skip ci]"
+          git tag -a "${NEXT_TAG}" -m "Release ${NEXT_TAG}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "${NEXT_TAG}"
+          ARGS=(release create "${NEXT_TAG}" --repo "${GITHUB_REPOSITORY}" --verify-tag --title "${NEXT_TAG}" --notes-file /tmp/release-notes.md)
+          if [ "${CHANNEL}" = "beta" ]; then
+            ARGS+=(--prerelease)
+          else
+            ARGS+=(--latest)
+          fi
+          gh "${ARGS[@]}"
