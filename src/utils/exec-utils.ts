@@ -1,8 +1,8 @@
-import { spawn, spawnSync } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { bunSpawn, bunWhich, isBunRuntime } from "./bun-runtime.js";
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { bunSpawn, bunWhich, isBunRuntime } from './bun-runtime.js';
 
 export interface ExecResult {
   exitCode: number | null;
@@ -26,26 +26,26 @@ export interface ExecOptions {
 const DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024; // 1 MiB
 
 const WINDOWS_CODEPAGE_LABELS: Record<number, string> = {
-  866: "ibm866",
-  874: "windows-874",
-  936: "gb18030",
-  54936: "gb18030",
-  950: "big5",
-  932: "shift_jis",
-  949: "euc-kr",
-  1250: "windows-1250",
-  1251: "windows-1251",
-  1252: "windows-1252",
-  1253: "windows-1253",
-  1254: "windows-1254",
-  1255: "windows-1255",
-  1256: "windows-1256",
-  1257: "windows-1257",
-  1258: "windows-1258",
-  65001: "utf-8",
+  866: 'ibm866',
+  874: 'windows-874',
+  932: 'shift_jis',
+  936: 'gb18030',
+  949: 'euc-kr',
+  950: 'big5',
+  1250: 'windows-1250',
+  1251: 'windows-1251',
+  1252: 'windows-1252',
+  1253: 'windows-1253',
+  1254: 'windows-1254',
+  1255: 'windows-1255',
+  1256: 'windows-1256',
+  1257: 'windows-1257',
+  1258: 'windows-1258',
+  54936: 'gb18030',
+  65001: 'utf-8'
 };
 
-const strictUtf8Decoder = new TextDecoder("utf-8", { fatal: true });
+const strictUtf8Decoder = new TextDecoder('utf-8', { fatal: true });
 let cachedWindowsFallbackEncoding: string | null | undefined;
 const fallbackDecoderCache = new Map<string, TextDecoder>();
 
@@ -54,7 +54,7 @@ export function parseWindowsCodePage(output: string): string | null {
   if (!match) return null;
   const cp = Number.parseInt(match[1]!, 10);
   const mapped = WINDOWS_CODEPAGE_LABELS[cp];
-  return mapped && mapped !== "utf-8" ? mapped : null;
+  return mapped && mapped !== 'utf-8' ? mapped : null;
 }
 
 function stripTrailingIncompleteUtf8(buf: Buffer): Buffer {
@@ -76,11 +76,11 @@ function stripTrailingIncompleteUtf8(buf: Buffer): Buffer {
 }
 
 function getWindowsSystem32Binary(name: string): { bin: string; cwd: string } {
-  const systemRoot = process.env.SystemRoot || process.env.WINDIR || "";
+  const systemRoot = process.env.SystemRoot || process.env.WINDIR || '';
   if (systemRoot) {
     return {
-      bin: path.join(systemRoot, "System32", name),
-      cwd: systemRoot,
+      bin: path.join(systemRoot, 'System32', name),
+      cwd: systemRoot
     };
   }
   return { bin: name, cwd: process.cwd() };
@@ -91,15 +91,15 @@ function getWindowsFallbackEncoding(): string | null {
     return cachedWindowsFallbackEncoding;
   }
   try {
-    const { bin: chcpBin, cwd } = getWindowsSystem32Binary("chcp.com");
+    const { bin: chcpBin, cwd } = getWindowsSystem32Binary('chcp.com');
     const res = spawnSync(chcpBin, [], {
       cwd,
-      encoding: "latin1",
+      encoding: 'latin1',
       timeout: 1500,
-      windowsHide: true,
+      windowsHide: true
     });
     if (!res.error && res.status === 0) {
-      const mapped = parseWindowsCodePage(res.stdout || "");
+      const mapped = parseWindowsCodePage(res.stdout || '');
       if (mapped) {
         cachedWindowsFallbackEncoding = mapped;
         return cachedWindowsFallbackEncoding;
@@ -121,18 +121,18 @@ function getWindowsFallbackEncoding(): string | null {
 export function decodeProcessOutput(
   buf: Buffer,
   truncated = false,
-  fallbackEncoding?: string,
+  fallbackEncoding?: string
 ): string {
-  if (buf.length === 0) return "";
+  if (buf.length === 0) return '';
   const candidate = truncated ? stripTrailingIncompleteUtf8(buf) : buf;
   try {
     return strictUtf8Decoder.decode(candidate);
   } catch {
     const label =
       fallbackEncoding ??
-      (process.platform === "win32" ? getWindowsFallbackEncoding() : null);
-    if (!label || label === "utf-8") {
-      return buf.toString("utf8");
+      (process.platform === 'win32' ? getWindowsFallbackEncoding() : null);
+    if (!label || label === 'utf-8') {
+      return buf.toString('utf8');
     }
     let decoder: TextDecoder;
     try {
@@ -140,11 +140,13 @@ export function decodeProcessOutput(
       if (cached) {
         decoder = cached;
       } else {
-        decoder = new TextDecoder(label);
+        decoder = new TextDecoder(
+          label as ConstructorParameters<typeof TextDecoder>[0]
+        );
         fallbackDecoderCache.set(label, decoder);
       }
     } catch {
-      return buf.toString("utf8");
+      return buf.toString('utf8');
     }
     if (buf.indexOf(0x0a) === -1) {
       return decoder.decode(buf);
@@ -156,7 +158,9 @@ export function decodeProcessOutput(
       const end = nl === -1 ? buf.length : nl + 1;
       const line = buf.subarray(offset, end);
       const lineCandidate =
-        truncated && end === buf.length ? stripTrailingIncompleteUtf8(line) : line;
+        truncated && end === buf.length
+          ? stripTrailingIncompleteUtf8(line)
+          : line;
       try {
         parts.push(strictUtf8Decoder.decode(lineCandidate));
       } catch {
@@ -164,7 +168,7 @@ export function decodeProcessOutput(
       }
       offset = end;
     }
-    return parts.join("");
+    return parts.join('');
   }
 }
 
@@ -175,24 +179,28 @@ export function decodeProcessOutput(
  */
 export const MCP_CALL_BUDGET_SEC = 150;
 
-function killChildTree(pid: number | undefined, detached: boolean): NodeJS.Timeout | null {
+function killChildTree(
+  pid: number | undefined,
+  detached: boolean
+): NodeJS.Timeout | null {
   if (!pid) return null;
-  if (process.platform === "win32") {
+  if (process.platform === 'win32') {
     const fallbackKill = (): void => {
       try {
-        process.kill(pid, "SIGTERM");
+        process.kill(pid, 'SIGTERM');
       } catch {
         // Already exited
       }
     };
     try {
-      const { bin: taskkillBin, cwd } = getWindowsSystem32Binary("taskkill.exe");
-      const killer = spawn(taskkillBin, ["/PID", String(pid), "/T", "/F"], {
+      const { bin: taskkillBin, cwd } =
+        getWindowsSystem32Binary('taskkill.exe');
+      const killer = spawn(taskkillBin, ['/PID', String(pid), '/T', '/F'], {
         cwd,
-        stdio: "ignore",
-        windowsHide: true,
+        stdio: 'ignore',
+        windowsHide: true
       });
-      killer.on("error", fallbackKill);
+      killer.on('error', fallbackKill);
       killer.unref();
     } catch {
       fallbackKill();
@@ -202,9 +210,9 @@ function killChildTree(pid: number | undefined, detached: boolean): NodeJS.Timeo
 
   try {
     if (detached) {
-      process.kill(-pid, "SIGTERM");
+      process.kill(-pid, 'SIGTERM');
     } else {
-      process.kill(pid, "SIGTERM");
+      process.kill(pid, 'SIGTERM');
     }
   } catch {
     // Process may already have exited
@@ -212,9 +220,9 @@ function killChildTree(pid: number | undefined, detached: boolean): NodeJS.Timeo
   const sigkillTimer = setTimeout(() => {
     try {
       if (detached) {
-        process.kill(-pid, "SIGKILL");
+        process.kill(-pid, 'SIGKILL');
       } else {
-        process.kill(pid, "SIGKILL");
+        process.kill(pid, 'SIGKILL');
       }
     } catch {
       // Already exited
@@ -231,7 +239,7 @@ async function readBoundedStream(
     abortOnTruncate?: boolean;
     onTruncate?: () => void;
     registerCancel?: (cancel: () => void) => void;
-  },
+  }
 ): Promise<{ buf: Buffer; truncated: boolean }> {
   if (!stream) {
     return { buf: Buffer.alloc(0), truncated: false };
@@ -289,7 +297,7 @@ async function readBoundedStream(
     const first = chunks[0]!;
     return {
       buf: Buffer.from(first.buffer, first.byteOffset, first.byteLength),
-      truncated,
+      truncated
     };
   }
   return { buf: Buffer.concat(chunks), truncated };
@@ -298,7 +306,7 @@ async function readBoundedStream(
 function bunSpawnAndCollect(
   bin: string,
   args: string[],
-  options: ExecOptions,
+  options: ExecOptions
 ): Promise<ExecResult> {
   const startMs = Date.now();
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
@@ -314,21 +322,21 @@ function bunSpawnAndCollect(
       proc = bunSpawn([bin, ...args], {
         cwd: options.cwd,
         env: options.env ?? process.env,
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-        windowsHide: true,
+        stderr: 'pipe',
+        stdin: 'ignore',
+        stdout: 'pipe',
+        windowsHide: true
       });
     } catch (err) {
       resolve({
+        durationMs: Date.now() - startMs,
+        error: err instanceof Error ? err.message : String(err),
         exitCode: null,
         signal: null,
+        stderr: '',
+        stdout: '',
         timedOut: false,
-        durationMs: Date.now() - startMs,
-        stdout: "",
-        stderr: "",
-        truncated: false,
-        error: err instanceof Error ? err.message : String(err),
+        truncated: false
       });
       return;
     }
@@ -345,14 +353,14 @@ function bunSpawnAndCollect(
 
     const killAndEscalate = (onStall: () => void): void => {
       try {
-        proc.kill("SIGTERM");
+        proc.kill('SIGTERM');
       } catch {
         // Already exited
       }
       if (!sigkillTimer) {
         sigkillTimer = setTimeout(() => {
           try {
-            proc.kill("SIGKILL");
+            proc.kill('SIGKILL');
           } catch {
             // Already exited
           }
@@ -374,48 +382,51 @@ function bunSpawnAndCollect(
         settled = true;
         clearTimers();
         resolve({
-          exitCode: null,
-          signal: "SIGKILL",
-          timedOut: false,
           durationMs: Date.now() - startMs,
-          stdout: "",
-          stderr: "",
-          truncated: true,
+          exitCode: null,
+          signal: 'SIGKILL',
+          stderr: '',
+          stdout: '',
+          timedOut: false,
+          truncated: true
         });
       });
     };
 
-    const timer = setTimeout(() => {
-      timedOut = true;
-      killAndEscalate(() => {
-        if (settled) return;
-        settled = true;
-        clearTimers();
-        resolve({
-          exitCode: null,
-          signal: "SIGKILL",
-          timedOut: true,
-          durationMs: Date.now() - startMs,
-          stdout: "",
-          stderr: "",
-          truncated: abortedForTruncation,
+    const timer = setTimeout(
+      () => {
+        timedOut = true;
+        killAndEscalate(() => {
+          if (settled) return;
+          settled = true;
+          clearTimers();
+          resolve({
+            durationMs: Date.now() - startMs,
+            exitCode: null,
+            signal: 'SIGKILL',
+            stderr: '',
+            stdout: '',
+            timedOut: true,
+            truncated: abortedForTruncation
+          });
         });
-      });
-    }, Math.max(100, options.timeoutMs));
+      },
+      Math.max(100, options.timeoutMs)
+    );
     timer.unref();
 
     const streamOpts = abortOnTruncate
       ? {
           abortOnTruncate: true,
           onTruncate: abortForTruncation,
-          registerCancel: (cancel: () => void) => streamCancels.push(cancel),
+          registerCancel: (cancel: () => void) => streamCancels.push(cancel)
         }
       : undefined;
 
     void Promise.all([
       proc.exited,
       readBoundedStream(proc.stdout, maxOutputBytes, streamOpts),
-      readBoundedStream(proc.stderr, maxOutputBytes, streamOpts),
+      readBoundedStream(proc.stderr, maxOutputBytes, streamOpts)
     ]).then(
       ([exitedCode, outRes, errRes]) => {
         if (settled) return;
@@ -426,13 +437,14 @@ function bunSpawnAndCollect(
           : null;
         const exitCode = signal ? null : (proc.exitCode ?? exitedCode);
         resolve({
+          durationMs: Date.now() - startMs,
           exitCode,
           signal,
-          timedOut,
-          durationMs: Date.now() - startMs,
-          stdout: decodeProcessOutput(outRes.buf, outRes.truncated),
           stderr: decodeProcessOutput(errRes.buf, errRes.truncated),
-          truncated: abortedForTruncation || outRes.truncated || errRes.truncated,
+          stdout: decodeProcessOutput(outRes.buf, outRes.truncated),
+          timedOut,
+          truncated:
+            abortedForTruncation || outRes.truncated || errRes.truncated
         });
       },
       (err) => {
@@ -440,16 +452,16 @@ function bunSpawnAndCollect(
         settled = true;
         clearTimers();
         resolve({
+          durationMs: Date.now() - startMs,
+          error: err instanceof Error ? err.message : String(err),
           exitCode: null,
           signal: null,
+          stderr: '',
+          stdout: '',
           timedOut,
-          durationMs: Date.now() - startMs,
-          stdout: "",
-          stderr: "",
-          truncated: abortedForTruncation,
-          error: err instanceof Error ? err.message : String(err),
+          truncated: abortedForTruncation
         });
-      },
+      }
     );
   });
 }
@@ -457,7 +469,7 @@ function bunSpawnAndCollect(
 export function execBinaryAsync(
   bin: string,
   args: string[],
-  options: ExecOptions,
+  options: ExecOptions
 ): Promise<ExecResult> {
   if (isBunRuntime) {
     return bunSpawnAndCollect(bin, args, options);
@@ -465,7 +477,7 @@ export function execBinaryAsync(
   return spawnAndCollect(bin, args, false, options);
 }
 
-export type WindowsPowerShellBin = "pwsh" | "powershell.exe";
+export type WindowsPowerShellBin = 'pwsh' | 'powershell.exe';
 export type WindowsShellProbe = (bin: WindowsPowerShellBin) => Promise<boolean>;
 
 const WINDOWS_PS_DOUBLE_QUOTABLE_VAR_RE =
@@ -485,72 +497,72 @@ const EXPLICIT_POWERSHELL_INVOCATION_RE =
 const PS_NON_INVOCATION_TAIL_RE =
   /^(?:[|;&+}=),*?]|(?:[1-6*])?>|-(?:c|i)?(?:eq|ne|gt|ge|lt|le|like|notlike|match|notmatch|replace|split|join|in|notin|contains|notcontains|is|isnot|as|and|or|xor|shl|shr|band|bor|bxor)\b|-f\b|$)/i;
 const PS_UTF8_PREFIX =
-  "try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch {}; $OutputEncoding = [System.Text.UTF8Encoding]::new($false);";
+  'try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch {}; $OutputEncoding = [System.Text.UTF8Encoding]::new($false);';
 
 const WINDOWS_PS_WRAPPER_BIN_RE =
   /^(?:"(?:pwsh|powershell)(?:\.exe)?"|'(?:pwsh|powershell)(?:\.exe)?'|(?:pwsh|powershell)(?:\.exe)?)(?=\s)/i;
 
 const WINDOWS_PS_BENIGN_FLAGS = new Set([
-  "-noprofile",
-  "-nop",
-  "-noninteractive",
-  "-noni",
-  "-nologo",
-  "-nol",
+  '-noprofile',
+  '-nop',
+  '-noninteractive',
+  '-noni',
+  '-nologo',
+  '-nol'
 ]);
 
 const WINDOWS_UNWRAP_SAFE_BINS = new Set([
-  "git",
-  "rg",
-  "node",
-  "npm",
-  "npx",
-  "pnpm",
-  "yarn",
-  "bun",
-  "deno",
-  "python",
-  "python3",
-  "py",
-  "pip",
-  "pip3",
-  "pytest",
-  "uv",
-  "ruff",
-  "mypy",
-  "flake8",
-  "black",
-  "go",
-  "cargo",
-  "rustc",
-  "rustup",
-  "java",
-  "javac",
-  "mvn",
-  "gradle",
-  "tsc",
-  "tsx",
-  "eslint",
-  "prettier",
-  "vitest",
-  "jest",
-  "biome",
-  "dotnet",
-  "cmake",
-  "make",
-  "ninja",
-  "gcc",
-  "g++",
-  "clang",
-  "gh",
-  "docker",
-  "kubectl",
-  "terraform",
-  "agy",
+  'git',
+  'rg',
+  'node',
+  'npm',
+  'npx',
+  'pnpm',
+  'yarn',
+  'bun',
+  'deno',
+  'python',
+  'python3',
+  'py',
+  'pip',
+  'pip3',
+  'pytest',
+  'uv',
+  'ruff',
+  'mypy',
+  'flake8',
+  'black',
+  'go',
+  'cargo',
+  'rustc',
+  'rustup',
+  'java',
+  'javac',
+  'mvn',
+  'gradle',
+  'tsc',
+  'tsx',
+  'eslint',
+  'prettier',
+  'vitest',
+  'jest',
+  'biome',
+  'dotnet',
+  'cmake',
+  'make',
+  'ninja',
+  'gcc',
+  'g++',
+  'clang',
+  'gh',
+  'docker',
+  'kubectl',
+  'terraform',
+  'agy'
 ]);
 
 const WINDOWS_UNWRAP_FORBIDDEN_META_RE =
-  /[|;&><`$(){}@%!^*\r\n'#,?\[\]~\x00-\x08\x0b\x0c\x0e-\x1f\u0085\u00a0\u2013-\u2015\u2018-\u201f\u2028\u2029\u3000]/;
+  /[|;&><`$(){}@%!^*\r\n'#,?[\]~\x00-\x08\x0b\x0c\x0e-\x1f\u0085\u00a0\u2013-\u2015\u2018-\u201f\u2028\u2029\u3000]/;
 
 function hasSafeBalancedDoubleQuotes(text: string): boolean {
   if (/\\+"/.test(text)) return false;
@@ -585,7 +597,7 @@ export function unwrapTrivialWindowsPowerShellCommand(command: string): string {
     const tok = tokMatch[1]!;
     const lower = tok.toLowerCase();
     rest = rest.slice(tok.length);
-    if (lower === "-command" || lower === "-c") {
+    if (lower === '-command' || lower === '-c') {
       if (!/^\s/.test(rest)) return command;
       sawCommandFlag = true;
       break;
@@ -602,15 +614,22 @@ export function unwrapTrivialWindowsPowerShellCommand(command: string): string {
   let inner: string;
   if (payload[0] === '"' || payload[0] === "'") {
     const quote = payload[0];
-    if (payload.length < 2 || payload.indexOf(quote, 1) !== payload.length - 1) {
+    if (
+      payload.length < 2 ||
+      payload.indexOf(quote, 1) !== payload.length - 1
+    ) {
       return command;
     }
     const rawInner = payload.slice(1, -1);
-    if (quote === '"' && rawInner.endsWith("\\")) {
+    if (quote === '"' && rawInner.endsWith('\\')) {
       return command;
     }
     inner = rawInner.trim();
-    if (quote === "'" && inner.includes('"') && !hasSafeBalancedDoubleQuotes(inner)) {
+    if (
+      quote === "'" &&
+      inner.includes('"') &&
+      !hasSafeBalancedDoubleQuotes(inner)
+    ) {
       return command;
     }
   } else {
@@ -629,7 +648,7 @@ export function unwrapTrivialWindowsPowerShellCommand(command: string): string {
   if (!firstTok || !/^[A-Za-z0-9_+.-]+$/.test(firstTok)) {
     return command;
   }
-  const baseBin = firstTok.toLowerCase().replace(/\.(?:exe|cmd|bat)$/, "");
+  const baseBin = firstTok.toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '');
   if (!WINDOWS_UNWRAP_SAFE_BINS.has(baseBin)) {
     return command;
   }
@@ -648,7 +667,7 @@ export function unwrapTrivialWindowsPowerShellCommand(command: string): string {
 function hasPowerShellSemicolonChaining(
   command: string,
   withoutSingle: string,
-  unquoted: string,
+  unquoted: string
 ): boolean {
   if (
     WINDOWS_CMD_ENV_VAR_RE.test(withoutSingle) ||
@@ -677,7 +696,7 @@ function hasPowerShellSemicolonChaining(
       continue;
     }
     if (quote === '"') {
-      if ((ch === "\\" || ch === "`") && (next === ch || next === '"')) {
+      if ((ch === '\\' || ch === '`') && (next === ch || next === '"')) {
         i++;
         continue;
       }
@@ -702,23 +721,26 @@ function hasPowerShellSemicolonChaining(
       atStatementStart = false;
       continue;
     }
-    if (ch === ";") {
-      const prev = i > 0 ? command[i - 1] : "";
-      const prevPrev = i > 1 ? command[i - 2] : "";
+    if (ch === ';') {
+      const prev = i > 0 ? command[i - 1] : '';
+      const prevPrev = i > 1 ? command[i - 2] : '';
       const isEscaped =
-        prev === "^" ||
-        prev === "`" ||
-        (prev === "\\" && (i === 1 || /\s/.test(prevPrev!)));
-      if (sawLeadingToken && !isEscaped && (next === " " || next === "\t")) {
+        prev === '^' ||
+        prev === '`' ||
+        (prev === '\\' && (i === 1 || /\s/.test(prevPrev!)));
+      if (sawLeadingToken && !isEscaped && (next === ' ' || next === '\t')) {
         let j = i + 1;
-        while (j < command.length && (command[j] === " " || command[j] === "\t")) {
+        while (
+          j < command.length &&
+          (command[j] === ' ' || command[j] === '\t')
+        ) {
           j++;
         }
         if (
           j < command.length &&
-          command[j] !== "\r" &&
-          command[j] !== "\n" &&
-          command[j] !== ";"
+          command[j] !== '\r' &&
+          command[j] !== '\n' &&
+          command[j] !== ';'
         ) {
           hasSemicolonChain = true;
         }
@@ -726,9 +748,9 @@ function hasPowerShellSemicolonChaining(
       atStatementStart = true;
       continue;
     }
-    if (ch === "&") {
-      const prev = i > 0 ? command[i - 1] : "";
-      if (prev !== ">" && !atStatementStart) {
+    if (ch === '&') {
+      const prev = i > 0 ? command[i - 1] : '';
+      if (prev !== '>' && !atStatementStart) {
         return false;
       }
       if (atStatementStart) {
@@ -737,19 +759,22 @@ function hasPowerShellSemicolonChaining(
       }
       continue;
     }
-    if (ch === "\r" || ch === "\n") {
+    if (ch === '\r' || ch === '\n') {
       sawLeadingToken = false;
       atStatementStart = true;
       continue;
     }
-    if (ch === "|" || ch === "(" || ch === "{") {
+    if (ch === '|' || ch === '(' || ch === '{') {
       atStatementStart = true;
       continue;
     }
-    if (ch === " " || ch === "\t") {
+    if (ch === ' ' || ch === '\t') {
       continue;
     }
-    if (atStatementStart && WINDOWS_CMD_QUOTED_SET_AT_POS_RE.test(command.slice(i))) {
+    if (
+      atStatementStart &&
+      WINDOWS_CMD_QUOTED_SET_AT_POS_RE.test(command.slice(i))
+    ) {
       return false;
     }
     sawLeadingToken = true;
@@ -777,17 +802,17 @@ export interface ExplicitWindowsPowerShellInvocation {
  * are present so specialized invocations preserve exact `cmd.exe` semantics.
  */
 export function extractExplicitWindowsPowerShellInvocation(
-  command: string,
+  command: string
 ): ExplicitWindowsPowerShellInvocation | null {
   const trimmed = command.trim();
   if (!trimmed || /[\r\n\x00]/.test(trimmed)) return null;
   const binMatch = WINDOWS_PS_WRAPPER_BIN_RE.exec(trimmed);
   if (!binMatch) return null;
 
-  const rawBinToken = binMatch[0].replace(/^["']|["']$/g, "").toLowerCase();
-  const requestedBin: WindowsPowerShellBin = rawBinToken.startsWith("pwsh")
-    ? "pwsh"
-    : "powershell.exe";
+  const rawBinToken = binMatch[0].replace(/^["']|["']$/g, '').toLowerCase();
+  const requestedBin: WindowsPowerShellBin = rawBinToken.startsWith('pwsh')
+    ? 'pwsh'
+    : 'powershell.exe';
 
   let rest = trimmed.slice(binMatch[0].length);
   let sawCommandFlag = false;
@@ -799,7 +824,7 @@ export function extractExplicitWindowsPowerShellInvocation(
     const tok = tokMatch[1]!;
     const lower = tok.toLowerCase();
     rest = rest.slice(tok.length);
-    if (lower === "-command" || lower === "-c") {
+    if (lower === '-command' || lower === '-c') {
       if (!/^\s/.test(rest)) return null;
       sawCommandFlag = true;
       break;
@@ -818,16 +843,19 @@ export function extractExplicitWindowsPowerShellInvocation(
   let script: string;
   if (payload[0] === '"' || payload[0] === "'") {
     const quote = payload[0];
-    if (payload.length < 2 || payload.indexOf(quote, 1) !== payload.length - 1) {
+    if (
+      payload.length < 2 ||
+      payload.indexOf(quote, 1) !== payload.length - 1
+    ) {
       return null;
     }
     const rawInner = payload.slice(1, -1);
-    if (quote === '"' && rawInner.endsWith("\\")) {
+    if (quote === '"' && rawInner.endsWith('\\')) {
       return null;
     }
     script = rawInner.trim();
   } else {
-    if (payload.startsWith("-") || /[&|<>^"`']/.test(payload)) {
+    if (payload.startsWith('-') || /[&|<>^"`']/.test(payload)) {
       return null;
     }
     script = payload;
@@ -838,7 +866,7 @@ export function extractExplicitWindowsPowerShellInvocation(
 }
 
 function stripQuotedSpans(command: string, stripDoubleQuotes: boolean): string {
-  let out = "";
+  let out = '';
   let quote: '"' | "'" | null = null;
   for (let i = 0; i < command.length; i++) {
     const ch = command[i]!;
@@ -849,13 +877,13 @@ function stripQuotedSpans(command: string, stripDoubleQuotes: boolean): string {
           i++;
         } else {
           quote = null;
-          out += " ";
+          out += ' ';
         }
       }
       continue;
     }
     if (quote === '"') {
-      if ((ch === "\\" || ch === "`") && (next === ch || next === '"')) {
+      if ((ch === '\\' || ch === '`') && (next === ch || next === '"')) {
         i++;
         if (!stripDoubleQuotes) out += ch + next;
         continue;
@@ -866,7 +894,7 @@ function stripQuotedSpans(command: string, stripDoubleQuotes: boolean): string {
           if (!stripDoubleQuotes) out += '""';
         } else {
           quote = null;
-          out += stripDoubleQuotes ? " " : '"';
+          out += stripDoubleQuotes ? ' ' : '"';
         }
         continue;
       }
@@ -875,12 +903,12 @@ function stripQuotedSpans(command: string, stripDoubleQuotes: boolean): string {
     }
     if (ch === "'") {
       quote = "'";
-      out += " ";
+      out += ' ';
       continue;
     }
     if (ch === '"') {
       quote = '"';
-      out += stripDoubleQuotes ? " " : '"';
+      out += stripDoubleQuotes ? ' ' : '"';
       continue;
     }
     out += ch;
@@ -925,7 +953,7 @@ export function formatPowerShellCommand(command: string): string {
   const quote = trimmed[0];
   let idx = 1;
   while (idx < trimmed.length) {
-    if (quote === '"' && trimmed[idx] === "`" && idx + 1 < trimmed.length) {
+    if (quote === '"' && trimmed[idx] === '`' && idx + 1 < trimmed.length) {
       idx += 2;
       continue;
     }
@@ -936,7 +964,7 @@ export function formatPowerShellCommand(command: string): string {
         continue;
       }
       const afterQuote = trimmed.slice(idx + 1);
-      const rest = afterQuote.replace(/^[ \t]+/, "");
+      const rest = afterQuote.replace(/^[ \t]+/, '');
       if (rest.length === afterQuote.length || !rest || /^[\r\n]/.test(rest)) {
         return command;
       }
@@ -957,16 +985,19 @@ export function buildPowerShellUtf8Command(command: string): string {
 let cachedWindowsPowerShell: WindowsPowerShellBin | null | undefined;
 let cachedWindowsPowerShellExecPath: string | null = null;
 let cachedLegacyPowerShellExecPath: string | null | undefined;
-let pendingWindowsPowerShellProbe: Promise<WindowsPowerShellBin | null> | null = null;
+let pendingWindowsPowerShellProbe: Promise<WindowsPowerShellBin | null> | null =
+  null;
 let pendingLegacyPowerShellProbe: Promise<string | null> | null = null;
 
-async function probeShellExecPath(bin: WindowsPowerShellBin): Promise<string | null> {
-  const { bin: whereBin, cwd } = getWindowsSystem32Binary("where.exe");
-  const exeQuery = bin.toLowerCase().endsWith(".exe") ? bin : `${bin}.exe`;
+async function probeShellExecPath(
+  bin: WindowsPowerShellBin
+): Promise<string | null> {
+  const { bin: whereBin, cwd } = getWindowsSystem32Binary('where.exe');
+  const exeQuery = bin.toLowerCase().endsWith('.exe') ? bin : `${bin}.exe`;
   const whereRes = await execBinaryAsync(whereBin, [exeQuery], {
     cwd,
-    timeoutMs: 2000,
     maxOutputBytes: 4096,
+    timeoutMs: 2000
   });
   if (!whereRes.error && !whereRes.timedOut) {
     if (whereRes.exitCode !== 0) return null;
@@ -978,12 +1009,12 @@ async function probeShellExecPath(bin: WindowsPowerShellBin): Promise<string | n
   }
   const res = await execBinaryAsync(
     exeQuery,
-    ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "exit 0"],
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', 'exit 0'],
     {
       cwd,
-      timeoutMs: 3000,
       maxOutputBytes: 4096,
-    },
+      timeoutMs: 3000
+    }
   );
   if (!res.error && !res.timedOut && res.exitCode === 0) {
     return exeQuery;
@@ -991,9 +1022,11 @@ async function probeShellExecPath(bin: WindowsPowerShellBin): Promise<string | n
   return null;
 }
 
-async function defaultProbeWindowsShell(bin: WindowsPowerShellBin): Promise<boolean> {
+async function defaultProbeWindowsShell(
+  bin: WindowsPowerShellBin
+): Promise<boolean> {
   const resolved = await probeShellExecPath(bin);
-  if (bin === "powershell.exe") {
+  if (bin === 'powershell.exe') {
     cachedLegacyPowerShellExecPath = resolved;
   }
   if (resolved) {
@@ -1005,13 +1038,17 @@ async function defaultProbeWindowsShell(bin: WindowsPowerShellBin): Promise<bool
 
 export async function resolveExplicitWindowsPowerShellExecPath(
   requestedBin: WindowsPowerShellBin,
-  probeExecPath: (bin: WindowsPowerShellBin) => Promise<string | null> = probeShellExecPath,
+  probeExecPath: (
+    bin: WindowsPowerShellBin
+  ) => Promise<string | null> = probeShellExecPath
 ): Promise<string | null> {
   const preferred = await resolveWindowsPowerShell();
-  if (requestedBin === "pwsh") {
-    return preferred === "pwsh" ? (cachedWindowsPowerShellExecPath ?? "pwsh") : null;
+  if (requestedBin === 'pwsh') {
+    return preferred === 'pwsh'
+      ? (cachedWindowsPowerShellExecPath ?? 'pwsh')
+      : null;
   }
-  if (preferred === "powershell.exe" && cachedWindowsPowerShellExecPath) {
+  if (preferred === 'powershell.exe' && cachedWindowsPowerShellExecPath) {
     return cachedWindowsPowerShellExecPath;
   }
   if (cachedLegacyPowerShellExecPath !== undefined) {
@@ -1022,7 +1059,7 @@ export async function resolveExplicitWindowsPowerShellExecPath(
   }
   pendingLegacyPowerShellProbe = (async () => {
     try {
-      const resolved = await probeExecPath("powershell.exe");
+      const resolved = await probeExecPath('powershell.exe');
       cachedLegacyPowerShellExecPath = resolved;
       return resolved;
     } finally {
@@ -1037,7 +1074,7 @@ export async function resolveExplicitWindowsPowerShellExecPath(
  * -> `null`), caching the probe result across calls.
  */
 export async function resolveWindowsPowerShell(
-  probe: WindowsShellProbe = defaultProbeWindowsShell,
+  probe: WindowsShellProbe = defaultProbeWindowsShell
 ): Promise<WindowsPowerShellBin | null> {
   if (cachedWindowsPowerShell !== undefined) {
     return cachedWindowsPowerShell;
@@ -1049,13 +1086,13 @@ export async function resolveWindowsPowerShell(
   pendingWindowsPowerShellProbe = (async () => {
     try {
       cachedWindowsPowerShellExecPath = null;
-      if (await probe("pwsh")) {
-        cachedWindowsPowerShell = "pwsh";
+      if (await probe('pwsh')) {
+        cachedWindowsPowerShell = 'pwsh';
         return cachedWindowsPowerShell;
       }
       cachedWindowsPowerShellExecPath = null;
-      if (await probe("powershell.exe")) {
-        cachedWindowsPowerShell = "powershell.exe";
+      if (await probe('powershell.exe')) {
+        cachedWindowsPowerShell = 'powershell.exe';
         return cachedWindowsPowerShell;
       }
       cachedWindowsPowerShellExecPath = null;
@@ -1080,10 +1117,10 @@ export function resetWindowsShellCache(): void {
 function hasDefinedEnvKey(
   env: NodeJS.ProcessEnv,
   key: string,
-  platform: NodeJS.Platform,
+  platform: NodeJS.Platform
 ): boolean {
   if (env[key] !== undefined) return true;
-  if (platform !== "win32") return false;
+  if (platform !== 'win32') return false;
   const upper = key.toUpperCase();
   for (const existing of Object.keys(env)) {
     if (existing.toUpperCase() === upper && env[existing] !== undefined) {
@@ -1095,40 +1132,41 @@ function hasDefinedEnvKey(
 
 export function withNonInteractiveGitEnv(
   baseEnv: NodeJS.ProcessEnv = process.env,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = process.platform
 ): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = { ...baseEnv };
-  if (!hasDefinedEnvKey(baseEnv, "GIT_TERMINAL_PROMPT", platform)) {
-    result.GIT_TERMINAL_PROMPT = "0";
+  if (!hasDefinedEnvKey(baseEnv, 'GIT_TERMINAL_PROMPT', platform)) {
+    result.GIT_TERMINAL_PROMPT = '0';
   }
-  if (!hasDefinedEnvKey(baseEnv, "GCM_INTERACTIVE", platform)) {
-    result.GCM_INTERACTIVE = "never";
+  if (!hasDefinedEnvKey(baseEnv, 'GCM_INTERACTIVE', platform)) {
+    result.GCM_INTERACTIVE = 'never';
   }
   return result;
 }
 
 export async function runShellCommandAsync(
   command: string,
-  options: ExecOptions,
+  options: ExecOptions
 ): Promise<ExecResult> {
   const effectiveOptions: ExecOptions = {
     ...options,
-    env: withNonInteractiveGitEnv(options.env),
+    env: withNonInteractiveGitEnv(options.env)
   };
-  if (process.platform === "win32") {
+  if (process.platform === 'win32') {
     const effectiveCommand = unwrapTrivialWindowsPowerShellCommand(command);
-    const explicitPs = extractExplicitWindowsPowerShellInvocation(effectiveCommand);
+    const explicitPs =
+      extractExplicitWindowsPowerShellInvocation(effectiveCommand);
     if (explicitPs) {
       const explicitExecPath = await resolveExplicitWindowsPowerShellExecPath(
-        explicitPs.requestedBin,
+        explicitPs.requestedBin
       );
       if (explicitExecPath) {
         const utf8Command = buildPowerShellUtf8Command(explicitPs.script);
         return spawnAndCollect(
           explicitExecPath,
-          ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", utf8Command],
+          ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', utf8Command],
           false,
-          effectiveOptions,
+          effectiveOptions
         );
       }
     }
@@ -1138,9 +1176,9 @@ export async function runShellCommandAsync(
         const utf8Command = buildPowerShellUtf8Command(effectiveCommand);
         return spawnAndCollect(
           cachedWindowsPowerShellExecPath ?? psBin,
-          ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", utf8Command],
+          ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', utf8Command],
           false,
-          effectiveOptions,
+          effectiveOptions
         );
       }
     }
@@ -1153,11 +1191,11 @@ function spawnAndCollect(
   commandOrBin: string,
   args: string[],
   shell: boolean,
-  options: ExecOptions,
+  options: ExecOptions
 ): Promise<ExecResult> {
   const startMs = Date.now();
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
-  const detached = process.platform !== "win32";
+  const detached = process.platform !== 'win32';
 
   return new Promise<ExecResult>((resolve) => {
     let stdoutBytes = 0;
@@ -1174,22 +1212,22 @@ function spawnAndCollect(
     try {
       child = spawn(commandOrBin, args, {
         cwd: options.cwd,
-        shell,
         detached,
-        windowsHide: true,
-        stdio: ["ignore", "pipe", "pipe"],
         env: options.env ?? process.env,
+        shell,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true
       });
     } catch (err) {
       resolve({
+        durationMs: Date.now() - startMs,
+        error: err instanceof Error ? err.message : String(err),
         exitCode: null,
         signal: null,
+        stderr: '',
+        stdout: '',
         timedOut: false,
-        durationMs: Date.now() - startMs,
-        stdout: "",
-        stderr: "",
-        truncated: false,
-        error: err instanceof Error ? err.message : String(err),
+        truncated: false
       });
       return;
     }
@@ -1198,22 +1236,25 @@ function spawnAndCollect(
     let sigkillTimer: NodeJS.Timeout | null = null;
     let abortedForTruncation = false;
     const abortOnTruncate = options.abortOnTruncate === true;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      sigkillTimer = killChildTree(child.pid, detached);
-      settleFallbackTimer = setTimeout(() => {
-        child.stdout?.destroy();
-        child.stderr?.destroy();
-        finish(null, "SIGKILL");
-      }, 1500);
-      settleFallbackTimer.unref();
-    }, Math.max(100, options.timeoutMs));
+    const timer = setTimeout(
+      () => {
+        timedOut = true;
+        sigkillTimer = killChildTree(child.pid, detached);
+        settleFallbackTimer = setTimeout(() => {
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+          finish(null, 'SIGKILL');
+        }, 1500);
+        settleFallbackTimer.unref();
+      },
+      Math.max(100, options.timeoutMs)
+    );
     timer.unref();
 
     const finish = (
       exitCode: number | null,
       signal: NodeJS.Signals | null,
-      error?: string,
+      error?: string
     ) => {
       if (settled) return;
       settled = true;
@@ -1221,14 +1262,20 @@ function spawnAndCollect(
       if (sigkillTimer) clearTimeout(sigkillTimer);
       if (settleFallbackTimer) clearTimeout(settleFallbackTimer);
       resolve({
+        durationMs: Date.now() - startMs,
+        error,
         exitCode,
         signal,
+        stderr: decodeProcessOutput(
+          Buffer.concat(stderrChunks),
+          stderrTruncated
+        ),
+        stdout: decodeProcessOutput(
+          Buffer.concat(stdoutChunks),
+          stdoutTruncated
+        ),
         timedOut,
-        durationMs: Date.now() - startMs,
-        stdout: decodeProcessOutput(Buffer.concat(stdoutChunks), stdoutTruncated),
-        stderr: decodeProcessOutput(Buffer.concat(stderrChunks), stderrTruncated),
-        truncated: abortedForTruncation || stdoutTruncated || stderrTruncated,
-        error,
+        truncated: abortedForTruncation || stdoutTruncated || stderrTruncated
       });
     };
 
@@ -1242,13 +1289,13 @@ function spawnAndCollect(
       child.stderr?.destroy();
       if (!settleFallbackTimer) {
         settleFallbackTimer = setTimeout(() => {
-          finish(null, "SIGKILL");
+          finish(null, 'SIGKILL');
         }, 1500);
         settleFallbackTimer.unref();
       }
     };
 
-    child.stdout?.on("data", (chunk: Buffer) => {
+    child.stdout?.on('data', (chunk: Buffer) => {
       if (stdoutBytes >= maxOutputBytes) {
         stdoutTruncated = true;
         if (abortOnTruncate) abortForTruncation();
@@ -1266,7 +1313,7 @@ function spawnAndCollect(
       }
     });
 
-    child.stderr?.on("data", (chunk: Buffer) => {
+    child.stderr?.on('data', (chunk: Buffer) => {
       if (stderrBytes >= maxOutputBytes) {
         stderrTruncated = true;
         if (abortOnTruncate) abortForTruncation();
@@ -1284,11 +1331,11 @@ function spawnAndCollect(
       }
     });
 
-    child.on("error", (err) => {
+    child.on('error', (err) => {
       finish(null, null, err.message);
     });
 
-    child.on("close", (code, signal) => {
+    child.on('close', (code, signal) => {
       finish(code, signal);
     });
   });
@@ -1300,17 +1347,20 @@ let cachedGitBinaryPath: string | null = null;
 let pendingRgProbe: Promise<boolean> | null = null;
 
 function resolveBinaryFromPathSync(binName: string): string | null {
-  const rawPath = process.env.PATH || "";
+  const rawPath = process.env.PATH || '';
   const dirs = rawPath.split(path.delimiter).filter(Boolean);
   const exts =
-    process.platform === "win32"
-      ? (process.env.PATHEXT || ".EXE;.CMD;.BAT;.COM")
-          .split(";")
+    process.platform === 'win32'
+      ? (process.env.PATHEXT || '.EXE;.CMD;.BAT;.COM')
+          .split(';')
           .filter(Boolean)
-      : [""];
+      : [''];
   for (const dir of dirs) {
     for (const ext of exts) {
-      const cand = path.join(dir, binName.endsWith(ext) ? binName : `${binName}${ext}`);
+      const cand = path.join(
+        dir,
+        binName.endsWith(ext) ? binName : `${binName}${ext}`
+      );
       try {
         const st = fs.statSync(cand);
         if (st.isFile()) return cand;
@@ -1324,32 +1374,32 @@ function resolveBinaryFromPathSync(binName: string): string | null {
 
 export function getGitBinary(): string {
   if (cachedGitBinaryPath) return cachedGitBinaryPath;
-  const whichGit = bunWhich("git");
+  const whichGit = bunWhich('git');
   if (whichGit) {
     cachedGitBinaryPath = whichGit;
     return whichGit;
   }
-  const resolved = resolveBinaryFromPathSync("git");
+  const resolved = resolveBinaryFromPathSync('git');
   if (resolved) {
     cachedGitBinaryPath = resolved;
     return resolved;
   }
-  return "git";
+  return 'git';
 }
 
 export function getRipgrepBinary(): string {
   if (cachedRgBinaryPath) return cachedRgBinaryPath;
-  const whichRg = bunWhich("rg");
+  const whichRg = bunWhich('rg');
   if (whichRg) {
     cachedRgBinaryPath = whichRg;
     return whichRg;
   }
-  const resolved = resolveBinaryFromPathSync("rg");
+  const resolved = resolveBinaryFromPathSync('rg');
   if (resolved) {
     cachedRgBinaryPath = resolved;
     return resolved;
   }
-  return "rg";
+  return 'rg';
 }
 
 export async function isRipgrepAvailable(): Promise<boolean> {
@@ -1360,10 +1410,10 @@ export async function isRipgrepAvailable(): Promise<boolean> {
   probe = (async () => {
     try {
       const rgBin = getRipgrepBinary();
-      const res = await execBinaryAsync(rgBin, ["--version"], {
+      const res = await execBinaryAsync(rgBin, ['--version'], {
         cwd: os.tmpdir(),
-        timeoutMs: 2000,
         maxOutputBytes: 4096,
+        timeoutMs: 2000
       });
       const available = !res.error && !res.timedOut && res.exitCode === 0;
       if (!res.timedOut && pendingRgProbe === probe) {
