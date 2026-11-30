@@ -115,6 +115,70 @@ In exchange that call takes 2.7–4.2 ms instead of 17.6 ms and less than half t
 
 The servers were asked the same 11 calls, and the answers have the same size: 8 of the 11 are byte-for-byte the same length, the other three differ by under 2% (for example 8,449 against 8,483 bytes for the outline). The tool list (`tools/list`) is 5,260 bytes against 5,223. So the token-side numbers of the README's Real-World Benchmarks should carry over to `batch-fast` unchanged, neither better nor worse. They have not been measured again with `batch-fast` sessions.
 
+## Simulated sessions
+
+The README's [Real-World Benchmarks](../README.md#real-world-benchmarks) were recorded by upstream in real Antigravity sessions. No such recordings exist for `batch-fast` or for the other agents. `bun run bench:sessions` gives an approximate answer without a model: it plays the same scripted tasks with and without a batching server and reports the same rows. The per-agent tables are in the README under [Simulated Sessions by Agent](../README.md#simulated-sessions-by-agent).
+
+### What is played
+
+Three scripted tasks on this repository at commit `f138486` (102 files, 2.6 MB, without `dist/`), 68 logical actions in 18 steps: 20 searches, 2 file listings, 9 outlines, 17 line-range reads, 12 edits and 8 check commands. The script derives them from the repository: the eight largest source files, names defined in them that occur 2 to 20 times, and lines that are unique in their file.
+
+| Arm | How the 68 actions are sent | Tool calls | Model turns |
+| :--- | :--- | ---: | ---: |
+| Baseline | One built-in call per action, at most two per turn, edits before the command that checks them | 68 | 42 |
+| `agy-fast` 0.3.3 (Node) | One server call per step: `batch_search`, `quick_outline` or `read_slices`, `apply_edits` with `verify`, `run_checks` | 18 | 21 |
+| `batch-fast` (Bun, launcher default) | The same server calls | 18 | 21 |
+
+Every task ends with one turn without tool calls (the answer).
+
+### Measured and assumed
+
+Measured: the result of every call. The servers are called over MCP stdio. The built-in tools are emulated on a copy of the repository: a read returns the lines with the agent's line-number prefix, searches and file listings run ripgrep, an edit returns one line, a command returns its output. The text a server adds to the prompt is measured too: its tool list (5,213 bytes for `agy-fast`, 5,250 for `batch-fast`), its guidance and its start snapshot.
+
+Assumed, the same in every arm:
+
+| Assumption | Value | Flag |
+| :--- | :--- | :--- |
+| Bytes per token | 3.42, from upstream's sessions (35.6 KB per 10,413 tokens) | |
+| System prompt and built-in tool schemas | 12,000 tokens | `--base-tokens` |
+| Tokens the model writes per turn besides its tool calls | 40, and 150 for the closing answer | `--think-tokens` |
+| Built-in calls per turn in the baseline | 2 (upstream's baseline sessions had 1.9 actions per turn) | `--baseline-parallel` |
+| Built-in read and search limits | 800 lines or 46 KB per read, 100 lines per search | |
+| Prompt cache | Perfect: what an earlier turn sent is a cache read; the first turn has no cache | |
+| Guidance | Antigravity: the plugin's rules file (6,236 and 6,419 bytes). Other agents: the server's MCP `instructions` (about 1.5 KB for `batch-fast`). `agy-fast` sends none and has no plugin for those agents, so its rules file is counted | |
+| Start snapshot | `batch-fast`: every agent. `agy-fast`: Antigravity only | |
+| Remote checks | Antigravity only: one per edit, shell command and server call | |
+
+Between agents the simulation changes the names and argument shapes of the built-in tools, the line-number prefix of a read, the name a server tool appears under, and the client name the server receives.
+
+### Results
+
+| Agent | Baseline quota / action | `agy-fast` 0.3.3 | `batch-fast` | `batch-fast` vs `agy-fast` |
+| :--- | ---: | ---: | ---: | ---: |
+| Antigravity | 4,365 eq | 1,741 eq | 1,747 eq | +0.4% |
+| Claude Code | 4,501 eq | 1,722 eq | 1,649 eq | -4.2% |
+| Codex | 4,005 eq | 1,716 eq | 1,645 eq | -4.1% |
+| OpenCode | 4,479 eq | 1,713 eq | 1,640 eq | -4.3% |
+| Pi | 4,001 eq | 1,713 eq | 1,644 eq | -4.0% |
+
+Both servers batch the same way, so turns (6.18 per 10 actions without a server, 3.09 with one) and result sizes (0.89 KB per action) are equal. The difference between them is the fixed text each adds to the prompt.
+
+**The README's `Main Sessions (batch-fast)` column** is upstream's measured `agy-fast` value times the ratio between the two servers in the Antigravity simulation: 1.000 for turns and requests, 1.0033 for uncached input, 1.0036 for quota, 1.0009 for tool results, 1.0037 for the full context, and +0.01 pp for the cache hit rate. The simulated sessions are short, so the fixed text weighs more here than in upstream's long sessions; the real difference is at most this large.
+
+**Tool time in a new session.** Every simulated session starts a new server, so each call is the first of its kind. Per action the server calls take 5.0 ms with `agy-fast` on Node and 6.9 ms with `batch-fast` on Bun with the launchers' JIT-off default, 0.34 s and 0.47 s over the 68 actions. This is the first-call cost of the JIT-off default described under [Where `batch-fast` is not faster](#where-batch-fast-is-not-faster); once a server has answered each kind of call, the per-call times under [Results](#results) apply. The emulated built-in tools take 3.2 ms per action, which says nothing about a real agent's tools.
+
+### De-identified transcripts
+
+Every session is written as `<out>/<agent>/<arm>/<task>/transcript.jsonl` in the format `batch-fast benchmark` reads. Identifiers are removed while a step is added to the transcript, not afterwards: file and folder names become numbered placeholders (`d1/f2.ts`), and every other text keeps only its shape (letters become `x`, digits `0`; line breaks, spacing, punctuation and the length in bytes stay). Tool names, argument names, numbers and the markers the analyzer looks for stay. Timestamps come from a clock that starts on 2000-01-01, so the analyzer's time rows do not apply to these files. The script stops if a transcript still contains the working directory or the home directory.
+
+### Limits
+
+- No model decides anything. The script batches everything a step allows; a model sometimes uses a built-in tool for a small step, repeats a call or splits a batch. The gains are an upper bound: the simulation gives -50% turns where upstream measured -33.7%.
+- The cache hit rate is modelled with a perfect cache. It falls with fewer turns because the uncached first turn weighs more. Upstream measured the opposite in real sessions (+4.4 pp).
+- Without a server the script reads a whole file where a server returns an outline. That is 9 of the 68 actions and most of the tool-result gap.
+- The built-in tools are emulated; their real output formats and limits differ in details.
+- One repository and three tasks.
+
 ## Limits of this benchmark
 
 - One machine, macOS on Apple silicon. Linux and Windows were not measured; process start-up costs differ there, and the in-process text search is not used on Windows.
@@ -147,3 +211,10 @@ bun run bench:compare --rounds 40 --passes 3 --markdown \
 ```
 
 `--repo <dir>` measures another repository (it needs TypeScript sources under `src/` for the outline calls), `--only <text>` runs only the calls whose name contains the text, and `--json <file>` writes every number, including the first-call times.
+
+Simulated sessions (the per-agent tables and the factors for the README column):
+
+```bash
+bun run bench:sessions --markdown --json sessions.json --out sessions \
+  "agy-fast 0.3.3::/tmp/agy-fast-0.3.3::node" "batch-fast::.::bun"
+```
