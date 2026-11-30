@@ -44,7 +44,7 @@ native UI, diff viewer, or safety checks.
 | **-33.7%**<br><sub>`-38.2%` ≥150k ctx · `-58.8%` subagents</sub> | **-31.5%**<br><sub>`-36.5%` ≥150k ctx · `-54.0%` subagents</sub> | **-39.7%**<br><sub>`-53.7%` uncached fresh input</sub> | **0**<br><sub>`≤8.8 KB` inline cap · Native diff & UI untouched</sub> |
 
 <p align="center">
-  <img src="assets/demo-before-after.gif" alt="agy-fast Before vs. After multi-file workflow comparison: 6 turns (48.2s) reduced to 2 turns (14.1s) with 0 disk spills" width="100%" />
+  <img src="assets/demo-before-after.svg" alt="batch-fast 3-way comparison (Baseline vs. agy-fast vs. batch-fast): 6 turns (48.2s) reduced to 2 turns (14.1s agy-fast / 13.9s batch-fast, 50ms local wall, 42.3 MB RSS, 5 AI Agents)" width="100%" />
 </p>
 
 ## Quick Start

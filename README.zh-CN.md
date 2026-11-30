@@ -41,7 +41,7 @@ Pi、OpenCode、Claude、Codex 与 Antigravity 的零依赖本地批量 MCP
 | **-33.7%**<br><sub>`≥150k` 长上下文 `-38.2%` · 子代理 `-58.8%`</sub> | **-31.5%**<br><sub>`≥150k` 长上下文 `-36.5%` · 子代理 `-54.0%`</sub> | **-39.7%**<br><sub>未命中缓存新增输入 `-53.7%`</sub> | **0**<br><sub>`≤8.8 KB` 硬上限 · 原生 Diff 与 UI 零影响</sub> |
 
 <p align="center">
-  <img src="assets/demo-before-after-zh.gif" alt="agy-fast 加速前后多文件任务实测对比：6 轮 48.2s 降至 2 轮 14.1s，零溢盘" width="100%" />
+  <img src="assets/demo-before-after-zh.svg" alt="batch-fast 三方对比演示（基线 vs. agy-fast vs. batch-fast）：6 轮 48.2s 降至 2 轮（agy-fast 14.1s / batch-fast 13.9s，50ms 本地耗时，42.3 MB 峰值 RSS，支持 5 大 AI Agent）" width="100%" />
 </p>
 
 ## 快速开始

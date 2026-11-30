@@ -41,7 +41,7 @@ Pi、OpenCode、Claude、Codex 與 Antigravity 的零依賴本機批次 MCP
 | **-33.7%**<br><sub>`≥150k` 長上下文 `-38.2%` · 子代理 `-58.8%`</sub> | **-31.5%**<br><sub>`≥150k` 長上下文 `-36.5%` · 子代理 `-54.0%`</sub> | **-39.7%**<br><sub>未命中快取新增輸入 `-53.7%`</sub> | **0**<br><sub>`≤8.8 KB` 硬上限 · 原生 Diff 與 UI 零影響</sub> |
 
 <p align="center">
-  <img src="assets/demo-before-after-zh.gif" alt="agy-fast 加速前後多檔案任務實測比較：6 輪 48.2s 降至 2 輪 14.1s，零磁碟溢寫" width="100%" />
+  <img src="assets/demo-before-after-zh.svg" alt="batch-fast 三方比較示範（基線 vs. agy-fast vs. batch-fast）：6 輪 48.2s 降至 2 輪（agy-fast 14.1s / batch-fast 13.9s，50ms 本機耗時，42.3 MB 峰值 RSS，支援 5 大 AI Agent）" width="100%" />
 </p>
 
 ## 快速開始
