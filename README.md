@@ -76,11 +76,10 @@ standalone binary with `bun run build:bin`). Optional:
 Downloads the prebuilt, SHA-256-verified Bun AoT (`--aot --trim`) binary for
 your OS/arch into `~/.local/bin/batch-fast` (zero Bun / Node / git required) and
 lets you interactively select or deselect which AI agents to configure as MCP
-(`claude`, `antigravity`, `codex`, `opencode`, `cursor`, `windsurf`, `zed`, `pi`) — or
-pass `--agent` non-interactively:
-(OpenCode entries are written under `mcp.servers` with `"disabled": false`;
-Pi entries go to `~/.pi/agent/mcp.json` as standard `mcpServers`, read by
-Pi's MCP adapter extension)
+(`claude`, `antigravity`, `codex`, `opencode`, `cursor`, `windsurf`, `zed`,
+`pi`) — or pass `--agent` non-interactively: (OpenCode entries are written under
+`mcp.servers` with `"disabled": false`; Pi entries go to `~/.pi/agent/mcp.json`
+as standard `mcpServers`, read by Pi's MCP adapter extension)
 
 **macOS / Linux:**
 
@@ -199,7 +198,8 @@ node scripts/install.mjs install --project /path/to/your-repo
 Paste this prompt into Antigravity:
 
 ```text
-Clone https://github.com/INK-Q/agy-fast.git to ~/.gemini/config/plugins/agy-fast, run `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`, and enable the agy-fast plugin.
+Clone https://github.com/INK-Q/agy-fast.git to ~/.gemini/config/plugins/agy-fast,
+and run `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`, and enable the agy-fast plugin.
 ```
 
 </details>
@@ -221,8 +221,8 @@ dominate wall-clock time:
 
 ### Hybrid Execution Architecture
 
-`batch-fast` never replaces fast native reads. It combines batched local MCP tools
-with Antigravity's locally allowlisted `read_file` (`~7 ms`, `46 KB/call`
+`batch-fast` never replaces fast native reads. It combines batched local MCP
+tools with Antigravity's locally allowlisted `read_file` (`~7 ms`, `46 KB/call`
 inline, zero remote check):
 
 <p align="center">
@@ -493,7 +493,12 @@ bun dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after ./
 ```json
 {
   "queries": [
-    { "type": "regex", "pattern": "export (async )?function", "fileType": "typescript", "outputMode": "files_with_matches" },
+    {
+      "type": "regex",
+      "pattern": "export (async )?function",
+      "fileType": "typescript",
+      "outputMode": "files_with_matches"
+    },
     { "type": "fuzzy", "pattern": "mcp server" },
     { "type": "git", "pattern": "status --short" }
   ]
@@ -627,7 +632,7 @@ parallel built-in `read_file`, while handling multi-query searches, large-file
 outlines, multi-hunk/multi-file edits with inline `verify`, and concurrent
 checks via MCP.
 
-### Does `batch-fast` trigger custom-agent 4x quota billing or extra safety-review overhead (and why weren't MCP tools used on a tiny task)?
+### Does `batch-fast` cause 4x custom-agent billing or safety reviews? Why no MCP on tiny tasks?
 
 - **No 4x custom-agent multiplier**: `batch-fast` ships **zero custom agents**
   (`agents 0`)—only 5 MCP tools, a zero-check `SessionStart` hook, and routing
@@ -643,7 +648,7 @@ checks via MCP.
   gains come from the `SessionStart` snapshot and parallel reads; MCP batching
   activates automatically on multi-file, multi-query, or multi-hunk sessions.
 
-### Note for frontend & UI developers: does `batch-fast` stop the main agent from viewing screenshots or design specs?
+### Frontend & UI: does `batch-fast` stop the main agent from viewing screenshots or design specs?
 
 No — Rule 3 uses **tiered image hygiene** rather than a blanket ban:
 
@@ -760,7 +765,7 @@ bun run typecheck   # Strict TypeScript check
 bun run build       # Bundle src/*.ts -> dist/*.mjs with Bun.build
 bun run build:bin   # Compile standalone single-binary executable -> bin-dist/
 bun run test        # Run unit, MCP protocol, hook, benchmark, and installer tests
-bun run bench:stress # Run 11-scenario end-to-end stress & performance benchmark (+ optional --real-repo=<path> scenario 12)
+bun run bench:stress # 11-scenario stress & performance benchmark (+ --real-repo=<path> scenario 12)
 bun run validate    # Run `agy plugin validate --strict .`
 ```
 
