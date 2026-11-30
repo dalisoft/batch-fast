@@ -385,10 +385,36 @@ async function readBoundedStream(stream, maxOutputBytes, opts) {
   }
   return { buf: Buffer.concat(chunks), truncated };
 }
+function hasExplicitPathOverride(env) {
+  for (const k of Object.keys(env)) {
+    if (k.toLowerCase() === "path")
+      return true;
+  }
+  return false;
+}
+function getEnvPath(env) {
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toLowerCase() === "path")
+      return v ?? "";
+  }
+  return "";
+}
 function bunSpawnAndCollect(bin, args, options) {
   const startMs = Date.now();
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   const abortOnTruncate = options.abortOnTruncate === true;
+  if (options.env && !bin.includes("/") && !bin.includes("\\") && hasExplicitPathOverride(options.env) && !resolveBinaryFromPathSync(bin, options.env)) {
+    return Promise.resolve({
+      durationMs: Date.now() - startMs,
+      error: `spawn ${bin} ENOENT`,
+      exitCode: null,
+      signal: null,
+      stderr: "",
+      stdout: "",
+      timedOut: false,
+      truncated: false
+    });
+  }
   return new Promise((resolve) => {
     let timedOut = false;
     let abortedForTruncation = false;
@@ -1213,10 +1239,10 @@ var cachedRgAvailable = null;
 var cachedRgBinaryPath = null;
 var cachedGitBinaryPath = null;
 var pendingRgProbe = null;
-function resolveBinaryFromPathSync(binName) {
-  const rawPath = process.env.PATH || "";
+function resolveBinaryFromPathSync(binName, env = process.env) {
+  const rawPath = getEnvPath(env);
   const dirs = rawPath.split(path.delimiter).filter(Boolean);
-  const exts = process.platform === "win32" ? (process.env.PATHEXT || ".EXE;.CMD;.BAT;.COM").split(";").filter(Boolean) : [""];
+  const exts = process.platform === "win32" ? (env.PATHEXT || process.env.PATHEXT || ".EXE;.CMD;.BAT;.COM").split(";").filter(Boolean) : [""];
   for (const dir of dirs) {
     for (const ext of exts) {
       const cand = path.join(dir, binName.endsWith(ext) ? binName : `${binName}${ext}`);

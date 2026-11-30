@@ -1,12 +1,13 @@
 // agy-fast OpenCode V2 Plugin (bundled zero-dependency ESM)
 // src/utils/snapshot.ts
-import { promises as fs } from "node:fs";
+import { promises as fs2 } from "node:fs";
 import os from "node:os";
 import path2 from "node:path";
 import { performance } from "node:perf_hooks";
 
 // src/utils/exec-utils.ts
 import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 
 // src/utils/bun-runtime.ts
@@ -250,10 +251,36 @@ async function readBoundedStream(stream, maxOutputBytes, opts) {
   }
   return { buf: Buffer.concat(chunks), truncated };
 }
+function hasExplicitPathOverride(env) {
+  for (const k of Object.keys(env)) {
+    if (k.toLowerCase() === "path")
+      return true;
+  }
+  return false;
+}
+function getEnvPath(env) {
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toLowerCase() === "path")
+      return v ?? "";
+  }
+  return "";
+}
 function bunSpawnAndCollect(bin, args, options) {
   const startMs = Date.now();
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   const abortOnTruncate = options.abortOnTruncate === true;
+  if (options.env && !bin.includes("/") && !bin.includes("\\") && hasExplicitPathOverride(options.env) && !resolveBinaryFromPathSync(bin, options.env)) {
+    return Promise.resolve({
+      durationMs: Date.now() - startMs,
+      error: `spawn ${bin} ENOENT`,
+      exitCode: null,
+      signal: null,
+      stderr: "",
+      stdout: "",
+      timedOut: false,
+      truncated: false
+    });
+  }
   return new Promise((resolve) => {
     let timedOut = false;
     let abortedForTruncation = false;
@@ -611,6 +638,22 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     });
   });
 }
+function resolveBinaryFromPathSync(binName, env = process.env) {
+  const rawPath = getEnvPath(env);
+  const dirs = rawPath.split(path.delimiter).filter(Boolean);
+  const exts = process.platform === "win32" ? (env.PATHEXT || process.env.PATHEXT || ".EXE;.CMD;.BAT;.COM").split(";").filter(Boolean) : [""];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const cand = path.join(dir, binName.endsWith(ext) ? binName : `${binName}${ext}`);
+      try {
+        const st = fs.statSync(cand);
+        if (st.isFile())
+          return cand;
+      } catch {}
+    }
+  }
+  return null;
+}
 
 // src/utils/fs-utils.ts
 var DEFAULT_IGNORE_DIRS = new Set([
@@ -735,7 +778,7 @@ async function findGitEntry(workspaceDir) {
   while (true) {
     const candidate = path2.join(cur, ".git");
     try {
-      await fs.lstat(candidate);
+      await fs2.lstat(candidate);
       return candidate;
     } catch {}
     const parent = path2.dirname(cur);
@@ -748,16 +791,16 @@ async function readBranchFromGitEntry(gitEntry) {
   if (!gitEntry)
     return null;
   try {
-    const st = await fs.stat(gitEntry);
+    const st = await fs2.stat(gitEntry);
     let gitDir = gitEntry;
     if (st.isFile()) {
-      const ptr = await fs.readFile(gitEntry, "utf8");
+      const ptr = await fs2.readFile(gitEntry, "utf8");
       const m = /^gitdir:\s*(.+)$/im.exec(ptr.trim());
       if (!m?.[1])
         return null;
       gitDir = path2.resolve(path2.dirname(gitEntry), m[1].trim());
     }
-    const headRaw = (await fs.readFile(path2.join(gitDir, "HEAD"), "utf8")).trim();
+    const headRaw = (await fs2.readFile(path2.join(gitDir, "HEAD"), "utf8")).trim();
     const refMatch = /^ref:\s*refs\/heads\/(.+)$/.exec(headRaw);
     return refMatch?.[1]?.trim() || "HEAD";
   } catch {
@@ -781,7 +824,7 @@ async function resolveNestedRepoInfo(workspaceDir, gitEntry) {
   if (path2.dirname(gitEntry) === path2.resolve(workspaceDir)) {
     return { effectiveGitEntry: gitEntry, nestingDepth: 0 };
   }
-  const realWorkspace = await fs.realpath(workspaceDir).catch(() => path2.resolve(workspaceDir));
+  const realWorkspace = await fs2.realpath(workspaceDir).catch(() => path2.resolve(workspaceDir));
   const realEntry = await findGitEntry(realWorkspace);
   if (!realEntry) {
     return { effectiveGitEntry: gitEntry, nestingDepth: 0 };
@@ -1067,9 +1110,9 @@ function normalizePathForCompare(p) {
 }
 async function boundedRealpath(p, deadlineMs) {
   if (deadlineMs === undefined) {
-    return fs.realpath(p).catch(() => p);
+    return fs2.realpath(p).catch(() => p);
   }
-  const res = await raceWithDeadline(fs.realpath(p), deadlineMs);
+  const res = await raceWithDeadline(fs2.realpath(p), deadlineMs);
   return res.ok ? res.value : p;
 }
 async function isHomeOrSystemRoot(workspaceDir, deadlineMs, env = process.env) {
@@ -1254,7 +1297,7 @@ ${lines.join(`
         };
         continue;
       }
-      const subRes = await raceWithDeadline(fs.readdir(path2.join(workspaceDir, entry.name), {
+      const subRes = await raceWithDeadline(fs2.readdir(path2.join(workspaceDir, entry.name), {
         withFileTypes: true
       }), deadlineMs);
       if (!subRes.ok) {
@@ -1338,7 +1381,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
       if (!hasFile("package.json"))
         return;
       try {
-        const raw = await fs.readFile(path2.join(dirPath, "package.json"), "utf8");
+        const raw = await fs2.readFile(path2.join(dirPath, "package.json"), "utf8");
         const pkg = JSON.parse(raw);
         const pkgName = typeof pkg.name === "string" ? pkg.name.trim() : "";
         const scriptNames = pkg.scripts && typeof pkg.scripts === "object" && !Array.isArray(pkg.scripts) ? Object.keys(pkg.scripts).slice(0, 12) : [];
@@ -1353,7 +1396,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
         if (!hasFile(name))
           continue;
         try {
-          const raw = await fs.readFile(path2.join(dirPath, name), "utf8");
+          const raw = await fs2.readFile(path2.join(dirPath, name), "utf8");
           const targets = [];
           for (const line of raw.split(/\r?\n/)) {
             const m = /^([A-Za-z0-9_.-]+)\s*:(?!=)/.exec(line);
@@ -1373,7 +1416,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
       if (!hasFile("pom.xml"))
         return;
       try {
-        const raw = await fs.readFile(path2.join(dirPath, "pom.xml"), "utf8");
+        const raw = await fs2.readFile(path2.join(dirPath, "pom.xml"), "utf8");
         const stripped = raw.replace(/<parent>[\s\S]*?<\/parent>/i, "");
         const m = /<artifactId>\s*([^<\s]+)\s*<\/artifactId>/i.exec(stripped);
         hints.push(m?.[1] ? `${prefix}pom.xml (${m[1]}, maven)` : `${prefix}pom.xml (maven)`);
@@ -1384,7 +1427,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
         if (!hasFile(name))
           continue;
         try {
-          await fs.access(path2.join(dirPath, name));
+          await fs2.access(path2.join(dirPath, name));
           hints.push(`${prefix}${name} (gradle)`);
           break;
         } catch {}
@@ -1394,7 +1437,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
       if (!hasFile("pyproject.toml"))
         return;
       try {
-        const raw = await fs.readFile(path2.join(dirPath, "pyproject.toml"), "utf8");
+        const raw = await fs2.readFile(path2.join(dirPath, "pyproject.toml"), "utf8");
         const tools = [];
         if (/\[tool\.pytest/.test(raw))
           tools.push("pytest");
@@ -1413,7 +1456,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
       if (!hasFile("Cargo.toml"))
         return;
       try {
-        const raw = await fs.readFile(path2.join(dirPath, "Cargo.toml"), "utf8");
+        const raw = await fs2.readFile(path2.join(dirPath, "Cargo.toml"), "utf8");
         const isWorkspace = /\[workspace\]/.test(raw);
         hints.push(isWorkspace ? `${prefix}Cargo.toml (workspace)` : `${prefix}Cargo.toml`);
       } catch {}
@@ -1422,7 +1465,7 @@ async function detectManifestsInDir(dirPath, prefix, knownFiles) {
       if (!hasFile("go.mod"))
         return;
       try {
-        const raw = await fs.readFile(path2.join(dirPath, "go.mod"), "utf8");
+        const raw = await fs2.readFile(path2.join(dirPath, "go.mod"), "utf8");
         const m = /^module\s+(\S+)/m.exec(raw);
         hints.push(m?.[1] ? `${prefix}go.mod (${m[1]})` : `${prefix}go.mod`);
       } catch {}
@@ -1510,13 +1553,13 @@ async function buildWorkspaceSnapshot(workspaceDir, options = {}) {
   const gitTimeoutMs = options.gitTimeoutMs ?? 800;
   const scanTimeoutMs = typeof options.scanTimeoutMs === "number" && Number.isFinite(options.scanTimeoutMs) ? Math.max(1, Math.trunc(options.scanTimeoutMs)) : DEFAULT_SCAN_TIMEOUT_MS;
   const scanDeadline = performance.now() + scanTimeoutMs;
-  const statRes = await raceWithDeadline(fs.stat(workspaceDir), scanDeadline);
+  const statRes = await raceWithDeadline(fs2.stat(workspaceDir), scanDeadline);
   if (!statRes.ok || !statRes.value.isDirectory())
     return null;
   const gitPromise = getGitSummary(workspaceDir, gitTimeoutMs, options.gitExec);
   const [isHomeRoot, topRes] = await Promise.all([
     isHomeOrSystemRoot(workspaceDir, scanDeadline),
-    raceWithDeadline(fs.readdir(workspaceDir, { withFileTypes: true }), scanDeadline)
+    raceWithDeadline(fs2.readdir(workspaceDir, { withFileTypes: true }), scanDeadline)
   ]);
   const [gitSummary, treeSummary, projectSummary] = await Promise.all([
     gitPromise,

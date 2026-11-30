@@ -7,12 +7,13 @@ import { fileURLToPath } from "node:url";
 // src/utils/updater-core.ts
 import { spawn as spawn2 } from "node:child_process";
 import crypto from "node:crypto";
-import { promises as fs, realpathSync } from "node:fs";
+import { promises as fs2, realpathSync } from "node:fs";
 import os from "node:os";
 import path2 from "node:path";
 
 // src/utils/exec-utils.ts
 import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 
 // src/utils/bun-runtime.ts
@@ -256,10 +257,36 @@ async function readBoundedStream(stream, maxOutputBytes, opts) {
   }
   return { buf: Buffer.concat(chunks), truncated };
 }
+function hasExplicitPathOverride(env) {
+  for (const k of Object.keys(env)) {
+    if (k.toLowerCase() === "path")
+      return true;
+  }
+  return false;
+}
+function getEnvPath(env) {
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toLowerCase() === "path")
+      return v ?? "";
+  }
+  return "";
+}
 function bunSpawnAndCollect(bin, args, options) {
   const startMs = Date.now();
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   const abortOnTruncate = options.abortOnTruncate === true;
+  if (options.env && !bin.includes("/") && !bin.includes("\\") && hasExplicitPathOverride(options.env) && !resolveBinaryFromPathSync(bin, options.env)) {
+    return Promise.resolve({
+      durationMs: Date.now() - startMs,
+      error: `spawn ${bin} ENOENT`,
+      exitCode: null,
+      signal: null,
+      stderr: "",
+      stdout: "",
+      timedOut: false,
+      truncated: false
+    });
+  }
   return new Promise((resolve) => {
     let timedOut = false;
     let abortedForTruncation = false;
@@ -617,6 +644,22 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
     });
   });
 }
+function resolveBinaryFromPathSync(binName, env = process.env) {
+  const rawPath = getEnvPath(env);
+  const dirs = rawPath.split(path.delimiter).filter(Boolean);
+  const exts = process.platform === "win32" ? (env.PATHEXT || process.env.PATHEXT || ".EXE;.CMD;.BAT;.COM").split(";").filter(Boolean) : [""];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const cand = path.join(dir, binName.endsWith(ext) ? binName : `${binName}${ext}`);
+      try {
+        const st = fs.statSync(cand);
+        if (st.isFile())
+          return cand;
+      } catch {}
+    }
+  }
+  return null;
+}
 
 // src/utils/updater-core.ts
 var DEFAULT_REPO_URL = "https://github.com/INK-Q/agy-fast.git";
@@ -791,7 +834,7 @@ function parseUpdateChannel(raw) {
 }
 async function readJsonFile(filePath) {
   try {
-    const raw = await fs.readFile(filePath, "utf8");
+    const raw = await fs2.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       return parsed;
@@ -801,17 +844,17 @@ async function readJsonFile(filePath) {
 }
 var tmpWriteSeq = 0;
 async function writeJsonAtomically(filePath, data) {
-  await fs.mkdir(path2.dirname(filePath), { recursive: true });
+  await fs2.mkdir(path2.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}.${++tmpWriteSeq}`;
-  await fs.writeFile(tmpPath, `${JSON.stringify(data, null, 2)}
+  await fs2.writeFile(tmpPath, `${JSON.stringify(data, null, 2)}
 `, "utf8");
   try {
-    await fs.rename(tmpPath, filePath);
+    await fs2.rename(tmpPath, filePath);
   } catch {
     try {
-      await fs.copyFile(tmpPath, filePath);
+      await fs2.copyFile(tmpPath, filePath);
     } finally {
-      await fs.rm(tmpPath, { force: true }).catch(() => {});
+      await fs2.rm(tmpPath, { force: true }).catch(() => {});
     }
   }
 }
@@ -915,7 +958,7 @@ async function readInstalledVersion(pluginDir) {
 }
 async function pathExists(p) {
   try {
-    await fs.access(p);
+    await fs2.access(p);
     return true;
   } catch {
     return false;
@@ -924,7 +967,7 @@ async function pathExists(p) {
 async function detectInstallKind(pluginDir) {
   const resolved = path2.resolve(pluginDir);
   try {
-    const lst = await fs.lstat(resolved);
+    const lst = await fs2.lstat(resolved);
     if (lst.isSymbolicLink())
       return "symlink";
   } catch {
@@ -1226,7 +1269,7 @@ ${listMsg}
   return { ok: true, version: manifest.version };
 }
 async function syncRuntimeFilesAtomically(srcRoot, dstRoot) {
-  await fs.mkdir(dstRoot, { recursive: true });
+  await fs2.mkdir(dstRoot, { recursive: true });
   const runtimeWithoutManifest = UPDATER_RUNTIME_FILES.filter((rel) => rel !== "plugin.json");
   const toCopy = [...runtimeWithoutManifest];
   for (const opt of UPDATER_OPTIONAL_FILES) {
@@ -1239,21 +1282,21 @@ async function syncRuntimeFilesAtomically(srcRoot, dstRoot) {
   for (const rel of toCopy) {
     const src = path2.join(srcRoot, rel);
     const dst = path2.join(dstRoot, rel);
-    await fs.mkdir(path2.dirname(dst), { recursive: true });
+    await fs2.mkdir(path2.dirname(dst), { recursive: true });
     const tmp = `${dst}.agy-tmp.${process.pid}.${seq++}`;
     try {
-      await fs.copyFile(src, tmp);
+      await fs2.copyFile(src, tmp);
     } catch (err) {
-      await fs.rm(tmp, { force: true }).catch(() => {});
+      await fs2.rm(tmp, { force: true }).catch(() => {});
       throw err;
     }
     try {
-      await fs.rename(tmp, dst);
+      await fs2.rename(tmp, dst);
     } catch {
       try {
-        await fs.copyFile(tmp, dst);
+        await fs2.copyFile(tmp, dst);
       } finally {
-        await fs.rm(tmp, { force: true }).catch(() => {});
+        await fs2.rm(tmp, { force: true }).catch(() => {});
       }
     }
   }
@@ -1269,11 +1312,11 @@ function isProcessDead(pid) {
   }
 }
 async function acquireUpdateLock(lockPath) {
-  await fs.mkdir(path2.dirname(lockPath), { recursive: true });
+  await fs2.mkdir(path2.dirname(lockPath), { recursive: true });
   const token = `${process.pid}-${Date.now()}-${++tmpWriteSeq}-${Math.random().toString(36).slice(2, 10)}`;
   for (let attempt = 0;attempt < 2; attempt++) {
     try {
-      const handle = await fs.open(lockPath, "wx");
+      const handle = await fs2.open(lockPath, "wx");
       try {
         await handle.writeFile(JSON.stringify({
           createdAt: new Date().toISOString(),
@@ -1289,7 +1332,7 @@ async function acquireUpdateLock(lockPath) {
       if (code !== "EEXIST")
         return null;
       try {
-        const st = await fs.stat(lockPath);
+        const st = await fs2.stat(lockPath);
         let stale = Date.now() - st.mtimeMs > LOCK_STALE_MS;
         if (!stale) {
           const info = await readJsonFile(lockPath);
@@ -1300,8 +1343,8 @@ async function acquireUpdateLock(lockPath) {
         if (stale) {
           const claimedPath = `${lockPath}.stale.${process.pid}.${++tmpWriteSeq}`;
           try {
-            await fs.rename(lockPath, claimedPath);
-            await fs.rm(claimedPath, { force: true }).catch(() => {});
+            await fs2.rename(lockPath, claimedPath);
+            await fs2.rm(claimedPath, { force: true }).catch(() => {});
           } catch {}
           continue;
         }
@@ -1317,7 +1360,7 @@ async function releaseUpdateLock(lockPath, token) {
   try {
     const info = await readJsonFile(lockPath);
     if (info?.token === token) {
-      await fs.rm(lockPath, { force: true });
+      await fs2.rm(lockPath, { force: true });
     }
   } catch {}
 }
@@ -1421,7 +1464,7 @@ async function runPluginUpdate(opts) {
       };
     }
     stagingDir = path2.join(paths.cacheDir, `staging-${process.pid}-${Date.now()}`);
-    await fs.mkdir(paths.cacheDir, { recursive: true });
+    await fs2.mkdir(paths.cacheDir, { recursive: true });
     const gitEnv = withNonInteractiveGitEnv(env);
     const safeRepoUrl = validateRepoUrl(repoUrl);
     const cloneArgs = remote.ref === "HEAD" ? ["clone", "--depth", "1", "--", safeRepoUrl, stagingDir] : [
@@ -1530,7 +1573,7 @@ async function runPluginUpdate(opts) {
     };
   } finally {
     if (stagingDir) {
-      await fs.rm(stagingDir, { force: true, recursive: true }).catch(() => {});
+      await fs2.rm(stagingDir, { force: true, recursive: true }).catch(() => {});
     }
     await releaseUpdateLock(paths.lockFile, lockToken);
   }
