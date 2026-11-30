@@ -5,6 +5,66 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [0.0.1-agy] - 2026-11-30
+
+### Added
+
+- feat(env): support BATCH_FAST_* env vars with AGY_FAST_* backwards-compatible fallback (`92ca7bf`)
+- feat(assets): add EXPERIMENTAL_BATCH_TUNING architecture SVG generator and diagrams (`2edf841`)
+- feat(assets): generate EXPERIMENTAL_BATCH_TUNING 1-turn refactor animated SVGs (`9858c3b`)
+- feat(benchmark): benchmark EXPERIMENTAL_BATCH_TUNING 1-turn refactor in bench:abc (`530ddcd`)
+- feat(apply-edits): add opt-in EXPERIMENTAL_BATCH_TUNING patternEdits with atomic guards (`c5049ea`)
+- feat(assets): add 3-way animated SVG and GIF demo generators (`3de88ca`)
+- feat(benchmark): add de-identified A/B/C multi-agent MCP workflow simulator (bench:abc) (`1d1c9a3`)
+- feat(bin): add static Bun single-binary entrypoint, AoT build script, and Bun scripts (`cea0b1a`)
+- feat(installer): add multi-host install, uninstall, and mcp-config support (`0cc8664`)
+- feat(ports): add Pi extension, OpenCode V2 plugin, and Claude Code bundle (`21f02af`)
+- feat(apply-edits): add atomic delete, moveTo, and guarded range edits (`497788c`)
+- feat(batch-search): add symbol/def/refs queries and exclude tsbuildinfo (`a7aa9ec`)
+- feat(read-slices): add tiered header outlines and export symbol extractor (`43537b7`)
+- feat(security): add workspace boundary enforcement and --disable-verify (`a75616d`)
+- feat(session-start): add multi-format output and third-party host isolation (`b4abac1`)
+
+### Fixed & Improved
+
+- fix(release): redirect build stdout to stderr in semantic-release and skip hooks on bot push (`7687af6`)
+- fix(ci): resolve fallback git range in semantic-release and enforce LF via .gitattributes (`5164afc`)
+- fix(release): start beta -agy channel at v0.0.1-agy when no -agy tag exists (`e4bb8f7`)
+- fix(exec): honor explicit PATH override in bunSpawnAndCollect (`38d6a9a`)
+- refactor(ts): migrate tsconfig.json and source to TypeScript 7 and @types/bun (`abdd0d6`)
+- perf(search): add single-pass rg search with abortOnTruncate 2-pass fallback (`60f3307`)
+- perf(runtime): add Bun-native spawn, which, file I/O, and abortOnTruncate teardown (`30e2004`)
+- refactor(ports): remove redundant ports/claude-code bundle folder (`d755696`)
+- refactor(ports): rebrand Pi, OpenCode, and Claude Code port branding to batch-fast (`d9155cd`)
+
+### Other
+
+- docs: migrate env var docs to BATCH_FAST_* and add EXPERIMENTAL_BATCH_TUNING across all docs (`87304ed`)
+- ci: rename workflows to ci-agy.yml and release-agy.yml with automated SemVer release (`81cc349`)
+- docs(readme): add collapsible EXPERIMENTAL_BATCH_TUNING architecture diagram (`2d357fe`)
+- docs(assets): rename architecture SVG headers from agy-fast to batch-fast (`5cb94cd`)
+- docs(readme): add collapsible EXPERIMENTAL_BATCH_TUNING demo animation under main SVG (`fb81ab2`)
+- docs: document EXPERIMENTAL_BATCH_TUNING opt-in flag and benchmark results (`db9f2dd`)
+- docs(assets): embed 3-way animated vector SVG demos in READMEs (`0424859`)
+- build: migrate scripts/build.mjs, scripts/test.mjs, and CI from esbuild/npm to Bun (`cc8072e`)
+- docs(benchmark): add per-AI-agent A/B/C simulated workflow tables to READMEs and docs/BENCHMARK.md (`a89bb87`)
+- docs(benchmark): split local 11-session batch-fast table from upstream agy-fast 10-day dataset (`a7b2875`)
+- docs(benchmark): sync full runtime and 11-session replay numbers across READMEs and clarify original agy-fast column (`01315a1`)
+- docs(benchmark): populate Main Sessions (batch-fast) with de-identified local replay values (`92362f2`)
+- docs(benchmark): add de-identified 11-session local workload replay benchmark (`b4ae6da`)
+- docs(benchmark): fill in measured Idle RSS and Idle Peak Footprint for 2-pass Bun AoT (`78406dd`)
+- docs(benchmark): add honest Main Sessions (batch-fast) column to Real-World Benchmarks (`b6b3064`)
+- docs: switch npm/Node.js commands and requirements to Bun and link benchmark (`1545e4e`)
+- docs(benchmark): add Bun Canary AoT+trim vs agy-fast benchmark report (`4dfb227`)
+- docs: link agy-fast to upstream repo in README subtitles (`6225b5c`)
+- docs(metadata): update batch-fast description across manifests and READMEs (`9b14c1a`)
+- docs: rebrand README, zh-CN/zh-TW READMEs, CONTRIBUTING, and SECURITY to batch-fast (`aae0ffb`)
+- docs: rebrand README and PORTS guide to batch-fast for multiple AI Agents (`9054a14`)
+- docs: add multi-host ports guide, README updates, and original project credits (`c483e0b`)
+- build: rebuild zero-dependency dist bundles for all entrypoints (`bd9d8ea`)
+
+---
+
 ## [0.3.3] - 2026-11-29
 
 ### Added
