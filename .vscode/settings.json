@@ -1,5 +1,4 @@
 {
-  "editor.formatOnSave": true,
   "[javascript]": {
     "editor.defaultFormatter": "biomejs.biome"
   },
@@ -9,9 +8,10 @@
   "[markdown]": {
     "editor.defaultFormatter": "rvben.rumdl"
   },
-  "[typescript]": {
+  "[typescript][javascript]": {
     "editor.defaultFormatter": "biomejs.biome"
   },
+  "editor.formatOnSave": true,
   "npm.packageManager": "bun",
   "rumdl.fixOnSave": true
 }
