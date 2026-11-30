@@ -5,7 +5,7 @@
 Security fixes are applied to the latest release and the `main` branch:
 
 | Version                 |     Supported      |
-|:------------------------|:------------------:|
+| :---------------------- | :----------------: |
 | `main` / latest `0.3.x` | :white_check_mark: |
 | `< 0.3.0`               |        :x:         |
 

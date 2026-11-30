@@ -1,7 +1,7 @@
 # Multi-Host Ports Guide
 
-`batch-fast` ships with **zero runtime dependencies** and supports
-**multiple AI Agents** out of the box:
+`batch-fast` ships with **zero runtime dependencies** and supports **multiple AI
+Agents** out of the box:
 
 - **Pi (`pi.dev`)** — Native Pi extension (`dist/pi-extension.mjs`) + built-in
   stdio MCP (`pi mcp add`)
@@ -213,8 +213,8 @@ node dist/install.mjs uninstall --host codex
 
 ## Opt-in `EXPERIMENTAL_BATCH_TUNING`
 
-Set `EXPERIMENTAL_BATCH_TUNING=1` in the MCP server environment of any host
-(Pi, OpenCode, Claude, Codex, Antigravity) to expose `apply_edits.patternEdits`
-for atomic glob/regex multi-file refactors with an `expectedMatches` guard and
+Set `EXPERIMENTAL_BATCH_TUNING=1` in the MCP server environment of any host (Pi,
+OpenCode, Claude, Codex, Antigravity) to expose `apply_edits.patternEdits` for
+atomic glob/regex multi-file refactors with an `expectedMatches` guard and
 inline `verify` (2 turns → 1 turn). Default behavior is unchanged when unset.
 See [BENCHMARK.md](BENCHMARK.md) for measured results.

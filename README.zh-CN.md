@@ -28,16 +28,16 @@ Pi、OpenCode、Claude、Codex 与 Antigravity 的零依赖本地批量 MCP
 
 <br />
 
-**`batch-fast`**
-是一款面向**多个 AI Agent**（**Pi (`pi.dev`)**、**OpenCode V2**、**Claude Code & Claude Desktop**、**Codex CLI & ChatGPT Desktop**
-以及 **Google Antigravity** CLI/Desktop/IDE）的零依赖本地
+**`batch-fast`** 是一款面向**多个 AI Agent**（**Pi (`pi.dev`)**、**OpenCode
+V2**、**Claude Code & Claude Desktop**、**Codex CLI & ChatGPT Desktop** 以及
+**Google Antigravity** CLI/Desktop/IDE）的零依赖本地
 [MCP](https://modelcontextprotocol.io/)
 与原生扩展加速插件。它通过将高频代码搜索、符号定义/引用检索、多语言大纲提取、跨文件原子编辑与并发构建/测试合并为单次本地调用，并在会话启动时一次性注入
 `<50 ms` 的工作区快照，显著降低任务耗时、Token
 额度与上传流量——同时**完全无侵入**，不影响宿主原生界面、Diff 视图或安全校验。
 
 |                          每 10 操作模型轮次                          |                         综合折算 Token 额度                          |                   工具返回上传字节                   |                      溢盘与原生 UI 影响                       |
-|:--------------------------------------------------------------------:|:--------------------------------------------------------------------:|:----------------------------------------------------:|:-------------------------------------------------------------:|
+| :------------------------------------------------------------------: | :------------------------------------------------------------------: | :--------------------------------------------------: | :-----------------------------------------------------------: |
 | **-33.7%**<br><sub>`≥150k` 长上下文 `-38.2%` · 子代理 `-58.8%`</sub> | **-31.5%**<br><sub>`≥150k` 长上下文 `-36.5%` · 子代理 `-54.0%`</sub> | **-39.7%**<br><sub>未命中缓存新增输入 `-53.7%`</sub> | **0**<br><sub>`≤8.8 KB` 硬上限 · 原生 Diff 与 UI 零影响</sub> |
 
 <p align="center">
@@ -49,9 +49,8 @@ Pi、OpenCode、Claude、Codex 与 Antigravity 的零依赖本地批量 MCP
 
 在 MCP 服务端设置 `EXPERIMENTAL_BATCH_TUNING=1` 即可启用
 `apply_edits.patternEdits`（`[{ pattern, replacement, glob?, regex?, expectedMatches?, maxFiles? }]`），同时保持默认行为
-100% 不变。确定性多文件重构可从
-**2 轮合并为 1 轮（轮次 -50%、工具返回体积 -23.7%、CPU -33.3%）**，并保留原子
-`expectedMatches` 校验与内联 `verify`。
+100% 不变。确定性多文件重构可从 **2 轮合并为 1 轮（轮次 -50%、工具返回体积
+-23.7%、CPU -33.3%）**，并保留原子 `expectedMatches` 校验与内联 `verify`。
 
 <p align="center">
   <img src="assets/demo-experimental-tuning-zh.svg" alt="batch-fast EXPERIMENTAL_BATCH_TUNING=1 单轮重构演示：6 轮 48.2s 与 2 轮 14.1s 降至 1 轮 7.1s（轮次 -50%，返回 -23.7%，CPU -33.3%）" width="100%" />
@@ -92,8 +91,7 @@ irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 `
 bunx batch-fast install
 ```
 
-> [!TIP]
-> **Desktop 2.0 / IDE 启用提示：** 打开 Antigravity 侧边栏的
+> [!TIP] **Desktop 2.0 / IDE 启用提示：** 打开 Antigravity 侧边栏的
 > **Customizations → Installed**，确认 `agy-fast`
 > 已处于开启状态，然后开启一个**新会话**即可激活启动快照钩子与 MCP 工具。
 >
@@ -104,8 +102,8 @@ bunx batch-fast install
 > agy --dangerously-skip-permissions
 > ```
 >
-> *（该参数会自动批准所有工具权限请求且不再弹窗询问，建议仅在受信任的代码仓库中使用，或配合
-> `--sandbox` 一起启用。）*
+> _（该参数会自动批准所有工具权限请求且不再弹窗询问，建议仅在受信任的代码仓库中使用，或配合
+> `--sandbox` 一起启用。）_
 
 <details>
 <summary>更多安装方式（<code>npx</code> 独立 MCP 服务、本地克隆、直接克隆至插件目录、<code>agy</code> 官方 CLI、按项目团队共享、让 Antigravity 自动安装）</summary>
@@ -192,14 +190,13 @@ node dist/install.mjs install --project /path/to/your-repo
 
 ## 工作原理
 
-基于
-**55 个真实 Antigravity 会话**（**8,446 轮模型调用**、**17,302 次工具调用**、**55.25 小时**纯单
-Agent 活跃时间，详见脱敏报告
+基于 **55 个真实 Antigravity 会话**（**8,446 轮模型调用**、**17,302
+次工具调用**、**55.25 小时**纯单 Agent 活跃时间，详见脱敏报告
 [docs/ANALYSIS_REPORT.zh-CN.md](docs/ANALYSIS_REPORT.zh-CN.md)）的定量分析，任务慢的根因通常并非模型解码速度，而是
 4 项结构性开销：
 
 | 实测性能瓶颈                 | 定量开销                                                                                                               | `batch-fast` 的解决方案                                                                                     |
-|:-----------------------------|:-----------------------------------------------------------------------------------------------------------------------|:------------------------------------------------------------------------------------------------------------|
+| :--------------------------- | :--------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
 | **每轮固定首字等待（TTFT）** | 中位数 `~6.1 秒`（占中位数轮次约 `79%`；`68.1%` 轮次输出 `<700` tokens）                                               | 单次 MCP 调用平均打包 **4.89** 个逻辑操作（子代理达 **5.95×**），大幅削减无效往返轮次（每轮 `~6–8 秒`）     |
 | **工具串行校验与细粒度拆分** | `52.5%` 的 `edit_file` 是同轮同文件拆分；`46.3%` 的 `run_command` 是只读搜索（中位数 `~2.0 秒` vs 本地 `rg` `2.1 ms`） | 在本地常驻 Stdio MCP 中一次合并最多 20 条搜索、50 个文件编辑 + `verify` 或 12 条并发检查命令                |
 | **会话冷启动探索耗时**       | 前 3 轮平均花费 **49.2 秒**检查目录结构、git 状态与脚本                                                                | `SessionStart` 钩子仅在启动时运行一次（`~35–50 ms`），注入 `≤1.5 KB` 精简工作区快照                         |
@@ -239,7 +236,7 @@ MCP，同时把小文件与已知行段直接路由给本地白名单内置 `rea
 ### 插件组成
 
 | 模块                   | 文件路径                                                                            | 作用                                                                                                                                    |
-|:-----------------------|:------------------------------------------------------------------------------------|:----------------------------------------------------------------------------------------------------------------------------------------|
+| :--------------------- | :---------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
 | **原生插件清单**       | [`plugin.json`](plugin.json)                                                        | 符合官方规范的元数据，通过 `agy plugin validate --strict` 零警告校验                                                                    |
 | **本地常驻 MCP 服务**  | [`mcp_config.json`](mcp_config.json) → [`dist/mcp-server.mjs`](dist/mcp-server.mjs) | 常驻本地进程，在 `agy-fast_fast` 下以急加载（`"eager": true`）暴露 5 个强类型合并工具                                                   |
 | **会话启动快照钩子**   | [`hooks.json`](hooks.json) → [`dist/session-start.mjs`](dist/session-start.mjs)     | 仅在 `SessionStart` 运行一次（`~35–50 ms`，内置 `250 ms` 扫描熔断与系统/用户目录黑名单），注入 `≤1.5 KB` 项目/Git/目录快照              |
@@ -249,21 +246,21 @@ MCP，同时把小文件与已知行段直接路由给本地白名单内置 `rea
 
 ## 实测数据
 
-基于连续 **10 天脱敏真实编码轨迹** 统计（**14 场基线主会话 / 5,771 轮** vs.
-**7 场启用 `agy-fast` 主会话 / 901 轮**，以及
-**104 场基线 vs. 4 场插件子代理会话**；已剥离全部仓库名、路径与会话标识），`agy-fast`
+基于连续 **10 天脱敏真实编码轨迹** 统计（**14 场基线主会话 / 5,771 轮** vs. **7
+场启用 `agy-fast` 主会话 / 901 轮**，以及 **104 场基线 vs. 4
+场插件子代理会话**；已剥离全部仓库名、路径与会话标识），`agy-fast`
 单次调用平均打包 **4.89 个逻辑操作**（子代理达 **5.95×**）：
 
-| 核心指标 *（按“单位有效操作”归一化）*           |  主会话 · 基线 | 主会话 · `agy-fast` |        变化 | `≥150k` 长上下文主会话 |         子代理 |
-|:------------------------------------------------|---------------:|--------------------:|------------:|-----------------------:|---------------:|
+| 核心指标 _（按“单位有效操作”归一化）_           |  主会话 · 基线 | 主会话 · `agy-fast` |        变化 | `≥150k` 长上下文主会话 |         子代理 |
+| :---------------------------------------------- | -------------: | ------------------: | ----------: | ---------------------: | -------------: |
 | **每 10 操作所需模型轮次**                      |        5.23 轮 |         **3.47 轮** |  **-33.7%** |             **-38.2%** |     **-58.8%** |
-| **每 10 操作上行请求数** *（LLM + 远端校验）*   |        9.82 次 |         **6.05 次** |  **-38.4%** |             **-42.6%** |     **-62.0%** |
-| **Prompt Cache 命中率** *（失效尖峰占比）*      | 89.6% *(7.5%)* |  **94.0%** *(4.8%)* | **+4.4 pp** |     **95.0%** *(3.3%)* | 92.4% *(2.8%)* |
+| **每 10 操作上行请求数** _（LLM + 远端校验）_   |        9.82 次 |         **6.05 次** |  **-38.4%** |             **-42.6%** |     **-62.0%** |
+| **Prompt Cache 命中率** _（失效尖峰占比）_      | 89.6% _(7.5%)_ |  **94.0%** _(4.8%)_ | **+4.4 pp** |     **95.0%** _(3.3%)_ | 92.4% _(2.8%)_ |
 | **每操作全价新增输入（未命中缓存）**            |     10,413 tok |       **4,822 tok** |  **-53.7%** |             **-61.5%** |     **-51.3%** |
-| **每操作综合折算额度** *（权重 1 : 0.1 : 5）*   |      22,458 eq |       **15,387 eq** |  **-31.5%** |             **-36.5%** |     **-54.0%** |
-| **每操作工具返回上传字节** *（本地实测）*       |        5.06 KB |         **3.05 KB** |  **-39.7%** |             **-42.6%** |     **-13.3%** |
-| **每操作增量新增文本上传** *（增量同步口径）*   |        35.6 KB |         **16.5 KB** |  **-53.7%** |             **-61.6%** |     **-51.3%** |
-| **每操作全量历史文本上传** *（无状态重传估算）* |       342.2 KB |        **276.2 KB** |  **-19.3%** |             **-21.9%** |     **-58.9%** |
+| **每操作综合折算额度** _（权重 1 : 0.1 : 5）_   |      22,458 eq |       **15,387 eq** |  **-31.5%** |             **-36.5%** |     **-54.0%** |
+| **每操作工具返回上传字节** _（本地实测）_       |        5.06 KB |         **3.05 KB** |  **-39.7%** |             **-42.6%** |     **-13.3%** |
+| **每操作增量新增文本上传** _（增量同步口径）_   |        35.6 KB |         **16.5 KB** |  **-53.7%** |             **-61.6%** |     **-51.3%** |
+| **每操作全量历史文本上传** _（无状态重传估算）_ |       342.2 KB |        **276.2 KB** |  **-19.3%** |             **-21.9%** |     **-58.9%** |
 
 **`v0.2.x` 生产实测亮点：**
 
@@ -288,23 +285,22 @@ MCP，同时把小文件与已知行段直接路由给本地白名单内置 `rea
   **36.5%**）；换用保守缓存折扣（`1 : 0.25 : 4` →
   **-25.8%**）或高输出权重（`1 : 0.1 : 8` → **-29.4%**）结论一致。
 - **固定 Prompt 开销**：`rules/AGENTS.md` + `SessionStart` 快照每会话合计仅增加
-  **~1.7k tokens**（第 2 轮起命中缓存，每轮约 `170` eq tokens）；只要省掉
-  **1 次多余轮次**（`~44k` eq tokens）或 1 次大文件盲读即可回本 **20 倍以上**。
+  **~1.7k tokens**（第 2 轮起命中缓存，每轮约 `170` eq tokens）；只要省掉 **1
+  次多余轮次**（`~44k` eq tokens）或 1 次大文件盲读即可回本 **20 倍以上**。
 
 </details>
 
 ### 按 AI Agent 划分的 A/B/C 模拟 MCP 工作流基准（`bun run bench:abc`）
 
 在完全相同的 **26 个编码操作**（12 次搜索、3 次大纲、3 份切片、3 文件 6
-处编辑、2 条检查）上实测对比
-**A（基线单操作）**、**B（原版 `agy-fast` Node `v26.13.1`）** 与
-**C（`batch-fast` Bun `1.4.6` `--aot --trim`）**，并生成脱敏 `transcript.jsonl`
-由 `bun dist/benchmark.mjs analyze` 评分（详情见
+处编辑、2 条检查）上实测对比 **A（基线单操作）**、**B（原版 `agy-fast` Node
+`v26.13.1`）** 与 **C（`batch-fast` Bun `1.4.6` `--aot --trim`）**，并生成脱敏
+`transcript.jsonl` 由 `bun dist/benchmark.mjs analyze` 评分（详情见
 [docs/BENCHMARK.md](docs/BENCHMARK.md)）：
 
 | AI Agent                        | 方案                               | 工具调用次数 |       单操作工具返回 | 冷启动钩子 + 工作流耗时 | 总 CPU (`user+sys`) |             峰值 RSS |
-|:--------------------------------|:-----------------------------------|-------------:|---------------------:|------------------------:|--------------------:|---------------------:|
-| **Google Antigravity**          | A: 基线（单操作）                  |           26 |              4.02 KB |       106 ms *(无钩子)* |                   — |                    — |
+| :------------------------------ | :--------------------------------- | -----------: | -------------------: | ----------------------: | ------------------: | -------------------: |
+| **Google Antigravity**          | A: 基线（单操作）                  |           26 |              4.02 KB |       106 ms _(无钩子)_ |                   — |                    — |
 | **Google Antigravity**          | B: `agy-fast`（原版, Node 26）     |            6 |     1.14 KB (-71.6%) |                  160 ms |              370 ms |              71.1 MB |
 | **Google Antigravity**          | C: **`batch-fast` (Bun AoT+trim)** |        **6** | **1.14 KB (-71.6%)** | **50 ms** (**快 3.2x**) | **140 ms (-62.2%)** | **42.3 MB (-40.5%)** |
 | **Claude Code / Desktop**       | C: **`batch-fast` (Bun AoT+trim)** |        **6** | **1.14 KB (-71.6%)** |               **50 ms** |          **140 ms** |          **42.8 MB** |
@@ -321,7 +317,7 @@ Canary（`--compile --aot --minify --trim`）编译为零依赖单文件二进�
 [docs/BENCHMARK.md](docs/BENCHMARK.md)）：
 
 | 实测项                                                    | 原版 `agy-fast` (Node `v26.13.1`) | `batch-fast` (Bun `1.4.6` `--aot --trim`) | 变化                     |
-|:----------------------------------------------------------|----------------------------------:|------------------------------------------:|:-------------------------|
+| :-------------------------------------------------------- | --------------------------------: | ----------------------------------------: | :----------------------- |
 | **MCP 冷启动** (`initialize` + `tools/list`)              |                           69.1 ms |                               **12.3 ms** | **快 5.6x**              |
 | **`session-start` 钩子冷启动**                            |                           87.1 ms |                               **20.1 ms** | **快 4.3x**              |
 | **`batch_search`: `text` / `regex`**                      |                    16.0 / 16.3 ms |                          **7.7 / 7.9 ms** | **快 2.1x**              |
@@ -358,16 +354,15 @@ bun dist/benchmark.mjs compare \
 ## 5 个核心 MCP 工具
 
 | 任务场景                                                         | 推荐工具                                       | 核心原因                                                        |
-|:-----------------------------------------------------------------|:-----------------------------------------------|:----------------------------------------------------------------|
+| :--------------------------------------------------------------- | :--------------------------------------------- | :-------------------------------------------------------------- |
 | 执行 ≥2 条文本、正则、Glob、模糊路径或只读 Git 查询              | **`batch_search`**                             | 1 次调用并发跑最多 20 条查询（本地 `<70 ms`）                   |
-| 摸清未知大文件结构（单文件 `>800` 行，或 `≥3` 个 `>300` 行文件） | **`quick_outline`** *（或 **`read_slices`**）* | 扁平 `paths` 参数一次提取最多 40 个文件符号大纲，避免盲读整文件 |
+| 摸清未知大文件结构（单文件 `>800` 行，或 `≥3` 个 `>300` 行文件） | **`quick_outline`** _（或 **`read_slices`**）_ | 扁平 `paths` 参数一次提取最多 40 个文件符号大纲，避免盲读整文件 |
 | 读取 `1–2` 个文件（`<=800` 行）或已知行号区间                    | 内置 `read_file`                               | 本地白名单直放（`~7 ms`、单次 `46 KB / 800 行`、零安全校验）    |
 | 同轮多处/跨文件编辑，或“编辑 + 校验”                             | **`apply_edits`**                              | 原子或 `bestEffort` 落盘 + 可选内联 `verify`                    |
 | 执行 ≥2 条独立构建、检查、测试或诊断命令                         | **`run_checks`**                               | 受控并发执行，头尾折叠提取核心报错与测试汇总                    |
 
-> [!NOTE]
-> **Antigravity 急加载：** Antigravity 是一等插件目标——`batch-fast` 为其提供
-> `hooks.json` 钩子、`rules/AGENTS.md`
+> [!NOTE] **Antigravity 急加载：** Antigravity 是一等插件目标——`batch-fast`
+> 为其提供 `hooks.json` 钩子、`rules/AGENTS.md`
 > 规则、安装脚本与零延迟自动更新器。急加载模式下，宿主会为每次
 > `mcp_agy-fast_fast_*` 调用注入必填参数 `toolSummary`（详见
 > [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)）；该注入是 Antigravity
@@ -398,7 +393,8 @@ bun dist/benchmark.mjs compare \
 
 ### 2. `apply_edits` — 原子多处/跨文件编辑 + 内联校验
 
-- **单次最多 50 个文件**：默认全内存预校验后原子写入（任意失配或重叠均不改动磁盘）；大批量可传
+- **单次最多 50
+  个文件**：默认全内存预校验后原子写入（任意失配或重叠均不改动磁盘）；大批量可传
   `bestEffort: true`
   按文件原子提交成功项，并对失败项自动返回最相近代码行与行号漂移提示，便于精准重试。
 - **无损保留文件属性**：保留 CRLF/混合换行符、UTF-8 BOM、文件权限与软链接；支持
@@ -410,10 +406,12 @@ bun dist/benchmark.mjs compare \
 
 ### 3. `quick_outline` — 极简多语言符号大纲提取
 
-- **扁平参数，单次最多 40 个文件** *（推荐 10–20 个/批）*：仅需传入扁平
+- **扁平参数，单次最多 40 个文件** _（推荐 10–20 个/批）_：仅需传入扁平
   `paths: string[]` 即可提取起止行号，覆盖 **TypeScript / JavaScript**
-  *（含 Fastify/Express 路由与测试块）*、**HTML / Vue / Svelte**、**CSS / SCSS / Less**、**Python**、**Godot GDScript（`.gd`）**、**Go**、**Rust**、**Java / Kotlin / C# / Swift / C / C++**、**Shell**、**Markdown**
-  与 **JSON / YAML**，配合并行内置 `read_file` 极简顺手。
+  _（含 Fastify/Express 路由与测试块）_、**HTML / Vue / Svelte**、**CSS / SCSS /
+  Less**、**Python**、**Godot GDScript（`.gd`）**、**Go**、**Rust**、**Java /
+  Kotlin / C# / Swift / C / C++**、**Shell**、**Markdown** 与 **JSON /
+  YAML**，配合并行内置 `read_file` 极简顺手。
 
 ### 4. `read_slices` — 符号大纲 + 精确行段切片
 
@@ -423,7 +421,8 @@ bun dist/benchmark.mjs compare \
 
 ### 5. `run_checks` — 并发构建、规范检查、测试与诊断执行器
 
-- **单次最多 12 条命令**：在受控并发池（`concurrency: 1..8`）中并行执行独立非交互命令，支持单条超时强杀（`1..150 s`，单次调用共享
+- **单次最多 12
+  条命令**：在受控并发池（`concurrency: 1..8`）中并行执行独立非交互命令，支持单条超时强杀（`1..150 s`，单次调用共享
   `150 s` 预算以适配 Antigravity `180 s` MCP 上限）、ANSI 转义符清理，并在
   Windows 下自动透明解包针对白名单 CLI（`git`/`npm`/`node`/`rg`/`pytest`/`cargo`
   等）的冗余 `powershell -Command "..."` 包装，免去 PowerShell
@@ -485,16 +484,16 @@ bun dist/benchmark.mjs compare \
 ### 常用维护命令
 
 | 操作                                                                                                                        | 命令                                                                                                                        |
-|:----------------------------------------------------------------------------------------------------------------------------|:----------------------------------------------------------------------------------------------------------------------------|
-| **健康检查** *（Node 版本、`rg`、MCP 实时握手、`SessionStart` 延迟、严格清单校验、只读本地存储盘点）*                       | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs doctor`                                                            |
-| **仅检查更新** *（不修改文件）*                                                                                             | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --check`                                                    |
-| **立即更新并自检** *（先暂存冒烟校验再替换）*                                                                               | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update`                                                            |
-| **交互式更新 / 跳过指定版本** *（`[y]es/[n]o/[s]kip`，传 `none` 清除）*                                                     | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --prompt` *（或 `update --skip-version <ver\|none>`）*      |
-| **配置自动更新策略** *（`auto` \| `notify` \| `off`）*                                                                      | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --auto-update notify --interval 24`                         |
-| **切换 MCP 加载模式 / 编辑参数格式** *（`--tool-loading eager\|lazy`、`--edits-format auto\|array\|string`，自动更新保留）* | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --tool-loading lazy` *（或 `config --edits-format array`）* |
-| **CLI 直调模式** *（供 Swarm Worker 及无 MCP 环境通过 `run_command` 调用）*                                                 | `node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>`                    |
-| **独立 MCP Stdio 服务** *（供标准 MCP 客户端挂载；透传 `--tools`、`--schema-compat=minimal`、`--cli`）*                     | `npx -y batch-fast mcp` *（或 `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs mcp`）*                              |
-| **生成 MCP 配置 / 通用规则** *（`--host mcp-only\|json\|generic\|antigravity`、`--tools`、`--rules`）*                      | `npx -y batch-fast mcp-config --rules` *（或 `node .../dist/install.mjs mcp-config`）*                                      |
+| :-------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| **健康检查** _（Node 版本、`rg`、MCP 实时握手、`SessionStart` 延迟、严格清单校验、只读本地存储盘点）_                       | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs doctor`                                                            |
+| **仅检查更新** _（不修改文件）_                                                                                             | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --check`                                                    |
+| **立即更新并自检** _（先暂存冒烟校验再替换）_                                                                               | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update`                                                            |
+| **交互式更新 / 跳过指定版本** _（`[y]es/[n]o/[s]kip`，传 `none` 清除）_                                                     | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --prompt` _（或 `update --skip-version <ver\|none>`）_      |
+| **配置自动更新策略** _（`auto` \| `notify` \| `off`）_                                                                      | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --auto-update notify --interval 24`                         |
+| **切换 MCP 加载模式 / 编辑参数格式** _（`--tool-loading eager\|lazy`、`--edits-format auto\|array\|string`，自动更新保留）_ | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --tool-loading lazy` _（或 `config --edits-format array`）_ |
+| **CLI 直调模式** _（供 Swarm Worker 及无 MCP 环境通过 `run_command` 调用）_                                                 | `node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>`                    |
+| **独立 MCP Stdio 服务** _（供标准 MCP 客户端挂载；透传 `--tools`、`--schema-compat=minimal`、`--cli`）_                     | `npx -y batch-fast mcp` _（或 `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs mcp`）_                              |
+| **生成 MCP 配置 / 通用规则** _（`--host mcp-only\|json\|generic\|antigravity`、`--tools`、`--rules`）_                      | `npx -y batch-fast mcp-config --rules` _（或 `node .../dist/install.mjs mcp-config`）_                                      |
 | **一键干净卸载**                                                                                                            | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs uninstall`                                                         |
 
 > 在本地克隆目录中，也可直接使用 `./install.sh <子命令>`（macOS/Linux）或
@@ -505,8 +504,8 @@ bun dist/benchmark.mjs compare \
 - **0 ms 启动阻塞**：每 **4 小时**在 `SessionStart`
   吐出快照*之后*，异步拉起完全分离的后台更新进程（`dist/updater.mjs`）。
 - **先验证、再原子替换**：优先通过 `git ls-remote --tags`（无 `git` 时回退
-  GitHub Releases API）检测新版本，克隆至隔离暂存目录并完成
-  **MCP 实时冒烟校验**后，再按文件原子替换；损坏版本会被自动拦截，且用户自定义的
+  GitHub Releases API）检测新版本，克隆至隔离暂存目录并完成 **MCP
+  实时冒烟校验**后，再按文件原子替换；损坏版本会被自动拦截，且用户自定义的
   `rules/AGENTS.local.md`（需带 `---\ntrigger: always_on\n---` YAML frontmatter
   以便 Antigravity 加载，已加入
   `.gitignore`）在自动更新与手动重装时均会被完整保留。
@@ -517,22 +516,22 @@ bun dist/benchmark.mjs compare \
 <summary>环境变量覆盖与更新生效说明</summary>
 
 | 环境变量                           | 可选值 / 默认值                                                     | 说明                                                                                                                                                                                                                                                   |
-|:-----------------------------------|:--------------------------------------------------------------------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `BATCH_FAST_AUTO_UPDATE`           | `auto` *（默认）* \| `notify` \| `off`                              | 覆盖已保存的自动更新模式                                                                                                                                                                                                                               |
-| `BATCH_FAST_UPDATE_INTERVAL_HOURS` | `4` *（默认；`0.01..720`；CLI `--interval` 为 `1..720`）*           | 后台检查间隔（小时）                                                                                                                                                                                                                                   |
-| `BATCH_FAST_UPDATE_CHANNEL`        | `release` *（默认）* \| `main`                                      | 跟踪稳定发版标签或 `main` 分支                                                                                                                                                                                                                         |
+| :--------------------------------- | :------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BATCH_FAST_AUTO_UPDATE`           | `auto` _（默认）_ \| `notify` \| `off`                              | 覆盖已保存的自动更新模式                                                                                                                                                                                                                               |
+| `BATCH_FAST_UPDATE_INTERVAL_HOURS` | `4` _（默认；`0.01..720`；CLI `--interval` 为 `1..720`）_           | 后台检查间隔（小时）                                                                                                                                                                                                                                   |
+| `BATCH_FAST_UPDATE_CHANNEL`        | `release` _（默认）_ \| `main`                                      | 跟踪稳定发版标签或 `main` 分支                                                                                                                                                                                                                         |
 | `BATCH_FAST_REPO`                  | Git 仓库地址                                                        | 自定义镜像或 Fork 仓库地址                                                                                                                                                                                                                             |
-| `BATCH_FAST_TOOL_LOADING`          | `eager` *（默认）* \| `lazy`                                        | 覆盖安装/更新时写入 `mcp_config.json` 的 MCP 工具加载模式（亦支持 `config --tool-loading`）                                                                                                                                                            |
-| `BATCH_FAST_CACHE_DIR`             | 目录路径 *（默认 `~/.gemini/cache/agy-fast`）*                      | 覆盖本地缓存目录（存放 `config.json`、更新状态、锁文件与超限 `spills/` 溢写文件）                                                                                                                                                                      |
-| `BATCH_FAST_SPILL`                 | `1` *（默认）* \| `0` \| `off`                                      | 开启/关闭超限结果自动溢写到 `<cache>/spills/`（针对截断的 `run_checks` / `apply_edits(verify)` / `batch_search` 保存完整输出；单文件上限 2 MiB、最多保留 20 份 FIFO 轮转）                                                                             |
-| `BATCH_FAST_EDITS_FORMAT`          | `auto` *（默认）* \| `array` \| `string`                            | 控制 `apply_edits.edits` 参数格式策略（`auto` 在支持 `"eager": true` 的 CLI ≥1.5.8、桌面端 2.0、IDE 与第三方客户端统一走省 token 的强类型原生数组，在旧版懒加载 CLI 1.5.0–1.5.7 自动切换为 JSON 数组字符串以防 `[]` 丢参；服务端始终同时兼容两种格式） |
+| `BATCH_FAST_TOOL_LOADING`          | `eager` _（默认）_ \| `lazy`                                        | 覆盖安装/更新时写入 `mcp_config.json` 的 MCP 工具加载模式（亦支持 `config --tool-loading`）                                                                                                                                                            |
+| `BATCH_FAST_CACHE_DIR`             | 目录路径 _（默认 `~/.gemini/cache/agy-fast`）_                      | 覆盖本地缓存目录（存放 `config.json`、更新状态、锁文件与超限 `spills/` 溢写文件）                                                                                                                                                                      |
+| `BATCH_FAST_SPILL`                 | `1` _（默认）_ \| `0` \| `off`                                      | 开启/关闭超限结果自动溢写到 `<cache>/spills/`（针对截断的 `run_checks` / `apply_edits(verify)` / `batch_search` 保存完整输出；单文件上限 2 MiB、最多保留 20 份 FIFO 轮转）                                                                             |
+| `BATCH_FAST_EDITS_FORMAT`          | `auto` _（默认）_ \| `array` \| `string`                            | 控制 `apply_edits.edits` 参数格式策略（`auto` 在支持 `"eager": true` 的 CLI ≥1.5.8、桌面端 2.0、IDE 与第三方客户端统一走省 token 的强类型原生数组，在旧版懒加载 CLI 1.5.0–1.5.7 自动切换为 JSON 数组字符串以防 `[]` 丢参；服务端始终同时兼容两种格式） |
 | `BATCH_FAST_HOST`                  | 如 `cli@1.5.14`、`ide@2.7.0`、`desktop@2.34.0`                      | 手动覆盖自动探测到的 Antigravity 宿主端类型与版本                                                                                                                                                                                                      |
-| `BATCH_FAST_TOOLS`                 | 逗号分隔工具名 *（默认全部 5 个）*                                  | 仅暴露指定的 MCP 工具子集（亦支持 `--tools <列表>`）                                                                                                                                                                                                   |
-| `BATCH_FAST_SCHEMA_COMPAT`         | `standard` *（默认）* \| `minimal`                                  | 从 `tools/list` 剥离数值/数组范围约束关键字（`minimum`/`maximum`/`minItems`/`maxItems`），适配严格 JSON Schema 子集宿主（亦支持 `--schema-compat=minimal`，运行时校验不受影响）                                                                        |
-| `BATCH_FAST_WORKSPACE_BOUNDARY`    | `auto` \| `strict` \| `off` *（默认 `off`；设置根目录后为 `auto`）* | 对工具路径强制执行工作区边界校验（亦支持 `--workspace-boundary`）                                                                                                                                                                                      |
+| `BATCH_FAST_TOOLS`                 | 逗号分隔工具名 _（默认全部 5 个）_                                  | 仅暴露指定的 MCP 工具子集（亦支持 `--tools <列表>`）                                                                                                                                                                                                   |
+| `BATCH_FAST_SCHEMA_COMPAT`         | `standard` _（默认）_ \| `minimal`                                  | 从 `tools/list` 剥离数值/数组范围约束关键字（`minimum`/`maximum`/`minItems`/`maxItems`），适配严格 JSON Schema 子集宿主（亦支持 `--schema-compat=minimal`，运行时校验不受影响）                                                                        |
+| `BATCH_FAST_WORKSPACE_BOUNDARY`    | `auto` \| `strict` \| `off` _（默认 `off`；设置根目录后为 `auto`）_ | 对工具路径强制执行工作区边界校验（亦支持 `--workspace-boundary`）                                                                                                                                                                                      |
 | `BATCH_FAST_ALLOWED_ROOTS`         | 分隔符分隔的绝对路径                                                | 边界校验的可信工作区根目录（亦支持 `--allowed-roots`）                                                                                                                                                                                                 |
-| `BATCH_FAST_DISABLE_VERIFY`        | `1` \| `true` \| `0` \| `false` *（默认关闭）*                      | 移除 `apply_edits.verify` 的 Shell 执行能力（亦支持 `--disable-verify`）                                                                                                                                                                               |
-| `EXPERIMENTAL_BATCH_TUNING`        | `1` \| `true` \| `yes` \| `on` *（默认未设置）*                     | **可选启用：** 暴露 `apply_edits.patternEdits`（带 `expectedMatches` 守卫与内联 `verify` 的原子 glob/正则多文件编辑），将重构从 2 轮合并为 1 轮；默认行为保持 100% 不变                                                                                |
+| `BATCH_FAST_DISABLE_VERIFY`        | `1` \| `true` \| `0` \| `false` _（默认关闭）_                      | 移除 `apply_edits.verify` 的 Shell 执行能力（亦支持 `--disable-verify`）                                                                                                                                                                               |
+| `EXPERIMENTAL_BATCH_TUNING`        | `1` \| `true` \| `yes` \| `on` _（默认未设置）_                     | **可选启用：** 暴露 `apply_edits.patternEdits`（带 `expectedMatches` 守卫与内联 `verify` 的原子 glob/正则多文件编辑），将重构从 2 轮合并为 1 轮；默认行为保持 100% 不变                                                                                |
 
 > 旧版 `AGY_FAST_*` 变量名仍作为向后兼容别名受支持；两者同时设置时
 > `BATCH_FAST_*` 优先。
@@ -547,8 +546,8 @@ bun dist/benchmark.mjs compare \
 
 - **严格遵守官方接口**：仅使用 Antigravity
   官方文档定义的插件扩展机制（`plugin.json`、`mcp_config.json`、`hooks.json`、`rules/AGENTS.md`）。
-- **完全无侵入**：绝不影响 Antigravity
-  本身的表现与原生行为，**Diff 差异对比窗口**、**文件修改列表**、检查点与内置工具均保持原样工作。
+- **完全无侵入**：绝不影响 Antigravity 本身的表现与原生行为，**Diff
+  差异对比窗口**、**文件修改列表**、检查点与内置工具均保持原样工作。
 - **不篡改安全与程序文件**：不修改客户端程序文件，不绕过、不禁用任何内置安全评估机制或认证流程。
 - **零每步阻塞钩子**：不注册
   `PreToolUse`、`PostToolUse`、`PreInvocation`、`PostInvocation` 或 `Stop`
@@ -572,8 +571,8 @@ bun dist/benchmark.mjs compare \
 可以。在连续 10 天脱敏真实编码日志实测中，单次 MCP 调用平均打包约 4.9
 个操作，使每 10 次操作的模型轮次降低 **33.7%**、综合折算 Token 额度降低
 **31.5%**（`≥150k` 长上下文省 **36.5%**，子代理省
-**54.0%**）、工具回传上传字节降低 **39.7%**，且 `>60s` 卡顿轮次从
-**31.2% 降至 7.4%**。
+**54.0%**）、工具回传上传字节降低 **39.7%**，且 `>60s` 卡顿轮次从 **31.2% 降至
+7.4%**。
 
 ### `batch-fast` 会替代 Antigravity 内置的 `read_file` 或 `edit_file` 吗？
 
@@ -586,9 +585,9 @@ bun dist/benchmark.mjs compare \
 
 ### `batch-fast` 会触发自定义 Agent 4x 扣额或增加后台安全复审开销吗？为什么极小任务没调用 MCP 工具？
 
-- **不触发 4x 自定义 Agent 扣额**：`batch-fast`
-  **不含任何自定义 Agent**（`agents 0`），仅提供 5 个 MCP 工具、零审查的
-  `SessionStart` 钩子与路由规则。
+- **不触发 4x 自定义 Agent 扣额**：`batch-fast` **不含任何自定义
+  Agent**（`agents 0`），仅提供 5 个 MCP 工具、零审查的 `SessionStart`
+  钩子与路由规则。
 - **把串行安全审查压成 `1/N`**：在 Antigravity `v2.35+` / `v2.36+`
   后台安全监控下，内置 `read_file` 属白名单放行（0 次审查），而 MCP 工具、原生
   `edit_file` / `write_file` 与 shell 命令每次都会串行触发 `sir_flash_lite`
@@ -603,19 +602,22 @@ bun dist/benchmark.mjs compare \
 
 不会——Rule 3 采用的是**按上下文长度与场景分级**策略，而不是一刀切禁图：
 
-- **中短会话（`<150k` tokens）与像素级 UI / 设计稿还原**：允许主代理**直接看 1–2 张界面截图或设计稿**，保证对齐、留白、色彩层次与视觉细节不因文字转述失真。完成视觉调整、准备转入长链路多文件编码前，建议顺手执行一次
+- **中短会话（`<150k` tokens）与像素级 UI / 设计稿还原**：允许主代理**直接看 1–2
+  张界面截图或设计稿**，保证对齐、留白、色彩层次与视觉细节不因文字转述失真。完成视觉调整、准备转入长链路多文件编码前，建议顺手执行一次
   `/compact`（或新开会话）把历史图片剥离出上下文。
 - **长会话（`>150k` tokens）与批量截图 / 多页 QA / 单据 OCR**：在超过 `150k`
-  tokens 的长会话里直接塞入 `.png`/`.jpg`/`.webp` 会触发缓存失效与
-  **3–7× TTFT 悬崖（`40–97 秒/轮`）**，因此这类场景会自动委派子代理只回传结构化**纯文本结论**（选择器、数值、具体待修项）。
+  tokens 的长会话里直接塞入 `.png`/`.jpg`/`.webp` 会触发缓存失效与 **3–7× TTFT
+  悬崖（`40–97 秒/轮`）**，因此这类场景会自动委派子代理只回传结构化**纯文本结论**（选择器、数值、具体待修项）。
 - **视觉密集型项目的个人覆写**：如果你的前端工作流希望主代理始终无限制直接看图，只需在
   `<插件目录>/rules/AGENTS.local.md` 中添加个人覆盖规则（已加入
   `.gitignore`，自动更新与重装时永久保留）：
 
 ```markdown
 ---
+
 trigger: always_on
 ---
+
 Override Rule 3: Always allow direct image reads in the main session for
 UI/design review.
 ```

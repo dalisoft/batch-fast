@@ -7,7 +7,7 @@ branching model so `main` stays releasable and safe for one-command installers
 ## Branching Model
 
 | Branch                      | Role                                            | Protection                                                                                                          |
-|:----------------------------|:------------------------------------------------|:--------------------------------------------------------------------------------------------------------------------|
+| :-------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
 | `main`                      | Stable released code only (`vX.Y.Z` tags)       | Protected: PR + passing Linux/macOS/Windows CI & stress benchmark required; no direct push, force-push, or deletion |
 | `dev`                       | Active integration branch for upcoming releases | Protected against deletion & force-push; default target for feature/fix PRs and Dependabot                          |
 | `feat/*`, `fix/*`, `docs/*` | Short-lived topic branches branched from `dev`  | Automatically deleted after PR merge                                                                                |

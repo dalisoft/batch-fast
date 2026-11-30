@@ -17,7 +17,7 @@ anonymized execution transcripts and millisecond-resolution runtime event logs.
 ### 1.1 Sample Scope
 
 | Data Source                                       | Sample Size                                                                                                                              | Measured Signals                                                                                                                 |
-|:--------------------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------|
+| :------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
 | Session transcripts (`transcript.jsonl`)          | **55 real sessions**, **8,446 LLM turns**, **17,302 tool calls**, **103 complete multi-turn tasks**                                      | Active task duration, turn counts, tool batch sizes, effective throughput, and prompt cache hit rates                            |
 | Untruncated transcripts (`transcript_full.jsonl`) | **38 complete sessions** (with a 25-session deep subset)                                                                                 | Time breakdown by operation type, tool output volume in bytes, duplicate reads, tool failure rates, and shell command categories |
 | Millisecond runtime event logs                    | **100 main-model HTTP requests**, **129 remote safety evaluations**, **397 local safety checks**, **73 consecutive file-edit intervals** | Network RTT, Time to First Token (TTFT), per-tool remote check latency, and local disk edit latency                              |
@@ -40,7 +40,7 @@ anonymized execution transcripts and millisecond-resolution runtime event logs.
 ### 2.1 Single-Agent Active Time Components (198,902 s)
 
 | Component                                                   | Estimated Time (s) |                              Share | Measurement Basis                                                                  |
-|:------------------------------------------------------------|-------------------:|-----------------------------------:|:-----------------------------------------------------------------------------------|
+| :---------------------------------------------------------- | -----------------: | ---------------------------------: | :--------------------------------------------------------------------------------- |
 | Main-model Time to First Token (fixed per-turn TTFT)        |    49,883 – 64,593 |                  **25.1% – 32.5%** | 8,218 turns × measured P50 `6.07s` / mean `7.86s`                                  |
 | Model reasoning and token decoding                          |    84,509 – 99,219 |                  **42.5% – 49.9%** | 10,874,534 total output tokens                                                     |
 | Multi-tool stream buffer wait                               |             19,475 |                           **9.8%** | Delay between first and last tool creation within the same turn                    |
@@ -51,7 +51,7 @@ anonymized execution transcripts and millisecond-resolution runtime event logs.
 ### 2.2 Time by Operation Category (38 Complete Sessions)
 
 | Category                                                   | Turns | Tool Calls | LLM Time (s) | Stream Wait (s) | Tool Exec (s) | Total (s) | Share (excl. orchestration) |
-|:-----------------------------------------------------------|------:|-----------:|-------------:|----------------:|--------------:|----------:|----------------------------:|
+| :--------------------------------------------------------- | ----: | ---------: | -----------: | --------------: | ------------: | --------: | --------------------------: |
 | File edits and writes (`code_edit`)                        |   740 |      2,744 |       16,071 |          10,253 |         6,221 |    32,545 |                   **30.2%** |
 | Read-only file inspection (`read_only`)                    | 1,816 |      3,848 |       24,103 |           1,011 |         1,395 |    26,509 |                   **24.6%** |
 | Build, test, and ops commands (`shell_build_ops`)          |   736 |      1,135 |        9,041 |             906 |         5,352 |    15,299 |                   **14.2%** |
@@ -61,9 +61,8 @@ anonymized execution transcripts and millisecond-resolution runtime event logs.
 | Browser actions (`browser`)                                |   135 |        135 |        1,473 |              46 |           566 |     2,085 |                    **1.9%** |
 | Other (`other`)                                            |   109 |        202 |        1,337 |              90 |           168 |     1,595 |                    **1.5%** |
 
-Three
-categories—**file editing (30.2%), file reading (24.6%), and shell search (13.3%)**—account
-for **68.1%** of single-agent active time.
+Three categories—**file editing (30.2%), file reading (24.6%), and shell search
+(13.3%)**—account for **68.1%** of single-agent active time.
 
 ---
 
@@ -74,7 +73,7 @@ for **68.1%** of single-agent active time.
 Grouping all 8,446 LLM turns by `output_tokens` shows strong length sensitivity:
 
 | Output Token Bucket | Turns (Share) | Mean Output (tok) | Median Turn Time (s) | Mean Turn Time (s) | Effective TPS |
-|:--------------------|--------------:|------------------:|---------------------:|-------------------:|--------------:|
+| :------------------ | ------------: | ----------------: | -------------------: | -----------------: | ------------: |
 | `0 - 100`           |    788 (9.3%) |                76 |                  8.0 |               16.8 |       **4.5** |
 | `100 - 300`         | 2,747 (32.5%) |               189 |                  8.0 |               13.0 |      **14.5** |
 | `300 - 700`         | 2,214 (26.2%) |               452 |                  9.0 |               12.2 |      **37.0** |
@@ -86,9 +85,9 @@ From millisecond event logs:
 
 - Lightweight auxiliary requests to the same API domain receive HTTP headers in
   **0.90 s (P50)**, confirming base network RTT is under 1 s.
-- Main-model TTFT from tool completion to HTTP response headers is
-  **6.07 s (P50)** and **7.86 s (mean)** (P90 **14.67 s**), whereas subsequent
-  streaming until the first tool starts takes only **1.61 s (P50)**.
+- Main-model TTFT from tool completion to HTTP response headers is **6.07 s
+  (P50)** and **7.86 s (mean)** (P90 **14.67 s**), whereas subsequent streaming
+  until the first tool starts takes only **1.61 s (P50)**.
 - **68.1%** of all turns emit fewer than 700 output tokens. On a median turn,
   roughly **79%** of LLM-stage time is spent waiting for the first byte.
 
@@ -107,16 +106,16 @@ a remote lightweight safety evaluation:
   latency (consecutive reads take **6.69 ms P50**).
 - Each remote evaluation blocks for **1.57 s (P50)** / **1.61 s (mean)** /
   **1.97 s (P90)** and uploads **26–47 KB** of formatted trajectory context. In
-  contrast, the actual local disk modification of `edit_file` takes
-  **43.47 ms (P50)**.
-- Overlap analysis across 137 evaluation timestamps confirms
-  **max concurrency = 1 (0 overlaps)**: multiple tool calls emitted in the same
-  turn are evaluated and executed strictly sequentially.
+  contrast, the actual local disk modification of `edit_file` takes **43.47 ms
+  (P50)**.
+- Overlap analysis across 137 evaluation timestamps confirms **max concurrency =
+  1 (0 overlaps)**: multiple tool calls emitted in the same turn are evaluated
+  and executed strictly sequentially.
 
 Measured tool-stage execution time (P50) scales linearly with batch size:
 
 | Calls in One Turn | `read_file` (s) |   `edit_file` (s)    | `write_file` (s) |
-|:-----------------:|:---------------:|:--------------------:|:----------------:|
+| :---------------: | :-------------: | :------------------: | :--------------: |
 |         2         |       0.0       |       **4.0**        |     **4.0**      |
 |         3         |       0.0       |       **6.0**        |     **7.0**      |
 |         4         |       0.0       |       **7.0**        |     **8.5**      |
@@ -128,8 +127,8 @@ Measured tool-stage execution time (P50) scales linearly with batch size:
 When a model emits multiple tool calls in a single turn, execution does not
 begin until all tool call arguments finish streaming.
 
-- Across 55 sessions, this wait totals
-  **19,475 seconds (9.8% of single-agent active time)**.
+- Across 55 sessions, this wait totals **19,475 seconds (9.8% of single-agent
+  active time)**.
 - Within `code_edit`, stream buffering accounts for **31.5%** of category time.
   For turns with 6+ `edit_file` calls, median stream wait is **17.0 s**,
   followed by **14.0 s** of serial execution.
@@ -138,8 +137,8 @@ begin until all tool call arguments finish streaming.
 
 1. **Consecutive single-tool chains**: **51.7% – 53.9%** of tool turns invoke
    only 1 tool. Across 38 complete sessions, back-to-back single-tool turns for
-   `read_file` (368 extra turns) and `run_command` (271 extra turns) added
-   **639 mergeable turns**.
+   `read_file` (368 extra turns) and `run_command` (271 extra turns) added **639
+   mergeable turns**.
 2. **Single-block `edit_file` fragmentation**: Out of 2,463 `edit_file` calls,
    **1,293 (52.5%)** were extra split edits targeting the same file in the same
    turn. In the 25-session subset, **42.1%** of edited files required 3 or more
@@ -150,9 +149,9 @@ begin until all tool call arguments finish streaming.
    `find`, `ls`, `sed`) and **4.1% (67)** were read-only `git` commands
    (`status`, `diff`, `log`, `show`)—**46.3%** combined. Local `rg` cold start
    is **2.1 ms**, yet each shell invocation took **2.0 s P50 (2.6 s mean)**.
-4. **Cold-start exploration**: The first 3 turns of each session averaged
-   **49.2 s**, mostly listing directories, checking `git status`, and reading
-   project scripts.
+4. **Cold-start exploration**: The first 3 turns of each session averaged **49.2
+   s**, mostly listing directories, checking `git status`, and reading project
+   scripts.
 
 ### Finding 5: Full-File Reads Inflate Context and Increase TTFT
 
@@ -160,7 +159,7 @@ Total tool output appended to conversation history across 38 complete sessions
 (**55.67 MB** total):
 
 | Tool              | Returned Bytes |     Share | Calls | Mean per Call |       Calls >= 10 KB |
-|:------------------|---------------:|----------:|------:|--------------:|---------------------:|
+| :---------------- | -------------: | --------: | ----: | ------------: | -------------------: |
 | `read_file`       |   **45.60 MB** | **81.9%** | 4,838 |       9,425 B | **1,568 (31.41 MB)** |
 | `run_command`     |        6.01 MB |     10.8% | 1,629 |       3,691 B |        237 (2.45 MB) |
 | `webview_browser` |        1.72 MB |      3.1% |   135 |      12,755 B |         72 (1.29 MB) |
@@ -182,7 +181,7 @@ compaction), sharp prompt cache hit drops (>50% drop, 252 events) correlate
 strongly with inter-turn elapsed time:
 
 | Inter-Turn Gap | Cache Misses / Transitions | Miss Rate |
-|:---------------|---------------------------:|----------:|
+| :------------- | -------------------------: | --------: |
 | `< 60 s`       |                 62 / 4,468 |  **1.4%** |
 | `60 - 180 s`   |                   60 / 377 | **15.9%** |
 | `180 - 300 s`  |                    15 / 43 | **34.9%** |
@@ -211,7 +210,7 @@ specification:
 ### 4.2 Mapping Problems to Solutions
 
 | Finding                                                                                                | `agy-fast` Solution                                                       | Implementation Summary                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-|:-------------------------------------------------------------------------------------------------------|:--------------------------------------------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| :----------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Finding 4: 46.3% of shell calls are read-only searches and git checks                                  | **`batch_search` (MCP tool 1)**                                           | Runs up to 20 mixed `text`, `regex`, `glob`, `fuzzy`, and read-only `git` queries concurrently in one call. Uses `rg` (2.1 ms cold start) with automatic pure-Node.js fallback, strict read-only git allowlist/flag validation, and a hard `<=8.8 KB` UTF-8 inline cap.                                                                                                                                                                                                                        |
 | Findings 2, 3, 4: 52.5% of `edit_file` calls are same-file splits; edit and verify take separate turns | **`apply_edits` (MCP tool 2)**                                            | Applies multiple non-contiguous edits across up to 50 files atomically (or per-file atomic via `bestEffort: true` with closest-line/drifted-line recovery hints; preserves CRLF, file permissions, and symlinks; supports line-range narrowing and optional inline `verify` command).                                                                                                                                                                                                          |
 | Finding 5: `read_file` accounts for 81.9% of returned context bytes                                    | **`quick_outline` & `read_slices` (MCP tools 3 & 4)**                     | Extracts multi-language symbol outlines across 15 formats (TS/JS, HTML/Vue/Svelte, CSS/SCSS/Less, Python, Godot GDScript, Go, Rust, C/C++/Java/Kotlin/C#/Swift, Shell, Markdown, JSON/YAML) for up to 40 files per call (`quick_outline` uses a flat `paths` array; `read_slices` also piggybacks tiny targeted slices under `<=8.8 KB`). Keeps parallel built-in `read_file` for `1–2` files (`<=800` lines) and known line ranges where the local allowlist is already ~7 ms (`46 KB/call`). |
@@ -240,7 +239,7 @@ Relative to the 55-session single-agent baseline (mean 39.4 turns / 79.2 tool
 calls / 17.6 min):
 
 | Metric                              | Baseline                                 | Target Direction with `agy-fast`                     |
-|:------------------------------------|:-----------------------------------------|:-----------------------------------------------------|
+| :---------------------------------- | :--------------------------------------- | :--------------------------------------------------- |
 | First-3-turn cold-start exploration | 49.2 s mean                              | **-40% to -65%** via `SessionStart` snapshot         |
 | Edit-stage tool calls               | 3.71 calls/turn (52.5% same-file splits) | **-60% to -75%** via `apply_edits` + inline `verify` |
 | Read-only search shell calls        | 46.3% of `run_command`                   | **-65% to -80%** via `batch_search`                  |

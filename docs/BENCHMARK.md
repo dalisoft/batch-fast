@@ -2,8 +2,8 @@
 
 This document compares the original **`agy-fast` / `agy-port`** Node.js runtime
 bundles (`dist/mcp-server.mjs`, `dist/session-start.mjs`) against
-**`batch-fast`** compiled as a standalone zero-dependency binary with
-**Bun `1.4.6` Canary** (`--compile --aot --minify --trim`).
+**`batch-fast`** compiled as a standalone zero-dependency binary with **Bun
+`1.4.6` Canary** (`--compile --aot --minify --trim`).
 
 ## Environment
 
@@ -24,7 +24,7 @@ bundles (`dist/mcp-server.mjs`, `dist/session-start.mjs`) against
 ## Latency Comparison
 
 | Operation                                                     | Original `agy-fast` (Node `v26.13.1`) | Bun `1.4.6` AoT+trim (2-pass `rg`) | Bun `1.4.6` AoT+trim (1-pass `rg`) | Speedup vs. Original |
-|---------------------------------------------------------------|--------------------------------------:|-----------------------------------:|-----------------------------------:|---------------------:|
+| ------------------------------------------------------------- | ------------------------------------: | ---------------------------------: | ---------------------------------: | -------------------: |
 | **Cold MCP startup** (`initialize` + `tools/list`)            |                               69.1 ms |                            11.8 ms |                        **12.3 ms** |      **5.6x faster** |
 | **Cold `session-start` hook**                                 |                               87.1 ms |                            20.1 ms |                        **20.1 ms** |      **4.3x faster** |
 | **`batch_search`: `text`** (`resolveHostCompat`)              |                               16.0 ms |                            13.4 ms |                         **7.7 ms** |      **2.1x faster** |
@@ -41,12 +41,12 @@ bundles (`dist/mcp-server.mjs`, `dist/session-start.mjs`) against
 ## Memory & CPU Usage (`/usr/bin/time -l`)
 
 - **Idle** measured on `initialize` + `tools/list` + EOF.
-- **Load** measured across
-  **20 consecutive `batch_search` `mixed 4-query` calls** (`text` + `regex` +
-  `symbol` + `git`), including all spawned `rg` and `git` child processes.
+- **Load** measured across **20 consecutive `batch_search` `mixed 4-query`
+  calls** (`text` + `regex` + `symbol` + `git`), including all spawned `rg` and
+  `git` child processes.
 
 | Metric                                                  | Original `agy-fast` (Node `v26.13.1`) | Bun `1.4.6` AoT+trim (2-pass `rg`) | Bun `1.4.6` AoT+trim (1-pass `rg`) | Change vs. Original |
-|---------------------------------------------------------|--------------------------------------:|-----------------------------------:|-----------------------------------:|--------------------:|
+| ------------------------------------------------------- | ------------------------------------: | ---------------------------------: | ---------------------------------: | ------------------: |
 | **Idle RSS** (`initialize` + `tools/list`)              |                               47.9 MB |                            29.0 MB |                        **28.8 MB** |          **-39.9%** |
 | **Idle Peak Footprint**                                 |                               18.8 MB |                            15.1 MB |                        **14.8 MB** |          **-21.3%** |
 | **Load Peak RSS** (20x `mixed 4-query`)                 |                              111.5 MB |                            75.0 MB |                        **69.8 MB** |          **-37.4%** |
@@ -58,9 +58,9 @@ bundles (`dist/mcp-server.mjs`, `dist/session-start.mjs`) against
 
 ## De-Identified Local Session Replay (11 Sessions / 1,262 Ops)
 
-Derived from `bun dist/benchmark.mjs analyze --local --json` across
-**11 baseline coding sessions** (**1,045** LLM turns, **1,262** tool calls,
-**0** identifiers/paths/repo names):
+Derived from `bun dist/benchmark.mjs analyze --local --json` across **11
+baseline coding sessions** (**1,045** LLM turns, **1,262** tool calls, **0**
+identifiers/paths/repo names):
 
 - **59** read-only search commands -> **15** `batch_search` calls (4 queries
   each)
@@ -74,7 +74,7 @@ Derived from `bun dist/benchmark.mjs analyze --local --json` across
 Replaying all **151 batched MCP calls** end-to-end under `/usr/bin/time -l`:
 
 | Metric (151 batched MCP calls)    | Original `agy-fast` (Node `v26.13.1`) | `batch-fast` (Bun `1.4.6` `--aot --trim`) |                    Delta |
-|-----------------------------------|--------------------------------------:|------------------------------------------:|-------------------------:|
+| --------------------------------- | ------------------------------------: | ----------------------------------------: | -----------------------: |
 | **Wall Time**                     |                              1,000 ms |                                **450 ms** | **2.2x faster** (-55.0%) |
 | **Total CPU Time (`user + sys`)** |          3,860 ms (`2,480u + 1,380s`) |          **2,940 ms (`1,920u + 1,020s`)** |               **-23.8%** |
 | **Peak RSS**                      |                              144.6 MB |                               **78.0 MB** |               **-46.1%** |
@@ -87,16 +87,15 @@ Replaying all **151 batched MCP calls** end-to-end under `/usr/bin/time -l`:
 Reproducible via `bun run bench:abc`
 ([scripts/bench-abc.ts](../scripts/bench-abc.ts)): executes the same
 **26-operation coding workflow** (12 searches, 3 outlines, 3x120L slices, 6
-hunks across 3 files in `dryRun`, 2 check commands) across
-**A (`Baseline` single-op)**, **B (`agy-fast` original Node `v26.13.1`)**, and
-**C (`batch-fast` Bun `1.4.6` `--aot --trim`)**, emits de-identified
-`transcript.jsonl` files, scores them with `bun dist/benchmark.mjs analyze`, and
-measures cold hook + MCP workflow wall time, CPU time, and Peak RSS via
-`/usr/bin/time -l`:
+hunks across 3 files in `dryRun`, 2 check commands) across **A (`Baseline`
+single-op)**, **B (`agy-fast` original Node `v26.13.1`)**, and **C (`batch-fast`
+Bun `1.4.6` `--aot --trim`)**, emits de-identified `transcript.jsonl` files,
+scores them with `bun dist/benchmark.mjs analyze`, and measures cold hook + MCP
+workflow wall time, CPU time, and Peak RSS via `/usr/bin/time -l`:
 
 | AI Agent                        | Variant                            | Tool Calls (Turns/10 ops) |     Tool-Return / op |   Cold Hook + Workflow Wall | Total CPU (`user+sys`) |             Peak RSS |
-|:--------------------------------|:-----------------------------------|--------------------------:|---------------------:|----------------------------:|-----------------------:|---------------------:|
-| **Google Antigravity**          | A: Baseline (single-op)            |              26 (`10.00`) |              4.02 KB |          106 ms *(no hook)* |                      — |                    — |
+| :------------------------------ | :--------------------------------- | ------------------------: | -------------------: | --------------------------: | ---------------------: | -------------------: |
+| **Google Antigravity**          | A: Baseline (single-op)            |              26 (`10.00`) |              4.02 KB |          106 ms _(no hook)_ |                      — |                    — |
 | **Google Antigravity**          | B: `agy-fast` (original, Node 26)  |                6 (`6.67`) |     1.14 KB (-71.6%) |                      160 ms |                 370 ms |              71.1 MB |
 | **Google Antigravity**          | C: **`batch-fast` (Bun AoT+trim)** |            **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** (**3.2x faster**) |    **140 ms (-62.2%)** | **42.3 MB (-40.5%)** |
 | **Claude Code / Desktop**       | C: **`batch-fast` (Bun AoT+trim)** |            **6 (`6.67`)** | **1.14 KB (-71.6%)** |                   **50 ms** |             **140 ms** |          **42.8 MB** |
@@ -104,9 +103,9 @@ measures cold hook + MCP workflow wall time, CPU time, and Peak RSS via
 | **Pi (`pi.dev`)**               | C: **`batch-fast` (Bun AoT+trim)** |            **6 (`6.67`)** | **1.14 KB (-71.6%)** |                   **50 ms** |             **150 ms** |          **42.3 MB** |
 | **OpenCode (V2)**               | C: **`batch-fast` (Bun AoT+trim)** |            **6 (`6.67`)** | **1.14 KB (-71.6%)** |                   **50 ms** |             **150 ms** |          **42.2 MB** |
 
-*(Original `agy-fast` targets Antigravity natively; `batch-fast` adds native
+_(Original `agy-fast` targets Antigravity natively; `batch-fast` adds native
 `session-start` hook formats and MCP handshakes for Claude, Codex/ChatGPT, Pi,
-and OpenCode.)*
+and OpenCode.)_
 
 ### Opt-In `EXPERIMENTAL_BATCH_TUNING=1` (1-Turn Pattern Refactor + Verify)
 
@@ -119,7 +118,7 @@ inside the `≤1280 B` schema budget. Default behavior
 Measured on a 3-file symbol refactor + inline `verify` (`bun run bench:abc`):
 
 | Variant                                                          | MCP Calls (Turns) |  Tool-Return Bytes | Wall Time |   CPU (`user+sys`) |    Peak RSS |
-|:-----------------------------------------------------------------|------------------:|-------------------:|----------:|-------------------:|------------:|
+| :--------------------------------------------------------------- | ----------------: | -----------------: | --------: | -----------------: | ----------: |
 | `agy-fast` (Node 26, `batch_search` + `apply_edits`)             |                 2 |              434 B |     60 ms |              60 ms |     31.2 MB |
 | `batch-fast` default (Bun, `batch_search` + `apply_edits`)       |                 2 |              434 B |     50 ms |              60 ms |     31.6 MB |
 | **`batch-fast` (`EXPERIMENTAL_BATCH_TUNING=1`, `patternEdits`)** |      **1 (-50%)** | **331 B (-23.7%)** | **50 ms** | **40 ms (-33.3%)** | **31.0 MB** |

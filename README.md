@@ -30,17 +30,16 @@ English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 
 **`batch-fast`** is a zero-dependency, policy-compliant local
 [MCP](https://modelcontextprotocol.io/) and native extension accelerator for
-**multiple AI Agents** — **Pi (`pi.dev`)**, **OpenCode (V2)**,
-**Claude Code & Claude Desktop**, **Codex CLI & ChatGPT Desktop**, and
-**Google Antigravity** (CLI `agy`, Desktop 2.0, and IDE). It cuts agent
-wall-clock latency, billable token quota, and upload traffic by consolidating
-high-frequency searches, symbol lookups, multi-language outlines, atomic
-multi-file edits, and build/test checks into batched local calls—and injecting a
-sub-50 ms workspace snapshot once per session—without altering your host's
-native UI, diff viewer, or safety checks.
+**multiple AI Agents** — **Pi (`pi.dev`)**, **OpenCode (V2)**, **Claude Code &
+Claude Desktop**, **Codex CLI & ChatGPT Desktop**, and **Google Antigravity**
+(CLI `agy`, Desktop 2.0, and IDE). It cuts agent wall-clock latency, billable
+token quota, and upload traffic by consolidating high-frequency searches, symbol
+lookups, multi-language outlines, atomic multi-file edits, and build/test checks
+into batched local calls—and injecting a sub-50 ms workspace snapshot once per
+session—without altering your host's native UI, diff viewer, or safety checks.
 
 |                      LLM Turns / 10 Actions                      |                       Est. Billable Quota                        |                   Tool-Return Upload                   |                       Spills & Native UI Impact                       |
-|:----------------------------------------------------------------:|:----------------------------------------------------------------:|:------------------------------------------------------:|:---------------------------------------------------------------------:|
+| :--------------------------------------------------------------: | :--------------------------------------------------------------: | :----------------------------------------------------: | :-------------------------------------------------------------------: |
 | **-33.7%**<br><sub>`-38.2%` ≥150k ctx · `-58.8%` subagents</sub> | **-31.5%**<br><sub>`-36.5%` ≥150k ctx · `-54.0%` subagents</sub> | **-39.7%**<br><sub>`-53.7%` uncached fresh input</sub> | **0**<br><sub>`≤8.8 KB` inline cap · Native diff & UI untouched</sub> |
 
 <p align="center">
@@ -51,11 +50,11 @@ native UI, diff viewer, or safety checks.
 <summary>Opt-in <code>EXPERIMENTAL_BATCH_TUNING=1</code> demo (~50% faster than <code>agy-fast</code>: 2 turns → 1 turn on refactors)</summary>
 
 Set `EXPERIMENTAL_BATCH_TUNING=1` on the MCP server to enable
-`apply_edits.patternEdits` (`[{ pattern, replacement, glob?, regex?,
-expectedMatches?, maxFiles? }]`) while keeping default behavior 100% unchanged.
-Deterministic multi-file refactors collapse from **2 turns → 1 turn (-50%
-turns, -23.7% tool-return bytes, -33.3% CPU)** with atomic `expectedMatches`
-guards and inline `verify`.
+`apply_edits.patternEdits`
+(`[{ pattern, replacement, glob?, regex?, expectedMatches?, maxFiles? }]`) while
+keeping default behavior 100% unchanged. Deterministic multi-file refactors
+collapse from **2 turns → 1 turn (-50% turns, -23.7% tool-return bytes, -33.3%
+CPU)** with atomic `expectedMatches` guards and inline `verify`.
 
 <p align="center">
   <img src="assets/demo-experimental-tuning.svg" alt="batch-fast EXPERIMENTAL_BATCH_TUNING=1 1-turn refactor demo: 6 turns (48.2s) and 2 turns (14.1s) reduced to 1 turn (7.1s, -50% turns, -23.7% return, -33.3% CPU)" width="100%" />
@@ -113,10 +112,9 @@ irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 `
 bunx batch-fast install
 ```
 
-> [!TIP]
-> **Activating in Desktop 2.0 / IDE:** Open **Customizations → Installed** in
-> Antigravity, confirm `agy-fast` is enabled, and start a **new session** to
-> load the `SessionStart` hook and MCP tools.
+> [!TIP] **Activating in Desktop 2.0 / IDE:** Open
+> **Customizations → Installed** in Antigravity, confirm `agy-fast` is enabled,
+> and start a **new session** to load the `SessionStart` hook and MCP tools.
 >
 > **Launching `agy` CLI without approval prompts (optional):** To auto-approve
 > `agy-fast` MCP calls and tool permissions without prompting on every step,
@@ -126,8 +124,8 @@ bunx batch-fast install
 > agy --dangerously-skip-permissions
 > ```
 >
-> *(Official `agy` flag that auto-approves all tool permission requests without
-> prompting — use only in trusted repositories, or pair with `--sandbox`.)*
+> _(Official `agy` flag that auto-approves all tool permission requests without
+> prompting — use only in trusted repositories, or pair with `--sandbox`.)_
 
 <details>
 <summary>More installation options (standalone MCP via <code>npx</code>, local clone, direct git clone, <code>agy</code> CLI, per-repo team install, or ask Antigravity)</summary>
@@ -224,7 +222,7 @@ rarely limited by token generation speed. Instead, four structural bottlenecks
 dominate wall-clock time:
 
 | Measured Bottleneck                | Empirical Cost                                                                                                                                    | How `batch-fast` Eliminates It                                                                                                                         |
-|:-----------------------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------|:-------------------------------------------------------------------------------------------------------------------------------------------------------|
+| :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Per-turn TTFT floor**            | `~6.1 s` median TTFT (`79%` of a median turn; `68.1%` of turns emit `<700` tokens)                                                                | Batches an average of **4.89** logical actions per MCP call (`5.95×` in subagents), cutting unnecessary round-trip turns (`~6–8 s` each)               |
 | **Serial checks & fragmented ops** | `52.5%` of `edit_file` calls are same-file splits; `46.3%` of `run_command` calls are read-only searches (`~2.0 s` median vs `2.1 ms` local `rg`) | Consolidates up to 20 searches, 50 file edits + `verify`, or 12 build/test commands inside one persistent local Stdio MCP server                       |
 | **Cold-start exploration**         | First 3 turns average **49.2 seconds** inspecting directory layout, git state, and scripts                                                        | `SessionStart` hook injects a `≤1.5 KB` snapshot (git state, 2-level tree, multi-module scripts) once in `~35–50 ms`                                   |
@@ -265,7 +263,7 @@ writer, and inline `verify` pipeline:
 ### Plugin Components
 
 | Component                   | Path                                                                                | Role                                                                                                                                                                 |
-|:----------------------------|:------------------------------------------------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| :-------------------------- | :---------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Plugin Manifest**         | [`plugin.json`](plugin.json)                                                        | Standard Antigravity manifest; passes `agy plugin validate --strict`                                                                                                 |
 | **Local Stdio MCP Server**  | [`mcp_config.json`](mcp_config.json) → [`dist/mcp-server.mjs`](dist/mcp-server.mjs) | Persistent local process exposing 5 eagerly loaded composite tools (`"eager": true`) under `agy-fast_fast`                                                           |
 | **Startup Snapshot Hook**   | [`hooks.json`](hooks.json) → [`dist/session-start.mjs`](dist/session-start.mjs)     | Runs once on `SessionStart` (`~35–50 ms`, `250 ms` scan circuit-breaker + OS/home-dir skip list), emitting a `≤1.5 KB` workspace snapshot                            |
@@ -275,34 +273,33 @@ writer, and inline `verify` pipeline:
 
 ## Real-World Benchmarks
 
-Across **10 days of sanitized real coding transcripts**
-(**14 baseline main sessions / 5,771 turns** vs.
-**7 `agy-fast` main sessions / 901 turns**, plus
+Across **10 days of sanitized real coding transcripts** (**14 baseline main
+sessions / 5,771 turns** vs. **7 `agy-fast` main sessions / 901 turns**, plus
 **104 baseline vs. 4 `agy-fast` subagent sessions**; all repository names,
 paths, and identifiers stripped), each `agy-fast` call batched an average of
 **4.89 logical operations** (`5.95×` in subagents):
 
-| Metric *(normalized per logical action)*                        | Main Sessions (Baseline) | Main Sessions (`agy-fast`) |       Delta | `≥150k` Long Context |      Subagents |
-|:----------------------------------------------------------------|-------------------------:|---------------------------:|------------:|---------------------:|---------------:|
+| Metric _(normalized per logical action)_                        | Main Sessions (Baseline) | Main Sessions (`agy-fast`) |       Delta | `≥150k` Long Context |      Subagents |
+| :-------------------------------------------------------------- | -----------------------: | -------------------------: | ----------: | -------------------: | -------------: |
 | **LLM turns / 10 actions**                                      |                     5.23 |                   **3.47** |  **-33.7%** |           **-38.2%** |     **-58.8%** |
-| **Upstream requests / 10 actions** *(LLM + remote checks)*      |                     9.82 |                   **6.05** |  **-38.4%** |           **-42.6%** |     **-62.0%** |
-| **Prompt Cache hit rate** *(miss spikes)*                       |           89.6% *(7.5%)* |         **94.0%** *(4.8%)* | **+4.4 pp** |   **95.0%** *(3.3%)* | 92.4% *(2.8%)* |
+| **Upstream requests / 10 actions** _(LLM + remote checks)_      |                     9.82 |                   **6.05** |  **-38.4%** |           **-42.6%** |     **-62.0%** |
+| **Prompt Cache hit rate** _(miss spikes)_                       |           89.6% _(7.5%)_ |         **94.0%** _(4.8%)_ | **+4.4 pp** |   **95.0%** _(3.3%)_ | 92.4% _(2.8%)_ |
 | **Uncached fresh input / action**                               |               10,413 tok |              **4,822 tok** |  **-53.7%** |           **-61.5%** |     **-51.3%** |
-| **Est. billable quota / action** *(1 : 0.1 : 5)*                |                22,458 eq |              **15,387 eq** |  **-31.5%** |           **-36.5%** |     **-54.0%** |
-| **Tool-return upload / action** *(actual local bytes)*          |                  5.06 KB |                **3.05 KB** |  **-39.7%** |           **-42.6%** |     **-13.3%** |
-| **Incremental text upload / action** *(fresh input est.)*       |                  35.6 KB |                **16.5 KB** |  **-53.7%** |           **-61.6%** |     **-51.3%** |
-| **Full-context text upload / action** *(stateless resend est.)* |                 342.2 KB |               **276.2 KB** |  **-19.3%** |           **-21.9%** |     **-58.9%** |
+| **Est. billable quota / action** _(1 : 0.1 : 5)_                |                22,458 eq |              **15,387 eq** |  **-31.5%** |           **-36.5%** |     **-54.0%** |
+| **Tool-return upload / action** _(actual local bytes)_          |                  5.06 KB |                **3.05 KB** |  **-39.7%** |           **-42.6%** |     **-13.3%** |
+| **Incremental text upload / action** _(fresh input est.)_       |                  35.6 KB |                **16.5 KB** |  **-53.7%** |           **-61.6%** |     **-51.3%** |
+| **Full-context text upload / action** _(stateless resend est.)_ |                 342.2 KB |               **276.2 KB** |  **-19.3%** |           **-21.9%** |     **-58.9%** |
 
 **Production hardening highlights (`v0.2.x`):**
 
 - **0 disk spills** across 134 consecutive `v0.2.x` MCP calls — strict `≤8.8 KB`
   UTF-8 inline cap prevents Antigravity's `output.txt` spill-to-disk extra
   turns.
-- **+75% effective throughput (`35.1 → 61.5 tok/s`)** and
-  **`>60s` stall turns reduced from `31.2% → 7.4%`** in a same-session
-  before/after `v0.2.1` comparison (99 vs. 374 turns) once multimodal
-  screenshots were isolated out of `>180k`-token main sessions (`0` screenshots
-  loaded in main coding sessions post-upgrade).
+- **+75% effective throughput (`35.1 → 61.5 tok/s`)** and **`>60s` stall turns
+  reduced from `31.2% → 7.4%`** in a same-session before/after `v0.2.1`
+  comparison (99 vs. 374 turns) once multimodal screenshots were isolated out of
+  `>180k`-token main sessions (`0` screenshots loaded in main coding sessions
+  post-upgrade).
 - **0 lazy-load schema-read turns** — compact schemas are inlined directly in
   [`rules/AGENTS.md`](rules/AGENTS.md).
 
@@ -329,15 +326,15 @@ paths, and identifiers stripped), each `agy-fast` call batched an average of
 ### A/B/C Simulated MCP Workflow by AI Agent (`bun run bench:abc`)
 
 Reproducible same-workload benchmark (**26 coding operations**: 12 searches, 3
-outlines, 3 slices, 6 hunks across 3 files, 2 checks) executed live across
-**A (`Baseline` single-op)**, **B (`agy-fast` original Node `v26.13.1`)**, and
-**C (`batch-fast` Bun `1.4.6` `--aot --trim`)**, scored with
+outlines, 3 slices, 6 hunks across 3 files, 2 checks) executed live across **A
+(`Baseline` single-op)**, **B (`agy-fast` original Node `v26.13.1`)**, and **C
+(`batch-fast` Bun `1.4.6` `--aot --trim`)**, scored with
 `bun dist/benchmark.mjs analyze` on de-identified `transcript.jsonl` files (see
 [docs/BENCHMARK.md](docs/BENCHMARK.md)):
 
 | AI Agent                        | Variant                            | Tool Calls |     Tool-Return / op |   Cold Hook + Workflow Wall |    CPU (`user+sys`) |             Peak RSS |
-|:--------------------------------|:-----------------------------------|-----------:|---------------------:|----------------------------:|--------------------:|---------------------:|
-| **Google Antigravity**          | A: Baseline (single-op)            |         26 |              4.02 KB |          106 ms *(no hook)* |                   — |                    — |
+| :------------------------------ | :--------------------------------- | ---------: | -------------------: | --------------------------: | ------------------: | -------------------: |
+| **Google Antigravity**          | A: Baseline (single-op)            |         26 |              4.02 KB |          106 ms _(no hook)_ |                   — |                    — |
 | **Google Antigravity**          | B: `agy-fast` (original, Node 26)  |          6 |     1.14 KB (-71.6%) |                      160 ms |              370 ms |              71.1 MB |
 | **Google Antigravity**          | C: **`batch-fast` (Bun AoT+trim)** |      **6** | **1.14 KB (-71.6%)** | **50 ms** (**3.2x faster**) | **140 ms (-62.2%)** | **42.3 MB (-40.5%)** |
 | **Claude Code / Desktop**       | C: **`batch-fast` (Bun AoT+trim)** |      **6** | **1.14 KB (-71.6%)** |                   **50 ms** |          **140 ms** |          **42.8 MB** |
@@ -345,13 +342,15 @@ outlines, 3 slices, 6 hunks across 3 files, 2 checks) executed live across
 | **Pi (`pi.dev`)**               | C: **`batch-fast` (Bun AoT+trim)** |      **6** | **1.14 KB (-71.6%)** |                   **50 ms** |          **150 ms** |          **42.3 MB** |
 | **OpenCode (V2)**               | C: **`batch-fast` (Bun AoT+trim)** |      **6** | **1.14 KB (-71.6%)** |                   **50 ms** |          **150 ms** |          **42.2 MB** |
 
-> [!TIP]
-> **Opt-in `EXPERIMENTAL_BATCH_TUNING=1`:** Set `EXPERIMENTAL_BATCH_TUNING=1` on
-> the MCP server to enable `apply_edits.patternEdits` (atomic glob/regex
-> multi-file edits with `expectedMatches` guard + inline `verify`), collapsing
-> deterministic refactors from **2 turns → 1 turn (-50% turns, -23.7%
-> tool-return bytes, -33.3% CPU)** while keeping default behavior 100%
-> unchanged (see [docs/BENCHMARK.md](docs/BENCHMARK.md)).
+> [!TIP] **Opt-in `EXPERIMENTAL_BATCH_TUNING=1`:** Set
+> `EXPERIMENTAL_BATCH_TUNING=1` on the MCP server to enable
+> `apply_edits.patternEdits` (atomic glob/regex multi-file edits with
+> `expectedMatches` guard + inline `verify`), collapsing deterministic refactors
+> from
+> **2 turns → 1 turn (-50% turns, -23.7%
+> tool-return bytes, -33.3% CPU)**
+> while keeping default behavior 100% unchanged (see
+> [docs/BENCHMARK.md](docs/BENCHMARK.md)).
 
 ### Runtime & Single-Binary Benchmarks (Bun Canary `--aot --trim`)
 
@@ -363,7 +362,7 @@ original `agy-fast` on Node `v26.13.1` (see
 and reproduction steps):
 
 | Operation                                                      | Original `agy-fast` (Node `v26.13.1`) | `batch-fast` (Bun `1.4.6` `--aot --trim`) | Delta                        |
-|:---------------------------------------------------------------|--------------------------------------:|------------------------------------------:|:-----------------------------|
+| :------------------------------------------------------------- | ------------------------------------: | ----------------------------------------: | :--------------------------- |
 | **Cold MCP startup** (`initialize` + `tools/list`)             |                               69.1 ms |                               **12.3 ms** | **5.6x faster**              |
 | **Cold `session-start` hook**                                  |                               87.1 ms |                               **20.1 ms** | **4.3x faster**              |
 | **`batch_search`: `text` / `regex`**                           |                        16.0 / 16.3 ms |                          **7.7 / 7.9 ms** | **2.1x faster**              |
@@ -402,28 +401,28 @@ bun dist/benchmark.mjs compare \
 ## The 5 MCP Tools
 
 | Scenario                                                          | Preferred Tool                               | Why                                                                             |
-|:------------------------------------------------------------------|:---------------------------------------------|:--------------------------------------------------------------------------------|
+| :---------------------------------------------------------------- | :------------------------------------------- | :------------------------------------------------------------------------------ |
 | Run ≥2 text, regex, glob, fuzzy, or read-only git queries         | **`batch_search`**                           | 1 call for up to 20 concurrent queries (`<70 ms` local)                         |
-| Map unknown large files (`>800` lines, or `≥3` `>300`-line files) | **`quick_outline`** *(or **`read_slices`**)* | Flat `paths`-only symbol outlines across up to 40 files without full-file dumps |
+| Map unknown large files (`>800` lines, or `≥3` `>300`-line files) | **`quick_outline`** _(or **`read_slices`**)_ | Flat `paths`-only symbol outlines across up to 40 files without full-file dumps |
 | Read `1–2` files (`<=800` lines) or known line ranges             | Built-in `read_file`                         | Locally allowlisted (`~7 ms`, `46 KB / 800 lines`, 0 safety check)              |
 | Edit ≥2 hunks/files in one turn, or edit + verify                 | **`apply_edits`**                            | Atomic or `bestEffort` multi-file edits + optional inline `verify`              |
 | Run ≥2 independent build, lint, test, or diagnostic commands      | **`run_checks`**                             | Concurrent execution with head-tail folded error-focused output                 |
 
-> [!NOTE]
-> **Antigravity eager loading:** Antigravity is the first-class plugin target —
-> `batch-fast` ships its `hooks.json` hooks, `rules/AGENTS.md` rules, installer,
-> and zero-latency auto-updater for it. Under eager loading, the host injects a
-> required `toolSummary` argument into every `mcp_agy-fast_fast_*` call (see
-> [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)); this injection is an Antigravity
-> eager-loading behavior — it does not apply to lazy `call_mcp_tool` calls or
-> standalone MCP hosts. Include it (a short summary of what the call does) or
-> the first call fails with `missing property 'toolSummary'`.
+> [!NOTE] **Antigravity eager loading:** Antigravity is the first-class plugin
+> target — `batch-fast` ships its `hooks.json` hooks, `rules/AGENTS.md` rules,
+> installer, and zero-latency auto-updater for it. Under eager loading, the host
+> injects a required `toolSummary` argument into every `mcp_agy-fast_fast_*`
+> call (see [`rules/AGENTS.md` Rule 1](rules/AGENTS.md)); this injection is an
+> Antigravity eager-loading behavior — it does not apply to lazy `call_mcp_tool`
+> calls or standalone MCP hosts. Include it (a short summary of what the call
+> does) or the first call fails with `missing property 'toolSummary'`.
 >
 > **Multi-host ports (Pi, OpenCode V2, Claude Code / Desktop, Codex CLI /
-> ChatGPT Desktop):** See [docs/PORTS.md](docs/PORTS.md) or run:
+> ChatGPT Desktop):**
+> See [docs/PORTS.md](docs/PORTS.md) or run:
 >
 > | Host                            | Install Command                                       | Config / Rules Snippet                                   |
-> |:--------------------------------|:------------------------------------------------------|:---------------------------------------------------------|
+> | :------------------------------ | :---------------------------------------------------- | :------------------------------------------------------- |
 > | **Pi (`pi.dev`)**               | `node dist/install.mjs install --host pi`             | `node dist/install.mjs mcp-config --host pi`             |
 > | **OpenCode (V2)**               | `node dist/install.mjs install --host opencode`       | `node dist/install.mjs mcp-config --host opencode`       |
 > | **Claude Code**                 | `node dist/install.mjs install --host claude-code`    | `node dist/install.mjs mcp-config --host claude-code`    |
@@ -467,14 +466,13 @@ bun dist/benchmark.mjs compare \
 
 ### 3. `quick_outline` — Flat Multi-Language Symbol Outlines
 
-- **Up to 40 files per call** *(10–20 recommended per batch)*: Takes a flat
+- **Up to 40 files per call** _(10–20 recommended per batch)_: Takes a flat
   `paths: string[]` array to extract exact `[startLine, endLine]` symbol/section
-  maps for **TypeScript / JavaScript**
-  *(incl. Fastify/Express routes & test blocks)*, **HTML / Vue / Svelte**,
-  **CSS / SCSS / Less**, **Python**, **Godot GDScript (`.gd`)**, **Go**,
-  **Rust**, **Java / Kotlin / C# / Swift / C / C++**, **Shell**, **Markdown**,
-  and **JSON / YAML**—making outline-first exploration effortless before
-  parallel built-in `read_file`.
+  maps for **TypeScript / JavaScript** _(incl. Fastify/Express routes & test
+  blocks)_, **HTML / Vue / Svelte**, **CSS / SCSS / Less**, **Python**, **Godot
+  GDScript (`.gd`)**, **Go**, **Rust**, **Java / Kotlin / C# / Swift / C /
+  C++**, **Shell**, **Markdown**, and **JSON / YAML**—making outline-first
+  exploration effortless before parallel built-in `read_file`.
 
 ### 4. `read_slices` — Symbol Outlines + Targeted Line Slices
 
@@ -552,16 +550,16 @@ bun dist/benchmark.mjs compare \
 ### Day-to-Day CLI Reference
 
 | Task                                                                                                                                        | Command                                                                                                                   |
-|:--------------------------------------------------------------------------------------------------------------------------------------------|:--------------------------------------------------------------------------------------------------------------------------|
-| **Health check** *(Node, `rg`, live MCP handshake, `SessionStart` latency, manifest validation, read-only local storage health)*            | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs doctor`                                                          |
-| **Check for updates** *(read-only)*                                                                                                         | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --check`                                                  |
-| **Update now** *(stages & runs MCP smoke test before swapping)*                                                                             | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update`                                                          |
-| **Interactive update / skip a version** *(`[y]es/[n]o/[s]kip`, or `none` to clear)*                                                         | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --prompt` *(or `update --skip-version <ver\|none>`)*      |
-| **Configure auto-update** *(`auto` \| `notify` \| `off`)*                                                                                   | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --auto-update notify --interval 24`                       |
-| **Switch MCP tool loading / edits format** *(`--tool-loading eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)* | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --tool-loading lazy` *(or `config --edits-format array`)* |
-| **Direct CLI mode** *(for Swarm workers & non-MCP scripts)*                                                                                 | `node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>`                  |
-| **Standalone MCP stdio server** *(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)*                              | `npx -y batch-fast mcp` *(or `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs mcp`)*                              |
-| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity`, `--tools`, `--rules`)*                             | `npx -y batch-fast mcp-config --rules` *(or `node .../dist/install.mjs mcp-config`)*                                      |
+| :------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------ |
+| **Health check** _(Node, `rg`, live MCP handshake, `SessionStart` latency, manifest validation, read-only local storage health)_            | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs doctor`                                                          |
+| **Check for updates** _(read-only)_                                                                                                         | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --check`                                                  |
+| **Update now** _(stages & runs MCP smoke test before swapping)_                                                                             | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update`                                                          |
+| **Interactive update / skip a version** _(`[y]es/[n]o/[s]kip`, or `none` to clear)_                                                         | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --prompt` _(or `update --skip-version <ver\|none>`)_      |
+| **Configure auto-update** _(`auto` \| `notify` \| `off`)_                                                                                   | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --auto-update notify --interval 24`                       |
+| **Switch MCP tool loading / edits format** _(`--tool-loading eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)_ | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --tool-loading lazy` _(or `config --edits-format array`)_ |
+| **Direct CLI mode** _(for Swarm workers & non-MCP scripts)_                                                                                 | `node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>`                  |
+| **Standalone MCP stdio server** _(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)_                              | `npx -y batch-fast mcp` _(or `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs mcp`)_                              |
+| **Generate MCP config / generic rules** _(`--host mcp-only\|json\|generic\|antigravity`, `--tools`, `--rules`)_                             | `npx -y batch-fast mcp-config --rules` _(or `node .../dist/install.mjs mcp-config`)_                                      |
 | **Uninstall cleanly**                                                                                                                       | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs uninstall`                                                       |
 
 > From a local repository clone, `./install.sh <command>` (macOS/Linux) and
@@ -571,7 +569,7 @@ bun dist/benchmark.mjs compare \
 ### Zero-Latency Background Auto-Updater
 
 - **0 ms session startup cost:** Every **4 hours**, `SessionStart` spawns a
-  detached background process (`dist/updater.mjs`) *after* emitting the
+  detached background process (`dist/updater.mjs`) _after_ emitting the
   workspace snapshot.
 - **Verified before swap:** Checks GitHub release tags (`git ls-remote --tags`
   with GitHub Releases API fallback), clones into an isolated staging directory,
@@ -588,22 +586,22 @@ bun dist/benchmark.mjs compare \
 <summary>Environment variable overrides &amp; applying updates</summary>
 
 | Environment Variable               | Values / Default                                                             | Purpose                                                                                                                                                                                                                                        |
-|:-----------------------------------|:-----------------------------------------------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `BATCH_FAST_AUTO_UPDATE`           | `auto` *(default)* \| `notify` \| `off`                                      | Overrides saved auto-update mode                                                                                                                                                                                                               |
-| `BATCH_FAST_UPDATE_INTERVAL_HOURS` | `4` *(default; `0.01..720`; CLI `--interval`: `1..720`)*                     | Background check interval in hours                                                                                                                                                                                                             |
-| `BATCH_FAST_UPDATE_CHANNEL`        | `release` *(default)* \| `main`                                              | Track stable semver release tags or `main`                                                                                                                                                                                                     |
+| :--------------------------------- | :--------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BATCH_FAST_AUTO_UPDATE`           | `auto` _(default)_ \| `notify` \| `off`                                      | Overrides saved auto-update mode                                                                                                                                                                                                               |
+| `BATCH_FAST_UPDATE_INTERVAL_HOURS` | `4` _(default; `0.01..720`; CLI `--interval`: `1..720`)_                     | Background check interval in hours                                                                                                                                                                                                             |
+| `BATCH_FAST_UPDATE_CHANNEL`        | `release` _(default)_ \| `main`                                              | Track stable semver release tags or `main`                                                                                                                                                                                                     |
 | `BATCH_FAST_REPO`                  | Git URL                                                                      | Use a custom mirror or fork                                                                                                                                                                                                                    |
-| `BATCH_FAST_TOOL_LOADING`          | `eager` *(default)* \| `lazy`                                                | Overrides the MCP tool loading mode written to `mcp_config.json` during install/update (also `config --tool-loading`)                                                                                                                          |
-| `BATCH_FAST_CACHE_DIR`             | Directory path *(default: `~/.gemini/cache/agy-fast`)*                       | Overrides the local cache directory for `config.json`, update state, lock files, and overflow `spills/`                                                                                                                                        |
-| `BATCH_FAST_SPILL`                 | `1` *(default)* \| `0` \| `off`                                              | Enables/disables zero-dep spill-on-overflow saving full output of truncated `run_checks` / `apply_edits(verify)` / `batch_search` calls under `<cache>/spills/` (capped at 2 MiB/file, 20-file FIFO rotation)                                  |
-| `BATCH_FAST_EDITS_FORMAT`          | `auto` *(default)* \| `array` \| `string`                                    | Controls `apply_edits.edits` schema (`auto` uses token-saving native arrays on eager-capable CLI ≥1.5.8, Desktop 2.0, IDE, and third-party hosts, and switches to JSON array strings on pre-eager CLI 1.5.0–1.5.7; server always accepts both) |
+| `BATCH_FAST_TOOL_LOADING`          | `eager` _(default)_ \| `lazy`                                                | Overrides the MCP tool loading mode written to `mcp_config.json` during install/update (also `config --tool-loading`)                                                                                                                          |
+| `BATCH_FAST_CACHE_DIR`             | Directory path _(default: `~/.gemini/cache/agy-fast`)_                       | Overrides the local cache directory for `config.json`, update state, lock files, and overflow `spills/`                                                                                                                                        |
+| `BATCH_FAST_SPILL`                 | `1` _(default)_ \| `0` \| `off`                                              | Enables/disables zero-dep spill-on-overflow saving full output of truncated `run_checks` / `apply_edits(verify)` / `batch_search` calls under `<cache>/spills/` (capped at 2 MiB/file, 20-file FIFO rotation)                                  |
+| `BATCH_FAST_EDITS_FORMAT`          | `auto` _(default)_ \| `array` \| `string`                                    | Controls `apply_edits.edits` schema (`auto` uses token-saving native arrays on eager-capable CLI ≥1.5.8, Desktop 2.0, IDE, and third-party hosts, and switches to JSON array strings on pre-eager CLI 1.5.0–1.5.7; server always accepts both) |
 | `BATCH_FAST_HOST`                  | e.g. `cli@1.5.14`, `ide@2.7.0`, `desktop@2.34.0`                             | Overrides auto-detected Antigravity host surface & version                                                                                                                                                                                     |
-| `BATCH_FAST_TOOLS`                 | Comma-separated tool names *(default: all 5)*                                | Exposes only the specified MCP tool subset (also `--tools <list>`)                                                                                                                                                                             |
-| `BATCH_FAST_SCHEMA_COMPAT`         | `standard` *(default)* \| `minimal`                                          | Strips numeric/array range keywords (`minimum`/`maximum`/`minItems`/`maxItems`) from `tools/list` for strict JSON Schema subset hosts (also `--schema-compat=minimal`; runtime validation stays unchanged)                                     |
-| `BATCH_FAST_WORKSPACE_BOUNDARY`    | `auto` \| `strict` \| `off` *(default: `off`, or `auto` when roots are set)* | Enforces workspace boundary checks on tool paths (also `--workspace-boundary`)                                                                                                                                                                 |
+| `BATCH_FAST_TOOLS`                 | Comma-separated tool names _(default: all 5)_                                | Exposes only the specified MCP tool subset (also `--tools <list>`)                                                                                                                                                                             |
+| `BATCH_FAST_SCHEMA_COMPAT`         | `standard` _(default)_ \| `minimal`                                          | Strips numeric/array range keywords (`minimum`/`maximum`/`minItems`/`maxItems`) from `tools/list` for strict JSON Schema subset hosts (also `--schema-compat=minimal`; runtime validation stays unchanged)                                     |
+| `BATCH_FAST_WORKSPACE_BOUNDARY`    | `auto` \| `strict` \| `off` _(default: `off`, or `auto` when roots are set)_ | Enforces workspace boundary checks on tool paths (also `--workspace-boundary`)                                                                                                                                                                 |
 | `BATCH_FAST_ALLOWED_ROOTS`         | Delimiter-separated absolute paths                                           | Trusted workspace roots for boundary checks (also `--allowed-roots`)                                                                                                                                                                           |
-| `BATCH_FAST_DISABLE_VERIFY`        | `1` \| `true` \| `0` \| `false` *(default: off)*                             | Removes `apply_edits.verify` shell execution (also `--disable-verify`)                                                                                                                                                                         |
-| `EXPERIMENTAL_BATCH_TUNING`        | `1` \| `true` \| `yes` \| `on` *(default: unset)*                            | **Opt-in:** exposes `apply_edits.patternEdits` (atomic glob/regex multi-file edits with `expectedMatches` guard + inline `verify`) to collapse refactors from 2 turns to 1; default behavior stays 100% unchanged                              |
+| `BATCH_FAST_DISABLE_VERIFY`        | `1` \| `true` \| `0` \| `false` _(default: off)_                             | Removes `apply_edits.verify` shell execution (also `--disable-verify`)                                                                                                                                                                         |
+| `EXPERIMENTAL_BATCH_TUNING`        | `1` \| `true` \| `yes` \| `on` _(default: unset)_                            | **Opt-in:** exposes `apply_edits.patternEdits` (atomic glob/regex multi-file edits with `expectedMatches` guard + inline `verify`) to collapse refactors from 2 turns to 1; default behavior stays 100% unchanged                              |
 
 > Legacy `AGY_FAST_*` names remain supported as backwards-compatible aliases;
 > `BATCH_FAST_*` takes precedence when both are set.
@@ -697,19 +695,21 @@ No — Rule 3 uses **tiered image hygiene** rather than a blanket ban:
 
 ```markdown
 ---
+
 trigger: always_on
 ---
+
 Override Rule 3: Always allow direct image reads in the main session for
 UI/design review.
 ```
 
 ### Which AI agents and operating systems are supported?
 
-`batch-fast` supports **Pi (`pi.dev`)**, **OpenCode (V2)**,
-**Claude Code & Claude Desktop**, **Codex CLI & ChatGPT Desktop**, and
-**Google Antigravity** (CLI `agy`, Desktop 2.0, IDE) across
-**macOS, Linux, and Windows**. It requires **Bun >= 1.2** with zero runtime
-dependencies (optional `ripgrep`/`rg` with automatic in-process fallback).
+`batch-fast` supports **Pi (`pi.dev`)**, **OpenCode (V2)**, **Claude Code &
+Claude Desktop**, **Codex CLI & ChatGPT Desktop**, and **Google Antigravity**
+(CLI `agy`, Desktop 2.0, IDE) across **macOS, Linux, and Windows**. It requires
+**Bun >= 1.2** with zero runtime dependencies (optional `ripgrep`/`rg` with
+automatic in-process fallback).
 
 ### Does `batch-fast` send any code or transcript data to external servers?
 

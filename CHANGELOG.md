@@ -10,7 +10,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- feat(install): configure Pi and write OpenCode MCP under mcp.servers (`4ed9e93`)
+- feat(install): configure Pi and write OpenCode MCP under mcp.servers
+  (`4ed9e93`)
 
 ### Other
 
@@ -188,8 +189,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
     even when paired with passing `diff: true`; disable via
     `AGY_FAST_SPILL=0`/`off`).
 - **Compact `+-2`-line `diff: true` output for `apply_edits`
-  (`src/tools/apply-edits.ts`, `src/mcp-server-core.ts`, `src/cli-runner.ts`, #78,
-  thanks `@acrot0`)**
+  (`src/tools/apply-edits.ts`, `src/mcp-server-core.ts`, `src/cli-runner.ts`,
+  #78, thanks `@acrot0`)**
   - Added optional `diff: true` (and `--cli edit --diff`) emitting compact
     unified `+-2`-line diff hunks within leftover inline budget without crowding
     out applied summaries, `verify` diagnostics, or trailing spill footers.
@@ -303,8 +304,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
     (using `realpathSync.native` on Windows 8.3 paths) so multiple installations
     or isolated profiles never collide on update state.
 - **Validated `workspacePaths` preference in `SessionStart` & PowerShell
-  `-NoProfile` (`src/utils/session-workspace.ts`, `src/utils/exec-utils.ts`, #81,
-  thanks `@yzd05`)**
+  `-NoProfile` (`src/utils/session-workspace.ts`, `src/utils/exec-utils.ts`,
+  #81, thanks `@yzd05`)**
   - Preferred validated `workspacePaths` when host `cwd` points inside the
     plugin dir and passed `-NoProfile` when invoking PowerShell on Windows.
 - **Accurate `streamWaitSec` attribution with `update_focus`/`update_steps` &
@@ -319,12 +320,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### 简体中文摘要（v0.3.3）
 
-- **工具边界零依赖超限溢写（#113 感谢 `@1-pluto1`，Closes #80）**：`run_checks`、`apply_edits`
-  内联 `verify`（含 `diff: true` 通过时保持 footer 末尾锚定）与 `batch_search`
-  超出 `8.8 KB` 内联上限时，自动将完整输出写入私有 `0o700`/`0o600`
-  缓存文件（单文件上限 2 MiB、20 份 FIFO 轮转、严格防
-  symlink/越权校验），并在末尾附带 `Full output saved:` 路径提示（可通过
-  `AGY_FAST_SPILL=0`/`off` 关闭）。
+- **工具边界零依赖超限溢写（#113 感谢 `@1-pluto1`，Closes
+  #80）**：`run_checks`、`apply_edits` 内联 `verify`（含 `diff: true` 通过时保持
+  footer 末尾锚定）与 `batch_search` 超出 `8.8 KB`
+  内联上限时，自动将完整输出写入私有 `0o700`/`0o600` 缓存文件（单文件上限 2
+  MiB、20 份 FIFO 轮转、严格防 symlink/越权校验），并在末尾附带
+  `Full output saved:` 路径提示（可通过 `AGY_FAST_SPILL=0`/`off` 关闭）。
 - **`apply_edits` 紧凑差异
   `diff: true`、批次报错可操作化与行号微漂移自动纠偏（#78 感谢 `@acrot0`；#100
   感谢 `@iazrael`）**：新增可选 `+-2` 行紧凑 `diff: true`；优化 `bestEffort`
@@ -338,9 +339,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
   `HOME`/`USERPROFILE` 防护；`scripts/test.mjs` 隔离宿主环境变量；CI 新增
   Windows `install.ps1` PowerShell AST 校验。
 - **常驻规则瘦身 ~26% + v2.36 路由、前端读图分级与三语文档同步
-  （#97/#95 感谢 `@1-pluto1`；#91 感谢 `@Komorebi-GZM`）**：将
-  `rules/AGENTS.md` 从 `8,466 B`（`v0.3.2`）精简至 `6,236 B`；单文件
-  `quick_outline` 门槛上调至 `>800` 行对齐免审 `read_file`，抑制低效 `batch=1`
+  （#97/#95 感谢 `@1-pluto1`；#91 感谢 `@Komorebi-GZM`）**：将 `rules/AGENTS.md`
+  从 `8,466 B`（`v0.3.2`）精简至 `6,236 B`；单文件 `quick_outline` 门槛上调至
+  `>800` 行对齐免审 `read_file`，抑制低效 `batch=1`
   调用并强调唯一代码块免传行号与溢写文件读取指引；Rule 3
   改为按上下文与场景分级（`<150k` 允许前端直读 1–2 张像素级
   UI/设计稿截图，`>150k` 或批量巡检/OCR 仍委派纯文本子代理）；同步三语
@@ -397,7 +398,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
     generating standard JSON snippets, strict-validated Antigravity
     `mcp_config.json`, and trimmed host-agnostic routing rules.
 - **Zero-schema-cost boundary coercion & 1-line validation examples
-  (`src/utils/arg-validation.ts`, `src/tools/*.ts`, #77, thanks `@acrot0`, Refs #74)**
+  (`src/utils/arg-validation.ts`, `src/tools/*.ts`, #77, thanks `@acrot0`, Refs
+  #74)**
   - Coerced clean bare single strings into 1-element arrays for
     `quick_outline.paths`, `read_slices.outlines`, and `read_slices.lineRanges`
     (while continuing to circuit-break serialized `"true"`/`"false"`/`"null"`
@@ -488,7 +490,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **标准 `mcp-config` 片段生成与通用精简规则（#72，感谢 `@acrot0`）**：新增
   `mcp-config` 子命令，支持标准 JSON、通过严格校验的原生 Antigravity 配置与按
   `--tools` 裁剪的宿主无关路由规则。
-- **零 Schema 成本入口容错与 1 行报错示例（#77，感谢 `@acrot0`，Refs #74）**：`paths`/`outlines`/`lineRanges`
+- **零 Schema 成本入口容错与 1 行报错示例（#77，感谢 `@acrot0`，Refs
+  #74）**：`paths`/`outlines`/`lineRanges`
   支持干净裸字符串自动包数组，`apply_edits` 内部静默兼容 `oldText`/`newText`
   别名（冲突显式报错且严守 `8,800 B` 上限），校验报错附带 1 行最小合法 JSON
   `Example:`。
@@ -530,8 +533,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
     crash codes (`0xC0000005` / `0xC00000FD` / `0xC0000409`) across `run_checks`
     and `apply_edits` inline `verify` while keeping timeout/spawn-error
     precedence and `--cli` non-zero exit detection intact.
-- **Expanded macOS & Node.js 20/22/24 CI coverage (`.github/workflows/ci.yml`, #37,
-  thanks `@0x7b1e`)**
+- **Expanded macOS & Node.js 20/22/24 CI coverage (`.github/workflows/ci.yml`,
+  #37, thanks `@0x7b1e`)**
   - Added `macos-latest` and Node 20/22/24 verification jobs plus
     `sh -n install.sh` POSIX syntax checks to CI.
 
@@ -542,8 +545,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
   - Compacted tool descriptions and parameter schemas within tight host per-tool
     budgets and removed array-mode JSON-string hints so Antigravity keeps all 5
     tools eagerly loaded.
-- **Refuse silent `$HOME`/`/` fallback on omitted `cwd` (`src/mcp-server.ts`, #66,
-  thanks `@OnurrUgur`)**
+- **Refuse silent `$HOME`/`/` fallback on omitted `cwd` (`src/mcp-server.ts`,
+  #66, thanks `@OnurrUgur`)**
   - Prevented omitted `cwd` (common on Desktop 2.0 / Hub hosts when `roots/list`
     is unavailable) from silently scanning the user's home directory or
     filesystem root—including Windows `HOMEDRIVE+HOMEPATH` and MSYS2 path
@@ -598,21 +601,21 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### 简体中文摘要（v0.3.1）
 
-- **交互式更新确认、跳过版本与无 `git` API 回退（#58，感谢 `@wathing-wind`）**：新增
-  `update --prompt` 交互确认、`--skip-version <ver|none>`
-  持久化跳过、`SessionStart` 紧凑更新提示（`≤185B`）以及无 `git` 环境的 GitHub
-  Releases API 安全回退。
+- **交互式更新确认、跳过版本与无 `git` API 回退（#58，感谢
+  `@wathing-wind`）**：新增 `update --prompt`
+  交互确认、`--skip-version <ver|none>` 持久化跳过、`SessionStart`
+  紧凑更新提示（`≤185B`）以及无 `git` 环境的 GitHub Releases API 安全回退。
 - **宿主机急加载防驱逐与 Hub 防误扫 `$HOME`（#57 感谢 `@kf953741`；#66 感谢
   `@OnurrUgur`）**：将 5 个 MCP 工具 Schema 压缩至 `≤1280B`
   防止宿主机预算紧时被驱逐；禁止漏传 `cwd` 时静默回落扫描 `$HOME` 或根目录（兼容
   Windows `HOMEDRIVE+HOMEPATH` 且保留显式 `cwd: "~"`）。
-- **`SessionStart` 冷启动与 Windows 体验优化（#62，感谢 `@757530253`）**：`$HOME`
-  快照跳过二级目录与子项目清单探针；收到完整 JSON stdin 后立即返回（消除宿主不关
-  stdin 时的 1500ms 卡顿）；收紧 `rules/AGENTS.md` 的 `/compact` 阈值与 Windows
-  实践说明。
-- **`apply_edits` 五连加固（#39、#40、#47、#51、#52，感谢 `@wathing-wind`）**：禁止
-  `create+overwrite` 覆盖二进制/UTF-16 文件；全程保留 UTF-8 BOM 并优化 UTF-16
-  报错；保留未改动行的混合 CRLF/LF
+- **`SessionStart` 冷启动与 Windows 体验优化（#62，感谢
+  `@757530253`）**：`$HOME` 快照跳过二级目录与子项目清单探针；收到完整 JSON
+  stdin 后立即返回（消除宿主不关 stdin 时的 1500ms 卡顿）；收紧
+  `rules/AGENTS.md` 的 `/compact` 阈值与 Windows 实践说明。
+- **`apply_edits` 五连加固（#39、#40、#47、#51、#52，感谢
+  `@wathing-wind`）**：禁止 `create+overwrite` 覆盖二进制/UTF-16 文件；全程保留
+  UTF-8 BOM 并优化 UTF-16 报错；保留未改动行的混合 CRLF/LF
   换行符；原子回滚清理新建空目录并用短临时名避免超长中文文件名
   `ENAMETOOLONG`；无变化 hunk 跳过写盘保 `mtime`/inode 且精准汇报
   `written/unchanged` 截断统计。
@@ -735,9 +738,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
   `node dist/mcp-server.mjs --cli <search|outline|slice|edit|check>` 在无 MCP
   挂载的 Swarm Worker 中批量搜索、提大纲、原子多块编辑与并发校验（同样死守
   `≤8.8 KB` 预算），并加固退出码、参数作用域与基准覆盖率统计。
-- **新增 Prompt Cache 失效归因与持续暴跌诊断，补齐编辑循环护缓存规则**：`benchmark.mjs`
-  新增 `cacheMissAttribution`（精准拆解 `active>=60s` / `idle>=60s` /
-  `plan_mode` / `errorRetry` / `async<60s` / `modelSwitch` /
+- **新增 Prompt Cache
+  失效归因与持续暴跌诊断，补齐编辑循环护缓存规则**：`benchmark.mjs` 新增
+  `cacheMissAttribution`（精准拆解 `active>=60s` / `idle>=60s` / `plan_mode` /
+  `errorRetry` / `async<60s` / `modelSwitch` /
   副本漂移，并单独剥离压缩与大读取稀释，识别连续 `>=3`
   轮持续暴跌）；`rules/AGENTS.md` Rule 4
   补齐编辑循环快检（`<45s`）与短命令同步等待纪律。
@@ -935,11 +939,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
     `mcp_config.json` for all 4 tools (`batch_search`, `apply_edits`,
     `read_slices`, `run_checks`), registering typed native tool declarations
     (`mcp_agy-fast_fast_*`) upfront (~7.2 KB / ~1.9K cached input tokens total).
-  - Bypasses untyped lazy `call_mcp_tool` completely across both
-    **Antigravity Desktop 2.0** and **Antigravity CLI ≥1.5.8**, eliminating
-    nested-array serialization corruption (`edits: []` / `[null]` / `[-1]` /
-    `[true]`) at the root cause while preserving token-saving native array
-    `edits` (~3× fewer output tokens than double-escaped JSON strings).
+  - Bypasses untyped lazy `call_mcp_tool` completely across both **Antigravity
+    Desktop 2.0** and **Antigravity CLI ≥1.5.8**, eliminating nested-array
+    serialization corruption (`edits: []` / `[null]` / `[-1]` / `[true]`) at the
+    root cause while preserving token-saving native array `edits` (~3× fewer
+    output tokens than double-escaped JSON strings).
   - Updated `rules/AGENTS.md` Rule 1 & Rule 6 to invoke `mcp_agy-fast_fast_*`
     directly when eagerly loaded while keeping the direct lazy `call_mcp_tool` +
     quick-schema fallback intact for older hosts, and verified `"eager": true`
@@ -982,11 +986,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Antigravity host surface & version compatibility controller (#10, building
   on `@fwyc0573`)**
   - Added a declarative host compatibility controller
-    (`src/utils/host-compat.ts`) that detects Antigravity **CLI**,
-    **Desktop 2.0**, **IDE**, and third-party MCP hosts via MCP `initialize`
-    `clientInfo`, `SessionStart` `.gemini/antigravity*` paths, and
-    `ANTIGRAVITY_LS_VERSION` (supporting 4-part builds and SemVer 2.0 prerelease
-    precedence with strict cross-surface and third-party client isolation).
+    (`src/utils/host-compat.ts`) that detects Antigravity **CLI**, **Desktop
+    2.0**, **IDE**, and third-party MCP hosts via MCP `initialize` `clientInfo`,
+    `SessionStart` `.gemini/antigravity*` paths, and `ANTIGRAVITY_LS_VERSION`
+    (supporting 4-part builds and SemVer 2.0 prerelease precedence with strict
+    cross-surface and third-party client isolation).
   - Defaults to **token-saving native `array` edits** (~2.6x–3.3x fewer output
     tokens, 0 extra `SessionStart` bytes) on Desktop 2.0, IDE, third-party MCP
     hosts, and unaffected CLI versions; automatically activates JSON array
@@ -1062,19 +1066,20 @@ project adheres to [Semantic Versioning](https://semver.org/).
   JSON 数组字符串以规避 `call_mcp_tool` `[]` 丢参；支持
   `AGY_FAST_EDITS_FORMAT`、`AGY_FAST_HOST`、`install.mjs config/install --edits-format`
   覆盖与 `doctor` 实时诊断。
-- **工作区默认 `cwd` 与 MCP `roots/list` 协议加固（#9，感谢 `@fwyc0573`）**：通过
-  `roots/list` 自动将省略/相对 `cwd` 解析至工作区根目录（不修改全局
+- **工作区默认 `cwd` 与 MCP `roots/list` 协议加固（#9，感谢
+  `@fwyc0573`）**：通过 `roots/list` 自动将省略/相对 `cwd`
+  解析至工作区根目录（不修改全局
   `process.cwd()`），补齐超时/EOF/乱序防死锁、`knownRootsIds`
   上限、批处理队列防自死锁、混合 `\n\r\n` 分帧与 `EPIPE` 优雅退出。
 - **`run_checks` / `apply_edits` 170s 共享调用预算（#9）**：适配 Antigravity
   180s MCP 超时上限，采用单调时钟 `performance.now()` 共享预算并明确标记
   `[NOT RUN]`；拦截布尔/非数值超时强转与非字符串 `commands[i].cwd`。
-- **Windows 选择性 PowerShell 路由与多代码页解码（#1，感谢 `@BLACK-BIRTHDAY`）**：仅对含
-  PowerShell 语法的命令按 `pwsh -> powershell.exe -> cmd.exe` 路由并强制 UTF-8
-  输出，同时无乱码解码 GBK/CP936、Big5、Shift_JIS、EUC-KR 及 CP1250–1258
-  等控制台编码。
-- **`apply_edits` 空数组熔断、稳定 `batch_search` 截断与 Python
-  大纲加固（#9, #10）**：将 `edits: []`/`"[]"` 与 `"true"`/`"false"`/`"null"`
+- **Windows 选择性 PowerShell 路由与多代码页解码（#1，感谢
+  `@BLACK-BIRTHDAY`）**：仅对含 PowerShell 语法的命令按
+  `pwsh -> powershell.exe -> cmd.exe` 路由并强制 UTF-8 输出，同时无乱码解码
+  GBK/CP936、Big5、Shift_JIS、EUC-KR 及 CP1250–1258 等控制台编码。
+- **`apply_edits` 空数组熔断、稳定 `batch_search` 截断与 Python 大纲加固（#9,
+  #10）**：将 `edits: []`/`"[]"` 与 `"true"`/`"false"`/`"null"`
   纳入参数丢失熔断并精确报告非法 JSON；`batch_search` 采用路径有序 2-pass
   截断并补齐 `--no-config`/`--crlf`/单文件过滤/中途删文件容错与 `!glob`
   一致性；Python 大纲支持字符串内 `\` 续行、PEP 701 f-string 与未闭合括号恢复。
@@ -1170,9 +1175,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
   `branch`/`tag` 的 `--merged`/`--contains`/`--points-at` 等过滤参数并封堵紧跟
   `--` 的选项解析脱同步绕过；保持禁用 `tag -v`/`--verify`；`remote show`
   自动注入 `-n` 并拒绝 URL/路径，`shortlog` 无修订时默认 `HEAD`。
-- **全局安装自动同步 T3 Code ACP 与隔离 `GEMINI_HOME` 配置（#7）**：`install`/`update`/`doctor`/`uninstall`
-  自动发现并同步 `~/.t3/userdata/providers/antigravity/*/` 与 `GEMINI_HOME`
-  隔离配置（支持 `--no-acp` 关闭，保持原有归属校验且不触碰 `config.json`）。
+- **全局安装自动同步 T3 Code ACP 与隔离 `GEMINI_HOME`
+  配置（#7）**：`install`/`update`/`doctor`/`uninstall` 自动发现并同步
+  `~/.t3/userdata/providers/antigravity/*/` 与 `GEMINI_HOME` 隔离配置（支持
+  `--no-acp` 关闭，保持原有归属校验且不触碰 `config.json`）。
 - **MCP 协议、SessionStart 与 UTF-8/代理对安全（#7）**：修复 `Content-Length`
   混合换行分帧、严格行锚定与 64 MiB 帧上限、空请求 `-32600`
   及字符串化对象参数解析；`SessionStart` 限制 256 KB stdin、无 EOF
@@ -1182,9 +1188,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
   `main` 通道降级、`plugin.json` 末位原子替换、本地 staging 防 TOCTOU、死 PID
   锁回收；修复 Node 回退多批次早停、TSX/TS/Python/Rust/Go/Shell 大纲（并避免影响
   `/>/g` 等正则字面量）及 `--local` 多端会话发现与 `--since` 身份保持。
-- **全新几何 Logo 与双主题 SVG 架构图（#6，感谢 `@GoodCoder666`）**：更新扁平双色几何
-  "A" Logo（支持 GitHub 明暗主题自动切换），并将中英文 README 的 Mermaid
-  架构图升级为定制明暗双主题 SVG 图。
+- **全新几何 Logo 与双主题 SVG 架构图（#6，感谢
+  `@GoodCoder666`）**：更新扁平双色几何 "A" Logo（支持 GitHub
+  明暗主题自动切换），并将中英文 README 的 Mermaid 架构图升级为定制明暗双主题
+  SVG 图。
 
 ---
 
@@ -1236,10 +1243,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
   大小写归一化对比；拦截对源仓库及任意祖先目录的删除；非空非软链目录删除前强制校验
   `plugin.json` 归属为 `agy-fast`；软链/Windows junction/死链直接 `fs.unlink`
   不触碰目标。
-- **修复 `apply_edits` 写盘截断与 `create` 回滚误删（#5）**：隔离临时文件写/`chmod`
-  失败与 `rename` 回退路径，避免 `ENOSPC`/`EIO`
-  误触发直写截断原文件；回退直写前先加入回滚队列；Phase-1 `create` 仅将 `ENOENT`
-  视作文件不存在，遇 `EACCES`/`EBUSY` 快速失败，防止回滚误删已有文件。
+- **修复 `apply_edits` 写盘截断与 `create`
+  回滚误删（#5）**：隔离临时文件写/`chmod` 失败与 `rename` 回退路径，避免
+  `ENOSPC`/`EIO` 误触发直写截断原文件；回退直写前先加入回滚队列；Phase-1
+  `create` 仅将 `ENOENT` 视作文件不存在，遇 `EACCES`/`EBUSY`
+  快速失败，防止回滚误删已有文件。
 
 ---
 
@@ -1462,8 +1470,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### 简体中文摘要（v0.2.1）
 
 - **零启动延迟的后台自动更新（`dist/updater.mjs` + `SessionStart`）**：每 12
-  小时在 `SessionStart`
-  输出快照后异步拉起完全分离的后台更新进程，**0 ms 启动阻塞**；支持并发锁防重入，并在下一次新会话展示一次性更新提示。
+  小时在 `SessionStart` 输出快照后异步拉起完全分离的后台更新进程，**0 ms
+  启动阻塞**；支持并发锁防重入，并在下一次新会话展示一次性更新提示。
 - **先暂存冒烟校验、再原子替换**：优先走 `git ls-remote --tags`（规避 GitHub API
   限流并原生走系统/git 代理），暂存目录先做全运行文件与实时 MCP 4
   工具握手校验，通过后再按文件原子替换；损坏版本自动拦截。
