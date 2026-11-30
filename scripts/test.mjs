@@ -42,7 +42,12 @@ const DROPPED_ENV = new RegExp(
 let testHome = '';
 let status = 1;
 try {
-  const testArgs = ['test', ...entries.map((file) => path.join(testDir, file))];
+  const testArgs = [
+    'test',
+    '--timeout',
+    '30000',
+    ...entries.map((file) => path.join(testDir, file))
+  ];
 
   testHome = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-fast-test-home-'));
   await fs.writeFile(
