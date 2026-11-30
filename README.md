@@ -71,7 +71,34 @@ standalone binary with `bun run build:bin`). Optional:
 [`ripgrep` (`rg`)](https://github.com/BurntSushi/ripgrep) for faster code search
 (automatically falls back to in-process search when absent).
 
-### One-Command Install (Recommended)
+### Standalone AoT Binary + AI Agent MCP Install (No Bun / Node Required)
+
+Downloads the prebuilt, SHA-256-verified Bun AoT (`--aot --trim`) binary for
+your OS/arch into `~/.local/bin/batch-fast` and lets you interactively select or
+deselect which AI agents to configure as MCP (`claude`, `antigravity`, `codex`,
+`opencode`, `cursor`, `windsurf`, `zed`) — or pass `--agent` non-interactively:
+
+**macOS / Linux:**
+
+```bash
+# Interactive agent checklist
+curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install-bin.sh | sh
+
+# Non-interactive with explicit agents (or --no-agent for binary only)
+curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install-bin.sh | sh -s -- --agent claude,antigravity,codex,opencode
+```
+
+**Windows (PowerShell):**
+
+```powershell
+# Interactive agent checklist
+irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install-bin.ps1 | iex
+
+# Non-interactive with explicit agents (or -NoAgent for binary only)
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install-bin.ps1))) -Agent claude,antigravity,codex,opencode
+```
+
+### One-Command Plugin Install (Antigravity Plugin + SessionStart Hook)
 
 Installs runtime files to `~/.gemini/config/plugins/agy-fast`, runs
 `agy plugin validate --strict` and `agy plugin enable agy-fast` when `agy` is
