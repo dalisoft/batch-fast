@@ -4,6 +4,27 @@ import { promises as fs6 } from "node:fs";
 import path6 from "node:path";
 import { fileURLToPath } from "node:url";
 
+// src/utils/env.ts
+function getEnvCaseInsensitive(env, name, platform = process.platform) {
+  if (platform !== "win32")
+    return env[name];
+  const lower = name.toLowerCase();
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toLowerCase() === lower)
+      return v;
+  }
+  return;
+}
+function getFastEnv(env, suffix, platform = process.platform) {
+  const primary = getEnvCaseInsensitive(env, `BATCH_FAST_${suffix}`, platform);
+  if (primary !== undefined && primary.trim() !== "")
+    return primary;
+  const fallback = getEnvCaseInsensitive(env, `AGY_FAST_${suffix}`, platform);
+  if (fallback !== undefined && fallback.trim() !== "")
+    return fallback;
+  return primary ?? fallback;
+}
+
 // src/utils/host-compat.ts
 import fs2, { promises as fsp } from "node:fs";
 import os from "node:os";
@@ -909,7 +930,7 @@ function detectHostIdentity(signals = {}) {
   const rawClientName = typeof signals.clientInfo?.name === "string" && signals.clientInfo.name.trim() ? signals.clientInfo.name.trim() : undefined;
   const rawClientVersion = typeof signals.clientInfo?.version === "string" && signals.clientInfo.version.trim() ? signals.clientInfo.version.trim() : undefined;
   const modelName = typeof signals.modelName === "string" && signals.modelName.trim() ? signals.modelName.trim() : undefined;
-  const override = parseHostOverride(env.AGY_FAST_HOST);
+  const override = parseHostOverride(getFastEnv(env, "HOST"));
   if (override) {
     return {
       modelName,
@@ -1002,7 +1023,7 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
     if (rule.reason)
       reasons.push(rule.reason);
   }
-  const envMode = parseEditsFormatMode(env.AGY_FAST_EDITS_FORMAT);
+  const envMode = parseEditsFormatMode(getFastEnv(env, "EDITS_FORMAT"));
   const cfgMode = parseEditsFormatMode(signals.configEditsFormat);
   let editsFormat = "array";
   let editsFormatSource = "token-saving-default";
@@ -1039,7 +1060,7 @@ function formatSessionStartCompatNotice(compat) {
   return `[agy-fast compat] host=${hostLabel} | apply_edits.edits (lazy call_mcp_tool mode): pass as JSON array string (not native array) to avoid call_mcp_tool [] drops.`;
 }
 function getConfigPath(env = process.env) {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = getFastEnv(env, "CACHE_DIR")?.trim();
   const home = process.platform === "win32" ? env.USERPROFILE || env.HOME || os.homedir() : env.HOME || env.USERPROFILE || os.homedir();
   const cacheDir = custom ? path2.resolve(custom) : path2.join(home, ".gemini", "cache", "agy-fast");
   return path2.join(cacheDir, "config.json");
@@ -2171,7 +2192,7 @@ function canonicalizePathForStateKey(targetPath, platform = process.platform) {
   return platform === "win32" || platform === "darwin" ? normalized.toLowerCase() : normalized;
 }
 function getUpdaterPaths(env = process.env, pluginDir) {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = getFastEnv(env, "CACHE_DIR")?.trim();
   const cacheDir = custom ? path5.resolve(custom) : path5.join(getHomeDir(env), ".gemini", "cache", "agy-fast");
   let stateDir = cacheDir;
   if (!custom && pluginDir && pluginDir.trim()) {
@@ -2287,19 +2308,19 @@ function parseToolLoadingMode(raw) {
 }
 async function resolveUpdaterSettings(env = process.env) {
   const cfg = await readUpdaterConfig(env);
-  const envMode = parseAutoUpdateMode(env.AGY_FAST_AUTO_UPDATE);
+  const envMode = parseAutoUpdateMode(getFastEnv(env, "AUTO_UPDATE"));
   const cfgMode = parseAutoUpdateMode(cfg.autoUpdate);
   const mode = envMode ?? cfgMode ?? "auto";
-  const envHours = Number.parseFloat(env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? "");
+  const envHours = Number.parseFloat(getFastEnv(env, "UPDATE_INTERVAL_HOURS") ?? "");
   const rawHours = Number.isFinite(envHours) && envHours >= 0.01 ? envHours : typeof cfg.checkIntervalHours === "number" && cfg.checkIntervalHours >= 0.01 ? cfg.checkIntervalHours : DEFAULT_CHECK_INTERVAL_HOURS;
   const checkIntervalHours = Math.max(0.01, Math.min(24 * 30, rawHours));
-  const envChan = parseUpdateChannel(env.AGY_FAST_UPDATE_CHANNEL);
+  const envChan = parseUpdateChannel(getFastEnv(env, "UPDATE_CHANNEL"));
   const cfgChan = parseUpdateChannel(cfg.channel);
   const channel = envChan ?? cfgChan ?? "release";
-  const envToolLoading = parseToolLoadingMode(env.AGY_FAST_TOOL_LOADING);
+  const envToolLoading = parseToolLoadingMode(getFastEnv(env, "TOOL_LOADING"));
   const cfgToolLoading = parseToolLoadingMode(cfg.toolLoading);
   const toolLoading = envToolLoading ?? cfgToolLoading ?? "eager";
-  const repoUrl = env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
+  const repoUrl = getFastEnv(env, "REPO")?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
   return {
     channel,
     checkIntervalHours,
@@ -2391,7 +2412,7 @@ function parseHookFormat(argv, env) {
       raw = arg.slice("--format=".length);
     }
   }
-  const candidate = (raw ?? env.AGY_FAST_HOOK_FORMAT ?? "antigravity").trim().toLowerCase();
+  const candidate = (raw ?? getFastEnv(env, "HOOK_FORMAT") ?? "antigravity").trim().toLowerCase();
   if (candidate === "claude" || candidate === "codex" || candidate === "hook-context" || candidate === "text" || candidate === "antigravity") {
     return candidate;
   }

@@ -2733,6 +2733,29 @@ import crypto from "node:crypto";
 import fs4 from "node:fs";
 import os3 from "node:os";
 import path3 from "node:path";
+
+// src/utils/env.ts
+function getEnvCaseInsensitive(env, name, platform = process.platform) {
+  if (platform !== "win32")
+    return env[name];
+  const lower = name.toLowerCase();
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toLowerCase() === lower)
+      return v;
+  }
+  return;
+}
+function getFastEnv(env, suffix, platform = process.platform) {
+  const primary = getEnvCaseInsensitive(env, `BATCH_FAST_${suffix}`, platform);
+  if (primary !== undefined && primary.trim() !== "")
+    return primary;
+  const fallback = getEnvCaseInsensitive(env, `AGY_FAST_${suffix}`, platform);
+  if (fallback !== undefined && fallback.trim() !== "")
+    return fallback;
+  return primary ?? fallback;
+}
+
+// src/utils/spill.ts
 var SPILL_MAX_FILE_BYTES = 2 * 1024 * 1024;
 var SPILL_MAX_FILES = 20;
 var SPILL_TTL_MS = 24 * 60 * 60 * 1000;
@@ -2756,7 +2779,7 @@ function getEnvValue(env, key, platform = process.platform) {
   return;
 }
 function isSpillEnabled(env = process.env, platform = process.platform) {
-  const raw = getEnvValue(env, "AGY_FAST_SPILL", platform)?.trim().toLowerCase();
+  const raw = getFastEnv(env, "SPILL", platform)?.trim().toLowerCase();
   if (!raw)
     return true;
   return !DISABLED_VALUES.has(raw);
@@ -2791,7 +2814,7 @@ function hasUnsafeControlChars(p) {
 `) || p.includes("\r") || p.includes("\x00");
 }
 function resolveSpillPaths(env = process.env, platform = process.platform) {
-  const customCache = getEnvValue(env, "AGY_FAST_CACHE_DIR", platform)?.trim();
+  const customCache = getFastEnv(env, "CACHE_DIR", platform)?.trim();
   if (customCache) {
     if (hasUnsafeControlChars(customCache))
       return null;
@@ -12701,7 +12724,7 @@ function detectHostIdentity(signals = {}) {
   const rawClientName = typeof signals.clientInfo?.name === "string" && signals.clientInfo.name.trim() ? signals.clientInfo.name.trim() : undefined;
   const rawClientVersion = typeof signals.clientInfo?.version === "string" && signals.clientInfo.version.trim() ? signals.clientInfo.version.trim() : undefined;
   const modelName = typeof signals.modelName === "string" && signals.modelName.trim() ? signals.modelName.trim() : undefined;
-  const override = parseHostOverride(env.AGY_FAST_HOST);
+  const override = parseHostOverride(getFastEnv(env, "HOST"));
   if (override) {
     return {
       modelName,
@@ -12794,7 +12817,7 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
     if (rule.reason)
       reasons.push(rule.reason);
   }
-  const envMode = parseEditsFormatMode(env.AGY_FAST_EDITS_FORMAT);
+  const envMode = parseEditsFormatMode(getFastEnv(env, "EDITS_FORMAT"));
   const cfgMode = parseEditsFormatMode(signals.configEditsFormat);
   let editsFormat = "array";
   let editsFormatSource = "token-saving-default";
@@ -12822,7 +12845,7 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
   };
 }
 function getConfigPath(env = process.env) {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = getFastEnv(env, "CACHE_DIR")?.trim();
   const home = process.platform === "win32" ? env.USERPROFILE || env.HOME || os4.homedir() : env.HOME || env.USERPROFILE || os4.homedir();
   const cacheDir = custom ? path7.resolve(custom) : path7.join(home, ".gemini", "cache", "agy-fast");
   return path7.join(cacheDir, "config.json");
@@ -13312,10 +13335,10 @@ function parseMcpServerCliArgs(argv, env = process.env) {
     };
   }
   if (tools === undefined) {
-    const envTools = env.AGY_FAST_TOOLS?.trim();
+    const envTools = getFastEnv(env, "TOOLS")?.trim();
     if (envTools) {
       try {
-        tools = parseToolFilter(envTools, "AGY_FAST_TOOLS");
+        tools = parseToolFilter(envTools, "BATCH_FAST_TOOLS");
       } catch (err) {
         return {
           error: err instanceof Error ? err.message : String(err),
@@ -13324,19 +13347,21 @@ function parseMcpServerCliArgs(argv, env = process.env) {
       }
     }
   }
-  if (workspaceBoundary === undefined && env.AGY_FAST_WORKSPACE_BOUNDARY?.trim()) {
-    const parsedBoundary = parseWorkspaceBoundaryMode(env.AGY_FAST_WORKSPACE_BOUNDARY);
+  const rawBoundary = getFastEnv(env, "WORKSPACE_BOUNDARY")?.trim();
+  if (workspaceBoundary === undefined && rawBoundary) {
+    const parsedBoundary = parseWorkspaceBoundaryMode(rawBoundary);
     if (!parsedBoundary) {
       return {
-        error: `Invalid AGY_FAST_WORKSPACE_BOUNDARY value ${JSON.stringify(env.AGY_FAST_WORKSPACE_BOUNDARY)} (expected: auto | strict | off).`,
+        error: `Invalid BATCH_FAST_WORKSPACE_BOUNDARY value ${JSON.stringify(rawBoundary)} (expected: auto | strict | off).`,
         ok: false
       };
     }
     workspaceBoundary = parsedBoundary;
   }
-  if (allowedRoots === undefined && env.AGY_FAST_ALLOWED_ROOTS?.trim()) {
+  const rawAllowedRoots = getFastEnv(env, "ALLOWED_ROOTS")?.trim();
+  if (allowedRoots === undefined && rawAllowedRoots) {
     try {
-      allowedRoots = parseAllowedRootsList(env.AGY_FAST_ALLOWED_ROOTS);
+      allowedRoots = parseAllowedRootsList(rawAllowedRoots);
     } catch (err) {
       return {
         error: err instanceof Error ? err.message : String(err),
@@ -13344,11 +13369,12 @@ function parseMcpServerCliArgs(argv, env = process.env) {
       };
     }
   }
-  if (disableVerify === undefined && env.AGY_FAST_DISABLE_VERIFY?.trim()) {
-    const parsedDisable = parseBooleanFlagEnvStrict(env.AGY_FAST_DISABLE_VERIFY);
+  const rawDisableVerify = getFastEnv(env, "DISABLE_VERIFY")?.trim();
+  if (disableVerify === undefined && rawDisableVerify) {
+    const parsedDisable = parseBooleanFlagEnvStrict(rawDisableVerify);
     if (parsedDisable === null) {
       return {
-        error: `Invalid AGY_FAST_DISABLE_VERIFY value ${JSON.stringify(env.AGY_FAST_DISABLE_VERIFY)} (expected boolean).`,
+        error: `Invalid BATCH_FAST_DISABLE_VERIFY value ${JSON.stringify(rawDisableVerify)} (expected boolean).`,
         ok: false
       };
     }
@@ -13390,17 +13416,17 @@ function printMcpServerHelp() {
     "Options:",
     "  --tools <list>",
     "      Comma-separated subset of MCP tools to expose",
-    `      (valid: ${ALL_MCP_TOOLS.join(", ")}; env: AGY_FAST_TOOLS).`,
+    `      (valid: ${ALL_MCP_TOOLS.join(", ")}; env: BATCH_FAST_TOOLS).`,
     "  --schema-compat <standard|minimal>",
-    "      Schema keyword profile for tools/list (env: AGY_FAST_SCHEMA_COMPAT).",
+    "      Schema keyword profile for tools/list (env: BATCH_FAST_SCHEMA_COMPAT).",
     "      'minimal' strips numeric/array range keywords (minimum/maximum/minItems/maxItems)",
     "      for strict JSON Schema subset hosts while keeping all runtime checks intact.",
     "  --workspace-boundary <auto|strict|off>",
-    "      Enforce workspace boundary checks on tool paths (env: AGY_FAST_WORKSPACE_BOUNDARY).",
+    "      Enforce workspace boundary checks on tool paths (env: BATCH_FAST_WORKSPACE_BOUNDARY).",
     "  --allowed-roots <paths>",
-    "      Delimiter-separated absolute workspace roots (env: AGY_FAST_ALLOWED_ROOTS).",
+    "      Delimiter-separated absolute workspace roots (env: BATCH_FAST_ALLOWED_ROOTS).",
     "  --disable-verify",
-    "      Disable apply_edits.verify shell execution (env: AGY_FAST_DISABLE_VERIFY).",
+    "      Disable apply_edits.verify shell execution (env: BATCH_FAST_DISABLE_VERIFY).",
     "  -h, --help",
     "      Show this help message.",
     ""
@@ -13841,15 +13867,17 @@ function createAgyFastServer(options = {}) {
   const savedEditsFormat = options.configEditsFormat ?? readSavedEditsFormatSync(env);
   const selectedTools = options.tools !== undefined ? normalizeProvidedTools(options.tools) : undefined;
   const shouldRegister = (name) => !selectedTools || selectedTools.has(name);
-  const schemaCompat = options.schemaCompat ?? parseSchemaCompatMode(env.AGY_FAST_SCHEMA_COMPAT) ?? "standard";
+  const schemaCompat = options.schemaCompat ?? parseSchemaCompatMode(getFastEnv(env, "SCHEMA_COMPAT")) ?? "standard";
   const applySchemaCompat = (def) => schemaCompat === "minimal" ? { ...def, inputSchema: sanitizeSchemaToMinimalSubset(def.inputSchema) } : def;
   let hostCompat = resolveHostCompat({
     configEditsFormat: savedEditsFormat,
     env
   });
-  const explicitAllowedRoots = options.allowedRoots ? options.allowedRoots.map((r) => path10.resolve(r)) : env.AGY_FAST_ALLOWED_ROOTS?.trim() ? parseAllowedRootsList(env.AGY_FAST_ALLOWED_ROOTS) : [];
-  const boundaryMode = options.workspaceBoundary ?? parseWorkspaceBoundaryMode(env.AGY_FAST_WORKSPACE_BOUNDARY) ?? (explicitAllowedRoots.length > 0 ? "auto" : "off");
-  const disableVerify = options.disableVerify ?? (env.AGY_FAST_DISABLE_VERIFY?.trim() ? parseBooleanFlagEnvStrict(env.AGY_FAST_DISABLE_VERIFY) === true : false);
+  const rawEnvAllowedRoots = getFastEnv(env, "ALLOWED_ROOTS")?.trim();
+  const explicitAllowedRoots = options.allowedRoots ? options.allowedRoots.map((r) => path10.resolve(r)) : rawEnvAllowedRoots ? parseAllowedRootsList(rawEnvAllowedRoots) : [];
+  const boundaryMode = options.workspaceBoundary ?? parseWorkspaceBoundaryMode(getFastEnv(env, "WORKSPACE_BOUNDARY")) ?? (explicitAllowedRoots.length > 0 ? "auto" : "off");
+  const rawEnvDisableVerify = getFastEnv(env, "DISABLE_VERIFY")?.trim();
+  const disableVerify = options.disableVerify ?? (rawEnvDisableVerify ? parseBooleanFlagEnvStrict(rawEnvDisableVerify) === true : false);
   const trustedMcpRoots = [];
   let defaultCwd = explicitAllowedRoots[0];
   const collectToolTargetPaths = (toolName, args) => {
@@ -13923,7 +13951,7 @@ function createAgyFastServer(options = {}) {
     if (activeRoots.length === 0) {
       if (boundaryMode === "strict") {
         return {
-          error: "Error: Workspace boundary is in 'strict' mode, but no trusted roots were provided via MCP roots/list or --allowed-roots / AGY_FAST_ALLOWED_ROOTS.",
+          error: "Error: Workspace boundary is in 'strict' mode, but no trusted roots were provided via MCP roots/list or --allowed-roots / BATCH_FAST_ALLOWED_ROOTS.",
           ok: false
         };
       }

@@ -2742,6 +2742,29 @@ import crypto from "node:crypto";
 import fs4 from "node:fs";
 import os3 from "node:os";
 import path3 from "node:path";
+
+// src/utils/env.ts
+function getEnvCaseInsensitive(env, name, platform = process.platform) {
+  if (platform !== "win32")
+    return env[name];
+  const lower = name.toLowerCase();
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toLowerCase() === lower)
+      return v;
+  }
+  return;
+}
+function getFastEnv(env, suffix, platform = process.platform) {
+  const primary = getEnvCaseInsensitive(env, `BATCH_FAST_${suffix}`, platform);
+  if (primary !== undefined && primary.trim() !== "")
+    return primary;
+  const fallback = getEnvCaseInsensitive(env, `AGY_FAST_${suffix}`, platform);
+  if (fallback !== undefined && fallback.trim() !== "")
+    return fallback;
+  return primary ?? fallback;
+}
+
+// src/utils/spill.ts
 var SPILL_MAX_FILE_BYTES = 2 * 1024 * 1024;
 var SPILL_MAX_FILES = 20;
 var SPILL_TTL_MS = 24 * 60 * 60 * 1000;
@@ -2765,7 +2788,7 @@ function getEnvValue(env, key, platform = process.platform) {
   return;
 }
 function isSpillEnabled(env = process.env, platform = process.platform) {
-  const raw = getEnvValue(env, "AGY_FAST_SPILL", platform)?.trim().toLowerCase();
+  const raw = getFastEnv(env, "SPILL", platform)?.trim().toLowerCase();
   if (!raw)
     return true;
   return !DISABLED_VALUES.has(raw);
@@ -2800,7 +2823,7 @@ function hasUnsafeControlChars(p) {
 `) || p.includes("\r") || p.includes("\x00");
 }
 function resolveSpillPaths(env = process.env, platform = process.platform) {
-  const customCache = getEnvValue(env, "AGY_FAST_CACHE_DIR", platform)?.trim();
+  const customCache = getFastEnv(env, "CACHE_DIR", platform)?.trim();
   if (customCache) {
     if (hasUnsafeControlChars(customCache))
       return null;
@@ -12402,8 +12425,9 @@ async function dispatchTool(name, args) {
 }
 function createPiExtension(options = {}) {
   const env = options.env ?? process.env;
-  const enabledTools = options.tools ? new Set(options.tools) : env.AGY_FAST_TOOLS?.trim() ? parseToolFilter(env.AGY_FAST_TOOLS.trim(), "AGY_FAST_TOOLS") : new Set(ALL_MCP_TOOLS);
-  const schemaCompat = options.schemaCompat ?? parseSchemaCompatMode(env.AGY_FAST_SCHEMA_COMPAT) ?? "standard";
+  const envTools = getFastEnv(env, "TOOLS")?.trim();
+  const enabledTools = options.tools ? new Set(options.tools) : envTools ? parseToolFilter(envTools, "BATCH_FAST_TOOLS") : new Set(ALL_MCP_TOOLS);
+  const schemaCompat = options.schemaCompat ?? parseSchemaCompatMode(getFastEnv(env, "SCHEMA_COMPAT")) ?? "standard";
   return function agyFastPiExtension(pi) {
     const snapshotCache = new Map;
     const defs = getCoreToolDefinitions({

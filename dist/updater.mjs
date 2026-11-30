@@ -11,6 +11,27 @@ import { promises as fs2, realpathSync } from "node:fs";
 import os from "node:os";
 import path2 from "node:path";
 
+// src/utils/env.ts
+function getEnvCaseInsensitive(env, name, platform = process.platform) {
+  if (platform !== "win32")
+    return env[name];
+  const lower = name.toLowerCase();
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toLowerCase() === lower)
+      return v;
+  }
+  return;
+}
+function getFastEnv(env, suffix, platform = process.platform) {
+  const primary = getEnvCaseInsensitive(env, `BATCH_FAST_${suffix}`, platform);
+  if (primary !== undefined && primary.trim() !== "")
+    return primary;
+  const fallback = getEnvCaseInsensitive(env, `AGY_FAST_${suffix}`, platform);
+  if (fallback !== undefined && fallback.trim() !== "")
+    return fallback;
+  return primary ?? fallback;
+}
+
 // src/utils/exec-utils.ts
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -743,7 +764,7 @@ function canonicalizePathForStateKey(targetPath, platform = process.platform) {
   return platform === "win32" || platform === "darwin" ? normalized.toLowerCase() : normalized;
 }
 function getUpdaterPaths(env = process.env, pluginDir) {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = getFastEnv(env, "CACHE_DIR")?.trim();
   const cacheDir = custom ? path2.resolve(custom) : path2.join(getHomeDir(env), ".gemini", "cache", "agy-fast");
   let stateDir = cacheDir;
   if (!custom && pluginDir && pluginDir.trim()) {
@@ -927,19 +948,19 @@ async function applyToolLoadingToMcpConfig(pluginDir, mode) {
 }
 async function resolveUpdaterSettings(env = process.env) {
   const cfg = await readUpdaterConfig(env);
-  const envMode = parseAutoUpdateMode(env.AGY_FAST_AUTO_UPDATE);
+  const envMode = parseAutoUpdateMode(getFastEnv(env, "AUTO_UPDATE"));
   const cfgMode = parseAutoUpdateMode(cfg.autoUpdate);
   const mode = envMode ?? cfgMode ?? "auto";
-  const envHours = Number.parseFloat(env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? "");
+  const envHours = Number.parseFloat(getFastEnv(env, "UPDATE_INTERVAL_HOURS") ?? "");
   const rawHours = Number.isFinite(envHours) && envHours >= 0.01 ? envHours : typeof cfg.checkIntervalHours === "number" && cfg.checkIntervalHours >= 0.01 ? cfg.checkIntervalHours : DEFAULT_CHECK_INTERVAL_HOURS;
   const checkIntervalHours = Math.max(0.01, Math.min(24 * 30, rawHours));
-  const envChan = parseUpdateChannel(env.AGY_FAST_UPDATE_CHANNEL);
+  const envChan = parseUpdateChannel(getFastEnv(env, "UPDATE_CHANNEL"));
   const cfgChan = parseUpdateChannel(cfg.channel);
   const channel = envChan ?? cfgChan ?? "release";
-  const envToolLoading = parseToolLoadingMode(env.AGY_FAST_TOOL_LOADING);
+  const envToolLoading = parseToolLoadingMode(getFastEnv(env, "TOOL_LOADING"));
   const cfgToolLoading = parseToolLoadingMode(cfg.toolLoading);
   const toolLoading = envToolLoading ?? cfgToolLoading ?? "eager";
-  const repoUrl = env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
+  const repoUrl = getFastEnv(env, "REPO")?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
   return {
     channel,
     checkIntervalHours,
@@ -1202,6 +1223,7 @@ async function verifyStagedPlugin(stagingDir) {
   const mcpPath = path2.join(stagingDir, "dist", "mcp-server.mjs");
   const cleanMcpEnv = { ...process.env };
   delete cleanMcpEnv.AGY_FAST_TOOLS;
+  delete cleanMcpEnv.BATCH_FAST_TOOLS;
   const smokeOk = await new Promise((resolve) => {
     const child = spawn2(process.execPath, [mcpPath], {
       env: cleanMcpEnv,
