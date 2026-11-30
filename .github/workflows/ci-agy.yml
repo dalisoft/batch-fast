@@ -53,21 +53,23 @@ jobs:
 
       - name: Validate POSIX installer syntax
         if: runner.os != 'Windows'
-        run: sh -n install.sh
+        run: sh -n install.sh && sh -n install-bin.sh
 
       - name: Validate Windows installer syntax
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          $tokens = $null
-          $errors = $null
-          $scriptPath = (Resolve-Path -LiteralPath "install.ps1").Path
-          $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
-          if ($errors -and $errors.Count -gt 0) {
-            foreach ($err in $errors) {
-              [Console]::Error.WriteLine($err.ToString())
+          foreach ($file in @("install.ps1", "install-bin.ps1")) {
+            $tokens = $null
+            $errors = $null
+            $scriptPath = (Resolve-Path -LiteralPath $file).Path
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              foreach ($err in $errors) {
+                [Console]::Error.WriteLine("${file}: " + $err.ToString())
+              }
+              exit 1
             }
-            exit 1
           }
 
       - name: Run test suite
