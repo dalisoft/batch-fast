@@ -4,17 +4,17 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
-  HOST_COMPAT_RULES,
   compareHostSemver,
   detectHostIdentity,
   formatHostSummary,
   formatSessionStartCompatNotice,
+  HOST_COMPAT_RULES,
+  type HostCompatRule,
   parseHostOverride,
   parseHostSemver,
   readSavedEditsFormat,
   readSavedEditsFormatSync,
   resolveHostCompat,
-  type HostCompatRule,
 } from "../src/utils/host-compat.js";
 
 describe("host-compat version & surface controller", () => {
@@ -110,7 +110,10 @@ describe("host-compat version & surface controller", () => {
     assert.deepEqual(parseHostOverride("cli@1.5.14"), { surface: "cli", version: "1.5.14" });
     assert.deepEqual(parseHostOverride("cli@1.5.13.4"), { surface: "cli", version: "1.5.13" });
     assert.deepEqual(parseHostOverride("app-2.34.0"), { surface: "desktop", version: "2.34.0" });
-    assert.deepEqual(parseHostOverride("antigravity@2.34.0"), { surface: "desktop", version: "2.34.0" });
+    assert.deepEqual(parseHostOverride("antigravity@2.34.0"), {
+      surface: "desktop",
+      version: "2.34.0",
+    });
     assert.deepEqual(parseHostOverride("ide"), { surface: "ide", version: null });
     assert.equal(parseHostOverride("cli@bogus"), null);
     assert.equal(parseHostOverride("invalid-host"), null);
@@ -124,7 +127,9 @@ describe("host-compat version & surface controller", () => {
       assert.equal(c.editsFormatSource, "compat-rule");
       assert.deepEqual(c.matchedRuleIds, ["agy-cli-1.5-call-mcp-tool-empty-edits"]);
       const notice = formatSessionStartCompatNotice(c);
-      assert.ok(notice && notice.includes(`host=cli@${ver}`) && notice.includes("JSON array string"));
+      assert.ok(
+        notice && notice.includes(`host=cli@${ver}`) && notice.includes("JSON array string"),
+      );
     }
 
     // Token-saving default (native array, 0 extra SessionStart bytes) on eager-capable CLI >=1.5.8,
@@ -156,7 +161,8 @@ describe("host-compat version & surface controller", () => {
       "string",
     );
     assert.equal(
-      resolveHostCompat({ env: { ANTIGRAVITY_LS_VERSION: "cli-1.5.16-rc.1" } }, futureRules).editsFormat,
+      resolveHostCompat({ env: { ANTIGRAVITY_LS_VERSION: "cli-1.5.16-rc.1" } }, futureRules)
+        .editsFormat,
       "string",
     );
     assert.equal(
@@ -191,7 +197,10 @@ describe("host-compat version & surface controller", () => {
     });
     assert.equal(cfgString.editsFormat, "string");
     assert.equal(cfgString.editsFormatSource, "config-override");
-    assert.match(formatHostSummary(cfgString), /ide@2\.7\.0 -> apply_edits\.edits=string \(config-override\)/);
+    assert.match(
+      formatHostSummary(cfgString),
+      /ide@2\.7\.0 -> apply_edits\.edits=string \(config-override\)/,
+    );
 
     // Persisted config.json read helpers (sync & async)
     const tmpCache = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-compat-cfg-"));

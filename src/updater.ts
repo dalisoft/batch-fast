@@ -28,10 +28,7 @@ function parseCliArgs(argv: string[]): {
   repoUrl?: string;
 } {
   const args = argv.slice(2);
-  const defaultPluginDir = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "..",
-  );
+  const defaultPluginDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   let pluginDir = defaultPluginDir;
   let background = false;
   let checkOnly = false;
@@ -96,26 +93,18 @@ async function main(): Promise<void> {
       status: "cleared-skip",
       message: "Cleared skipped batch-fast version preference.",
     };
-    process.stdout.write(
-      opts.json ? `${JSON.stringify(res, null, 2)}\n` : `${res.message}\n`,
-    );
+    process.stdout.write(opts.json ? `${JSON.stringify(res, null, 2)}\n` : `${res.message}\n`);
     return;
   }
 
   if (opts.skipVersion) {
-    const { version } = await skipUpdateVersion(
-      opts.skipVersion,
-      process.env,
-      opts.pluginDir,
-    );
+    const { version } = await skipUpdateVersion(opts.skipVersion, process.env, opts.pluginDir);
     const res = {
       status: "skipped-version",
       skippedVersion: version,
       message: `Skipped batch-fast v${version}. You will be notified again when a newer release is published.`,
     };
-    process.stdout.write(
-      opts.json ? `${JSON.stringify(res, null, 2)}\n` : `${res.message}\n`,
-    );
+    process.stdout.write(opts.json ? `${JSON.stringify(res, null, 2)}\n` : `${res.message}\n`);
     return;
   }
 

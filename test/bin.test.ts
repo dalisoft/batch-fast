@@ -14,12 +14,16 @@ const TOOL_NAMES = ["apply_edits", "batch_search", "quick_outline", "read_slices
 const BUN = process.env.BUN_BINARY || "bun";
 const HAS_BUN = spawnSync(BUN, ["--revision"], { stdio: "ignore" }).status === 0;
 const bunBuildHelp = HAS_BUN ? spawnSync(BUN, ["build", "--help"], { encoding: "utf8" }) : null;
-const HAS_AOT = /(^|\s)--aot(\s|$)/m.test(`${bunBuildHelp?.stdout ?? ""}${bunBuildHelp?.stderr ?? ""}`);
+const HAS_AOT = /(^|\s)--aot(\s|$)/m.test(
+  `${bunBuildHelp?.stdout ?? ""}${bunBuildHelp?.stderr ?? ""}`,
+);
 
 function cleanEnv(extra: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (/^(?:BATCH_FAST_|ANTIGRAVITY_|PLUGIN_ROOT$|AGY_PLUGIN_ROOT$|CLAUDE_PLUGIN_ROOT$)/.test(key)) {
+    if (
+      /^(?:BATCH_FAST_|ANTIGRAVITY_|PLUGIN_ROOT$|AGY_PLUGIN_ROOT$|CLAUDE_PLUGIN_ROOT$)/.test(key)
+    ) {
       delete env[key];
     }
   }
@@ -111,7 +115,9 @@ describe("no code generation from strings", () => {
 
   it("keeps src/, hosts/, scripts/ and dist/ free of eval, new Function and node:vm", async () => {
     const files = (
-      await Promise.all(["src", "hosts", "scripts", "dist"].map((d) => listSourceFiles(path.join(ROOT, d))))
+      await Promise.all(
+        ["src", "hosts", "scripts", "dist"].map((d) => listSourceFiles(path.join(ROOT, d))),
+      )
     ).flat();
     assert.ok(files.length > 20, "expected to scan the project sources");
     const hits: string[] = [];
@@ -223,7 +229,10 @@ describe("standalone binary", { skip: HAS_BUN ? false : "bun is not installed" }
       const init = byId.get(1).result;
       assert.equal(init.serverInfo.name, "batch-fast");
       assert.match(init.instructions, /batch-fast `batch_search`: pack >=2/);
-      const names = byId.get(2).result.tools.map((t: { name: string }) => t.name).sort();
+      const names = byId
+        .get(2)
+        .result.tools.map((t: { name: string }) => t.name)
+        .sort();
       assert.deepEqual(names, TOOL_NAMES);
       const search = byId.get(3).result;
       assert.notEqual(search.isError, true, JSON.stringify(search));
@@ -245,7 +254,12 @@ describe("standalone binary", { skip: HAS_BUN ? false : "bun is not installed" }
             name: "apply_edits",
             arguments: {
               cwd: workspace,
-              edits: [{ path: "demo.ts", hunks: [{ target: "hi ${name}", replacement: "hello ${name}" }] }],
+              edits: [
+                {
+                  path: "demo.ts",
+                  hunks: [{ target: "hi ${name}", replacement: "hello ${name}" }],
+                },
+              ],
             },
           },
         },
@@ -306,7 +320,9 @@ describe("standalone binary", { skip: HAS_BUN ? false : "bun is not installed" }
     const text = await run(bin, ["session-start", "--format=text"], { input });
     assert.equal(text.code, 0, text.stderr);
     assert.match(text.stdout, /\[batch-fast startup snapshot\]/);
-    assert.ok(text.stdout.includes(workspace) || text.stdout.includes(await fs.realpath(workspace)));
+    assert.ok(
+      text.stdout.includes(workspace) || text.stdout.includes(await fs.realpath(workspace)),
+    );
 
     for (const format of ["claude", "codex"]) {
       const res = await run(bin, ["session-start", `--format=${format}`], { input });

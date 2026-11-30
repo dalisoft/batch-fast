@@ -1,10 +1,10 @@
-import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
+import { after, before, describe, it } from "node:test";
 import { runBatchFastCli, shouldCliExitNonZero } from "../src/cli-runner.js";
 
 const MCP_SERVER_SCRIPT = path.resolve(process.cwd(), "dist", "mcp-server.mjs");
@@ -55,11 +55,9 @@ describe("batch-fast --cli direct runner", () => {
     );
     await fs.writeFile(
       path.join(tmpDir, "src", "greet.ts"),
-      [
-        "export function greet(name: string): string {",
-        "  return `hello ${name}`;",
-        "}",
-      ].join("\n") + "\n",
+      ["export function greet(name: string): string {", "  return `hello ${name}`;", "}"].join(
+        "\n",
+      ) + "\n",
       "utf8",
     );
   });
@@ -114,7 +112,12 @@ describe("batch-fast --cli direct runner", () => {
 
     // 6. Check concurrent commands in compact & full modes
     const checkRes = await runCliSubprocess(
-      ["check", "--full", "node -e \"console.log('ALPHA_OK')\"", "node -e \"console.log('BETA_OK')\""],
+      [
+        "check",
+        "--full",
+        "node -e \"console.log('ALPHA_OK')\"",
+        "node -e \"console.log('BETA_OK')\"",
+      ],
       { cwd: tmpDir },
     );
     assert.equal(checkRes.code, 0, checkRes.stderr);
@@ -193,22 +196,24 @@ describe("batch-fast --cli direct runner", () => {
     const subB = path.join(tmpDir, "pkg-b");
     await fs.mkdir(subA, { recursive: true });
     await fs.mkdir(subB, { recursive: true });
-    await fs.writeFile(path.join(subA, "cli.ts"), "export const flag = '--help';\nexport const tokenA = 'ONLY_IN_A';\n", "utf8");
+    await fs.writeFile(
+      path.join(subA, "cli.ts"),
+      "export const flag = '--help';\nexport const tokenA = 'ONLY_IN_A';\n",
+      "utf8",
+    );
     await fs.writeFile(path.join(subB, "cli.ts"), "export const tokenB = 'ONLY_IN_B';\n", "utf8");
 
     // 1. Literal --help / -h after --text or -- must search, NOT print CLI usage
-    const literalHelp = await runCliSubprocess(
-      ["search", "--path=pkg-a", "--text", "--help"],
-      { cwd: tmpDir },
-    );
+    const literalHelp = await runCliSubprocess(["search", "--path=pkg-a", "--text", "--help"], {
+      cwd: tmpDir,
+    });
     assert.equal(literalHelp.code, 0, literalHelp.stderr);
     assert.doesNotMatch(literalHelp.stdout, /batch-fast direct CLI mode/);
     assert.match(literalHelp.stdout, /flag = '--help'/);
 
-    const dashDashHelp = await runCliSubprocess(
-      ["search", "--path", "pkg-a", "--", "--help"],
-      { cwd: tmpDir },
-    );
+    const dashDashHelp = await runCliSubprocess(["search", "--path", "pkg-a", "--", "--help"], {
+      cwd: tmpDir,
+    });
     assert.equal(dashDashHelp.code, 0, dashDashHelp.stderr);
     assert.match(dashDashHelp.stdout, /flag = '--help'/);
 
@@ -219,7 +224,17 @@ describe("batch-fast --cli direct runner", () => {
 
     // 2. Per-query --path scoping must not overwrite earlier queries
     const multiScoped = await runCliSubprocess(
-      ["search", "--path", "pkg-a", "--text", "ONLY_IN_A", "--path", "pkg-b", "--text", "ONLY_IN_B"],
+      [
+        "search",
+        "--path",
+        "pkg-a",
+        "--text",
+        "ONLY_IN_A",
+        "--path",
+        "pkg-b",
+        "--text",
+        "ONLY_IN_B",
+      ],
       { cwd: tmpDir },
     );
     assert.equal(multiScoped.code, 0, multiScoped.stderr);
@@ -230,7 +245,7 @@ describe("batch-fast --cli direct runner", () => {
 
     // 3. --cli check MUST return exit code 1 when any command fails
     const failedCheck = await runCliSubprocess(
-      ["check", 'node -e "process.exit(0)"', 'node -e "console.error(\'BOOM\'); process.exit(2)"'],
+      ["check", 'node -e "process.exit(0)"', "node -e \"console.error('BOOM'); process.exit(2)\""],
       { cwd: tmpDir },
     );
     assert.equal(failedCheck.code, 1);
@@ -243,7 +258,9 @@ describe("batch-fast --cli direct runner", () => {
       {
         cwd: tmpDir,
         stdin: JSON.stringify({
-          edits: [{ path: "pkg-b/cli.ts", hunks: [{ target: "ONLY_IN_B", replacement: "ONLY_IN_B_V2" }] }],
+          edits: [
+            { path: "pkg-b/cli.ts", hunks: [{ target: "ONLY_IN_B", replacement: "ONLY_IN_B_V2" }] },
+          ],
         }),
       },
     );
@@ -309,17 +326,25 @@ describe("batch-fast --cli direct runner", () => {
     assert.match(flagValRes.stdout, /cliSample = '--max-chars=100'/);
 
     // 2. Value '--' after --text must NOT disable --flag=val parsing for subsequent options
-    const dashValRes = await runCliSubprocess(
-      ["search", "--text", "--", "--path=scope-a"],
-      { cwd: tmpDir },
-    );
+    const dashValRes = await runCliSubprocess(["search", "--text", "--", "--path=scope-a"], {
+      cwd: tmpDir,
+    });
     assert.equal(dashValRes.code, 0, dashValRes.stderr);
     assert.match(dashValRes.stdout, /Query 1 \[text\] -- \(in scope-a\)/);
     assert.match(dashValRes.stdout, /sep = '--'/);
 
     // 3. Positional search queries consume preceding modifiers and inherit trailing modifiers
     const posScopedRes = await runCliSubprocess(
-      ["search", "--path", "scope-a", "scope_a_only", "--path", "scope-b", "scope_b_only", "--ignore-case"],
+      [
+        "search",
+        "--path",
+        "scope-a",
+        "scope_a_only",
+        "--path",
+        "scope-b",
+        "scope_b_only",
+        "--ignore-case",
+      ],
       { cwd: tmpDir },
     );
     assert.equal(posScopedRes.code, 0, posScopedRes.stderr);
@@ -374,7 +399,17 @@ describe("batch-fast --cli direct runner", () => {
 
     // 5. '--type' before '--' scopes only to the post-'--' query without retroactively retyping earlier '--pattern' queries
     const dashDashTyped = await runCliSubprocess(
-      ["search", "--path=src", "--pattern", "add", "--path=pkg-a", "--type", "regex", "--", "--help|ONLY_IN_A"],
+      [
+        "search",
+        "--path=src",
+        "--pattern",
+        "add",
+        "--path=pkg-a",
+        "--type",
+        "regex",
+        "--",
+        "--help|ONLY_IN_A",
+      ],
       { cwd: tmpDir },
     );
     assert.equal(dashDashTyped.code, 0, dashDashTyped.stderr);
@@ -383,10 +418,9 @@ describe("batch-fast --cli direct runner", () => {
     assert.match(dashDashTyped.stdout, /flag = '--help'/);
 
     // 6. Invalid --type and --pattern on non-search subcommand fail cleanly
-    const badType = await runCliSubprocess(
-      ["search", "--type", "bogus", "--pattern", "add"],
-      { cwd: tmpDir },
-    );
+    const badType = await runCliSubprocess(["search", "--type", "bogus", "--pattern", "add"], {
+      cwd: tmpDir,
+    });
     assert.equal(badType.code, 1);
     assert.match(badType.stderr, /Invalid --type: bogus/);
 
@@ -439,7 +473,10 @@ describe("batch-fast --cli direct runner", () => {
       { cwd: tmpDir },
     );
     assert.equal(fromFileRes.code, 0, fromFileRes.stderr);
-    assert.equal(await fs.readFile(path.join(fromFileSub, "sub.ts"), "utf8"), "export const s = 2;\n");
+    assert.equal(
+      await fs.readFile(path.join(fromFileSub, "sub.ts"), "utf8"),
+      "export const s = 2;\n",
+    );
 
     const dirFileRes = await runCliSubprocess(["edit", "--file", fromFileSub], { cwd: tmpDir });
     assert.equal(dirFileRes.code, 1);
@@ -455,23 +492,29 @@ describe("batch-fast --cli direct runner", () => {
       { cwd: tmpDir },
     );
     assert.equal(conflictRes.code, 1);
-    assert.match(conflictRes.stderr, /Cannot combine '--json', '--file'\/'--from-file', and '--stdin'/);
+    assert.match(
+      conflictRes.stderr,
+      /Cannot combine '--json', '--file'\/'--from-file', and '--stdin'/,
+    );
 
     const conflictStdinRes = await runCliSubprocess(
       ["edit", "--stdin", "--from-file", editPayloadPath],
       { cwd: tmpDir, stdin: '{"edits":[]}' },
     );
     assert.equal(conflictStdinRes.code, 1);
-    assert.match(conflictStdinRes.stderr, /Cannot combine '--json', '--file'\/'--from-file', and '--stdin'/);
+    assert.match(
+      conflictStdinRes.stderr,
+      /Cannot combine '--json', '--file'\/'--from-file', and '--stdin'/,
+    );
 
     // 3. Unknown search flag surfaces valid search flags in 1-line hint
-    const badSearchFlag = await runCliSubprocess(
-      ["search", "--symbol", "add"],
-      { cwd: tmpDir },
-    );
+    const badSearchFlag = await runCliSubprocess(["search", "--symbol", "add"], { cwd: tmpDir });
     assert.equal(badSearchFlag.code, 1);
     assert.match(badSearchFlag.stderr, /Unknown option '--symbol' for 'batch_search'/);
-    assert.match(badSearchFlag.stderr, /Valid flags:.*--text.*--query.*--path.*--paths.*--ignore-case/);
+    assert.match(
+      badSearchFlag.stderr,
+      /Valid flags:.*--text.*--query.*--path.*--paths.*--ignore-case/,
+    );
 
     // 4. Duplicate --file / --from-file and JSON + shorthand/positional mixing fail fast
     const dupFileRes = await runCliSubprocess(

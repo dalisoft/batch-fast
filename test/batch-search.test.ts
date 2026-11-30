@@ -25,15 +25,18 @@ describe("batch_search", () => {
         await fs.writeFile(path.join(cwd, "b.tsx"), "needle\n");
         await fs.writeFile(path.join(cwd, "c.py"), "needle\n");
         const search = { type: "text", pattern: "needle", fileType: "TypeScript" } as const;
-        const { text } = await runBatchSearch({
-          cwd,
-          queries: [
-            { ...search, outputMode: "count", glob: "*", maxResults: 1 },
-            { ...search, outputMode: "files_with_matches", glob: "b.*" },
-            { ...search, path: "c.py" },
-            { type: "regex", pattern: "^$", outputMode: "count" },
-          ],
-        }, { forceNodeFallback });
+        const { text } = await runBatchSearch(
+          {
+            cwd,
+            queries: [
+              { ...search, outputMode: "count", glob: "*", maxResults: 1 },
+              { ...search, outputMode: "files_with_matches", glob: "b.*" },
+              { ...search, path: "c.py" },
+              { type: "regex", pattern: "^$", outputMode: "count" },
+            ],
+          },
+          { forceNodeFallback },
+        );
         const sections = text.split("\n\n");
         assert.match(sections[0]!, /a\.ts: 75 matching lines/);
         assert.match(sections[0]!, /truncated; showing 1 files/);
@@ -55,24 +58,36 @@ describe("batch_search", () => {
         await fs.writeFile(path.join(cwd, "c.py"), "start two\nend\n");
         await fs.writeFile(path.join(cwd, "emoji.ts"), "A😀B\n");
         const search = { type: "regex", pattern: "^start.*?end$", fileType: "ts" } as const;
-        const { text } = await runBatchSearch({
-          cwd,
-          queries: [
-            { ...search, multiline: true, contextLines: 1 },
-            { ...search, multiline: true, maxResults: 1 },
-            { ...search, multiline: true, outputMode: "files_with_matches" },
-            { ...search, multiline: true, outputMode: "count", pattern: "begin.*?end" },
-            { ...search, multiline: true, outputMode: "count" },
-            { ...search },
-            { type: "text", pattern: "start one\r\nend", multiline: true, outputMode: "files_with_matches" },
-            { ...search, path: "a.ts", multiline: true, outputMode: "count", pattern: "^$" },
-            { ...search, path: "a.ts", multiline: true, outputMode: "count", pattern: "one|$" },
-            { ...search, path: "emoji.ts", multiline: true, outputMode: "count", pattern: "A.B" },
-          ],
-        }, { forceNodeFallback });
+        const { text } = await runBatchSearch(
+          {
+            cwd,
+            queries: [
+              { ...search, multiline: true, contextLines: 1 },
+              { ...search, multiline: true, maxResults: 1 },
+              { ...search, multiline: true, outputMode: "files_with_matches" },
+              { ...search, multiline: true, outputMode: "count", pattern: "begin.*?end" },
+              { ...search, multiline: true, outputMode: "count" },
+              { ...search },
+              {
+                type: "text",
+                pattern: "start one\r\nend",
+                multiline: true,
+                outputMode: "files_with_matches",
+              },
+              { ...search, path: "a.ts", multiline: true, outputMode: "count", pattern: "^$" },
+              { ...search, path: "a.ts", multiline: true, outputMode: "count", pattern: "one|$" },
+              { ...search, path: "emoji.ts", multiline: true, outputMode: "count", pattern: "A.B" },
+            ],
+          },
+          { forceNodeFallback },
+        );
         const sections = text.split("\n\n");
         assert.deepEqual(sections[0]!.split("\n").slice(1), [
-          "a.ts", "  1- before", "  2: start one", "  3: end", "  4- after",
+          "a.ts",
+          "  1- before",
+          "  2: start one",
+          "  3: end",
+          "  4- after",
         ]);
         assert.match(sections[1]!, /2: start one\n\.\.\. \[truncated/);
         assert.equal(sections[2]!.split("\n").at(-1), "a.ts");
@@ -92,7 +107,11 @@ describe("batch_search", () => {
   it("ranks fuzzy paths and optionally sorts glob results by newest mtime", async () => {
     const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-search-paths-"));
     try {
-      for (const [file, seconds] of [["mcp-server.ts", 1000], ["mcpserv.ts", 2000], ["mcpserv.py", 3000]] as const) {
+      for (const [file, seconds] of [
+        ["mcp-server.ts", 1000],
+        ["mcpserv.ts", 2000],
+        ["mcpserv.py", 3000],
+      ] as const) {
         const target = path.join(cwd, file);
         await fs.writeFile(target, "");
         await fs.utimes(target, seconds, seconds);
@@ -127,13 +146,26 @@ describe("batch_search", () => {
       await fs.writeFile(path.join(cwd, "s_xx_e_r_v.ts"), "");
 
       for (const forceNodeFallback of [false, true]) {
-        const escRes = await runBatchSearch({
-          cwd,
-          queries: [
-            { type: "regex", pattern: "key\\:val", multiline: true, path: "src/tools/batch-search.ts" },
-            { type: "regex", pattern: "\\#tag", multiline: true, path: "src/tools/batch-search.ts" },
-          ],
-        }, { forceNodeFallback });
+        const escRes = await runBatchSearch(
+          {
+            cwd,
+            queries: [
+              {
+                type: "regex",
+                pattern: "key\\:val",
+                multiline: true,
+                path: "src/tools/batch-search.ts",
+              },
+              {
+                type: "regex",
+                pattern: "\\#tag",
+                multiline: true,
+                path: "src/tools/batch-search.ts",
+              },
+            ],
+          },
+          { forceNodeFallback },
+        );
         assert.equal(escRes.isError, false);
         assert.match(escRes.text, /1: key:val/);
         assert.match(escRes.text, /2: #tag/);
@@ -158,7 +190,6 @@ describe("batch_search", () => {
     }
   });
 
-
   before(async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-search-"));
     await fs.mkdir(path.join(tmpDir, "src", "api"), { recursive: true });
@@ -182,11 +213,7 @@ describe("batch_search", () => {
 
     await fs.writeFile(
       path.join(tmpDir, "src", "utils.py"),
-      [
-        "def fetch_users(mode):",
-        "    # helper for FetchUsers",
-        "    return [mode]",
-      ].join("\n"),
+      ["def fetch_users(mode):", "    # helper for FetchUsers", "    return [mode]"].join("\n"),
       "utf8",
     );
 
@@ -204,11 +231,7 @@ describe("batch_search", () => {
     );
 
     // Hidden dotfile that both rg and Node fallback should skip by default
-    await fs.writeFile(
-      path.join(tmpDir, ".env"),
-      "SECRET_KEY=getUsers_secret_token\n",
-      "utf8",
-    );
+    await fs.writeFile(path.join(tmpDir, ".env"), "SECRET_KEY=getUsers_secret_token\n", "utf8");
 
     // Multi-file fixture for contextLines + maxResults orphan-context regression test
     await fs.mkdir(path.join(tmpDir, "ctx"), { recursive: true });
@@ -217,11 +240,7 @@ describe("batch_search", () => {
       "a_pre\nCTX_NEEDLE\na_post\nmid1\nmid2\nmid3\na2_pre\nCTX_NEEDLE\na2_post\n",
       "utf8",
     );
-    await fs.writeFile(
-      path.join(tmpDir, "ctx", "b.txt"),
-      "b_pre\nCTX_NEEDLE\nb_post\n",
-      "utf8",
-    );
+    await fs.writeFile(path.join(tmpDir, "ctx", "b.txt"), "b_pre\nCTX_NEEDLE\nb_post\n", "utf8");
 
     // Initialize git repo for read-only git query tests
     execFileSync("git", ["init", "-q"], { cwd: tmpDir });
@@ -268,10 +287,7 @@ describe("batch_search", () => {
       { type: "regex" as const, pattern: "fetch[_U]sers", caseSensitive: false },
     ];
     const withRg = await runBatchSearch({ cwd: tmpDir, queries });
-    const withNode = await runBatchSearch(
-      { cwd: tmpDir, queries },
-      { forceNodeFallback: true },
-    );
+    const withNode = await runBatchSearch({ cwd: tmpDir, queries }, { forceNodeFallback: true });
 
     assert.equal(withRg.isError, false);
     assert.equal(withNode.isError, false);
@@ -311,16 +327,8 @@ describe("batch_search", () => {
       "5",
       "--format=%h %s",
     ]);
-    assert.deepEqual(validateReadonlyGitArgs("branch --list"), [
-      "--no-pager",
-      "branch",
-      "--list",
-    ]);
-    assert.deepEqual(validateReadonlyGitArgs("branch -av"), [
-      "--no-pager",
-      "branch",
-      "-av",
-    ]);
+    assert.deepEqual(validateReadonlyGitArgs("branch --list"), ["--no-pager", "branch", "--list"]);
+    assert.deepEqual(validateReadonlyGitArgs("branch -av"), ["--no-pager", "branch", "-av"]);
     assert.deepEqual(validateReadonlyGitArgs("branch --show-current"), [
       "--no-pager",
       "branch",
@@ -367,12 +375,7 @@ describe("batch_search", () => {
       "--column",
       "--all",
     ]);
-    assert.deepEqual(validateReadonlyGitArgs("tag -l v*"), [
-      "--no-pager",
-      "tag",
-      "-l",
-      "v*",
-    ]);
+    assert.deepEqual(validateReadonlyGitArgs("tag -l v*"), ["--no-pager", "tag", "-l", "v*"]);
     assert.deepEqual(validateReadonlyGitArgs("tag --color --list"), [
       "--no-pager",
       "tag",
@@ -397,11 +400,7 @@ describe("batch_search", () => {
       "--column",
       "--list",
     ]);
-    assert.deepEqual(validateReadonlyGitArgs("remote -v"), [
-      "--no-pager",
-      "remote",
-      "-v",
-    ]);
+    assert.deepEqual(validateReadonlyGitArgs("remote -v"), ["--no-pager", "remote", "-v"]);
     assert.deepEqual(validateReadonlyGitArgs("remote get-url origin"), [
       "--no-pager",
       "remote",
@@ -456,10 +455,7 @@ describe("batch_search", () => {
       'log "unterminated',
     ];
     for (const cmd of blocked) {
-      assert.throws(
-        () => validateReadonlyGitArgs(cmd),
-        `Expected '${cmd}' to be rejected`,
-      );
+      assert.throws(() => validateReadonlyGitArgs(cmd), `Expected '${cmd}' to be rejected`);
     }
   });
 
@@ -586,7 +582,11 @@ describe("batch_search", () => {
     const prevRgrc = process.env.RIPGREP_CONFIG_PATH;
     try {
       await fs.writeFile(path.join(parityDir, "adj.txt"), "foo 1\nfoo 2\nbar 3\n", "utf8");
-      await fs.writeFile(path.join(parityDir, "multi.txt"), "pre\nalpha\nbeta\ngamma\npost1\n", "utf8");
+      await fs.writeFile(
+        path.join(parityDir, "multi.txt"),
+        "pre\nalpha\nbeta\ngamma\npost1\n",
+        "utf8",
+      );
       await fs.writeFile(path.join(parityDir, "-"), "dash_file_hit\n", "utf8");
       await fs.writeFile(path.join(parityDir, "crlf.txt"), "alpha\r\nbeta\r\n", "utf8");
       await fs.writeFile(path.join(parityDir, "bin.dat"), Buffer.from("needle\x00binary\n"));
@@ -600,7 +600,14 @@ describe("batch_search", () => {
             cwd: parityDir,
             queries: [
               { type: "text", pattern: "foo", path: "adj.txt", contextLines: 2, maxResults: 1 },
-              { type: "regex", pattern: "alpha\\nbeta\\ngamma", path: "multi.txt", multiline: true, contextLines: 2, maxResults: 2 },
+              {
+                type: "regex",
+                pattern: "alpha\\nbeta\\ngamma",
+                path: "multi.txt",
+                multiline: true,
+                contextLines: 2,
+                maxResults: 2,
+              },
               { type: "text", pattern: "dash_file_hit" },
               { type: "text", pattern: "foo", path: "adj.txt", glob: "*.ts" },
               { type: "text", pattern: "foo", path: "adj.txt", glob: "!*.ts" },
@@ -614,7 +621,10 @@ describe("batch_search", () => {
         assert.equal(res.isError, false);
         const sections = res.text.split("\n\n");
         assert.ok(sections[0]!.includes("  1: foo 1\n  2- foo 2\n  3- bar 3"), sections[0]);
-        assert.ok(sections[1]!.includes("  2: alpha\n  3: beta\n  4- gamma\n  5- post1"), sections[1]);
+        assert.ok(
+          sections[1]!.includes("  2: alpha\n  3: beta\n  4- gamma\n  5- post1"),
+          sections[1],
+        );
         assert.match(sections[2]!, /dash_file_hit/);
         assert.match(sections[3]!, /\(no matches\)/);
         assert.match(sections[4]!, /1: foo 1/);
@@ -674,7 +684,8 @@ describe("batch_search", () => {
     const cjkFile = path.join(tmpDir, "cjk-heavy.txt");
     const cjkLines = Array.from(
       { length: 120 },
-      (_, i) => `第${i + 1}行：中文测试数据_CJK_MATCH_锚点_用于验证默认内联字节上限不触发落盘_${"测试内容".repeat(12)}`,
+      (_, i) =>
+        `第${i + 1}行：中文测试数据_CJK_MATCH_锚点_用于验证默认内联字节上限不触发落盘_${"测试内容".repeat(12)}`,
     );
     await fs.writeFile(cjkFile, cjkLines.join("\n"), "utf8");
     const cjkRes = await runBatchSearch({
@@ -779,7 +790,9 @@ describe("batch_search", () => {
 
     const stringified = await runBatchSearch({
       cwd: tmpDir,
-      queries: JSON.stringify([{ type: "text", pattern: "getUsers", path: "src/api/routes.ts" }]) as unknown as never[],
+      queries: JSON.stringify([
+        { type: "text", pattern: "getUsers", path: "src/api/routes.ts" },
+      ]) as unknown as never[],
     });
     assert.equal(stringified.isError, false);
     assert.match(stringified.text, /getUsers/);
@@ -795,10 +808,31 @@ describe("batch_search", () => {
 
   it("hardens untrusted git config execution, fixes branch/tag --merged & shortlog, and enforces truncation + surrogate safety", async () => {
     // 1. branch/tag --merged <commit> and tag --contains HEAD v* allowed; flag bypasses still blocked
-    assert.deepEqual(validateReadonlyGitArgs("branch --merged main"), ["--no-pager", "branch", "--merged", "main"]);
-    assert.deepEqual(validateReadonlyGitArgs("branch --no-merged origin/main"), ["--no-pager", "branch", "--no-merged", "origin/main"]);
-    assert.deepEqual(validateReadonlyGitArgs("tag --merged main"), ["--no-pager", "tag", "--merged", "main"]);
-    assert.deepEqual(validateReadonlyGitArgs("tag --contains HEAD v*"), ["--no-pager", "tag", "--contains", "HEAD", "v*"]);
+    assert.deepEqual(validateReadonlyGitArgs("branch --merged main"), [
+      "--no-pager",
+      "branch",
+      "--merged",
+      "main",
+    ]);
+    assert.deepEqual(validateReadonlyGitArgs("branch --no-merged origin/main"), [
+      "--no-pager",
+      "branch",
+      "--no-merged",
+      "origin/main",
+    ]);
+    assert.deepEqual(validateReadonlyGitArgs("tag --merged main"), [
+      "--no-pager",
+      "tag",
+      "--merged",
+      "main",
+    ]);
+    assert.deepEqual(validateReadonlyGitArgs("tag --contains HEAD v*"), [
+      "--no-pager",
+      "tag",
+      "--contains",
+      "HEAD",
+      "v*",
+    ]);
     for (const bad of [
       "branch --merged -D victim",
       "branch --merged --delete victim",
@@ -834,10 +868,14 @@ describe("batch_search", () => {
       const touchCmd = (p: string) =>
         `${JSON.stringify(process.execPath)} -e ${JSON.stringify(`require('fs').writeFileSync(${JSON.stringify(p)},'1')`)}`;
       execFileSync("git", ["config", "diff.external", touchCmd(markerExt)], { cwd: untrustedRepo });
-      execFileSync("git", ["config", "diff.evil.textconv", touchCmd(markerTc)], { cwd: untrustedRepo });
+      execFileSync("git", ["config", "diff.evil.textconv", touchCmd(markerTc)], {
+        cwd: untrustedRepo,
+      });
       execFileSync("git", ["config", "core.fsmonitor", touchCmd(markerFs)], { cwd: untrustedRepo });
       execFileSync("git", ["config", "gpg.program", touchCmd(markerGpg)], { cwd: untrustedRepo });
-      execFileSync("git", ["remote", "add", "show", "https://example.invalid/repo.git"], { cwd: untrustedRepo });
+      execFileSync("git", ["remote", "add", "show", "https://example.invalid/repo.git"], {
+        cwd: untrustedRepo,
+      });
 
       const gRes = await runBatchSearch({
         cwd: untrustedRepo,
@@ -854,10 +892,34 @@ describe("batch_search", () => {
       assert.equal(gRes.isError, false);
       assert.match(gRes.text, /Test User/); // shortlog returns actual commit count instead of (empty output)
       assert.match(gRes.text, /https:\/\/example\.invalid\/repo\.git/); // remote named 'show' must not inject -n
-      assert.equal(await fs.access(markerExt).then(() => true, () => false), false);
-      assert.equal(await fs.access(markerTc).then(() => true, () => false), false);
-      assert.equal(await fs.access(markerFs).then(() => true, () => false), false);
-      assert.equal(await fs.access(markerGpg).then(() => true, () => false), false);
+      assert.equal(
+        await fs.access(markerExt).then(
+          () => true,
+          () => false,
+        ),
+        false,
+      );
+      assert.equal(
+        await fs.access(markerTc).then(
+          () => true,
+          () => false,
+        ),
+        false,
+      );
+      assert.equal(
+        await fs.access(markerFs).then(
+          () => true,
+          () => false,
+        ),
+        false,
+      );
+      assert.equal(
+        await fs.access(markerGpg).then(
+          () => true,
+          () => false,
+        ),
+        false,
+      );
 
       // Prefix abbreviations of --ext-diff / --textconv and verbose git status flags are also rejected
       assert.throws(() => validateReadonlyGitArgs("diff --textc"), /not allowed/i);
@@ -874,7 +936,10 @@ describe("batch_search", () => {
         "status -vuall",
         "status --long -v",
       ]) {
-        assert.throws(() => validateReadonlyGitArgs(badStatus), `Expected '${badStatus}' to be rejected`);
+        assert.throws(
+          () => validateReadonlyGitArgs(badStatus),
+          `Expected '${badStatus}' to be rejected`,
+        );
       }
       for (const okStatus of [
         "status",
@@ -887,7 +952,10 @@ describe("batch_search", () => {
         "status -- -v",
         "status -- --verbose",
       ]) {
-        assert.doesNotThrow(() => validateReadonlyGitArgs(okStatus), `Expected '${okStatus}' to be allowed`);
+        assert.doesNotThrow(
+          () => validateReadonlyGitArgs(okStatus),
+          `Expected '${okStatus}' to be allowed`,
+        );
       }
 
       // Stage doc.txt as well so both staged (-v/--verbose) and unstaged (-vv) textconv paths are covered
@@ -906,7 +974,13 @@ describe("batch_search", () => {
       assert.match(statusRes.text, /Flag '-v' is not allowed/);
       assert.match(statusRes.text, /Flag '-vv' is not allowed/);
       assert.match(statusRes.text, /Flag '--verbose' is not allowed/);
-      assert.equal(await fs.access(markerTc).then(() => true, () => false), false);
+      assert.equal(
+        await fs.access(markerTc).then(
+          () => true,
+          () => false,
+        ),
+        false,
+      );
     } finally {
       await fs.rm(untrustedRepo, { recursive: true, force: true });
     }
@@ -919,12 +993,24 @@ describe("batch_search", () => {
         "needle\n".repeat(80) + "a" + "🚀".repeat(130) + "\n",
         "utf8",
       );
-      await fs.writeFile(path.join(edgeDir, "b-ctx.txt"), "before-ctx-line\nneedle\nafter-ctx-line\n", "utf8");
+      await fs.writeFile(
+        path.join(edgeDir, "b-ctx.txt"),
+        "before-ctx-line\nneedle\nafter-ctx-line\n",
+        "utf8",
+      );
       await fs.writeFile(path.join(edgeDir, "nonempty.txt"), "line1\nline2\n", "utf8");
       for (let i = 0; i < 18; i++) {
-        await fs.writeFile(path.join(edgeDir, `m-pad-${String(i).padStart(2, "0")}.txt`), "filler\n", "utf8");
+        await fs.writeFile(
+          path.join(edgeDir, `m-pad-${String(i).padStart(2, "0")}.txt`),
+          "filler\n",
+          "utf8",
+        );
       }
-      await fs.writeFile(path.join(edgeDir, "z-batch2.txt"), "batch2-before\nneedle\nbatch2-after\n", "utf8");
+      await fs.writeFile(
+        path.join(edgeDir, "z-batch2.txt"),
+        "batch2-before\nneedle\nbatch2-after\n",
+        "utf8",
+      );
       for (const forceNodeFallback of [false, true]) {
         const res = await runBatchSearch(
           {
@@ -974,11 +1060,26 @@ describe("batch_search", () => {
 
       const queries = [
         { type: "text" as const, pattern: "EXACT_COL650_PHRASE", path: "long-md.md" },
-        { type: "regex" as const, pattern: "casemixed_regex_\\d+", caseSensitive: false, path: "long-md.md" },
+        {
+          type: "regex" as const,
+          pattern: "casemixed_regex_\\d+",
+          caseSensitive: false,
+          path: "long-md.md",
+        },
         { type: "text" as const, pattern: "NEEDLE_EARLY", path: "long-md.md" },
         { type: "text" as const, pattern: "END_OF_LINE_ANCHOR", path: "long-md.md" },
-        { type: "text" as const, pattern: "🎯CJK_EMOJI_TARGET🎉", path: "long-md.md", contextLines: 1 },
-        { type: "regex" as const, pattern: "MULTI_LINE_START\\nMULTI_LINE_END", multiline: true, path: "long-md.md" },
+        {
+          type: "text" as const,
+          pattern: "🎯CJK_EMOJI_TARGET🎉",
+          path: "long-md.md",
+          contextLines: 1,
+        },
+        {
+          type: "regex" as const,
+          pattern: "MULTI_LINE_START\\nMULTI_LINE_END",
+          multiline: true,
+          path: "long-md.md",
+        },
       ];
 
       const rgRes = await runBatchSearch({ cwd: longDir, queries });
@@ -986,7 +1087,11 @@ describe("batch_search", () => {
 
       assert.equal(rgRes.isError, false);
       assert.equal(nodeRes.isError, false);
-      assert.equal(rgRes.text, nodeRes.text, "rg and Node fallback long-line windowing must match exactly");
+      assert.equal(
+        rgRes.text,
+        nodeRes.text,
+        "rg and Node fallback long-line windowing must match exactly",
+      );
       assert.equal(
         /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(rgRes.text),
         false,
@@ -1026,7 +1131,10 @@ describe("batch_search", () => {
       assert.match(q5MatchLine, /^ {2}5: \.\.\..*🎯CJK_EMOJI_TARGET🎉.*\.\.\.$/);
       assert.ok(q5CtxLine, sections[4]);
       assert.match(q5CtxLine, /^ {2}6- ctx_long_line_c+\.\.\.$/);
-      assert.ok(q5CtxLine.length <= 255, `Expected context prefix trim <= 255, got ${q5CtxLine.length}`);
+      assert.ok(
+        q5CtxLine.length <= 255,
+        `Expected context prefix trim <= 255, got ${q5CtxLine.length}`,
+      );
 
       // Q6: multiline match across two long lines windows line 7 around MULTI_LINE_START and keeps line 8 prefix
       const q6Line7 = sections[5]!.split("\n").find((l) => l.startsWith("  7: "));
@@ -1108,7 +1216,9 @@ describe("batch_search", () => {
       const normalizeSpillPath = (text: string) =>
         text.replace(/spill-\d+-[a-z0-9_-]+-[0-9a-f]+\.txt/g, "spill-<id>.txt");
 
-      const fourQuery = [{ type: "text" as const, pattern: "return ", contextLines: 2, maxResults: 40 }];
+      const fourQuery = [
+        { type: "text" as const, pattern: "return ", contextLines: 2, maxResults: 40 },
+      ];
       const rgFour = await runBatchSearch({ cwd: fourDir, maxChars: 1200, queries: fourQuery });
       const nodeFour = await runBatchSearch(
         { cwd: fourDir, maxChars: 1200, queries: fourQuery },
@@ -1122,8 +1232,14 @@ describe("batch_search", () => {
       );
       assert.ok(rgFour.text.length <= 1200, `Expected <= 1200 chars, got ${rgFour.text.length}`);
       for (const name of ["a.ts", "b.ts", "c.ts", "d.ts"]) {
-        assert.ok(rgFour.text.includes(`\n${name}\n`), `Expected ${name} to be shown:\n${rgFour.text}`);
-        assert.ok(rgFour.text.includes(`${name}_val_1_`), `Expected first match of ${name}:\n${rgFour.text}`);
+        assert.ok(
+          rgFour.text.includes(`\n${name}\n`),
+          `Expected ${name} to be shown:\n${rgFour.text}`,
+        );
+        assert.ok(
+          rgFour.text.includes(`${name}_val_1_`),
+          `Expected first match of ${name}:\n${rgFour.text}`,
+        );
       }
       assert.match(rgFour.text, /\(\+\d+ more match/);
       assert.match(rgFour.text, /\.\.\. \[truncated: showed \d+ of 32 matches across 4 files\]/);
@@ -1149,7 +1265,11 @@ describe("batch_search", () => {
         await fs.writeFile(path.join(ctxOnlyDir, name), `${lines.join("\n")}\n`, "utf8");
       }
       const ctxOnlyQuery = [{ type: "text" as const, pattern: "return ", contextLines: 2 }];
-      const rgCtxOnly = await runBatchSearch({ cwd: ctxOnlyDir, maxChars: 900, queries: ctxOnlyQuery });
+      const rgCtxOnly = await runBatchSearch({
+        cwd: ctxOnlyDir,
+        maxChars: 900,
+        queries: ctxOnlyQuery,
+      });
       const nodeCtxOnly = await runBatchSearch(
         { cwd: ctxOnlyDir, maxChars: 900, queries: ctxOnlyQuery },
         { forceNodeFallback: true },
@@ -1176,7 +1296,11 @@ describe("batch_search", () => {
         await fs.writeFile(path.join(manyFilesDir, file), `${content}\n`, "utf8");
       }
       const manyQuery = [{ type: "text" as const, pattern: "MANY_FILE_TOKEN", maxResults: 200 }];
-      const rgManyTight = await runBatchSearch({ cwd: manyFilesDir, maxChars: 1400, queries: manyQuery });
+      const rgManyTight = await runBatchSearch({
+        cwd: manyFilesDir,
+        maxChars: 1400,
+        queries: manyQuery,
+      });
       const nodeManyTight = await runBatchSearch(
         { cwd: manyFilesDir, maxChars: 1400, queries: manyQuery },
         { forceNodeFallback: true },
@@ -1186,7 +1310,10 @@ describe("batch_search", () => {
       assert.ok(Buffer.byteLength(rgManyTight.text, "utf8") <= 8_800);
       assert.match(rgManyTight.text, /more files: mod_\d+\.ts \(3\)/);
       assert.match(rgManyTight.text, /\+\d+ more files; use outputMode: "files_with_matches"/);
-      assert.match(rgManyTight.text, /\.\.\. \[truncated: showed \d+ of 195 matches across \d+ of 65 files\]/);
+      assert.match(
+        rgManyTight.text,
+        /\.\.\. \[truncated: showed \d+ of 195 matches across \d+ of 65 files\]/,
+      );
       assertNoOrphanContext(rgManyTight.text, 0);
 
       // Default maxChars (8500) with heavy CJK multi-byte payload across 65 files must stay <= 8800 UTF-8 bytes and report omitted files
@@ -1195,23 +1322,36 @@ describe("batch_search", () => {
         { cwd: manyFilesDir, queries: manyQuery },
         { forceNodeFallback: true },
       );
-      assert.equal(normalizeSpillPath(rgManyDefault.text), normalizeSpillPath(nodeManyDefault.text));
+      assert.equal(
+        normalizeSpillPath(rgManyDefault.text),
+        normalizeSpillPath(nodeManyDefault.text),
+      );
       assert.ok(
         Buffer.byteLength(rgManyDefault.text, "utf8") <= 8_800,
         `Expected <= 8800 UTF-8 bytes, got ${Buffer.byteLength(rgManyDefault.text, "utf8")}`,
       );
       assert.match(rgManyDefault.text, /more files: mod_\d+\.ts \(3\)/);
       assert.match(rgManyDefault.text, /use outputMode: "files_with_matches"/);
-      assert.match(rgManyDefault.text, /\.\.\. \[truncated: showed \d+ of 195 matches across \d+ of 65 files\]/);
+      assert.match(
+        rgManyDefault.text,
+        /\.\.\. \[truncated: showed \d+ of 195 matches across \d+ of 65 files\]/,
+      );
       assertNoOrphanContext(rgManyDefault.text, 0);
 
       // 4. Mixed short + long multi-query water-filling, single-file many-match, multiline match, and exact-fit preservation
       const mixedDir = path.join(budgetDir, "mixed");
       await fs.mkdir(mixedDir, { recursive: true });
-      await fs.writeFile(path.join(mixedDir, "exact.ts"), "export const EXACT_SHORT_HIT = 42;\n", "utf8");
+      await fs.writeFile(
+        path.join(mixedDir, "exact.ts"),
+        "export const EXACT_SHORT_HIT = 42;\n",
+        "utf8",
+      );
       await fs.writeFile(
         path.join(mixedDir, "single.ts"),
-        Array.from({ length: 40 }, (_, i) => `const singleRow${i + 1} = "SINGLE_MANY_HIT_${i + 1}_payload_text";`).join("\n") + "\n",
+        Array.from(
+          { length: 40 },
+          (_, i) => `const singleRow${i + 1} = "SINGLE_MANY_HIT_${i + 1}_payload_text";`,
+        ).join("\n") + "\n",
         "utf8",
       );
       for (const name of ["m1.ts", "m2.ts", "m3.ts"]) {
@@ -1224,11 +1364,26 @@ describe("batch_search", () => {
 
       const mixedQueries = [
         { type: "text" as const, pattern: "EXACT_SHORT_HIT", path: "exact.ts" },
-        { type: "text" as const, pattern: "return ", path: "../four", contextLines: 2, maxResults: 40 },
+        {
+          type: "text" as const,
+          pattern: "return ",
+          path: "../four",
+          contextLines: 2,
+          maxResults: 40,
+        },
         { type: "text" as const, pattern: "SINGLE_MANY_HIT", path: "single.ts", maxResults: 40 },
-        { type: "regex" as const, pattern: "MULTI_START_\\S+\\nMULTI_END_\\S+", multiline: true, maxResults: 40 },
+        {
+          type: "regex" as const,
+          pattern: "MULTI_START_\\S+\\nMULTI_END_\\S+",
+          multiline: true,
+          maxResults: 40,
+        },
       ];
-      const rgMixed = await runBatchSearch({ cwd: mixedDir, maxChars: 2400, queries: mixedQueries });
+      const rgMixed = await runBatchSearch({
+        cwd: mixedDir,
+        maxChars: 2400,
+        queries: mixedQueries,
+      });
       const nodeMixed = await runBatchSearch(
         { cwd: mixedDir, maxChars: 2400, queries: mixedQueries },
         { forceNodeFallback: true },
@@ -1259,7 +1414,10 @@ describe("batch_search", () => {
       assert.match(mixedSections[2]!, /showed \d+ of 40 matches in 1 file/);
       // Q4 multiline query covers all 3 files fairly
       for (const name of ["m1.ts", "m2.ts", "m3.ts"]) {
-        assert.ok(mixedSections[3]!.includes(`\n${name}\n`), `Expected ${name} in Q4:\n${mixedSections[3]}`);
+        assert.ok(
+          mixedSections[3]!.includes(`\n${name}\n`),
+          `Expected ${name} in Q4:\n${mixedSections[3]}`,
+        );
       }
 
       // 5. Fitting query preserves exact existing format without budget-truncation notices
@@ -1315,15 +1473,18 @@ describe("batch_search", () => {
       assert.equal(over.truncated, true);
 
       // 4. Stringified maxResults does not collapse to 1; `./` prefix does not crawl hidden dirs; `{.env,...}` finds dotfiles
-      const strLimit = await runBatchSearch({
-        cwd: walkDir,
-        queries: [
-          { type: "glob", pattern: "**/*.ts", maxResults: "10" as unknown as number },
-          { type: "glob", pattern: "./**/*.ts" },
-          { type: "glob", pattern: "{.env,.env.local}" },
-          { type: "regex", pattern: "const b = 2;$" },
-        ],
-      }, { forceNodeFallback: true });
+      const strLimit = await runBatchSearch(
+        {
+          cwd: walkDir,
+          queries: [
+            { type: "glob", pattern: "**/*.ts", maxResults: "10" as unknown as number },
+            { type: "glob", pattern: "./**/*.ts" },
+            { type: "glob", pattern: "{.env,.env.local}" },
+            { type: "regex", pattern: "const b = 2;$" },
+          ],
+        },
+        { forceNodeFallback: true },
+      );
       assert.equal(strLimit.isError, false);
       const secs = strLimit.text.split("\n\n");
       assert.match(secs[0]!, /a\/1\.ts/);
@@ -1348,11 +1509,31 @@ describe("batch_search", () => {
       await fs.mkdir(path.join(wsDir, "node_modules", "pkg"), { recursive: true });
       await fs.mkdir(externalDistDir, { recursive: true });
 
-      await fs.writeFile(path.join(wsDir, "src", "app.mjs"), "export const x = 'NEEDLE_GLOB_TEST src';\n", "utf8");
-      await fs.writeFile(path.join(wsDir, "dist", "bundle.mjs"), "export const x = 'NEEDLE_GLOB_TEST dist';\n", "utf8");
-      await fs.writeFile(path.join(wsDir, "node_modules", "pkg", "index.mjs"), "export const x = 'NEEDLE_GLOB_TEST nm';\n", "utf8");
-      await fs.writeFile(path.join(externalDistDir, "lib.mjs"), "export const x = 'NEEDLE_GLOB_TEST external_dist';\n", "utf8");
-      await fs.writeFile(path.join(wsDir, "src", "lookaround.txt"), "foo\nbar\nqux\r\nbaz\n", "utf8");
+      await fs.writeFile(
+        path.join(wsDir, "src", "app.mjs"),
+        "export const x = 'NEEDLE_GLOB_TEST src';\n",
+        "utf8",
+      );
+      await fs.writeFile(
+        path.join(wsDir, "dist", "bundle.mjs"),
+        "export const x = 'NEEDLE_GLOB_TEST dist';\n",
+        "utf8",
+      );
+      await fs.writeFile(
+        path.join(wsDir, "node_modules", "pkg", "index.mjs"),
+        "export const x = 'NEEDLE_GLOB_TEST nm';\n",
+        "utf8",
+      );
+      await fs.writeFile(
+        path.join(externalDistDir, "lib.mjs"),
+        "export const x = 'NEEDLE_GLOB_TEST external_dist';\n",
+        "utf8",
+      );
+      await fs.writeFile(
+        path.join(wsDir, "src", "lookaround.txt"),
+        "foo\nbar\nqux\r\nbaz\n",
+        "utf8",
+      );
       await fs.writeFile(path.join(wsDir, "src", "lookbehind.txt"), "bar\nfoo\n", "utf8");
 
       // 1. Both ripgrep and Node fallback keep default exclusions for positive globs like `*.mjs`,
@@ -1445,10 +1626,18 @@ describe("batch_search", () => {
         const truncWalk = await walkFiles(nestedDir, { maxFiles: 3 });
         assert.equal(truncWalk.truncated, true);
         assert.equal(truncWalk.files.length, 3);
-        assert.ok(maxInFlight <= 16, `Expected <=16 concurrent readdirs on truncation, got ${maxInFlight}`);
-        assert.equal(inFlight, 0, "walkFiles must not leave dangling readdir calls after truncation");
+        assert.ok(
+          maxInFlight <= 16,
+          `Expected <=16 concurrent readdirs on truncation, got ${maxInFlight}`,
+        );
+        assert.equal(
+          inFlight,
+          0,
+          "walkFiles must not leave dangling readdir calls after truncation",
+        );
       } finally {
-        (fs as unknown as { readdir: (...args: unknown[]) => Promise<unknown> }).readdir = origReaddir;
+        (fs as unknown as { readdir: (...args: unknown[]) => Promise<unknown> }).readdir =
+          origReaddir;
       }
     } finally {
       await fs.rm(outerDir, { recursive: true, force: true });
@@ -1465,10 +1654,26 @@ describe("batch_search", () => {
       await fs.mkdir(path.join(realWs, "dist"), { recursive: true });
       await fs.mkdir(path.join(realWs, "node_modules", "pkg"), { recursive: true });
 
-      await fs.writeFile(path.join(realWs, "src", "app.mjs"), "export const v = 'NEEDLE_LINK src';\n", "utf8");
-      await fs.writeFile(path.join(realWs, "lib", "util.mjs"), "export const v = 'NEEDLE_LINK lib';\n", "utf8");
-      await fs.writeFile(path.join(realWs, "dist", "bundle.mjs"), "export const v = 'NEEDLE_LINK dist';\n", "utf8");
-      await fs.writeFile(path.join(realWs, "node_modules", "pkg", "index.mjs"), "export const v = 'NEEDLE_LINK nm';\n", "utf8");
+      await fs.writeFile(
+        path.join(realWs, "src", "app.mjs"),
+        "export const v = 'NEEDLE_LINK src';\n",
+        "utf8",
+      );
+      await fs.writeFile(
+        path.join(realWs, "lib", "util.mjs"),
+        "export const v = 'NEEDLE_LINK lib';\n",
+        "utf8",
+      );
+      await fs.writeFile(
+        path.join(realWs, "dist", "bundle.mjs"),
+        "export const v = 'NEEDLE_LINK dist';\n",
+        "utf8",
+      );
+      await fs.writeFile(
+        path.join(realWs, "node_modules", "pkg", "index.mjs"),
+        "export const v = 'NEEDLE_LINK nm';\n",
+        "utf8",
+      );
       await fs.writeFile(path.join(realWs, "src", "mod.txt"), "bar\nfoo\n", "utf8");
 
       let symlinkReady = true;
@@ -1485,7 +1690,12 @@ describe("batch_search", () => {
               cwd: linkWs,
               queries: [
                 { type: "text", pattern: "NEEDLE_LINK", glob: "dist/*.mjs" },
-                { type: "text", pattern: "NEEDLE_LINK", glob: "{dist,src}/*.mjs", outputMode: "files_with_matches" },
+                {
+                  type: "text",
+                  pattern: "NEEDLE_LINK",
+                  glob: "{dist,src}/*.mjs",
+                  outputMode: "files_with_matches",
+                },
                 { type: "text", pattern: "NEEDLE_LINK", glob: "dist/*.mjs", outputMode: "count" },
                 { type: "text", pattern: "NEEDLE_LINK", glob: "!src/**" },
               ],
@@ -1552,7 +1762,10 @@ describe("batch_search", () => {
       });
       assert.equal(res.isError, false);
       assert.ok(res.text.includes("中文模块.ts"), `Expected verbatim CJK filename:\n${res.text}`);
-      assert.ok(!res.text.includes("\\344\\270\\255"), `Unexpected octal-escaped path:\n${res.text}`);
+      assert.ok(
+        !res.text.includes("\\344\\270\\255"),
+        `Unexpected octal-escaped path:\n${res.text}`,
+      );
     } finally {
       await fs.rm(cjkDir, { recursive: true, force: true });
     }
@@ -1613,7 +1826,9 @@ describe("batch_search", () => {
         const ctxRes = await runBatchSearch(
           {
             cwd: budgetDir,
-            queries: [{ type: "text", pattern: "CONTEXT_TARGET_LINE", path: "ctx.ts", contextLines: 10 }],
+            queries: [
+              { type: "text", pattern: "CONTEXT_TARGET_LINE", path: "ctx.ts", contextLines: 10 },
+            ],
           },
           { forceNodeFallback },
         );
@@ -1655,7 +1870,9 @@ describe("batch_search", () => {
   it("appends a compact files_with_matches/count tip on broad truncated content scans within budget", async () => {
     const tipDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-broad-tip-"));
     try {
-      const manyLines = Array.from({ length: 60 }, (_, i) => `export const BROAD_TOKEN_${i} = ${i};`).join("\n") + "\n";
+      const manyLines =
+        Array.from({ length: 60 }, (_, i) => `export const BROAD_TOKEN_${i} = ${i};`).join("\n") +
+        "\n";
       await fs.writeFile(path.join(tipDir, "many.ts"), manyLines, "utf8");
 
       const cappedRes = await runBatchSearch({
@@ -1664,7 +1881,10 @@ describe("batch_search", () => {
       });
       assert.equal(cappedRes.isError, false);
       assert.match(cappedRes.text, /\.\.\. \[truncated at 40 matches\]/);
-      assert.match(cappedRes.text, /\.\.\. \[tip: for broad scans, use outputMode: "files_with_matches" or "count"\]/);
+      assert.match(
+        cappedRes.text,
+        /\.\.\. \[tip: for broad scans, use outputMode: "files_with_matches" or "count"\]/,
+      );
       assert.ok(Buffer.byteLength(cappedRes.text, "utf8") <= 8_800);
 
       // Explicit small maxResults (<40) and files_with_matches do NOT emit redundant tip
@@ -1692,23 +1912,33 @@ describe("batch_search", () => {
       assert.doesNotMatch(tightFitRes.text, /\[tip:/);
 
       // Source lines containing literal "files_with_matches" must NOT suppress broadScanTip
-      const literalLines = Array.from(
-        { length: 45 },
-        (_, i) => `export const LIT_${i} = "files_with_matches";`,
-      ).join("\n") + "\n";
+      const literalLines =
+        Array.from({ length: 45 }, (_, i) => `export const LIT_${i} = "files_with_matches";`).join(
+          "\n",
+        ) + "\n";
       await fs.writeFile(path.join(tipDir, "literal.ts"), literalLines, "utf8");
       const literalRes = await runBatchSearch({
         cwd: tipDir,
         queries: [{ type: "text", pattern: "LIT_", path: path.join(tipDir, "literal.ts") }],
       });
-      assert.match(literalRes.text, /\.\.\. \[tip: for broad scans, use outputMode: "files_with_matches" or "count"\]/);
+      assert.match(
+        literalRes.text,
+        /\.\.\. \[tip: for broad scans, use outputMode: "files_with_matches" or "count"\]/,
+      );
     } finally {
       await fs.rm(tipDir, { recursive: true, force: true });
     }
   });
 
   it("rejects git --no-index and its abbreviations", async () => {
-    for (const flag of ["--no-index", "--no-inde", "--no-ind", "--no-in", "--no-i", "--no-index=1"]) {
+    for (const flag of [
+      "--no-index",
+      "--no-inde",
+      "--no-ind",
+      "--no-in",
+      "--no-i",
+      "--no-index=1",
+    ]) {
       for (const subcmd of ["diff", "git diff --stat"]) {
         assert.throws(
           () => validateReadonlyGitArgs(`${subcmd} ${flag} /etc/hosts /etc/passwd`),
@@ -1969,15 +2199,11 @@ describe("batch_search", () => {
           { type: "refs", pattern: "Store", fileType: "ts" },
         ]);
         // Source files are listed before test files even though `__tests__` sorts first
-        assert.deepEqual(sections[0]!.split("\n").filter((line) => !line.startsWith(" ")), [
-          "## Query 1 [def] boot",
-          "src/server.ts",
-          "__tests__/boot.test.ts",
-        ]);
-        assert.equal(
-          sections[1],
-          "## Query 2 [def] boot\nsrc/server.ts\n__tests__/boot.test.ts",
+        assert.deepEqual(
+          sections[0]!.split("\n").filter((line) => !line.startsWith(" ")),
+          ["## Query 1 [def] boot", "src/server.ts", "__tests__/boot.test.ts"],
         );
+        assert.equal(sections[1], "## Query 2 [def] boot\nsrc/server.ts\n__tests__/boot.test.ts");
         assert.equal(sections[2], "## Query 3 [def] RUN_JOB\napp/jobs.py: 2 definitions");
         assert.equal(
           sections[3],
@@ -1991,7 +2217,10 @@ describe("batch_search", () => {
             "... [truncated at 1 of 2 definitions]",
           ].join("\n"),
         );
-        assert.equal(sections[4], "## Query 5 [def] run\n(no definitions; try type 'refs' or 'text')");
+        assert.equal(
+          sections[4],
+          "## Query 5 [def] run\n(no definitions; try type 'refs' or 'text')",
+        );
         // Bodies over 40 lines show a preview and the range to read
         assert.equal(
           sections[5],
@@ -2043,8 +2272,14 @@ describe("batch_search", () => {
           sections[0],
           "## Query 1 [def] not a symbol\nERROR: 'pattern' must be a symbol name such as \"run\" or \"Server.run\" (got 'not a symbol'); use type 'text' or 'regex' for anything else",
         );
-        assert.match(sections[1]!, /^## Query 2 \[refs\] foo\(\nERROR: 'pattern' must be a symbol name/);
-        assert.match(sections[2]!, /^## Query 3 \[def\] Server\.\nERROR: 'pattern' must be a symbol name/);
+        assert.match(
+          sections[1]!,
+          /^## Query 2 \[refs\] foo\(\nERROR: 'pattern' must be a symbol name/,
+        );
+        assert.match(
+          sections[2]!,
+          /^## Query 3 \[def\] Server\.\nERROR: 'pattern' must be a symbol name/,
+        );
         assert.equal(
           sections[3],
           "## Query 4 [def] boot (in missing-dir)\nERROR: Path does not exist: missing-dir",
@@ -2081,9 +2316,18 @@ describe("batch_search", () => {
             { forceNodeFallback },
           );
           assert.equal(res.isError, false);
-          assert.match(res.text, /## Query 1 \[def\] onlyInHuge\n\(no definitions; try type 'refs' or 'text'\)/);
-          assert.match(res.text, /mod00\.ts\n {2}L1-L22 \[function\] dup\n {2}1: export function dup\(\): void \{/);
-          assert.ok(Buffer.byteLength(res.text, "utf8") <= 8_800, `${Buffer.byteLength(res.text, "utf8")} bytes`);
+          assert.match(
+            res.text,
+            /## Query 1 \[def\] onlyInHuge\n\(no definitions; try type 'refs' or 'text'\)/,
+          );
+          assert.match(
+            res.text,
+            /mod00\.ts\n {2}L1-L22 \[function\] dup\n {2}1: export function dup\(\): void \{/,
+          );
+          assert.ok(
+            Buffer.byteLength(res.text, "utf8") <= 8_800,
+            `${Buffer.byteLength(res.text, "utf8")} bytes`,
+          );
           // One wide body uses up the inline allowance; the rest fall back to previews so that
           // every definition is still listed instead of being cut off by the byte budget
           assert.equal(res.text.match(/^ {2}22: \}$/gm)?.length, 1);
@@ -2113,7 +2357,10 @@ describe("batch_search", () => {
           assert.equal(res.isError, false);
           assert.equal(res.text.match(/^ {2}\[in caller\d+ L1-L3\]$/gm)?.length, 15);
           assert.equal(res.text.match(/^ {2}2: {3}sharedTarget\(\);$/gm)?.length, 17);
-          assert.match(res.text, /use14\.ts\n {2}\[in caller14 L1-L3\]\n {2}2: {3}sharedTarget\(\);\nuse15\.ts\n {2}2: {3}sharedTarget\(\);\nuse16\.ts\n {2}2: {3}sharedTarget\(\);$/);
+          assert.match(
+            res.text,
+            /use14\.ts\n {2}\[in caller14 L1-L3\]\n {2}2: {3}sharedTarget\(\);\nuse15\.ts\n {2}2: {3}sharedTarget\(\);\nuse16\.ts\n {2}2: {3}sharedTarget\(\);$/,
+          );
         }
       } finally {
         await fs.rm(cwd, { recursive: true, force: true });
@@ -2129,10 +2376,25 @@ describe("batch_search", () => {
           input: "",
           stdio: ["pipe", "pipe", "pipe"],
         });
-      const out = cli(["--def", "Store.Lookup", "--refs", "Lookup", "--type", "def", "--pattern", "helper"]);
-      assert.match(out, /## Query 1 \[def\] Store\.Lookup\npkg\/store\.go\n {2}L9-L11 \[method\] Store\.Lookup\n/);
+      const out = cli([
+        "--def",
+        "Store.Lookup",
+        "--refs",
+        "Lookup",
+        "--type",
+        "def",
+        "--pattern",
+        "helper",
+      ]);
+      assert.match(
+        out,
+        /## Query 1 \[def\] Store\.Lookup\npkg\/store\.go\n {2}L9-L11 \[method\] Store\.Lookup\n/,
+      );
       assert.match(out, /## Query 2 \[refs\] Lookup\npkg\/store\.go\n {2}\[in Use L13-L15\]\n/);
-      assert.match(out, /## Query 3 \[def\] helper\nsrc\/util\.ts\n {2}L1-L3 \[function\] helper\n/);
+      assert.match(
+        out,
+        /## Query 3 \[def\] helper\nsrc\/util\.ts\n {2}L1-L3 \[function\] helper\n/,
+      );
       assert.throws(
         () => cli(["--type", "symbol", "--pattern", "helper"]),
         /Invalid --type: symbol \(expected text, regex, glob, fuzzy, git, def, or refs\)/,
@@ -2167,16 +2429,31 @@ describe("batch_search ripgrep single pass", () => {
     await write("ignored/skip.ts", "needle in an ignored directory\n");
     await write("src/skip.gen.ts", "needle in an ignored file\n");
     await write("node_modules/pkg/index.js", "needle in a dependency\n");
-    await write("src/a.ts", "export const a = 1; // needle\nfunction alpha() {\n  return needle(1);\n}\n");
+    await write(
+      "src/a.ts",
+      "export const a = 1; // needle\nfunction alpha() {\n  return needle(1);\n}\n",
+    );
     await write("src/b.tsx", "const b = <Needle />;\nconst c = 'needle';\n");
     await write("src/crlf.ts", "first needle\r\nsecond\r\nthird needle\r\n");
     await write("src/unicode é.ts", "const naïve = 'needle'; // ünïcödé needle\n日本語 needle\n");
-    await write("src/deep/many.ts", Array.from({ length: 120 }, (_, i) => `line ${i} needle ${i % 7}`).join("\n") + "\n");
-    await write("src/deep/block.py", "def one():\n    needle = 1\n    return needle\n\ndef two():\n    return 2\n");
-    await write("docs/notes.md", "# Notes\n\nA needle here.\n\nNothing.\n\nAnother needle there.\n");
+    await write(
+      "src/deep/many.ts",
+      Array.from({ length: 120 }, (_, i) => `line ${i} needle ${i % 7}`).join("\n") + "\n",
+    );
+    await write(
+      "src/deep/block.py",
+      "def one():\n    needle = 1\n    return needle\n\ndef two():\n    return 2\n",
+    );
+    await write(
+      "docs/notes.md",
+      "# Notes\n\nA needle here.\n\nNothing.\n\nAnother needle there.\n",
+    );
     await write("-", "needle in a file named dash\n");
     for (let i = 0; i < 60; i++) {
-      await write(`pkg/m${String(i).padStart(2, "0")}.ts`, `export const v${i} = "needle ${i}";\nexport const w${i} = ${i};\n`);
+      await write(
+        `pkg/m${String(i).padStart(2, "0")}.ts`,
+        `export const v${i} = "needle ${i}";\nexport const w${i} = ${i};\n`,
+      );
     }
     // ripgrep stops a directory scan of this file at the NUL byte, after the first match
     await write(
@@ -2215,7 +2492,10 @@ describe("batch_search ripgrep single pass", () => {
     // A tree with ignore files of every kind, hidden files and a nested repository
     await write("plain/.gitignore", "*.log\n!keep.log\n/gen/\nsub/skip.ts\n");
     await write("plain/.ignore", "local.ts\n");
-    await write("plain/a.ts", "export const needle = 1;\nconst other = 2;\n// NEEDLE Needle needle\n");
+    await write(
+      "plain/a.ts",
+      "export const needle = 1;\nconst other = 2;\n// NEEDLE Needle needle\n",
+    );
     await write("plain/b.py", "needle = 1\n\n\nprint(needle)\n");
     await write("plain/c.js", "module.exports = 'needle 5';\n");
     await write("plain/.hidden.js", "// needle in a hidden file\n");
@@ -2231,16 +2511,34 @@ describe("batch_search ripgrep single pass", () => {
     await write("plain/sub/no-newline.ts", "last line needle");
     await write("plain/dist/bundle.js", "needle in dist\n");
     await write("plain/inner/.git/HEAD", "ref: refs/heads/main\n");
-    await write("plain/inner/kept.log", "needle: the outer .gitignore stops at a nested repository\n");
+    await write(
+      "plain/inner/kept.log",
+      "needle: the outer .gitignore stops at a nested repository\n",
+    );
     // Files ripgrep treats specially: UTF-16 text, a byte order mark, special case folding
-    await write("odd/utf16.txt", Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("needle utf16\n", "utf16le")]));
-    await write("odd/bom.ts", Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("needle after a bom\n")]));
+    await write(
+      "odd/utf16.txt",
+      Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("needle utf16\n", "utf16le")]),
+    );
+    await write(
+      "odd/bom.ts",
+      Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("needle after a bom\n")]),
+    );
     await write("odd/fold.txt", "long \u017f needle\nKelvin \u212a needle\n");
-    await write("odd/latin1.txt", Buffer.from([0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65, 0x20, 0xe9, 0x0a]));
+    await write(
+      "odd/latin1.txt",
+      Buffer.from([0x6e, 0x65, 0x65, 0x64, 0x6c, 0x65, 0x20, 0xe9, 0x0a]),
+    );
     // Letters that ripgrep folds to `s` and `k`, in text and by chance in binary data
-    await write("fold/words.txt", "mea\u017fure the needle\nabsolute \u212aelvin\nplain needle line\n");
+    await write(
+      "fold/words.txt",
+      "mea\u017fure the needle\nabsolute \u212aelvin\nplain needle line\n",
+    );
     await write("fold/a.ts", "export const needle = 1;\n// NEEDLE Kelvin measure\n");
-    await write("fold/image.bin", Buffer.from([0x89, 0x50, 0x00, 0xc5, 0xbf, 0xe2, 0x84, 0xaa, 0x01, 0xc5, 0xe5, 0x0a]));
+    await write(
+      "fold/image.bin",
+      Buffer.from([0x89, 0x50, 0x00, 0xc5, 0xbf, 0xe2, 0x84, 0xaa, 0x01, 0xc5, 0xe5, 0x0a]),
+    );
     await write("lib/z.ts", "export const z = 'needle outside';\nneedle again\n", outside);
   });
 
@@ -2303,7 +2601,11 @@ describe("batch_search ripgrep single pass", () => {
         withoutSpillPath(twoPass.text),
         `query ${JSON.stringify(query)}`,
       );
-      assert.equal(single.isError ?? false, twoPass.isError ?? false, `query ${JSON.stringify(query)}`);
+      assert.equal(
+        single.isError ?? false,
+        twoPass.isError ?? false,
+        `query ${JSON.stringify(query)}`,
+      );
     }
     // And as one batch, where the queries run concurrently
     const batch = { cwd, queries: queries.slice(0, 20) };
@@ -2338,14 +2640,44 @@ describe("batch_search ripgrep single pass", () => {
       { caseSensitive: false, contextLines: 1 },
       { contextLines: 3, maxResults: 200 },
     ];
-    const roots = [undefined, "src", "src/deep", "pkg", "docs", "wide", "long", "plain", "plain/sub", "odd", "fold", "cols"];
-    const patterns = ["needle", "NEEDLE", "Needle", "no-such-text-anywhere", "needle 5", "export const", "k", "s", "measure", "Kelvin", "elvin"];
+    const roots = [
+      undefined,
+      "src",
+      "src/deep",
+      "pkg",
+      "docs",
+      "wide",
+      "long",
+      "plain",
+      "plain/sub",
+      "odd",
+      "fold",
+      "cols",
+    ];
+    const patterns = [
+      "needle",
+      "NEEDLE",
+      "Needle",
+      "no-such-text-anywhere",
+      "needle 5",
+      "export const",
+      "k",
+      "s",
+      "measure",
+      "Kelvin",
+      "elvin",
+    ];
     let compared = 0;
     let answeredInProcess = 0;
     for (const root of roots) {
       for (const pattern of patterns) {
         for (const shape of shapes) {
-          const query = { type: "text", pattern, ...(root ? { path: root } : {}), ...shape } as Query;
+          const query = {
+            type: "text",
+            pattern,
+            ...(root ? { path: root } : {}),
+            ...shape,
+          } as Query;
           const input = { cwd, queries: [query] };
           resetInProcessSearchState();
           const inProcess = await runBatchSearch(input, { inProcessTimeoutMs: 60_000 });
@@ -2362,7 +2694,10 @@ describe("batch_search ripgrep single pass", () => {
     }
     assert.equal(compared, roots.length * patterns.length * shapes.length);
     // Most of these searches must really have taken the in-process route
-    assert.ok(answeredInProcess > compared * 0.6, `only ${answeredInProcess} of ${compared} ran in-process`);
+    assert.ok(
+      answeredInProcess > compared * 0.6,
+      `only ${answeredInProcess} of ${compared} ran in-process`,
+    );
 
     // Which roots are answered in-process, and which go back to ripgrep and why
     const route = async (query: Query): Promise<"in-process" | "ripgrep"> => {
@@ -2374,23 +2709,50 @@ describe("batch_search ripgrep single pass", () => {
     };
     assert.equal(await route({ type: "text", pattern: "needle", path: "pkg" }), "in-process");
     assert.equal(await route({ type: "text", pattern: "needle", path: "plain" }), "in-process");
-    assert.equal(await route({ type: "text", pattern: "NEEDLE", path: "plain", caseSensitive: false }), "in-process");
-    assert.equal(await route({ type: "text", pattern: "needle", path: "plain", outputMode: "count" }), "in-process");
+    assert.equal(
+      await route({ type: "text", pattern: "NEEDLE", path: "plain", caseSensitive: false }),
+      "in-process",
+    );
+    assert.equal(
+      await route({ type: "text", pattern: "needle", path: "plain", outputMode: "count" }),
+      "in-process",
+    );
     // src/blob.dat is binary and holds the pattern
     assert.equal(await route({ type: "text", pattern: "needle", path: "src" }), "ripgrep");
     // ...but a search that does not hit it stays in-process
-    assert.equal(await route({ type: "text", pattern: "function alpha", path: "src" }), "in-process");
+    assert.equal(
+      await route({ type: "text", pattern: "function alpha", path: "src" }),
+      "in-process",
+    );
     // odd/ holds UTF-16 text, a byte order mark and special case folding
     assert.equal(await route({ type: "text", pattern: "needle", path: "odd" }), "ripgrep");
     // fold/ holds the two specially folded letters: only a match in such a file needs ripgrep
-    assert.equal(await route({ type: "text", pattern: "NEEDLE", path: "fold", caseSensitive: false }), "in-process");
-    assert.equal(await route({ type: "text", pattern: "export", path: "fold", caseSensitive: false }), "in-process");
-    assert.equal(await route({ type: "text", pattern: "ELVIN", path: "fold", caseSensitive: false }), "in-process");
-    assert.equal(await route({ type: "text", pattern: "measure", path: "fold", caseSensitive: false }), "ripgrep");
-    assert.equal(await route({ type: "text", pattern: "kelvin", path: "fold", caseSensitive: false }), "ripgrep");
+    assert.equal(
+      await route({ type: "text", pattern: "NEEDLE", path: "fold", caseSensitive: false }),
+      "in-process",
+    );
+    assert.equal(
+      await route({ type: "text", pattern: "export", path: "fold", caseSensitive: false }),
+      "in-process",
+    );
+    assert.equal(
+      await route({ type: "text", pattern: "ELVIN", path: "fold", caseSensitive: false }),
+      "in-process",
+    );
+    assert.equal(
+      await route({ type: "text", pattern: "measure", path: "fold", caseSensitive: false }),
+      "ripgrep",
+    );
+    assert.equal(
+      await route({ type: "text", pattern: "kelvin", path: "fold", caseSensitive: false }),
+      "ripgrep",
+    );
     assert.equal(await route({ type: "text", pattern: "measure", path: "fold" }), "in-process");
     assert.equal(await route({ type: "regex", pattern: "needle", path: "pkg" }), "ripgrep");
-    assert.equal(await route({ type: "text", pattern: "needle", path: "pkg", glob: "*.ts" }), "ripgrep");
+    assert.equal(
+      await route({ type: "text", pattern: "needle", path: "pkg", glob: "*.ts" }),
+      "ripgrep",
+    );
     assert.equal(await route({ type: "text", pattern: "needle", path: "src/a.ts" }), "ripgrep");
     assert.equal(await route({ type: "text", pattern: "needle", path: outside }), "ripgrep");
 
@@ -2400,7 +2762,10 @@ describe("batch_search ripgrep single pass", () => {
     await runBatchSearch({ cwd, queries: [{ type: "text", pattern: "needle", path: "odd" }] });
     assert.deepEqual(getInProcessSearchStats(), { answered: 0, handedBack: 1 });
     resetInProcessSearchState();
-    await runBatchSearch({ cwd, queries: [{ type: "text", pattern: "needle", path: "pkg" }] }, { disableInProcessSearch: true });
+    await runBatchSearch(
+      { cwd, queries: [{ type: "text", pattern: "needle", path: "pkg" }] },
+      { disableInProcessSearch: true },
+    );
     assert.deepEqual(getInProcessSearchStats(), { answered: 0, handedBack: 0 });
   });
 
@@ -2427,7 +2792,12 @@ describe("batch_search ripgrep single pass", () => {
     for (const pattern of patterns) {
       for (const shape of shapes) {
         for (const root of roots) {
-          queries.push({ type: "text", pattern, ...(root ? { path: root } : {}), ...shape } as Query);
+          queries.push({
+            type: "text",
+            pattern,
+            ...(root ? { path: root } : {}),
+            ...shape,
+          } as Query);
         }
       }
     }
@@ -2445,7 +2815,10 @@ describe("batch_search ripgrep single pass", () => {
         `queries ${JSON.stringify(input.queries)}`,
       );
     }
-    assert.ok(answered > queries.length * 0.4, `only ${answered} of ${queries.length} ran in-process`);
+    assert.ok(
+      answered > queries.length * 0.4,
+      `only ${answered} of ${queries.length} ran in-process`,
+    );
 
     // Queries that run side by side do not send their roots back to ripgrep...
     resetInProcessSearchState();
@@ -2480,7 +2853,10 @@ describe("batch_search ripgrep single pass", () => {
       return;
     }
     resetRgSinglePassState();
-    const { text } = await runBatchSearch({ cwd, queries: [{ type: "text", pattern: "needle", maxResults: 200 }] });
+    const { text } = await runBatchSearch({
+      cwd,
+      queries: [{ type: "text", pattern: "needle", maxResults: 200 }],
+    });
     assert.match(text, /src\/a\.ts/);
     assert.doesNotMatch(text, /ignored\/skip\.ts|skip\.gen\.ts|node_modules/);
 

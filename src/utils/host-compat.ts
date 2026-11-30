@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import { promises as fsp } from "node:fs";
+import fs, { promises as fsp } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { MCP_CALL_BUDGET_SEC } from "./exec-utils.js";
@@ -58,11 +57,7 @@ export interface HostCompatRule {
 export interface ResolvedHostCompat {
   identity: HostIdentity;
   editsFormat: ResolvedEditsFormat;
-  editsFormatSource:
-    | "env-override"
-    | "config-override"
-    | "compat-rule"
-    | "token-saving-default";
+  editsFormatSource: "env-override" | "config-override" | "compat-rule" | "token-saving-default";
   callBudgetSec: number;
   inlineMaxBytes: number;
   matchedRuleIds: string[];
@@ -102,10 +97,9 @@ interface ParsedHostSemver {
 }
 
 function parseHostSemverParts(raw: string): ParsedHostSemver | null {
-  const m =
-    /(?:^|[^0-9.])v?(\d+)\.(\d+)\.(\d+)(?:\.\d+)?(?:-([0-9A-Za-z.-]+))?(?:$|[^0-9.])/.exec(
-      raw.trim(),
-    );
+  const m = /(?:^|[^0-9.])v?(\d+)\.(\d+)\.(\d+)(?:\.\d+)?(?:-([0-9A-Za-z.-]+))?(?:$|[^0-9.])/.exec(
+    raw.trim(),
+  );
   if (!m) return null;
   const major = Number.parseInt(m[1]!, 10);
   const minor = Number.parseInt(m[2]!, 10);
@@ -211,10 +205,7 @@ function parseSurfaceFromClientName(rawName: unknown): HostSurface | null {
   if (typeof rawName !== "string") return null;
   const s = rawName.trim().toLowerCase();
   if (!s || s.startsWith("batch-fast")) return null;
-  if (
-    /^(?:google[-_\s]?)?antigravity[-_\s]?cli$/.test(s) ||
-    /^agy(?:[-_\s]?cli)?$/.test(s)
-  ) {
+  if (/^(?:google[-_\s]?)?antigravity[-_\s]?cli$/.test(s) || /^agy(?:[-_\s]?cli)?$/.test(s)) {
     return "cli";
   }
   if (/^(?:google[-_\s]?)?antigravity[-_\s]?ide$/.test(s)) {
@@ -252,10 +243,7 @@ function parseLsVersion(
   return null;
 }
 
-function parseSurfaceFromPath(
-  rawPath: unknown,
-  allowTrailingAppDir = false,
-): HostSurface | null {
+function parseSurfaceFromPath(rawPath: unknown, allowTrailingAppDir = false): HostSurface | null {
   if (typeof rawPath !== "string" || !rawPath.trim()) return null;
   const segs = rawPath
     .trim()
@@ -376,10 +364,7 @@ function ruleMatchesIdentity(rule: HostCompatRule, identity: HostIdentity): bool
   if (rule.surface !== identity.surface) return false;
   if (rule.minVersion !== undefined || rule.maxVersionExclusive !== undefined) {
     if (!identity.version) return false;
-    if (
-      rule.minVersion !== undefined &&
-      compareHostSemver(identity.version, rule.minVersion) < 0
-    ) {
+    if (rule.minVersion !== undefined && compareHostSemver(identity.version, rule.minVersion) < 0) {
       return false;
     }
     if (
@@ -455,9 +440,7 @@ export function formatHostLabel(identity: HostIdentity): string {
  * Returns a single compact SessionStart directive ONLY when a non-default
  * compatibility workaround is active (0 extra bytes/tokens on unaffected hosts).
  */
-export function formatSessionStartCompatNotice(
-  compat: ResolvedHostCompat,
-): string | null {
+export function formatSessionStartCompatNotice(compat: ResolvedHostCompat): string | null {
   if (compat.editsFormat !== "string") return null;
   const hostLabel = formatHostLabel(compat.identity);
   return `[batch-fast compat] host=${hostLabel} | apply_edits.edits (lazy call_mcp_tool mode): pass as JSON array string (not native array) to avoid call_mcp_tool [] drops.`;
@@ -478,7 +461,9 @@ function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
     process.platform === "win32"
       ? env.USERPROFILE || env.HOME || os.homedir()
       : env.HOME || env.USERPROFILE || os.homedir();
-  const cacheDir = custom ? path.resolve(custom) : path.join(home, ".gemini", "cache", "batch-fast");
+  const cacheDir = custom
+    ? path.resolve(custom)
+    : path.join(home, ".gemini", "cache", "batch-fast");
   return path.join(cacheDir, "config.json");
 }
 

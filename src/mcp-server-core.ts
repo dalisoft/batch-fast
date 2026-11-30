@@ -3,40 +3,37 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpStdioServer, type McpToolDefinition } from "./protocol/mcp.js";
-import { MCP_CALL_BUDGET_SEC } from "./utils/exec-utils.js";
 import {
-  readSavedEditsFormatSync,
-  resolveHostCompat,
-  type EditsFormatMode,
-  type ResolvedHostCompat,
-} from "./utils/host-compat.js";
-import {
+  type ApplyEditsInput,
   DISABLE_VERIFY_ENV,
   parseStrictBooleanSwitch,
   runApplyEdits,
-  type ApplyEditsInput,
 } from "./tools/apply-edits.js";
-import { runBatchSearch, type BatchSearchInput } from "./tools/batch-search.js";
+import { type BatchSearchInput, runBatchSearch } from "./tools/batch-search.js";
 import {
-  runQuickOutline,
-  runReadSlices,
   type QuickOutlineInput,
   type ReadSlicesInput,
+  runQuickOutline,
+  runReadSlices,
 } from "./tools/read-slices.js";
-import { runChecks, type RunChecksInput } from "./tools/run-checks.js";
+import { type RunChecksInput, runChecks } from "./tools/run-checks.js";
+import { MCP_CALL_BUDGET_SEC } from "./utils/exec-utils.js";
+import {
+  type EditsFormatMode,
+  type ResolvedHostCompat,
+  readSavedEditsFormatSync,
+  resolveHostCompat,
+} from "./utils/host-compat.js";
+import { renderHostInstructions, resolveHostKind } from "./utils/host-profiles.js";
 import {
   canonicalizeDirSync,
   detectPluginInstallDir,
   isFullAbsolutePath,
   isInstalledPluginPath,
 } from "./utils/session-workspace.js";
-import { renderHostInstructions, resolveHostKind } from "./utils/host-profiles.js";
 
 export const SERVER_VERSION = "0.3.3";
-const DEFAULT_PLUGIN_ROOT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-);
+const DEFAULT_PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 export const ALL_MCP_TOOLS = [
   "batch_search",
@@ -62,10 +59,7 @@ export interface BatchFastServerOptions {
   disableVerify?: boolean;
 }
 
-export function parseToolFilter(
-  raw: string,
-  sourceLabel = "--tools",
-): Set<BatchFastToolName> {
+export function parseToolFilter(raw: string, sourceLabel = "--tools"): Set<BatchFastToolName> {
   const parts = raw.split(",").map((s) => s.trim());
   if (parts.length === 0 || parts.some((p) => p.length === 0)) {
     throw new Error(
@@ -81,9 +75,7 @@ export function parseToolFilter(
   return new Set(parts as BatchFastToolName[]);
 }
 
-function normalizeProvidedTools(
-  tools: Iterable<BatchFastToolName>,
-): Set<BatchFastToolName> {
+function normalizeProvidedTools(tools: Iterable<BatchFastToolName>): Set<BatchFastToolName> {
   const list = [...tools];
   if (list.length === 0) {
     throw new Error(
@@ -138,13 +130,9 @@ export function sanitizeSchemaToMinimalSubset(
       !Array.isArray(value)
     ) {
       const props: Record<string, unknown> = {};
-      for (const [propName, propSchema] of Object.entries(
-        value as Record<string, unknown>,
-      )) {
+      for (const [propName, propSchema] of Object.entries(value as Record<string, unknown>)) {
         props[propName] =
-          propSchema !== null &&
-          typeof propSchema === "object" &&
-          !Array.isArray(propSchema)
+          propSchema !== null && typeof propSchema === "object" && !Array.isArray(propSchema)
             ? sanitizeSchemaToMinimalSubset(propSchema as Record<string, unknown>)
             : propSchema;
       }
@@ -342,8 +330,7 @@ function isInstructionsDisabled(env: NodeJS.ProcessEnv): boolean {
 }
 
 function isSameDir(a: string, b: string): boolean {
-  const caseInsensitive =
-    process.platform === "win32" || process.platform === "darwin";
+  const caseInsensitive = process.platform === "win32" || process.platform === "darwin";
   return caseInsensitive ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
@@ -463,9 +450,11 @@ function inferCwdFromExplicitAbsoluteTargets(
       absTargets.push(item.trim());
     }
   } else if (toolName === "read_slices") {
-    const outlines = args.outlines !== undefined ? parseMaybeArrayForCwdCheck(args.outlines, true) : [];
+    const outlines =
+      args.outlines !== undefined ? parseMaybeArrayForCwdCheck(args.outlines, true) : [];
     const slices = args.slices !== undefined ? parseMaybeArrayForCwdCheck(args.slices, false) : [];
-    const lineRanges = args.lineRanges !== undefined ? parseMaybeArrayForCwdCheck(args.lineRanges, true) : [];
+    const lineRanges =
+      args.lineRanges !== undefined ? parseMaybeArrayForCwdCheck(args.lineRanges, true) : [];
     if (!outlines || !slices || !lineRanges) return null;
     if (outlines.length === 0 && slices.length === 0 && lineRanges.length === 0) return null;
     for (const o of outlines) {
@@ -619,26 +608,21 @@ function buildApplyEditsToolDefinition(
   };
 }
 
-export function createBatchFastServer(
-  options: BatchFastServerOptions = {},
-): McpStdioServer {
+export function createBatchFastServer(options: BatchFastServerOptions = {}): McpStdioServer {
   const env = options.env ?? process.env;
   const getProcessCwd = options.processCwd ?? (() => process.cwd());
   const scriptPluginRoot = options.pluginRoot ?? DEFAULT_PLUGIN_ROOT;
-  const savedEditsFormat =
-    options.configEditsFormat ?? readSavedEditsFormatSync(env);
+  const savedEditsFormat = options.configEditsFormat ?? readSavedEditsFormatSync(env);
   const selectedTools =
     options.tools !== undefined ? normalizeProvidedTools(options.tools) : undefined;
   const shouldRegister = (name: BatchFastToolName): boolean =>
     !selectedTools || selectedTools.has(name);
   const schemaCompat: SchemaCompatMode =
-    options.schemaCompat ??
-    parseSchemaCompatMode(env.BATCH_FAST_SCHEMA_COMPAT) ??
-    "standard";
+    options.schemaCompat ?? parseSchemaCompatMode(env.BATCH_FAST_SCHEMA_COMPAT) ?? "standard";
   // Throws on an unparseable BATCH_FAST_DISABLE_VERIFY, same as the stdio entry point
   const disableVerify =
     options.disableVerify ??
-    (parseStrictBooleanSwitch(env[DISABLE_VERIFY_ENV], DISABLE_VERIFY_ENV) === true);
+    parseStrictBooleanSwitch(env[DISABLE_VERIFY_ENV], DISABLE_VERIFY_ENV) === true;
   const applySchemaCompat = (def: McpToolDefinition): McpToolDefinition =>
     schemaCompat === "minimal"
       ? { ...def, inputSchema: sanitizeSchemaToMinimalSubset(def.inputSchema) }
@@ -665,8 +649,7 @@ export function createBatchFastServer(
       };
     }
     const rawCwd = typeof args.cwd === "string" ? args.cwd.trim() : "";
-    const isHomePath =
-      rawCwd === "~" || rawCwd.startsWith("~/") || rawCwd.startsWith("~\\");
+    const isHomePath = rawCwd === "~" || rawCwd.startsWith("~/") || rawCwd.startsWith("~\\");
     if (!rawCwd) {
       if (defaultCwd) {
         return {
@@ -674,11 +657,7 @@ export function createBatchFastServer(
           value: { ...args, cwd: defaultCwd } as unknown as T,
         };
       }
-      const pluginFallbackDir = detectPluginInstallCwd(
-        env,
-        getProcessCwd(),
-        scriptPluginRoot,
-      );
+      const pluginFallbackDir = detectPluginInstallCwd(env, getProcessCwd(), scriptPluginRoot);
       if (pluginFallbackDir) {
         const inferred = inferCwdFromExplicitAbsoluteTargets(toolName, args);
         if (inferred) {
@@ -718,11 +697,7 @@ export function createBatchFastServer(
           value: { ...args, cwd: path.resolve(defaultCwd, rawCwd) } as unknown as T,
         };
       }
-      const pluginFallbackDir = detectPluginInstallCwd(
-        env,
-        getProcessCwd(),
-        scriptPluginRoot,
-      );
+      const pluginFallbackDir = detectPluginInstallCwd(env, getProcessCwd(), scriptPluginRoot);
       if (pluginFallbackDir) {
         return {
           ok: false,
@@ -769,8 +744,7 @@ export function createBatchFastServer(
       }
       if (typeof rawCwd !== "string" || !rawCwd.trim()) return true;
       const trimmed = rawCwd.trim();
-      const isHome =
-        trimmed === "~" || trimmed.startsWith("~/") || trimmed.startsWith("~\\");
+      const isHome = trimmed === "~" || trimmed.startsWith("~/") || trimmed.startsWith("~\\");
       return !path.isAbsolute(trimmed) && !isHome;
     },
     onWorkspaceRoots: (paths) => {
@@ -789,187 +763,186 @@ export function createBatchFastServer(
 
   if (shouldRegister("batch_search")) {
     server.registerTool(
-    applySchemaCompat({
-      name: "batch_search",
-      description:
-        "Parallel search: literal text, regex, fuzzy paths, glob (*/{a,b}, no |), read-only git, def/refs (symbol or A.b). Absolute cwd if no roots/list (Desktop 2.0 Hub). path rel/abs file/dir; glob filters text/regex; fileType lang/ext (text/regex/fuzzy). multiline spans lines (dot too); count/file=lines or multiline hits. Defaults: outputMode=content, caseSensitive=true, contextLines=0, maxResults=40, maxChars=8500 (8800B max); glob sortBy=path (mtime newest).",
-      inputSchema: {
-        type: "object",
-        properties: {
-          cwd: { type: "string" },
-          queries: {
-            type: "array",
-            minItems: 1,
-            maxItems: 20,
-            items: {
-              type: "object",
-              properties: {
-                type: {
-                  type: "string",
-                  enum: ["text", "regex", "glob", "fuzzy", "git", "def", "refs"],
+      applySchemaCompat({
+        name: "batch_search",
+        description:
+          "Parallel search: literal text, regex, fuzzy paths, glob (*/{a,b}, no |), read-only git, def/refs (symbol or A.b). Absolute cwd if no roots/list (Desktop 2.0 Hub). path rel/abs file/dir; glob filters text/regex; fileType lang/ext (text/regex/fuzzy). multiline spans lines (dot too); count/file=lines or multiline hits. Defaults: outputMode=content, caseSensitive=true, contextLines=0, maxResults=40, maxChars=8500 (8800B max); glob sortBy=path (mtime newest).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            cwd: { type: "string" },
+            queries: {
+              type: "array",
+              minItems: 1,
+              maxItems: 20,
+              items: {
+                type: "object",
+                properties: {
+                  type: {
+                    type: "string",
+                    enum: ["text", "regex", "glob", "fuzzy", "git", "def", "refs"],
+                  },
+                  pattern: { type: "string" },
+                  path: { type: "string" },
+                  glob: { type: "string" },
+                  multiline: { type: "boolean" },
+                  outputMode: {
+                    type: "string",
+                    enum: ["content", "files_with_matches", "count"],
+                  },
+                  fileType: { type: "string" },
+                  sortBy: { type: "string", enum: ["path", "mtime"] },
+                  caseSensitive: { type: "boolean" },
+                  contextLines: { type: "integer", minimum: 0, maximum: 10 },
+                  maxResults: { type: "integer", minimum: 1, maximum: 200 },
                 },
-                pattern: { type: "string" },
-                path: { type: "string" },
-                glob: { type: "string" },
-                multiline: { type: "boolean" },
-                outputMode: {
-                  type: "string",
-                  enum: ["content", "files_with_matches", "count"],
-                },
-                fileType: { type: "string" },
-                sortBy: { type: "string", enum: ["path", "mtime"] },
-                caseSensitive: { type: "boolean" },
-                contextLines: { type: "integer", minimum: 0, maximum: 10 },
-                maxResults: { type: "integer", minimum: 1, maximum: 200 },
+                required: ["type", "pattern"],
               },
-              required: ["type", "pattern"],
             },
+            maxChars: { type: "integer", minimum: 500, maximum: 8800 },
           },
-          maxChars: { type: "integer", minimum: 500, maximum: 8800 },
+          required: ["queries"],
         },
-        required: ["queries"],
+      }),
+      async (args) => {
+        const resolved = resolveToolArgs<BatchSearchInput>("batch_search", args);
+        if (!resolved.ok) return { text: resolved.error, isError: true };
+        return runBatchSearch(resolved.value);
       },
-    }),
-    async (args) => {
-      const resolved = resolveToolArgs<BatchSearchInput>("batch_search", args);
-      if (!resolved.ok) return { text: resolved.error, isError: true };
-      return runBatchSearch(resolved.value);
-    },
-  );
+    );
   }
 
   if (shouldRegister("apply_edits")) {
     server.registerTool(
-    () => applySchemaCompat(buildApplyEditsToolDefinition(hostCompat, disableVerify)),
-    async (args) => {
-      const resolved = resolveToolArgs<ApplyEditsInput>("apply_edits", args);
-      if (!resolved.ok) return { text: resolved.error, isError: true };
-      return runApplyEdits(resolved.value, { disableVerify });
-    },
-  );
+      () => applySchemaCompat(buildApplyEditsToolDefinition(hostCompat, disableVerify)),
+      async (args) => {
+        const resolved = resolveToolArgs<ApplyEditsInput>("apply_edits", args);
+        if (!resolved.ok) return { text: resolved.error, isError: true };
+        return runApplyEdits(resolved.value, { disableVerify });
+      },
+    );
   }
 
   if (shouldRegister("read_slices")) {
     server.registerTool(
-    applySchemaCompat({
-      name: "read_slices",
-      description:
-        "Batch outlines (TS/JS/HTML/Vue/Svelte/CSS/Py/GDScript/Go/Rust/Java/MD/JSON/YAML; prefer 10-20, max 40) + tiny <=120-line slices. For >150 known lines total, prefer parallel read_file(StartLine, EndLine) if available (agy: 46KB/call, no remote check). Absolute cwd if no roots/list (Desktop 2.0 Hub). slices: 1-based inclusive [start,end]; lineRanges: 'path:start-end,s2-e2'. maxChars default 8500; 8800 UTF-8 bytes total.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          cwd: { type: "string" },
-          outlines: {
-            type: "array",
-            maxItems: 40,
-            items: { type: "string" },
-          },
-          slices: {
-            type: "array",
-            maxItems: 30,
-            items: {
-              type: "object",
-              properties: {
-                path: { type: "string" },
-                ranges: {
-                  type: "array",
-                  minItems: 1,
-                  items: {
+      applySchemaCompat({
+        name: "read_slices",
+        description:
+          "Batch outlines (TS/JS/HTML/Vue/Svelte/CSS/Py/GDScript/Go/Rust/Java/MD/JSON/YAML; prefer 10-20, max 40) + tiny <=120-line slices. For >150 known lines total, prefer parallel read_file(StartLine, EndLine) if available (agy: 46KB/call, no remote check). Absolute cwd if no roots/list (Desktop 2.0 Hub). slices: 1-based inclusive [start,end]; lineRanges: 'path:start-end,s2-e2'. maxChars default 8500; 8800 UTF-8 bytes total.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            cwd: { type: "string" },
+            outlines: {
+              type: "array",
+              maxItems: 40,
+              items: { type: "string" },
+            },
+            slices: {
+              type: "array",
+              maxItems: 30,
+              items: {
+                type: "object",
+                properties: {
+                  path: { type: "string" },
+                  ranges: {
                     type: "array",
-                    minItems: 2,
-                    maxItems: 2,
-                    items: { type: "integer", minimum: 1 },
+                    minItems: 1,
+                    items: {
+                      type: "array",
+                      minItems: 2,
+                      maxItems: 2,
+                      items: { type: "integer", minimum: 1 },
+                    },
                   },
                 },
+                required: ["path", "ranges"],
               },
-              required: ["path", "ranges"],
             },
+            lineRanges: {
+              type: "array",
+              maxItems: 30,
+              items: { type: "string" },
+            },
+            maxChars: { type: "integer", minimum: 1000, maximum: 8800 },
           },
-          lineRanges: {
-            type: "array",
-            maxItems: 30,
-            items: { type: "string" },
-          },
-          maxChars: { type: "integer", minimum: 1000, maximum: 8800 },
         },
+      }),
+      async (args) => {
+        const resolved = resolveToolArgs<ReadSlicesInput>("read_slices", args);
+        if (!resolved.ok) return { text: resolved.error, isError: true };
+        return runReadSlices(resolved.value);
       },
-    }),
-    async (args) => {
-      const resolved = resolveToolArgs<ReadSlicesInput>("read_slices", args);
-      if (!resolved.ok) return { text: resolved.error, isError: true };
-      return runReadSlices(resolved.value);
-    },
-  );
+    );
   }
 
   if (shouldRegister("quick_outline")) {
     server.registerTool(
-    applySchemaCompat({
-      name: "quick_outline",
-      description:
-        "Fast symbol/section line-range outlines for large files (TS/JS/HTML/Vue/Svelte/CSS/Py/GDScript/Go/Rust/Java/MD/JSON/YAML; prefer 10-20, max 40) before parallel ranged read_file(StartLine, EndLine). Flat paths-only schema. Absolute cwd if no roots/list (Desktop 2.0 Hub). maxChars default 8500; 8800 UTF-8 bytes total.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          cwd: { type: "string" },
-          paths: {
-            type: "array",
-            minItems: 1,
-            maxItems: 40,
-            items: { type: "string" },
+      applySchemaCompat({
+        name: "quick_outline",
+        description:
+          "Fast symbol/section line-range outlines for large files (TS/JS/HTML/Vue/Svelte/CSS/Py/GDScript/Go/Rust/Java/MD/JSON/YAML; prefer 10-20, max 40) before parallel ranged read_file(StartLine, EndLine). Flat paths-only schema. Absolute cwd if no roots/list (Desktop 2.0 Hub). maxChars default 8500; 8800 UTF-8 bytes total.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            cwd: { type: "string" },
+            paths: {
+              type: "array",
+              minItems: 1,
+              maxItems: 40,
+              items: { type: "string" },
+            },
+            maxChars: { type: "integer", minimum: 1000, maximum: 8800 },
           },
-          maxChars: { type: "integer", minimum: 1000, maximum: 8800 },
+          required: ["paths"],
         },
-        required: ["paths"],
+      }),
+      async (args) => {
+        const resolved = resolveToolArgs<QuickOutlineInput>("quick_outline", args);
+        if (!resolved.ok) return { text: resolved.error, isError: true };
+        return runQuickOutline(resolved.value);
       },
-    }),
-    async (args) => {
-      const resolved = resolveToolArgs<QuickOutlineInput>("quick_outline", args);
-      if (!resolved.ok) return { text: resolved.error, isError: true };
-      return runQuickOutline(resolved.value);
-    },
-  );
+    );
   }
 
   if (shouldRegister("run_checks")) {
     server.registerTool(
-    applySchemaCompat({
-      name: "run_checks",
-      description:
-        `Batch >=2 independent non-interactive shell commands concurrently (for 1 lightweight command, prefer run_command). outputMode 'compact' (default) hides pass logs, keeps failures; 'full' keeps passing stdout. concurrency default 4. Per-cmd timeoutSec default 60; shared ${MCP_CALL_BUDGET_SEC}s budget (agy drops results at 180s; commands that cannot start are marked not run). Absolute cwd if no roots/list (Desktop 2.0 Hub); command.cwd overrides; name is label. maxChars default 8000; 8800 UTF-8 bytes total.`,
-      inputSchema: {
-        type: "object",
-        properties: {
-          cwd: { type: "string" },
-          commands: {
-            type: "array",
-            minItems: 1,
-            maxItems: 12,
-            items: {
-              type: "object",
-              properties: {
-                name: { type: "string" },
-                command: { type: "string" },
-                cwd: { type: "string" },
-                timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC },
+      applySchemaCompat({
+        name: "run_checks",
+        description: `Batch >=2 independent non-interactive shell commands concurrently (for 1 lightweight command, prefer run_command). outputMode 'compact' (default) hides pass logs, keeps failures; 'full' keeps passing stdout. concurrency default 4. Per-cmd timeoutSec default 60; shared ${MCP_CALL_BUDGET_SEC}s budget (agy drops results at 180s; commands that cannot start are marked not run). Absolute cwd if no roots/list (Desktop 2.0 Hub); command.cwd overrides; name is label. maxChars default 8000; 8800 UTF-8 bytes total.`,
+        inputSchema: {
+          type: "object",
+          properties: {
+            cwd: { type: "string" },
+            commands: {
+              type: "array",
+              minItems: 1,
+              maxItems: 12,
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string" },
+                  command: { type: "string" },
+                  cwd: { type: "string" },
+                  timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC },
+                },
+                required: ["command"],
               },
-              required: ["command"],
             },
+            concurrency: { type: "integer", minimum: 1, maximum: 8 },
+            timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC },
+            outputMode: { type: "string", enum: ["compact", "full"] },
+            maxChars: { type: "integer", minimum: 500, maximum: 8800 },
           },
-          concurrency: { type: "integer", minimum: 1, maximum: 8 },
-          timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC },
-          outputMode: { type: "string", enum: ["compact", "full"] },
-          maxChars: { type: "integer", minimum: 500, maximum: 8800 },
+          required: ["commands"],
         },
-        required: ["commands"],
+      }),
+      async (args) => {
+        const resolved = resolveToolArgs<RunChecksInput>("run_checks", args);
+        if (!resolved.ok) return { text: resolved.error, isError: true };
+        return runChecks(resolved.value);
       },
-    }),
-    async (args) => {
-      const resolved = resolveToolArgs<RunChecksInput>("run_checks", args);
-      if (!resolved.ok) return { text: resolved.error, isError: true };
-      return runChecks(resolved.value);
-    },
-  );
+    );
   }
 
   return server;

@@ -1,21 +1,17 @@
 import { promises as fs } from "node:fs";
 import {
+  type ApplyEditsInput,
   resolveDisableVerifyFromEnv,
   runApplyEdits,
-  type ApplyEditsInput,
 } from "./tools/apply-edits.js";
+import { type BatchSearchInput, runBatchSearch, type SearchQuery } from "./tools/batch-search.js";
 import {
-  runBatchSearch,
-  type BatchSearchInput,
-  type SearchQuery,
-} from "./tools/batch-search.js";
-import {
-  runQuickOutline,
-  runReadSlices,
   type QuickOutlineInput,
   type ReadSlicesInput,
+  runQuickOutline,
+  runReadSlices,
 } from "./tools/read-slices.js";
-import { runChecks, type RunChecksInput } from "./tools/run-checks.js";
+import { type RunChecksInput, runChecks } from "./tools/run-checks.js";
 import { detectUtf16Bom, resolvePath } from "./utils/fs-utils.js";
 
 export type CliCanonicalTool =
@@ -181,10 +177,7 @@ async function readStdinText(
   });
 }
 
-function parseJsonPayload(
-  rawText: string,
-  tool: CliCanonicalTool,
-): Record<string, unknown> {
+function parseJsonPayload(rawText: string, tool: CliCanonicalTool): Record<string, unknown> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
@@ -205,9 +198,7 @@ function parseJsonPayload(
     }
     if (tool === "run_checks") {
       return {
-        commands: parsed.map((item) =>
-          typeof item === "string" ? { command: item } : item,
-        ),
+        commands: parsed.map((item) => (typeof item === "string" ? { command: item } : item)),
       };
     }
   }
@@ -229,16 +220,11 @@ interface SearchQueryModifiers {
   multiline?: boolean;
 }
 
-function applySearchModifiers(
-  q: SearchQuery,
-  mods: SearchQueryModifiers,
-): SearchQuery {
+function applySearchModifiers(q: SearchQuery, mods: SearchQueryModifiers): SearchQuery {
   return {
     ...q,
     ...(mods.path !== undefined && q.path === undefined ? { path: mods.path } : {}),
-    ...(mods.fileType !== undefined && q.fileType === undefined
-      ? { fileType: mods.fileType }
-      : {}),
+    ...(mods.fileType !== undefined && q.fileType === undefined ? { fileType: mods.fileType } : {}),
     ...(mods.glob !== undefined && q.glob === undefined ? { glob: mods.glob } : {}),
     ...(mods.outputMode !== undefined && q.outputMode === undefined
       ? { outputMode: mods.outputMode }
@@ -602,10 +588,7 @@ function parseToolFlags(tool: CliCanonicalTool, rawArgs: string[]): ParsedCliOpt
   return opts;
 }
 
-export async function runBatchFastCli(
-  argv: string[],
-  io: CliIo = {},
-): Promise<number> {
+export async function runBatchFastCli(argv: string[], io: CliIo = {}): Promise<number> {
   const stdin = io.stdin ?? process.stdin;
   const stdout = io.stdout ?? process.stdout;
   const stderr = io.stderr ?? process.stderr;
@@ -665,9 +648,7 @@ export async function runBatchFastCli(
       jsonInput = parseJsonPayload(opts.jsonRaw.replace(/^\uFEFF/, ""), tool);
     } else if (opts.inputFile !== undefined) {
       const trimmedInputFile = opts.inputFile.trim();
-      const fileBaseDir = opts.cwd?.trim()
-        ? resolvePath(opts.cwd.trim(), defaultCwd)
-        : defaultCwd;
+      const fileBaseDir = opts.cwd?.trim() ? resolvePath(opts.cwd.trim(), defaultCwd) : defaultCwd;
       let resolvedFile = resolvePath(trimmedInputFile, fileBaseDir);
       const fallbackFile = resolvePath(trimmedInputFile, defaultCwd);
       if (fallbackFile !== resolvedFile) {
@@ -732,7 +713,10 @@ export async function runBatchFastCli(
           `--file payload is encoded as ${utf16}; save as UTF-8 (e.g. Set-Content -Encoding utf8 in PowerShell): ${opts.inputFile}`,
         );
       }
-      const fileText = rawBuf.toString("utf8").replace(/^\uFEFF/, "").trim();
+      const fileText = rawBuf
+        .toString("utf8")
+        .replace(/^\uFEFF/, "")
+        .trim();
       if (!fileText) {
         throw new Error(`--file payload is empty: ${opts.inputFile}`);
       }
@@ -768,10 +752,11 @@ export async function runBatchFastCli(
       };
     } else {
       const queries: SearchQuery[] = [
-        ...opts.searchQueries.map((q, idx): SearchQuery =>
-          opts.trailingSearchType !== undefined && opts.implicitTypeQueryIndices.has(idx)
-            ? { ...q, type: opts.trailingSearchType }
-            : q,
+        ...opts.searchQueries.map(
+          (q, idx): SearchQuery =>
+            opts.trailingSearchType !== undefined && opts.implicitTypeQueryIndices.has(idx)
+              ? { ...q, type: opts.trailingSearchType }
+              : q,
         ),
         ...opts.positionals.map(
           (pattern): SearchQuery => ({ type: opts.trailingSearchType ?? "text", pattern }),
@@ -838,15 +823,13 @@ export async function runBatchFastCli(
   } else if (tool === "apply_edits") {
     if (!jsonInput) {
       stderr.write(
-        "Error: 'edit' requires JSON input via --json, --file, or stdin (e.g. {\"edits\":[...],\"bestEffort\":true}).\n",
+        'Error: \'edit\' requires JSON input via --json, --file, or stdin (e.g. {"edits":[...],"bestEffort":true}).\n',
       );
       return 1;
     }
     const effectiveMaxVerifyChars =
       opts.maxVerifyChars ??
-      (opts.maxChars !== undefined
-        ? Math.max(300, Math.min(7500, opts.maxChars))
-        : undefined);
+      (opts.maxChars !== undefined ? Math.max(300, Math.min(7500, opts.maxChars)) : undefined);
     const payload: ApplyEditsInput = {
       ...(jsonInput as unknown as ApplyEditsInput),
       cwd: effectiveCwd,
@@ -854,12 +837,8 @@ export async function runBatchFastCli(
       ...(opts.dryRun !== undefined ? { dryRun: opts.dryRun } : {}),
       ...(opts.diff !== undefined ? { diff: opts.diff } : {}),
       ...(opts.verify !== undefined ? { verify: opts.verify } : {}),
-      ...(opts.verifyTimeoutSec !== undefined
-        ? { verifyTimeoutSec: opts.verifyTimeoutSec }
-        : {}),
-      ...(effectiveMaxVerifyChars !== undefined
-        ? { maxVerifyChars: effectiveMaxVerifyChars }
-        : {}),
+      ...(opts.verifyTimeoutSec !== undefined ? { verifyTimeoutSec: opts.verifyTimeoutSec } : {}),
+      ...(effectiveMaxVerifyChars !== undefined ? { maxVerifyChars: effectiveMaxVerifyChars } : {}),
     };
     let disableVerify: boolean;
     try {
@@ -883,7 +862,7 @@ export async function runBatchFastCli(
     } else {
       if (opts.positionals.length === 0) {
         stderr.write(
-          "Error: 'check' requires one or more shell command strings (e.g. --cli check \"npm run typecheck\" \"npm test\") or JSON input.\n",
+          'Error: \'check\' requires one or more shell command strings (e.g. --cli check "npm run typecheck" "npm test") or JSON input.\n',
         );
         return 1;
       }
@@ -913,7 +892,6 @@ export function shouldCliExitNonZero(
       /^Checks:\s+\d+\/\d+\s+passed,\s+(?:[1-9]\d*\s+failed|[1-9]\d*\s+not run)\b/.test(
         result.text,
       )) ||
-    (tool === "apply_edits" &&
-      /(?:^|\n)Verify \[(?:FAIL|TIMEOUT|ERROR)\b/.test(result.text))
+    (tool === "apply_edits" && /(?:^|\n)Verify \[(?:FAIL|TIMEOUT|ERROR)\b/.test(result.text))
   );
 }

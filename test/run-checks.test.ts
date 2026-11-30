@@ -114,7 +114,10 @@ describe("run_checks", () => {
     const elapsed = Date.now() - start;
 
     assert.ok(elapsed < budgetMs + 1_000, `call took ${elapsed}ms`);
-    assert.match(res.text, /^Checks: 1\/3 passed, 1 failed, 1 not run \(call time budget of 2s used up/);
+    assert.match(
+      res.text,
+      /^Checks: 1\/3 passed, 1 failed, 1 not run \(call time budget of 2s used up/,
+    );
     assert.match(res.text, /\[PASS \d+ms\] quick/);
     assert.match(res.text, /## \[TIMEOUT \d+ms\] hang/);
     assert.match(res.text, /## \[NOT RUN\] late/);
@@ -146,7 +149,12 @@ describe("run_checks", () => {
 
     const boolTimeout = await runChecks({
       timeoutSec: false as unknown as number,
-      commands: [{ name: "bool-timeout", command: `${nodeBin} -e "setTimeout(() => console.log('ok'), 1150)"` }],
+      commands: [
+        {
+          name: "bool-timeout",
+          command: `${nodeBin} -e "setTimeout(() => console.log('ok'), 1150)"`,
+        },
+      ],
     });
     assert.equal(boolTimeout.isError, false);
     assert.match(boolTimeout.text, /1\/1 passed/);
@@ -166,7 +174,10 @@ describe("run_checks", () => {
       maxChars: 1200,
       commands: [
         { name: "npm-fail-1", command: `${nodeBin} -e "${npmErrScript}"` },
-        { name: "npm-fail-2", command: `${nodeBin} -e "console.error('FAIL_TWO_MARKER'); process.exit(1)"` },
+        {
+          name: "npm-fail-2",
+          command: `${nodeBin} -e "console.error('FAIL_TWO_MARKER'); process.exit(1)"`,
+        },
       ],
     });
     assert.equal(res.isError, false);
@@ -185,7 +196,9 @@ describe("run_checks", () => {
     assert.match(bad.text, /commands\[1\]: received null/);
 
     const ok = await runChecks({
-      commands: JSON.stringify([{ name: "json-ok", command: `${nodeBin} -e "console.log('ok')"` }]) as unknown as never[],
+      commands: JSON.stringify([
+        { name: "json-ok", command: `${nodeBin} -e "console.log('ok')"` },
+      ]) as unknown as never[],
     });
     assert.equal(ok.isError, false);
     assert.match(ok.text, /\[PASS/);
@@ -200,14 +213,8 @@ describe("run_checks", () => {
       needsPowerShellOnWindows('node "$Env:USERPROFILE\\dist\\benchmark.mjs" --help'),
       true,
     );
-    assert.equal(
-      needsPowerShellOnWindows("echo $ENV:PATH; echo $LastExitCode"),
-      true,
-    );
-    assert.equal(
-      needsPowerShellOnWindows("Get-ChildItem src | Select-Object -First 5"),
-      true,
-    );
+    assert.equal(needsPowerShellOnWindows("echo $ENV:PATH; echo $LastExitCode"), true);
+    assert.equal(needsPowerShellOnWindows("Get-ChildItem src | Select-Object -First 5"), true);
     assert.equal(
       needsPowerShellOnWindows("if (Test-Path dist) { Write-Output $LASTEXITCODE }"),
       true,
@@ -239,10 +246,7 @@ describe("run_checks", () => {
       false,
     );
     assert.equal(needsPowerShellOnWindows("echo %USERPROFILE%"), false);
-    assert.equal(
-      needsPowerShellOnWindows('pwsh -NoProfile -Command "Write-Output ok"'),
-      false,
-    );
+    assert.equal(needsPowerShellOnWindows('pwsh -NoProfile -Command "Write-Output ok"'), false);
 
     // Quoted executable invocation vs PowerShell string expressions
     assert.equal(
@@ -256,7 +260,7 @@ describe("run_checks", () => {
     assert.equal(formatPowerShellCommand('"hello" | Out-Null'), '"hello" | Out-Null');
     assert.equal(formatPowerShellCommand('"$Env:FOO" -eq "bar"'), '"$Env:FOO" -eq "bar"');
     assert.equal(formatPowerShellCommand('"{0}" -f $Env:USERNAME'), '"{0}" -f $Env:USERNAME');
-    assert.equal(formatPowerShellCommand('"$Env:PATH".Split(\';\')'), '"$Env:PATH".Split(\';\')');
+    assert.equal(formatPowerShellCommand("\"$Env:PATH\".Split(';')"), "\"$Env:PATH\".Split(';')");
     assert.equal(formatPowerShellCommand('"$Env:USERPROFILE"[0]'), '"$Env:USERPROFILE"[0]');
     assert.equal(formatPowerShellCommand('"$Env:FOO" > out.txt'), '"$Env:FOO" > out.txt');
     assert.equal(formatPowerShellCommand('"$Env:FOO" 2> err.txt'), '"$Env:FOO" 2> err.txt');
@@ -268,14 +272,8 @@ describe("run_checks", () => {
       formatPowerShellCommand('node "$env:USERPROFILE\\a.js"'),
       'node "$env:USERPROFILE\\a.js"',
     );
-    assert.equal(
-      formatPowerShellCommand('"$env:FOO"\nGet-Date'),
-      '"$env:FOO"\nGet-Date',
-    );
-    assert.equal(
-      formatPowerShellCommand('"$env:FOO" \nGet-Date'),
-      '"$env:FOO" \nGet-Date',
-    );
+    assert.equal(formatPowerShellCommand('"$env:FOO"\nGet-Date'), '"$env:FOO"\nGet-Date');
+    assert.equal(formatPowerShellCommand('"$env:FOO" \nGet-Date'), '"$env:FOO" \nGet-Date');
     assert.equal(
       formatPowerShellCommand('"$env:FOO"  \t\r\nGet-Date'),
       '"$env:FOO"  \t\r\nGet-Date',
@@ -285,7 +283,10 @@ describe("run_checks", () => {
 
     // UTF-8 prefix guards non-console hosts and avoids BOM
     const wrapped = buildPowerShellUtf8Command('Write-Output "ok"');
-    assert.match(wrapped, /try \{ \[Console\]::OutputEncoding = \[System\.Text\.UTF8Encoding\]::new\(\$false\) \} catch \{\}/);
+    assert.match(
+      wrapped,
+      /try \{ \[Console\]::OutputEncoding = \[System\.Text\.UTF8Encoding\]::new\(\$false\) \} catch \{\}/,
+    );
     assert.match(wrapped, /\$OutputEncoding = \[System\.Text\.UTF8Encoding\]::new\(\$false\)/);
     assert.ok(wrapped.endsWith('Write-Output "ok"'));
   });
@@ -351,11 +352,7 @@ describe("run_checks", () => {
       "goto-def --check; echo done",
     ];
     for (const cmd of mustRouteToPowerShell) {
-      assert.equal(
-        needsPowerShellOnWindows(cmd),
-        true,
-        `Expected PowerShell routing for: ${cmd}`,
-      );
+      assert.equal(needsPowerShellOnWindows(cmd), true, `Expected PowerShell routing for: ${cmd}`);
     }
 
     const mustStayOnCmd = [
@@ -407,11 +404,7 @@ describe("run_checks", () => {
       "; echo leading",
     ];
     for (const cmd of mustStayOnCmd) {
-      assert.equal(
-        needsPowerShellOnWindows(cmd),
-        false,
-        `Expected cmd.exe routing for: ${cmd}`,
-      );
+      assert.equal(needsPowerShellOnWindows(cmd), false, `Expected cmd.exe routing for: ${cmd}`);
     }
   });
 
@@ -610,8 +603,14 @@ describe("run_checks", () => {
       outputMode: "compact",
       maxChars: 2400,
       commands: [
-        { name: "pass-verbose", command: `${nodeBin} -e "console.log('PASS_SUMMARY: ' + 'p'.repeat(420) + ' passed')"` },
-        { name: "fail-short", command: `${nodeBin} -e "console.error('Error: SHORT_' + 'FAIL_ONLY'); process.exit(1)"` },
+        {
+          name: "pass-verbose",
+          command: `${nodeBin} -e "console.log('PASS_SUMMARY: ' + 'p'.repeat(420) + ' passed')"`,
+        },
+        {
+          name: "fail-short",
+          command: `${nodeBin} -e "console.error('Error: SHORT_' + 'FAIL_ONLY'); process.exit(1)"`,
+        },
         { name: "fail-long", command: `${nodeBin} -e ${JSON.stringify(longFailScript)}` },
       ],
     });
@@ -621,7 +620,10 @@ describe("run_checks", () => {
     assert.match(compactWf.text, /FIRST_LONG_FAIL_ROOT/);
     assert.match(compactWf.text, /FINAL_LONG_FAIL_TAIL/);
     const longFailSection = compactWf.text.split("## [FAIL")[2] ?? "";
-    assert.ok(longFailSection.length > 1400, `Expected water-filled fail-long > 1400 chars, got ${longFailSection.length}`);
+    assert.ok(
+      longFailSection.length > 1400,
+      `Expected water-filled fail-long > 1400 chars, got ${longFailSection.length}`,
+    );
 
     // Mixed ASCII neutral lines + dense CJK failure lines must converge and preserve CJK tail <= 8800 UTF-8 bytes
     const mixedCjkScript = [
@@ -664,22 +666,25 @@ describe("run_checks", () => {
     assert.match(starveRes.text, /MUST_SEE_FAIL_CAUSE/);
 
     // Multiple long [NOT RUN] commands must share capped budget so timed-out command still keeps its output
-    const notRunStarve = await runChecks({
-      outputMode: "compact",
-      concurrency: 1,
-      maxChars: 800,
-      commands: [
-        {
-          name: "timeout-cmd",
-          timeoutSec: 1,
-          command: `${nodeBin} -e "console.error('HANG_' + 'ROOT_CAUSE'); setTimeout(() => {}, 5000)"`,
-        },
-        ...Array.from({ length: 5 }, (_, i) => ({
-          name: `not-run-${i}`,
-          command: `${nodeBin} -e "const huge = '${"x".repeat(300)}'; console.log(huge)"`,
-        })),
-      ],
-    }, 1050);
+    const notRunStarve = await runChecks(
+      {
+        outputMode: "compact",
+        concurrency: 1,
+        maxChars: 800,
+        commands: [
+          {
+            name: "timeout-cmd",
+            timeoutSec: 1,
+            command: `${nodeBin} -e "console.error('HANG_' + 'ROOT_CAUSE'); setTimeout(() => {}, 5000)"`,
+          },
+          ...Array.from({ length: 5 }, (_, i) => ({
+            name: `not-run-${i}`,
+            command: `${nodeBin} -e "const huge = '${"x".repeat(300)}'; console.log(huge)"`,
+          })),
+        ],
+      },
+      1050,
+    );
     assert.equal(notRunStarve.isError, false);
     assert.ok(notRunStarve.text.length <= 800);
     assert.match(notRunStarve.text, /TIMED OUT/);
@@ -694,7 +699,9 @@ describe("run_checks", () => {
       "git status --short",
     );
     assert.equal(
-      unwrapTrivialWindowsPowerShellCommand('powershell.exe -NoProfile -NonInteractive -NoLogo -c "npm test"'),
+      unwrapTrivialWindowsPowerShellCommand(
+        'powershell.exe -NoProfile -NonInteractive -NoLogo -c "npm test"',
+      ),
       "npm test",
     );
     assert.equal(
@@ -702,7 +709,9 @@ describe("run_checks", () => {
       'rg "foo bar" src',
     );
     assert.equal(
-      unwrapTrivialWindowsPowerShellCommand("powershell -NoProfile -Command git log -n 5 --oneline"),
+      unwrapTrivialWindowsPowerShellCommand(
+        "powershell -NoProfile -Command git log -n 5 --oneline",
+      ),
       "git log -n 5 --oneline",
     );
     assert.equal(
@@ -732,8 +741,8 @@ describe("run_checks", () => {
       'powershell -Command "node -e $env:FOO"',
       'powershell -Command "git status" && echo done',
       'powershell -ExecutionPolicy Bypass -Command "git status"',
-      'powershell -File build.ps1',
-      'powershell -EncodedCommand Z2l0IHN0YXR1cw==',
+      "powershell -File build.ps1",
+      "powershell -EncodedCommand Z2l0IHN0YXR1cw==",
       'powershell -WorkingDirectory C:\\repo -Command "git status"',
       'powershell -Command "git.ps1 status"',
       'powershell -Command "./git status"',
@@ -747,11 +756,7 @@ describe("run_checks", () => {
       "git status --short",
     ];
     for (const cmd of mustKeepOriginal) {
-      assert.equal(
-        unwrapTrivialWindowsPowerShellCommand(cmd),
-        cmd,
-        `Must NOT unwrap: ${cmd}`,
-      );
+      assert.equal(unwrapTrivialWindowsPowerShellCommand(cmd), cmd, `Must NOT unwrap: ${cmd}`);
     }
   });
 
@@ -817,7 +822,7 @@ describe("run_checks", () => {
           {
             name: "explicit-ps-double-quoted",
             command:
-              'powershell -Command "Write-Output \'✔ 🚀 中文\'; Get-Item package.json | Select-Object -ExpandProperty Name"',
+              "powershell -Command \"Write-Output '✔ 🚀 中文'; Get-Item package.json | Select-Object -ExpandProperty Name\"",
           },
           {
             name: "explicit-ps-single-quoted-pipe",
@@ -850,7 +855,10 @@ describe("run_checks", () => {
         );
         assert.equal(resWithSysRoot.timedOut, true);
         assert.notEqual(resWithSysRoot.signal, "SIGKILL");
-        assert.ok(resWithSysRoot.durationMs < 1400, `expected prompt termination, got ${resWithSysRoot.durationMs}ms`);
+        assert.ok(
+          resWithSysRoot.durationMs < 1400,
+          `expected prompt termination, got ${resWithSysRoot.durationMs}ms`,
+        );
 
         // 2. Empty PATH + missing SystemRoot/WINDIR emits async spawn ENOENT, handled by error listener + fallbackKill
         delete process.env.SystemRoot;
@@ -862,7 +870,10 @@ describe("run_checks", () => {
         );
         assert.equal(resNoTaskkill.timedOut, true);
         assert.notEqual(resNoTaskkill.signal, "SIGKILL");
-        assert.ok(resNoTaskkill.durationMs < 1400, `expected fallbackKill before settle timer, got ${resNoTaskkill.durationMs}ms`);
+        assert.ok(
+          resNoTaskkill.durationMs < 1400,
+          `expected fallbackKill before settle timer, got ${resNoTaskkill.durationMs}ms`,
+        );
 
         // 3. Invalid SystemRoot (nonexistent bin + invalid cwd) also emits async ENOENT handled by fallbackKill
         process.env.SystemRoot = path.join(os.tmpdir(), "batch-fast-nonexistent-sysroot");
@@ -873,7 +884,10 @@ describe("run_checks", () => {
         );
         assert.equal(resBadSysRoot.timedOut, true);
         assert.notEqual(resBadSysRoot.signal, "SIGKILL");
-        assert.ok(resBadSysRoot.durationMs < 1400, `expected fallbackKill before settle timer, got ${resBadSysRoot.durationMs}ms`);
+        assert.ok(
+          resBadSysRoot.durationMs < 1400,
+          `expected fallbackKill before settle timer, got ${resBadSysRoot.durationMs}ms`,
+        );
       } finally {
         if (savedPath === undefined) delete process.env.PATH;
         else process.env.PATH = savedPath;
@@ -1021,9 +1035,7 @@ describe("run_checks", () => {
       },
     );
     assert.deepEqual(
-      extractExplicitWindowsPowerShellInvocation(
-        "pwsh.exe -NoLogo -NoP -c 'git status; npm test'",
-      ),
+      extractExplicitWindowsPowerShellInvocation("pwsh.exe -NoLogo -NoP -c 'git status; npm test'"),
       {
         requestedBin: "pwsh",
         script: "git status; npm test",
@@ -1077,10 +1089,7 @@ describe("run_checks", () => {
         resolveExplicitWindowsPowerShellExecPath("powershell.exe", mockLegacyProbe),
         resolveExplicitWindowsPowerShellExecPath("powershell.exe", mockLegacyProbe),
       ]);
-      assert.equal(
-        first,
-        "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-      );
+      assert.equal(first, "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
       assert.equal(second, first);
       assert.equal(legacyProbes, 1);
 

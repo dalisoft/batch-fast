@@ -140,7 +140,8 @@ export function capSpillContent(
   rawContent: string,
   maxBytes = SPILL_MAX_FILE_BYTES,
 ): CappedSpillPayload {
-  const limit = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.trunc(maxBytes) : SPILL_MAX_FILE_BYTES;
+  const limit =
+    Number.isFinite(maxBytes) && maxBytes > 0 ? Math.trunc(maxBytes) : SPILL_MAX_FILE_BYTES;
   const originalBytes = Buffer.byteLength(rawContent, "utf8");
   if (originalBytes <= limit) {
     return { payload: rawContent, bytes: originalBytes, originalBytes, capped: false };
@@ -172,11 +173,7 @@ function isOwnedByCurrentUser(st: fs.Stats, platform: NodeJS.Platform): boolean 
   return st.uid === process.getuid();
 }
 
-function verifyRealDir(
-  dirPath: string,
-  platform: NodeJS.Platform,
-  checkOwner: boolean,
-): boolean {
+function verifyRealDir(dirPath: string, platform: NodeJS.Platform, checkOwner: boolean): boolean {
   try {
     const st = fs.lstatSync(dirPath);
     if (st.isSymbolicLink() || !st.isDirectory()) return false;
@@ -187,10 +184,7 @@ function verifyRealDir(
   }
 }
 
-function ensureSafeSpillDir(
-  paths: ResolvedSpillPaths,
-  platform: NodeJS.Platform,
-): string | null {
+function ensureSafeSpillDir(paths: ResolvedSpillPaths, platform: NodeJS.Platform): string | null {
   const { cacheDir, spillDir, strictDirs } = paths;
   const strictSet = new Set(strictDirs);
 
@@ -335,11 +329,7 @@ export function rotateSpillFiles(
   }
 }
 
-function buildSpillFileName(
-  tool: SpillToolName,
-  timestampMs: number,
-  randomHex: string,
-): string {
+function buildSpillFileName(tool: SpillToolName, timestampMs: number, randomHex: string): string {
   const safeTs = Math.max(0, Math.trunc(timestampMs));
   return `spill-${safeTs}-${tool}-${randomHex}.txt`;
 }
@@ -353,8 +343,7 @@ function writeExclusiveSpillFile(
   platform: NodeJS.Platform,
 ): string | null {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const randHex =
-      attempt === 0 ? initialRandomHex : crypto.randomBytes(6).toString("hex");
+    const randHex = attempt === 0 ? initialRandomHex : crypto.randomBytes(6).toString("hex");
     const fileName = buildSpillFileName(tool, timestampMs, randHex);
     const realTarget = path.join(realSpillDir, fileName);
     let fd: number | undefined;
@@ -526,7 +515,10 @@ export function writeSpillFile(options: WriteSpillOptions): WriteSpillResult | n
     const realSpillDir = ensureSafeSpillDir(paths, platform);
     if (!realSpillDir) return null;
 
-    const capped = capSpillContent(options.rawContent, options.maxFileBytes ?? SPILL_MAX_FILE_BYTES);
+    const capped = capSpillContent(
+      options.rawContent,
+      options.maxFileBytes ?? SPILL_MAX_FILE_BYTES,
+    );
     const nowMs =
       options.nowMs !== undefined && Number.isFinite(options.nowMs)
         ? Math.max(0, Math.trunc(options.nowMs))

@@ -29,15 +29,11 @@ export function canonicalizeDirSync(dirPath: string): string {
 }
 
 export function isSameOrSubdir(candidate: string, root: string): boolean {
-  const caseInsensitive =
-    process.platform === "win32" || process.platform === "darwin";
+  const caseInsensitive = process.platform === "win32" || process.platform === "darwin";
   const normCandidate = caseInsensitive ? candidate.toLowerCase() : candidate;
   const normRoot = caseInsensitive ? root.toLowerCase() : root;
   const rel = path.relative(normRoot, normCandidate);
-  return (
-    rel === "" ||
-    (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel))
-  );
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 }
 
 export function isInstalledPluginPath(dirPath: string): boolean {
@@ -82,9 +78,7 @@ export function detectPluginInstallDir(
         if (!allowLinkedDevCheckout) {
           return trimmedEnvRoot;
         }
-        const isDevCheckout = fs.existsSync(
-          path.join(canonEnvRoot, "src", "mcp-server.ts"),
-        );
+        const isDevCheckout = fs.existsSync(path.join(canonEnvRoot, "src", "mcp-server.ts"));
         if (
           !isDevCheckout ||
           isSameOrSubdir(resolvedCandidate, resolvedEnvRoot) ||
@@ -233,9 +227,7 @@ export async function resolveSessionWorkspaceDir(
   const rawCwd = typeof payload.cwd === "string" ? payload.cwd.trim() : "";
   const expandedCwd = rawCwd ? expandLeadingTilde(rawCwd, env) : "";
   const resolvedCwd =
-    expandedCwd && isFullAbsolutePath(expandedCwd)
-      ? path.resolve(expandedCwd)
-      : "";
+    expandedCwd && isFullAbsolutePath(expandedCwd) ? path.resolve(expandedCwd) : "";
   const validCwd =
     resolvedCwd &&
     isExistingDirectorySync(resolvedCwd) &&

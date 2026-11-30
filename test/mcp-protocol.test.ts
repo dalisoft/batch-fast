@@ -4,16 +4,14 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
-import { pathToFileURL } from "node:url";
 import { after, before, describe, it } from "node:test";
-import { MAX_FRAME_BYTES, McpStdioServer } from "../src/protocol/mcp.js";
+import { pathToFileURL } from "node:url";
 import { createBatchFastServer, parseMcpServerCliArgs } from "../src/mcp-server-core.js";
+import { MAX_FRAME_BYTES, McpStdioServer } from "../src/protocol/mcp.js";
 
 const MCP_SERVER_SCRIPT = path.resolve(process.cwd(), "dist", "mcp-server.mjs");
 
-function buildCleanServerEnv(
-  extraEnv: Record<string, string | undefined> = {},
-): NodeJS.ProcessEnv {
+function buildCleanServerEnv(extraEnv: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.ANTIGRAVITY_LS_VERSION;
   delete env.ANTIGRAVITY_APP_DATA_DIR;
@@ -187,9 +185,7 @@ describe("MCP Stdio Server end-to-end", () => {
       },
     ];
 
-    const res = await sendMessagesToServer(
-      msgs.map((m) => `${JSON.stringify(m)}\n`),
-    );
+    const res = await sendMessagesToServer(msgs.map((m) => `${JSON.stringify(m)}\n`));
 
     assert.equal(res.code, 0);
     assert.equal(res.stderr, "");
@@ -237,30 +233,24 @@ describe("MCP Stdio Server end-to-end", () => {
       );
     }
 
-    const searchText = (
-      byId.get(4)!.result as { content: Array<{ text: string }> }
-    ).content[0]?.text;
+    const searchText = (byId.get(4)!.result as { content: Array<{ text: string }> }).content[0]
+      ?.text;
     assert.match(searchText ?? "", /demo\.ts/);
 
-    const sliceText = (
-      byId.get(5)!.result as { content: Array<{ text: string }> }
-    ).content[0]?.text;
+    const sliceText = (byId.get(5)!.result as { content: Array<{ text: string }> }).content[0]
+      ?.text;
     assert.match(sliceText ?? "", /\[function\] greet/);
 
-    const editText = (
-      byId.get(6)!.result as { content: Array<{ text: string }> }
-    ).content[0]?.text;
+    const editText = (byId.get(6)!.result as { content: Array<{ text: string }> }).content[0]?.text;
     assert.match(editText ?? "", /Applied edits to 1 file/);
     assert.match(await fs.readFile(path.join(tmpDir, "demo.ts"), "utf8"), /hello \$\{name\}/);
 
-    const checkText = (
-      byId.get(7)!.result as { content: Array<{ text: string }> }
-    ).content[0]?.text;
+    const checkText = (byId.get(7)!.result as { content: Array<{ text: string }> }).content[0]
+      ?.text;
     assert.match(checkText ?? "", /Checks: 1\/1 passed/);
 
-    const outlineText = (
-      byId.get(8)!.result as { content: Array<{ text: string }> }
-    ).content[0]?.text;
+    const outlineText = (byId.get(8)!.result as { content: Array<{ text: string }> }).content[0]
+      ?.text;
     assert.match(outlineText ?? "", /## Outline: demo\.ts/);
     assert.match(outlineText ?? "", /\[function\] greet/);
   });
@@ -284,7 +274,10 @@ describe("MCP Stdio Server end-to-end", () => {
       );
       assert.equal(res.code, 0);
       assert.equal(res.stderr, "");
-      const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const lines = res.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
       const tools = lines.find((l) => l.id === 2)?.result?.tools as Array<{
         name: string;
         inputSchema: { properties: { edits: { type: string } } };
@@ -298,19 +291,22 @@ describe("MCP Stdio Server end-to-end", () => {
     // Pre-eager Antigravity CLI 1.5.0-1.5.7 switches edits schema to "string" (via clientInfo or LS env)
     assert.equal(await probeSchema({ name: "antigravity-cli", version: "1.5.7" }), "string");
     assert.equal(
-      await probeSchema({ name: "mcp-client", version: "1.0.0" }, { ANTIGRAVITY_LS_VERSION: "cli-1.5.6" }),
+      await probeSchema(
+        { name: "mcp-client", version: "1.0.0" },
+        { ANTIGRAVITY_LS_VERSION: "cli-1.5.6" },
+      ),
       "string",
     );
-    assert.equal(
-      await probeSchema({ name: "antigravity-cli", version: "1.5.7.4" }),
-      "string",
-    );
+    assert.equal(await probeSchema({ name: "antigravity-cli", version: "1.5.7.4" }), "string");
 
     // Eager-capable CLI >=1.5.8, Desktop 2.0, IDE, older CLI <1.5.0, and third-party clients keep token-saving "array" schema
     assert.equal(await probeSchema({ name: "antigravity-cli", version: "1.5.8" }), "array");
     assert.equal(await probeSchema({ name: "antigravity-cli", version: "1.5.13" }), "array");
     assert.equal(
-      await probeSchema({ name: "mcp-client", version: "1.0.0" }, { ANTIGRAVITY_LS_VERSION: "cli-1.5.13" }),
+      await probeSchema(
+        { name: "mcp-client", version: "1.0.0" },
+        { ANTIGRAVITY_LS_VERSION: "cli-1.5.13" },
+      ),
       "array",
     );
     assert.equal(await probeSchema({ name: "Antigravity 2.0", version: "2.34.0" }), "array");
@@ -318,11 +314,17 @@ describe("MCP Stdio Server end-to-end", () => {
     assert.equal(await probeSchema({ name: "antigravity-cli", version: "1.4.9" }), "array");
     // Third-party clients launched inside a pre-eager agy shell must NOT inherit ambient CLI LS version
     assert.equal(
-      await probeSchema({ name: "claude-code", version: "1.5.7" }, { ANTIGRAVITY_LS_VERSION: "cli-1.5.7" }),
+      await probeSchema(
+        { name: "claude-code", version: "1.5.7" },
+        { ANTIGRAVITY_LS_VERSION: "cli-1.5.7" },
+      ),
       "array",
     );
     assert.equal(
-      await probeSchema({ name: "cursor", version: "0.49.0" }, { ANTIGRAVITY_LS_VERSION: "cli-1.5.7" }),
+      await probeSchema(
+        { name: "cursor", version: "0.49.0" },
+        { ANTIGRAVITY_LS_VERSION: "cli-1.5.7" },
+      ),
       "array",
     );
 
@@ -371,7 +373,10 @@ describe("MCP Stdio Server end-to-end", () => {
       );
       assert.equal(res.code, 0);
       assert.equal(res.stderr, "");
-      const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const lines = res.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
       const tools = lines.find((l) => l.id === 2)?.result?.tools as Array<{
         name: string;
         description: string;
@@ -433,7 +438,10 @@ describe("MCP Stdio Server end-to-end", () => {
     const res = await sendMessagesToServer(msgs.map((m) => `${JSON.stringify(m)}\n`));
     assert.equal(res.code, 0);
     assert.equal(res.stderr, "");
-    const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
+    const lines = res.stdout
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
     assert.deepEqual(
       lines.find((l) => l.method === "roots/list"),
       { jsonrpc: "2.0", id: "batch-fast-roots-1", method: "roots/list" },
@@ -475,7 +483,10 @@ describe("MCP Stdio Server end-to-end", () => {
     );
     assert.equal(handshakeRes.code, 0);
     assert.equal(handshakeRes.stderr, "");
-    const handshakeLines = handshakeRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+    const handshakeLines = handshakeRes.stdout
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
     assert.equal(handshakeLines.filter((l) => l.method === "roots/list").length, 0);
     const hsCall = handshakeLines.find((l) => l.id === 3);
     assert.equal(hsCall?.result?.isError, false);
@@ -484,7 +495,11 @@ describe("MCP Stdio Server end-to-end", () => {
     // Relative cwd resolves against the lazily fetched workspace root without mutating process.cwd().
     const subDir = path.join(tmpDir, "sub-root-check");
     await fs.mkdir(subDir, { recursive: true });
-    await fs.writeFile(path.join(subDir, "nested.ts"), "export function nestedFn() { return 42; }\n", "utf8");
+    await fs.writeFile(
+      path.join(subDir, "nested.ts"),
+      "export function nestedFn() { return 42; }\n",
+      "utf8",
+    );
     const relRes = await sendMessagesToServer(
       [
         {
@@ -502,24 +517,38 @@ describe("MCP Stdio Server end-to-end", () => {
           jsonrpc: "2.0",
           id: 2,
           method: "tools/call",
-          params: { name: "read_slices", arguments: { cwd: "sub-root-check", outlines: ["nested.ts"] } },
+          params: {
+            name: "read_slices",
+            arguments: { cwd: "sub-root-check", outlines: ["nested.ts"] },
+          },
         },
         {
           jsonrpc: "2.0",
           id: "batch-fast-roots-1",
-          result: { roots: [{ uri: "file:///nonexistent-batch-fast-root-xyz" }, { uri: pathToFileURL(tmpDir).href }] },
+          result: {
+            roots: [
+              { uri: "file:///nonexistent-batch-fast-root-xyz" },
+              { uri: pathToFileURL(tmpDir).href },
+            ],
+          },
         },
         {
           jsonrpc: "2.0",
           id: 3,
           method: "tools/call",
-          params: { name: "quick_outline", arguments: { cwd: "sub-root-check", paths: ["nested.ts"] } },
+          params: {
+            name: "quick_outline",
+            arguments: { cwd: "sub-root-check", paths: ["nested.ts"] },
+          },
         },
       ].map((m) => `${JSON.stringify(m)}\n`),
     );
     assert.equal(relRes.code, 0);
     assert.equal(relRes.stderr, "");
-    const relLines = relRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+    const relLines = relRes.stdout
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
     assert.equal(relLines.filter((l) => l.method === "roots/list").length, 1);
     const relCall = relLines.find((l) => l.id === 2);
     assert.equal(relCall.result.isError, false);
@@ -531,14 +560,21 @@ describe("MCP Stdio Server end-to-end", () => {
     // Overlapped list_changed + out-of-order replies + malformed roots + unanswered roots must never deadlock or crash
     const otherRoot = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-root2-"));
     try {
-      await fs.writeFile(path.join(otherRoot, "root2.ts"), "export function fromRoot2() { return 2; }\n", "utf8");
+      await fs.writeFile(
+        path.join(otherRoot, "root2.ts"),
+        "export function fromRoot2() { return 2; }\n",
+        "utf8",
+      );
       const overlapRes = await sendMessagesToServer(
         [
           {
             jsonrpc: "2.0",
             id: 1,
             method: "initialize",
-            params: { protocolVersion: "2025-11-25", capabilities: { roots: { listChanged: true } } },
+            params: {
+              protocolVersion: "2025-11-25",
+              capabilities: { roots: { listChanged: true } },
+            },
           },
           { jsonrpc: "2.0", method: "notifications/initialized" },
           {
@@ -569,7 +605,10 @@ describe("MCP Stdio Server end-to-end", () => {
       );
       assert.equal(overlapRes.code, 0);
       assert.equal(overlapRes.stderr, "");
-      const ovLines = overlapRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const ovLines = overlapRes.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
       assert.equal(ovLines.filter((l) => l.error).length, 0);
       const ovCall = ovLines.find((l) => l.id === 3);
       assert.equal(ovCall?.result?.isError, false);
@@ -582,7 +621,10 @@ describe("MCP Stdio Server end-to-end", () => {
             jsonrpc: "2.0",
             id: 1,
             method: "initialize",
-            params: { protocolVersion: "2025-11-25", capabilities: { roots: { listChanged: true } } },
+            params: {
+              protocolVersion: "2025-11-25",
+              capabilities: { roots: { listChanged: true } },
+            },
           },
           { jsonrpc: "2.0", method: "notifications/initialized" },
           {
@@ -594,7 +636,13 @@ describe("MCP Stdio Server end-to-end", () => {
           {
             jsonrpc: "2.0",
             id: "batch-fast-roots-1",
-            result: { roots: [null, { uri: "file:not a valid url" }, { uri: "file:///nonexistent-batch-fast-99999" }] },
+            result: {
+              roots: [
+                null,
+                { uri: "file:not a valid url" },
+                { uri: "file:///nonexistent-batch-fast-99999" },
+              ],
+            },
           },
           { jsonrpc: "2.0", method: "notifications/roots/list_changed" },
           // Deliberately leave lazy roots-2 unanswered before EOF on next call
@@ -608,7 +656,10 @@ describe("MCP Stdio Server end-to-end", () => {
       );
       assert.equal(badRootsRes.code, 0);
       assert.equal(badRootsRes.stderr, "");
-      const badLines = badRootsRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const badLines = badRootsRes.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
       assert.equal(badLines.filter((l) => l.error).length, 0);
       const badCall = badLines.find((l) => l.id === 3);
       assert.equal(badCall?.result?.isError, false);
@@ -647,7 +698,10 @@ describe("MCP Stdio Server end-to-end", () => {
       ]);
       assert.equal(batchRes.code, 0);
       assert.equal(batchRes.stderr, "");
-      const bLines = batchRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const bLines = batchRes.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
       assert.ok(Array.isArray(bLines[0]) && bLines[0][0]?.id === 1);
       assert.equal(bLines[1]?.method, "roots/list");
       const bCall4 = bLines.find((l) => !Array.isArray(l) && l.id === 4);
@@ -740,11 +794,17 @@ describe("MCP Stdio Server end-to-end", () => {
             assert.equal(stderr, "");
             assert.ok(elapsed < 1200, `Batch roots self-deadlocked (${elapsed}ms)`);
             assert.equal(responses.length, 2);
-            const batch1 = responses[0] as Array<{ id: number; result?: { isError?: boolean; content?: Array<{ text: string }> } }>;
+            const batch1 = responses[0] as Array<{
+              id: number;
+              result?: { isError?: boolean; content?: Array<{ text: string }> };
+            }>;
             const call21 = batch1.find((r) => r.id === 21);
             assert.equal(call21?.result?.isError, false);
             assert.match(call21?.result?.content?.[0]?.text ?? "", /greet/);
-            const batch2 = responses[1] as Array<{ id: number; result?: { isError?: boolean; content?: Array<{ text: string }> } }>;
+            const batch2 = responses[1] as Array<{
+              id: number;
+              result?: { isError?: boolean; content?: Array<{ text: string }> };
+            }>;
             const call22 = batch2.find((r) => r.id === 22);
             assert.equal(call22?.result?.isError, false);
             assert.match(call22?.result?.content?.[0]?.text ?? "", /fromRoot2/);
@@ -759,7 +819,10 @@ describe("MCP Stdio Server end-to-end", () => {
               jsonrpc: "2.0",
               id: 20,
               method: "initialize",
-              params: { protocolVersion: "2025-11-25", capabilities: { roots: { listChanged: true } } },
+              params: {
+                protocolVersion: "2025-11-25",
+                capabilities: { roots: { listChanged: true } },
+              },
             },
             { jsonrpc: "2.0", method: "notifications/initialized" },
             {
@@ -783,7 +846,10 @@ describe("MCP Stdio Server end-to-end", () => {
         JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
       ]);
       assert.equal(eofRes.code, 0);
-      const eofLines = eofRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const eofLines = eofRes.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
       assert.equal(eofLines.filter((l) => l.method === "roots/list").length, 0);
     } finally {
       await fs.rm(otherRoot, { recursive: true, force: true });
@@ -811,7 +877,10 @@ describe("MCP Stdio Server end-to-end", () => {
 
     const res = await sendMessagesToServer([...brokenAndErrors, part1, part2]);
     assert.equal(res.code, 0);
-    const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
+    const lines = res.stdout
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
     assert.equal(lines.length, 4);
     assert.equal(lines[0].error.code, -32700);
     assert.equal(lines[1].error.code, -32601);
@@ -838,26 +907,31 @@ describe("MCP Stdio Server end-to-end", () => {
     await fs.writeFile(bigFile, bigLines.join("\n"), "utf8");
 
     // Pipeline 10 calls totaling >75KB stdout while verifying each response stays <= 8,800 UTF-8 bytes even if caller passes maxChars: 80000
-    const reqs = Array.from({ length: 10 }, (_, idx) =>
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: 200 + idx,
-        method: "tools/call",
-        params: {
-          name: "read_slices",
-          arguments: {
-            cwd: tmpDir,
-            slices: [{ path: "large.txt", ranges: [[idx * 100 + 1, idx * 100 + 200]] }],
-            maxChars: 80_000,
+    const reqs = Array.from(
+      { length: 10 },
+      (_, idx) =>
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 200 + idx,
+          method: "tools/call",
+          params: {
+            name: "read_slices",
+            arguments: {
+              cwd: tmpDir,
+              slices: [{ path: "large.txt", ranges: [[idx * 100 + 1, idx * 100 + 200]] }],
+              maxChars: 80_000,
+            },
           },
-        },
-      }) + "\n",
+        }) + "\n",
     );
 
     const res = await sendMessagesToServer([reqs.join("")]);
     assert.equal(res.code, 0);
     assert.equal(res.stderr, "");
-    assert.ok(res.stdout.length > 75_000, `Expected >75KB pipelined stdout, got ${res.stdout.length}`);
+    assert.ok(
+      res.stdout.length > 75_000,
+      `Expected >75KB pipelined stdout, got ${res.stdout.length}`,
+    );
     const parsed = res.stdout
       .trim()
       .split("\n")
@@ -916,7 +990,10 @@ describe("MCP Stdio Server end-to-end", () => {
       }) + "\n",
     ]);
     assert.equal(protoRes.code, 0);
-    const lines = protoRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+    const lines = protoRes.stdout
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
     assert.equal(lines.length, 3);
     assert.equal(lines[0].error.code, -32600);
     assert.equal(lines[1].id, 301);
@@ -931,9 +1008,9 @@ describe("MCP Stdio Server end-to-end", () => {
       `Content-Length: 99999999999999999999\r\n\r\n`,
     ]);
     assert.equal(badClRes.code, 0);
-    const badFrameBodies = [...badClRes.stdout.matchAll(/Content-Length: \d+\r\n\r\n(\{[^\n]*\})/g)].map(
-      (m) => JSON.parse(m[1]!),
-    );
+    const badFrameBodies = [
+      ...badClRes.stdout.matchAll(/Content-Length: \d+\r\n\r\n(\{[^\n]*\})/g),
+    ].map((m) => JSON.parse(m[1]!));
     assert.equal(badFrameBodies.length, 3);
     assert.equal(badFrameBodies.filter((b) => b.id === 1).length, 1);
     assert.equal(badFrameBodies.filter((b) => b.error?.code === -32600).length, 2);
@@ -946,9 +1023,16 @@ describe("MCP Stdio Server end-to-end", () => {
     try {
       await fs.mkdir(path.join(fakePluginDir, "dist"), { recursive: true });
       await fs.mkdir(realWorkspace, { recursive: true });
-      await fs.copyFile(path.resolve(process.cwd(), "plugin.json"), path.join(fakePluginDir, "plugin.json"));
+      await fs.copyFile(
+        path.resolve(process.cwd(), "plugin.json"),
+        path.join(fakePluginDir, "plugin.json"),
+      );
       await fs.copyFile(MCP_SERVER_SCRIPT, path.join(fakePluginDir, "dist", "mcp-server.mjs"));
-      await fs.writeFile(path.join(realWorkspace, "app.ts"), "export function hubApp() { return 1; }\n", "utf8");
+      await fs.writeFile(
+        path.join(realWorkspace, "app.ts"),
+        "export function hubApp() { return 1; }\n",
+        "utf8",
+      );
 
       const runInPluginDir = (
         msgs: unknown[],
@@ -984,27 +1068,76 @@ describe("MCP Stdio Server end-to-end", () => {
           jsonrpc: "2.0",
           id: 1,
           method: "initialize",
-          params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "hub", version: "2.34.0" } },
+          params: {
+            protocolVersion: "2025-11-25",
+            capabilities: {},
+            clientInfo: { name: "hub", version: "2.34.0" },
+          },
         },
         { jsonrpc: "2.0", method: "notifications/initialized" },
-        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "batch_search", arguments: { queries: [{ type: "glob", pattern: "**/*" }] } } },
-        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "run_checks", arguments: { commands: [{ command: "echo hi" }] } } },
-        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["app.ts"] } } },
-        { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "read_slices", arguments: { cwd: "dist", outlines: ["mcp-server.mjs"] } } },
-        { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "apply_edits", arguments: { edits: [{ path: "rogue.txt", create: "nope" }] } } },
-        { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "quick_outline", arguments: { cwd: realWorkspace, paths: ["app.ts"] } } },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "batch_search",
+            arguments: { queries: [{ type: "glob", pattern: "**/*" }] },
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "run_checks", arguments: { commands: [{ command: "echo hi" }] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: { name: "quick_outline", arguments: { paths: ["app.ts"] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 5,
+          method: "tools/call",
+          params: { name: "read_slices", arguments: { cwd: "dist", outlines: ["mcp-server.mjs"] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 6,
+          method: "tools/call",
+          params: {
+            name: "apply_edits",
+            arguments: { edits: [{ path: "rogue.txt", create: "nope" }] },
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 7,
+          method: "tools/call",
+          params: { name: "quick_outline", arguments: { cwd: realWorkspace, paths: ["app.ts"] } },
+        },
       ]);
       assert.equal(noRootsRes.code, 0);
       assert.equal(noRootsRes.stderr, "");
-      const noRootsLines = noRootsRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const noRootsLines = noRootsRes.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
       for (const id of [2, 3, 4, 6]) {
         const resp = noRootsLines.find((l) => l.id === id);
         assert.equal(resp?.result?.isError, true, `Expected fail-fast error for call id=${id}`);
-        assert.match(resp?.result?.content?.[0]?.text ?? "", /'cwd' is required.*plugin directory/i);
+        assert.match(
+          resp?.result?.content?.[0]?.text ?? "",
+          /'cwd' is required.*plugin directory/i,
+        );
       }
       const relResp = noRootsLines.find((l) => l.id === 5);
       assert.equal(relResp?.result?.isError, true);
-      assert.match(relResp?.result?.content?.[0]?.text ?? "", /'cwd' must be an absolute workspace path/i);
+      assert.match(
+        relResp?.result?.content?.[0]?.text ?? "",
+        /'cwd' must be an absolute workspace path/i,
+      );
       // Confirm rogue.txt was never created inside the plugin directory
       await assert.rejects(fs.access(path.join(fakePluginDir, "rogue.txt")));
       // Explicit absolute cwd works cleanly
@@ -1019,16 +1152,32 @@ describe("MCP Stdio Server end-to-end", () => {
             jsonrpc: "2.0",
             id: 1,
             method: "initialize",
-            params: { protocolVersion: "2025-11-25", capabilities: { roots: {} }, clientInfo: { name: "agy", version: "1.6.0" } },
+            params: {
+              protocolVersion: "2025-11-25",
+              capabilities: { roots: {} },
+              clientInfo: { name: "agy", version: "1.6.0" },
+            },
           },
           { jsonrpc: "2.0", method: "notifications/initialized" },
-          { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["app.ts"] } } },
-          { jsonrpc: "2.0", id: "batch-fast-roots-1", result: { roots: [{ uri: pathToFileURL(realWorkspace).href }] } },
+          {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: { name: "quick_outline", arguments: { paths: ["app.ts"] } },
+          },
+          {
+            jsonrpc: "2.0",
+            id: "batch-fast-roots-1",
+            result: { roots: [{ uri: pathToFileURL(realWorkspace).href }] },
+          },
         ],
         { PLUGIN_ROOT: fakePluginDir },
       );
       assert.equal(withRootsRes.code, 0);
-      const withRootsLines = withRootsRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const withRootsLines = withRootsRes.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
       const rootCall = withRootsLines.find((l) => l.id === 2);
       assert.equal(rootCall?.result?.isError, false);
       assert.match(rootCall?.result?.content?.[0]?.text ?? "", /hubApp/);
@@ -1040,30 +1189,61 @@ describe("MCP Stdio Server end-to-end", () => {
             jsonrpc: "2.0",
             id: 1,
             method: "initialize",
-            params: { protocolVersion: "2025-11-25", capabilities: { roots: {} }, clientInfo: { name: "hub", version: "2.34.0" } },
+            params: {
+              protocolVersion: "2025-11-25",
+              capabilities: { roots: {} },
+              clientInfo: { name: "hub", version: "2.34.0" },
+            },
           },
           { jsonrpc: "2.0", method: "notifications/initialized" },
-          { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "batch_search", arguments: { queries: [{ type: "glob", pattern: "**/*" }] } } },
+          {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: {
+              name: "batch_search",
+              arguments: { queries: [{ type: "glob", pattern: "**/*" }] },
+            },
+          },
           { jsonrpc: "2.0", id: "batch-fast-roots-1", result: { roots: [] } },
         ],
         { PLUGIN_ROOT: fakePluginDir },
       );
       assert.equal(emptyRootsRes.code, 0);
-      const emptyRootsLines = emptyRootsRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const emptyRootsLines = emptyRootsRes.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
       const emptyRootCall = emptyRootsLines.find((l) => l.id === 2);
       assert.equal(emptyRootCall?.result?.isError, true);
-      assert.match(emptyRootCall?.result?.content?.[0]?.text ?? "", /'cwd' is required.*plugin directory/i);
+      assert.match(
+        emptyRootCall?.result?.content?.[0]?.text ?? "",
+        /'cwd' is required.*plugin directory/i,
+      );
 
       // 4. `install.mjs install --link` (`PLUGIN_ROOT` symlinked to a dev checkout containing
       //    `src/mcp-server.ts`) still fails closed when omitted/relative cwd is passed without
       //    roots/list — both when spawned from the symlink AND when `process.cwd()` resolves
       //    to the physical `<dev-checkout>` path (POSIX getcwd behavior).
       const fakeDevCheckout = path.join(fakeRoot, "dev-checkout");
-      const linkedPluginDir = path.join(fakeRoot, ".gemini", "config", "plugins", "batch-fast-linked");
+      const linkedPluginDir = path.join(
+        fakeRoot,
+        ".gemini",
+        "config",
+        "plugins",
+        "batch-fast-linked",
+      );
       await fs.mkdir(path.join(fakeDevCheckout, "src"), { recursive: true });
       await fs.mkdir(path.join(fakeDevCheckout, "dist"), { recursive: true });
-      await fs.copyFile(path.resolve(process.cwd(), "plugin.json"), path.join(fakeDevCheckout, "plugin.json"));
-      await fs.writeFile(path.join(fakeDevCheckout, "src", "mcp-server.ts"), "export {};\n", "utf8");
+      await fs.copyFile(
+        path.resolve(process.cwd(), "plugin.json"),
+        path.join(fakeDevCheckout, "plugin.json"),
+      );
+      await fs.writeFile(
+        path.join(fakeDevCheckout, "src", "mcp-server.ts"),
+        "export {};\n",
+        "utf8",
+      );
       await fs.copyFile(MCP_SERVER_SCRIPT, path.join(fakeDevCheckout, "dist", "mcp-server.mjs"));
       let createdDevLink = false;
       try {
@@ -1078,74 +1258,93 @@ describe("MCP Stdio Server end-to-end", () => {
       }
       if (createdDevLink) {
         for (const spawnCwd of [linkedPluginDir, fakeDevCheckout]) {
-          const linkRes = await new Promise<{ code: number | null; stdout: string; stderr: string }>(
-            (resolve, reject) => {
-              const child = spawn(
-                process.execPath,
-                [path.join(linkedPluginDir, "dist", "mcp-server.mjs")],
-                {
-                  cwd: spawnCwd,
-                  stdio: ["pipe", "pipe", "pipe"],
-                  windowsHide: true,
-                  env: buildCleanServerEnv({ PLUGIN_ROOT: linkedPluginDir }),
+          const linkRes = await new Promise<{
+            code: number | null;
+            stdout: string;
+            stderr: string;
+          }>((resolve, reject) => {
+            const child = spawn(
+              process.execPath,
+              [path.join(linkedPluginDir, "dist", "mcp-server.mjs")],
+              {
+                cwd: spawnCwd,
+                stdio: ["pipe", "pipe", "pipe"],
+                windowsHide: true,
+                env: buildCleanServerEnv({ PLUGIN_ROOT: linkedPluginDir }),
+              },
+            );
+            let stdout = "";
+            let stderr = "";
+            child.stdout.on("data", (d) => (stdout += d.toString("utf8")));
+            child.stderr.on("data", (d) => (stderr += d.toString("utf8")));
+            child.on("error", reject);
+            child.on("close", (code) => resolve({ code, stdout, stderr }));
+            for (const m of [
+              {
+                jsonrpc: "2.0",
+                id: 1,
+                method: "initialize",
+                params: {
+                  protocolVersion: "2025-11-25",
+                  capabilities: {},
+                  clientInfo: { name: "hub", version: "2.35.2" },
                 },
-              );
-              let stdout = "";
-              let stderr = "";
-              child.stdout.on("data", (d) => (stdout += d.toString("utf8")));
-              child.stderr.on("data", (d) => (stderr += d.toString("utf8")));
-              child.on("error", reject);
-              child.on("close", (code) => resolve({ code, stdout, stderr }));
-              for (const m of [
-                {
-                  jsonrpc: "2.0",
-                  id: 1,
-                  method: "initialize",
-                  params: {
-                    protocolVersion: "2025-11-25",
-                    capabilities: {},
-                    clientInfo: { name: "hub", version: "2.35.2" },
+              },
+              { jsonrpc: "2.0", method: "notifications/initialized" },
+              {
+                jsonrpc: "2.0",
+                id: 2,
+                method: "tools/call",
+                params: {
+                  name: "apply_edits",
+                  arguments: {
+                    dryRun: true,
+                    edits: [{ path: "rogue.txt", create: "nope" }],
                   },
                 },
-                { jsonrpc: "2.0", method: "notifications/initialized" },
-                {
-                  jsonrpc: "2.0",
-                  id: 2,
-                  method: "tools/call",
-                  params: {
-                    name: "apply_edits",
-                    arguments: {
-                      dryRun: true,
-                      edits: [{ path: "rogue.txt", create: "nope" }],
-                    },
+              },
+              {
+                jsonrpc: "2.0",
+                id: 3,
+                method: "tools/call",
+                params: {
+                  name: "apply_edits",
+                  arguments: {
+                    cwd: "src",
+                    edits: [{ path: "rogue.txt", create: "nope" }],
                   },
                 },
-                {
-                  jsonrpc: "2.0",
-                  id: 3,
-                  method: "tools/call",
-                  params: {
-                    name: "apply_edits",
-                    arguments: {
-                      cwd: "src",
-                      edits: [{ path: "rogue.txt", create: "nope" }],
-                    },
-                  },
-                },
-              ]) {
-                child.stdin.write(`${JSON.stringify(m)}\n`);
-              }
-              child.stdin.end();
-            },
-          );
+              },
+            ]) {
+              child.stdin.write(`${JSON.stringify(m)}\n`);
+            }
+            child.stdin.end();
+          });
           assert.equal(linkRes.code, 0, `stderr (${spawnCwd}): ${linkRes.stderr}`);
-          const linkLines = linkRes.stdout.trim().split("\n").map((l) => JSON.parse(l));
+          const linkLines = linkRes.stdout
+            .trim()
+            .split("\n")
+            .map((l) => JSON.parse(l));
           const omittedResp = linkLines.find((l) => l.id === 2);
-          assert.equal(omittedResp?.result?.isError, true, `Expected omitted cwd to fail for ${spawnCwd}`);
-          assert.match(omittedResp?.result?.content?.[0]?.text ?? "", /'cwd' is required.*plugin directory/i);
+          assert.equal(
+            omittedResp?.result?.isError,
+            true,
+            `Expected omitted cwd to fail for ${spawnCwd}`,
+          );
+          assert.match(
+            omittedResp?.result?.content?.[0]?.text ?? "",
+            /'cwd' is required.*plugin directory/i,
+          );
           const relativeResp = linkLines.find((l) => l.id === 3);
-          assert.equal(relativeResp?.result?.isError, true, `Expected relative cwd to fail for ${spawnCwd}`);
-          assert.match(relativeResp?.result?.content?.[0]?.text ?? "", /'cwd' must be an absolute workspace path/i);
+          assert.equal(
+            relativeResp?.result?.isError,
+            true,
+            `Expected relative cwd to fail for ${spawnCwd}`,
+          );
+          assert.match(
+            relativeResp?.result?.content?.[0]?.text ?? "",
+            /'cwd' must be an absolute workspace path/i,
+          );
           await assert.rejects(fs.access(path.join(fakeDevCheckout, "rogue.txt")));
         }
       }
@@ -1159,7 +1358,11 @@ describe("MCP Stdio Server end-to-end", () => {
     const project = path.join(fakeHome, "project");
     try {
       await fs.mkdir(project, { recursive: true });
-      await fs.writeFile(path.join(project, "app.ts"), "export function homeApp() { return 1; }\n", "utf8");
+      await fs.writeFile(
+        path.join(project, "app.ts"),
+        "export function homeApp() { return 1; }\n",
+        "utf8",
+      );
 
       const runIn = (
         cwd: string,
@@ -1199,24 +1402,81 @@ describe("MCP Stdio Server end-to-end", () => {
           jsonrpc: "2.0",
           id: 1,
           method: "initialize",
-          params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name, version: "1.0.0" } },
+          params: {
+            protocolVersion: "2025-11-25",
+            capabilities: {},
+            clientInfo: { name, version: "1.0.0" },
+          },
         },
         { jsonrpc: "2.0", method: "notifications/initialized" },
       ];
-      const parse = (stdout: string) => stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const parse = (stdout: string) =>
+        stdout
+          .trim()
+          .split("\n")
+          .map((l) => JSON.parse(l));
 
       // 1. Started in the home directory: omitted/relative cwd fails fast, nothing is written,
       //    and an explicit absolute cwd still works.
       const homeRes = await runIn(fakeHome, [
         ...init("no-roots-host"),
-        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "apply_edits", arguments: { edits: [{ path: "rogue.txt", create: "nope" }] } } },
-        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "batch_search", arguments: { queries: [{ type: "glob", pattern: "**/*.ts" }] } } },
-        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "run_checks", arguments: { commands: [{ command: "echo hi" }] } } },
-        { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "quick_outline", arguments: { cwd: "project", paths: ["app.ts"] } } },
-        { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "quick_outline", arguments: { cwd: project, paths: ["app.ts"] } } },
-        { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "read_slices", arguments: { outlines: ["project/app.ts"] } } },
-        { jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "quick_outline", arguments: { cwd: "~", paths: ["project/app.ts"] } } },
-        { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "quick_outline", arguments: { cwd: fakeHome, paths: ["project/app.ts"] } } },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "apply_edits",
+            arguments: { edits: [{ path: "rogue.txt", create: "nope" }] },
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: {
+            name: "batch_search",
+            arguments: { queries: [{ type: "glob", pattern: "**/*.ts" }] },
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: { name: "run_checks", arguments: { commands: [{ command: "echo hi" }] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 5,
+          method: "tools/call",
+          params: { name: "quick_outline", arguments: { cwd: "project", paths: ["app.ts"] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 6,
+          method: "tools/call",
+          params: { name: "quick_outline", arguments: { cwd: project, paths: ["app.ts"] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 7,
+          method: "tools/call",
+          params: { name: "read_slices", arguments: { outlines: ["project/app.ts"] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 8,
+          method: "tools/call",
+          params: { name: "quick_outline", arguments: { cwd: "~", paths: ["project/app.ts"] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 9,
+          method: "tools/call",
+          params: {
+            name: "quick_outline",
+            arguments: { cwd: fakeHome, paths: ["project/app.ts"] },
+          },
+        },
       ]);
       assert.equal(homeRes.code, 0);
       assert.equal(homeRes.stderr, "");
@@ -1228,18 +1488,30 @@ describe("MCP Stdio Server end-to-end", () => {
       }
       const relResp = homeLines.find((l) => l.id === 5);
       assert.equal(relResp?.result?.isError, true);
-      assert.match(relResp?.result?.content?.[0]?.text ?? "", /'cwd' must be an absolute workspace path.*home directory/i);
+      assert.match(
+        relResp?.result?.content?.[0]?.text ?? "",
+        /'cwd' must be an absolute workspace path.*home directory/i,
+      );
       await assert.rejects(fs.access(path.join(fakeHome, "rogue.txt")));
       for (const id of [6, 8, 9]) {
         const explicitResp = homeLines.find((l) => l.id === id);
-        assert.equal(explicitResp?.result?.isError, false, `Expected explicit cwd call id=${id} to succeed`);
+        assert.equal(
+          explicitResp?.result?.isError,
+          false,
+          `Expected explicit cwd call id=${id} to succeed`,
+        );
         assert.match(explicitResp?.result?.content?.[0]?.text ?? "", /homeApp/);
       }
 
       // 2. Started inside a project under the home directory: the process cwd is still used.
       const projectRes = await runIn(project, [
         ...init("no-roots-host"),
-        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["app.ts"] } } },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "quick_outline", arguments: { paths: ["app.ts"] } },
+        },
       ]);
       assert.equal(projectRes.code, 0);
       assert.equal(projectRes.stderr, "");
@@ -1253,11 +1525,24 @@ describe("MCP Stdio Server end-to-end", () => {
           jsonrpc: "2.0",
           id: 1,
           method: "initialize",
-          params: { protocolVersion: "2025-11-25", capabilities: { roots: {} }, clientInfo: { name: "roots-host", version: "1.0.0" } },
+          params: {
+            protocolVersion: "2025-11-25",
+            capabilities: { roots: {} },
+            clientInfo: { name: "roots-host", version: "1.0.0" },
+          },
         },
         { jsonrpc: "2.0", method: "notifications/initialized" },
-        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["app.ts"] } } },
-        { jsonrpc: "2.0", id: "batch-fast-roots-1", result: { roots: [{ uri: pathToFileURL(project).href }] } },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "quick_outline", arguments: { paths: ["app.ts"] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: "batch-fast-roots-1",
+          result: { roots: [{ uri: pathToFileURL(project).href }] },
+        },
       ]);
       assert.equal(rootsRes.code, 0);
       assert.equal(rootsRes.stderr, "");
@@ -1269,9 +1554,27 @@ describe("MCP Stdio Server end-to-end", () => {
       const fsRoot = path.parse(fakeHome).root;
       const rootRes = await runIn(fsRoot, [
         ...init("no-roots-host"),
-        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["batch-fast-missing.ts"] } } },
-        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "run_checks", arguments: { commands: [{ command: "echo hi" }] } } },
-        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "quick_outline", arguments: { cwd: "batch-fast-missing-dir", paths: ["a.ts"] } } },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "quick_outline", arguments: { paths: ["batch-fast-missing.ts"] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "run_checks", arguments: { commands: [{ command: "echo hi" }] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: {
+            name: "quick_outline",
+            arguments: { cwd: "batch-fast-missing-dir", paths: ["a.ts"] },
+          },
+        },
       ]);
       assert.equal(rootRes.code, 0);
       assert.equal(rootRes.stderr, "");
@@ -1283,7 +1586,10 @@ describe("MCP Stdio Server end-to-end", () => {
       }
       const rootRelResp = rootLines.find((l) => l.id === 4);
       assert.equal(rootRelResp?.result?.isError, true);
-      assert.match(rootRelResp?.result?.content?.[0]?.text ?? "", /'cwd' must be an absolute workspace path.*filesystem root/i);
+      assert.match(
+        rootRelResp?.result?.content?.[0]?.text ?? "",
+        /'cwd' must be an absolute workspace path.*filesystem root/i,
+      );
     } finally {
       await fs.rm(fakeHome, { recursive: true, force: true });
     }
@@ -1358,19 +1664,14 @@ describe("MCP Stdio Server end-to-end", () => {
     // 4. Exact boundary (LF and CRLF) succeeds, and multi-line chunks > maxFrameBytes total succeed when each line fits
     const exactPing = ping(4);
     const exactLimit = Buffer.byteLength(exactPing, "utf8");
-    const boundaryRes = await runInMemory(exactLimit, [
-      `${exactPing}\n${ping(5)}\r\n${ping(6)}\n`,
-    ]);
+    const boundaryRes = await runInMemory(exactLimit, [`${exactPing}\n${ping(5)}\r\n${ping(6)}\n`]);
     assert.deepEqual(
       boundaryRes.map((r) => r.id),
       [4, 5, 6],
     );
 
     // 5. Split CRLF right at the exact boundary (\r at end of chunk 1, \n at start of chunk 2) succeeds
-    const crlfSplitRes = await runInMemory(exactLimit, [
-      `${exactPing}\r`,
-      `\n${ping(7)}\n`,
-    ]);
+    const crlfSplitRes = await runInMemory(exactLimit, [`${exactPing}\r`, `\n${ping(7)}\n`]);
     assert.deepEqual(
       crlfSplitRes.map((r) => r.id),
       [4, 7],
@@ -1393,7 +1694,10 @@ describe("MCP Stdio Server end-to-end", () => {
     ]);
 
     const assertStrictMinimalSubset = (node: unknown, pointer = "$"): void => {
-      assert.ok(node && typeof node === "object" && !Array.isArray(node), `${pointer} must be an object`);
+      assert.ok(
+        node && typeof node === "object" && !Array.isArray(node),
+        `${pointer} must be an object`,
+      );
       for (const [key, val] of Object.entries(node as Record<string, unknown>)) {
         assert.ok(
           ALLOWED_MINIMAL_KEYWORDS.has(key),
@@ -1433,7 +1737,10 @@ describe("MCP Stdio Server end-to-end", () => {
       );
       assert.equal(res.code, 0, res.stderr);
       assert.equal(res.stderr, "");
-      const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
+      const lines = res.stdout
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l));
       return lines.find((l) => l.id === 2)?.result?.tools as Array<{
         name: string;
         description: string;
@@ -1445,10 +1752,10 @@ describe("MCP Stdio Server end-to-end", () => {
     const minimalCliTools = await listTools({}, ["--schema-compat=minimal"]);
     const minimalEnvTools = await listTools({ BATCH_FAST_SCHEMA_COMPAT: "minimal" });
     // CLI flag overrides env var in both directions
-    const cliOverrideStandard = await listTools(
-      { BATCH_FAST_SCHEMA_COMPAT: "minimal" },
-      ["--schema-compat", "standard"],
-    );
+    const cliOverrideStandard = await listTools({ BATCH_FAST_SCHEMA_COMPAT: "minimal" }, [
+      "--schema-compat",
+      "standard",
+    ]);
     // Unrecognized env var falls back safely to standard
     const invalidEnvFallback = await listTools({ BATCH_FAST_SCHEMA_COMPAT: "bogus" });
 
@@ -1477,8 +1784,10 @@ describe("MCP Stdio Server end-to-end", () => {
     const batchSearchMin = minimalCliTools.find((t) => t.name === "batch_search")!;
     const queryItemProps = (
       (
-        (batchSearchMin.inputSchema.properties as Record<string, unknown>)
-          .queries as Record<string, unknown>
+        (batchSearchMin.inputSchema.properties as Record<string, unknown>).queries as Record<
+          string,
+          unknown
+        >
       ).items as Record<string, unknown>
     ).properties as Record<string, unknown>;
     assert.deepEqual(queryItemProps.pattern, { type: "string" });
@@ -1603,7 +1912,11 @@ describe("MCP Stdio Server end-to-end", () => {
         jsonrpc: "2.0",
         id: 1,
         method: "initialize",
-        params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "codex", version: "1.0.0" } },
+        params: {
+          protocolVersion: "2024-11-05",
+          capabilities: {},
+          clientInfo: { name: "codex", version: "1.0.0" },
+        },
       })}\n`,
       `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
       `${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" })}\n`,
@@ -1611,29 +1924,47 @@ describe("MCP Stdio Server end-to-end", () => {
     ];
 
     // 1. --tools comma-separated subset exposes only selected tools and rejects excluded tool calls
-    const subsetRes = await runWithArgs(["--tools", "batch_search,quick_outline,run_checks"], listReq);
+    const subsetRes = await runWithArgs(
+      ["--tools", "batch_search,quick_outline,run_checks"],
+      listReq,
+    );
     assert.equal(subsetRes.code, 0, subsetRes.stderr);
-    const subsetLines = subsetRes.stdout.trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
-    const toolsList = ((subsetLines[1]!.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name);
+    const subsetLines = subsetRes.stdout
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
+    const toolsList = (subsetLines[1]!.result as { tools: Array<{ name: string }> }).tools.map(
+      (t) => t.name,
+    );
     assert.deepEqual(toolsList, ["batch_search", "quick_outline", "run_checks"]);
     const excludedCallErr = subsetLines[2]!.error as { code: number; message: string };
     assert.equal(excludedCallErr.code, -32602);
     assert.match(excludedCallErr.message, /Unknown tool/i);
 
     // 2. BATCH_FAST_TOOLS env var fallback works and --tools=... overrides it
-    const envRes = await runWithArgs([], listReq.slice(0, 3), { BATCH_FAST_TOOLS: "quick_outline,run_checks" });
+    const envRes = await runWithArgs([], listReq.slice(0, 3), {
+      BATCH_FAST_TOOLS: "quick_outline,run_checks",
+    });
     assert.equal(envRes.code, 0, envRes.stderr);
-    const envLines = envRes.stdout.trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
+    const envLines = envRes.stdout
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
     assert.deepEqual(
-      ((envLines[1]!.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name),
+      (envLines[1]!.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name),
       ["quick_outline", "run_checks"],
     );
 
-    const overrideRes = await runWithArgs(["--tools=batch_search"], listReq.slice(0, 3), { BATCH_FAST_TOOLS: "run_checks" });
+    const overrideRes = await runWithArgs(["--tools=batch_search"], listReq.slice(0, 3), {
+      BATCH_FAST_TOOLS: "run_checks",
+    });
     assert.equal(overrideRes.code, 0, overrideRes.stderr);
-    const overrideLines = overrideRes.stdout.trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
+    const overrideLines = overrideRes.stdout
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
     assert.deepEqual(
-      ((overrideLines[1]!.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name),
+      (overrideLines[1]!.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name),
       ["batch_search"],
     );
 
@@ -1652,7 +1983,9 @@ describe("MCP Stdio Server end-to-end", () => {
       const jitLine = jitRes.stdout
         .trim()
         .split("\n")
-        .map((l) => JSON.parse(l) as { id?: number; result?: { content?: Array<{ text?: string }> } })
+        .map(
+          (l) => JSON.parse(l) as { id?: number; result?: { content?: Array<{ text?: string }> } },
+        )
         .find((l) => l.id === 5);
       assert.match(jitLine?.result?.content?.[0]?.text ?? "", /Checks: 1\/1 passed/);
     }
@@ -1692,7 +2025,9 @@ describe("MCP Stdio Server end-to-end", () => {
       await fs.writeFile(appFile, "export function absTargetFn() {\n  return 1;\n}\n", "utf8");
       await fs.writeFile(editFile, "export function editableFn() {\n  return 1;\n}\n", "utf8");
 
-      const runInHome = (msgs: unknown[]): Promise<{ code: number | null; stdout: string; stderr: string }> =>
+      const runInHome = (
+        msgs: unknown[],
+      ): Promise<{ code: number | null; stdout: string; stderr: string }> =>
         new Promise((resolve, reject) => {
           const child = spawn(process.execPath, [MCP_SERVER_SCRIPT], {
             cwd: fakeHome,
@@ -1726,24 +2061,108 @@ describe("MCP Stdio Server end-to-end", () => {
           jsonrpc: "2.0",
           id: 1,
           method: "initialize",
-          params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "no-roots-host", version: "1.0.0" } },
+          params: {
+            protocolVersion: "2025-11-25",
+            capabilities: {},
+            clientInfo: { name: "no-roots-host", version: "1.0.0" },
+          },
         },
         { jsonrpc: "2.0", method: "notifications/initialized" },
         // Explicit absolute targets succeed even without cwd/roots (separate editFile avoids read/write concurrency race)
-        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { files: [appFile] } } },
-        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "read_slices", arguments: { lineRanges: [`${appFile}:1-2, 3-3`], slices: [`${appFile}:1-1`] } } },
-        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "batch_search", arguments: { queries: [{ type: "text", pattern: "absTargetFn", path: proj }] } } },
-        { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "apply_edits", arguments: { verify: "   ", edits: [{ path: editFile, hunks: [{ target: "return 1;", replacement: "return 2;" }] }] } } },
-        { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "run_checks", arguments: { commands: [{ command: `${JSON.stringify(process.execPath)} -e "console.log('ABS_OK')"`, cwd: proj }] } } },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "quick_outline", arguments: { files: [appFile] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: {
+            name: "read_slices",
+            arguments: { lineRanges: [`${appFile}:1-2, 3-3`], slices: [`${appFile}:1-1`] },
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: {
+            name: "batch_search",
+            arguments: { queries: [{ type: "text", pattern: "absTargetFn", path: proj }] },
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 5,
+          method: "tools/call",
+          params: {
+            name: "apply_edits",
+            arguments: {
+              verify: "   ",
+              edits: [
+                { path: editFile, hunks: [{ target: "return 1;", replacement: "return 2;" }] },
+              ],
+            },
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 6,
+          method: "tools/call",
+          params: {
+            name: "run_checks",
+            arguments: {
+              commands: [
+                {
+                  command: `${JSON.stringify(process.execPath)} -e "console.log('ABS_OK')"`,
+                  cwd: proj,
+                },
+              ],
+            },
+          },
+        },
         // Mixed relative + absolute, or apply_edits with string verify without cwd, MUST still fail fast
-        { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "quick_outline", arguments: { paths: [appFile, "rel.ts"] } } },
-        { jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "apply_edits", arguments: { edits: [{ path: editFile, hunks: [{ target: "return 2;", replacement: "return 3;" }] }], verify: "echo hi" } } },
+        {
+          jsonrpc: "2.0",
+          id: 7,
+          method: "tools/call",
+          params: { name: "quick_outline", arguments: { paths: [appFile, "rel.ts"] } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 8,
+          method: "tools/call",
+          params: {
+            name: "apply_edits",
+            arguments: {
+              edits: [
+                { path: editFile, hunks: [{ target: "return 2;", replacement: "return 3;" }] },
+              ],
+              verify: "echo hi",
+            },
+          },
+        },
       ]);
       assert.equal(res.code, 0, res.stderr);
-      const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l) as { id?: number; result?: { isError?: boolean; content?: Array<{ text?: string }> } });
+      const lines = res.stdout
+        .trim()
+        .split("\n")
+        .map(
+          (l) =>
+            JSON.parse(l) as {
+              id?: number;
+              result?: { isError?: boolean; content?: Array<{ text?: string }> };
+            },
+        );
       for (const id of [2, 3, 4, 5, 6]) {
         const r = lines.find((l) => l.id === id);
-        assert.equal(r?.result?.isError, false, `Expected call id=${id} to succeed: ${r?.result?.content?.[0]?.text}`);
+        assert.equal(
+          r?.result?.isError,
+          false,
+          `Expected call id=${id} to succeed: ${r?.result?.content?.[0]?.text}`,
+        );
       }
       assert.match(lines.find((l) => l.id === 2)?.result?.content?.[0]?.text ?? "", /absTargetFn/);
       assert.match(lines.find((l) => l.id === 3)?.result?.content?.[0]?.text ?? "", /return 1;/);
@@ -1845,7 +2264,10 @@ describe("MCP Stdio Server end-to-end", () => {
     assert.deepEqual(hunkSchema.properties.anchorEnd, { type: "string" });
     assert.deepEqual(hunkSchema.properties.target, { type: "string" });
     assert.deepEqual(hunkSchema.required, ["replacement"]);
-    assert.match(arrayApply.description, /Range edit: no target; anchorStart\/anchorEnd begin lines startLine\/endLine\./);
+    assert.match(
+      arrayApply.description,
+      /Range edit: no target; anchorStart\/anchorEnd begin lines startLine\/endLine\./,
+    );
 
     const stringApply = (await listToolsWith({ BATCH_FAST_EDITS_FORMAT: "string" })).tools.find(
       (t) => t.name === "apply_edits",
@@ -1933,7 +2355,11 @@ describe("MCP Stdio Server end-to-end", () => {
     // Switch off (unset, empty or an explicit "off" value): tools/list is byte-identical
     for (const off of ["", "0", "false", "off", "no", "OFF"]) {
       const listed = await listToolsWith({ BATCH_FAST_DISABLE_VERIFY: off });
-      assert.equal(listed.rawLine, baseline.rawLine, `BATCH_FAST_DISABLE_VERIFY=${JSON.stringify(off)}`);
+      assert.equal(
+        listed.rawLine,
+        baseline.rawLine,
+        `BATCH_FAST_DISABLE_VERIFY=${JSON.stringify(off)}`,
+      );
     }
 
     // Switch on by flag or env, in every schema/edits profile
@@ -1962,7 +2388,11 @@ describe("MCP Stdio Server end-to-end", () => {
       assert.doesNotMatch(JSON.stringify(apply), /verify/i, label);
       assert.match(apply.description, /dryRun validates only\. diff shows \+-2 lines\./, label);
       assert.equal(listed.tools.length, 5);
-      if (variant.args.length === 1 && variant.args[0] === "--disable-verify" && !("BATCH_FAST_EDITS_FORMAT" in variant.env)) {
+      if (
+        variant.args.length === 1 &&
+        variant.args[0] === "--disable-verify" &&
+        !("BATCH_FAST_EDITS_FORMAT" in variant.env)
+      ) {
         if (!flagOnlyLine) flagOnlyLine = listed.rawLine;
         assert.equal(listed.rawLine, flagOnlyLine);
         // Only apply_edits changes
@@ -1976,12 +2406,16 @@ describe("MCP Stdio Server end-to-end", () => {
 
     // Anything else is a startup error that names the variable (never a silent "off")
     for (const bad of ["maybe", "2", "enable"]) {
-      const badEnv = await sendMessagesToServer([initializeFrame], { BATCH_FAST_DISABLE_VERIFY: bad });
+      const badEnv = await sendMessagesToServer([initializeFrame], {
+        BATCH_FAST_DISABLE_VERIFY: bad,
+      });
       assert.equal(badEnv.code, 1);
       assert.equal(badEnv.stdout, "");
       assert.match(
         badEnv.stderr,
-        new RegExp(`Error: Invalid BATCH_FAST_DISABLE_VERIFY value "${bad}" \\(expected: 1 \\| true \\| on \\| yes \\| 0 \\| false \\| off \\| no\\)`),
+        new RegExp(
+          `Error: Invalid BATCH_FAST_DISABLE_VERIFY value "${bad}" \\(expected: 1 \\| true \\| on \\| yes \\| 0 \\| false \\| off \\| no\\)`,
+        ),
       );
     }
     const valueOnFlag = await sendMessagesToServer([], {}, ["--disable-verify=1"]);
@@ -2010,7 +2444,10 @@ describe("MCP Stdio Server end-to-end", () => {
         await fs.writeFile(plainFile, "export const value = 1;\n", "utf8");
         const replies = await callTools(
           [
-            { id: 2, args: { cwd: dir, edits: [{ path: "blocked.ts", hunks }], verify: verifyCommand } },
+            {
+              id: 2,
+              args: { cwd: dir, edits: [{ path: "blocked.ts", hunks }], verify: verifyCommand },
+            },
             { id: 3, args: { cwd: dir, edits: [{ path: "plain.ts", hunks }] } },
           ],
           variant.env,
@@ -2027,7 +2464,10 @@ describe("MCP Stdio Server end-to-end", () => {
 
       // Default server: the same verify call still runs the command
       const defaultReplies = await callTools([
-        { id: 2, args: { cwd: dir, edits: [{ path: "blocked.ts", hunks }], verify: verifyCommand } },
+        {
+          id: 2,
+          args: { cwd: dir, edits: [{ path: "blocked.ts", hunks }], verify: verifyCommand },
+        },
       ]);
       assert.equal(defaultReplies.get(2)?.isError, false, defaultReplies.get(2)?.text);
       assert.equal(await fs.readFile(path.join(dir, "verify-ran.txt"), "utf8"), "x");
@@ -2046,12 +2486,23 @@ describe("MCP Stdio Server end-to-end", () => {
         "--verify",
         verifyCommand,
       ];
-      const cliBlocked = await sendMessagesToServer([], { BATCH_FAST_DISABLE_VERIFY: "on" }, cliArgs);
+      const cliBlocked = await sendMessagesToServer(
+        [],
+        { BATCH_FAST_DISABLE_VERIFY: "on" },
+        cliArgs,
+      );
       assert.notEqual(cliBlocked.code, 0);
-      assert.match(`${cliBlocked.stdout}${cliBlocked.stderr}`, /'verify' is disabled on this server/);
+      assert.match(
+        `${cliBlocked.stdout}${cliBlocked.stderr}`,
+        /'verify' is disabled on this server/,
+      );
       assert.equal(await fs.readFile(cliFile, "utf8"), "export const value = 1;\n");
       await assert.rejects(fs.access(path.join(dir, "verify-ran.txt")));
-      const cliBadEnv = await sendMessagesToServer([], { BATCH_FAST_DISABLE_VERIFY: "maybe" }, cliArgs);
+      const cliBadEnv = await sendMessagesToServer(
+        [],
+        { BATCH_FAST_DISABLE_VERIFY: "maybe" },
+        cliArgs,
+      );
       assert.equal(cliBadEnv.code, 1);
       assert.match(cliBadEnv.stderr, /Invalid BATCH_FAST_DISABLE_VERIFY value "maybe"/);
       assert.equal(await fs.readFile(cliFile, "utf8"), "export const value = 1;\n");
@@ -2082,13 +2533,19 @@ describe("MCP Stdio Server end-to-end", () => {
     });
     const badParsed = parseMcpServerCliArgs([], { BATCH_FAST_DISABLE_VERIFY: "nope" });
     assert.equal(badParsed.ok, false);
-    assert.match((badParsed as { error: string }).error, /Invalid BATCH_FAST_DISABLE_VERIFY value "nope"/);
+    assert.match(
+      (badParsed as { error: string }).error,
+      /Invalid BATCH_FAST_DISABLE_VERIFY value "nope"/,
+    );
     assert.deepEqual(parseMcpServerCliArgs(["--help"], { BATCH_FAST_DISABLE_VERIFY: "nope" }), {
       ok: true,
       help: true,
     });
     assert.throws(
-      () => createBatchFastServer({ env: { ...buildCleanServerEnv(), BATCH_FAST_DISABLE_VERIFY: "nope" } }),
+      () =>
+        createBatchFastServer({
+          env: { ...buildCleanServerEnv(), BATCH_FAST_DISABLE_VERIFY: "nope" },
+        }),
       /Invalid BATCH_FAST_DISABLE_VERIFY value "nope"/,
     );
   });

@@ -1,18 +1,18 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import {
+  type CorruptedItem,
   formatCorruptedArrayError,
   isPlainObject,
   parseMaybeJsonArray,
   parseMaybeStringOrJsonArray,
   TOOL_VALIDATION_EXAMPLES,
   withValidationExample,
-  type CorruptedItem,
 } from "../utils/arg-validation.js";
 import { readTextFile, resolvePath, toPosixPath } from "../utils/fs-utils.js";
 import {
-  DEFAULT_INLINE_MAX_BYTES,
   computeWaterFillBudgets,
+  DEFAULT_INLINE_MAX_BYTES,
   fitSectionsToByteBudget,
   sliceSafeChars,
 } from "../utils/output-filter.js";
@@ -192,15 +192,20 @@ function scanBracesOnLine(
     }
 
     // Comments
-    if (
-      lang === "shell" &&
-      ch === "#" &&
-      (i === 0 || /[\s;&|()]/.test(line[i - 1]!))
-    ) {
+    if (lang === "shell" && ch === "#" && (i === 0 || /[\s;&|()]/.test(line[i - 1]!))) {
       break;
     }
-    if ((lang === "js" || lang === "c" || lang === "go" || lang === "rust") && ch === "/" && next === "/") break;
-    if ((lang === "js" || lang === "c" || lang === "go" || lang === "rust") && ch === "/" && next === "*") {
+    if (
+      (lang === "js" || lang === "c" || lang === "go" || lang === "rust") &&
+      ch === "/" &&
+      next === "/"
+    )
+      break;
+    if (
+      (lang === "js" || lang === "c" || lang === "go" || lang === "rust") &&
+      ch === "/" &&
+      next === "*"
+    ) {
       state.inBlockComment = true;
       i++;
       continue;
@@ -288,11 +293,7 @@ function scanBracesOnLine(
   };
 }
 
-function findBraceBlockEnd(
-  lines: string[],
-  startIdx: number,
-  lang: BraceLang = "c",
-): number {
+function findBraceBlockEnd(lines: string[], startIdx: number, lang: BraceLang = "c"): number {
   let depth = 0;
   let seenOpen = false;
   const state: ScanState = {
@@ -400,7 +401,11 @@ function findParenCallEnd(lines: string[], startIdx: number): number {
   return startIdx + 1;
 }
 
-function hasArrowOrBraceWithin(lines: string[], startIdx: number, maxLookahead = 12): { hasArrow: boolean; hasBrace: boolean } {
+function hasArrowOrBraceWithin(
+  lines: string[],
+  startIdx: number,
+  maxLookahead = 12,
+): { hasArrow: boolean; hasBrace: boolean } {
   const state: ScanState = { inBlockComment: false, templateExprStack: [], inBacktick: false };
   let parenDepth = 0;
   let seenParen = false;
@@ -501,7 +506,12 @@ function extractTsJsSymbols(lines: string[]): SymbolEntry[] {
     if (wasInComment || wasInBacktick) continue;
 
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) {
+    if (
+      !trimmed ||
+      trimmed.startsWith("//") ||
+      trimmed.startsWith("/*") ||
+      trimmed.startsWith("*")
+    ) {
       continue;
     }
 
@@ -511,9 +521,7 @@ function extractTsJsSymbols(lines: string[]): SymbolEntry[] {
         const m = p.re.exec(line);
         if (m && m[p.nameGroup]) {
           const endLine =
-            p.kind === "type"
-              ? findTypeAliasEnd(lines, i)
-              : findBraceBlockEnd(lines, i, "js");
+            p.kind === "type" ? findTypeAliasEnd(lines, i) : findBraceBlockEnd(lines, i, "js");
           symbols.push({
             kind: p.kind,
             name: m[p.nameGroup]!,
@@ -654,11 +662,7 @@ function extractPythonSymbols(lines: string[]): SymbolEntry[] {
     // In Python, `def`/`async def`/`class` are statements and cannot appear
     // inside open brackets or an f-string expression. Recover from mid-edit
     // unclosed brackets so subsequent symbols in the file are preserved.
-    if (
-      !inStringContinuation[i] &&
-      (bracketDepth > 0 || fExprStack.length > 0) &&
-      re.test(line)
-    ) {
+    if (!inStringContinuation[i] && (bracketDepth > 0 || fExprStack.length > 0) && re.test(line)) {
       bracketDepth = 0;
       fExprStack.length = 0;
       const defIndent = indentOf(line);
@@ -676,8 +680,7 @@ function extractPythonSymbols(lines: string[]): SymbolEntry[] {
         break;
       }
     }
-    isContinuation[i] =
-      inStringContinuation[i]! || bracketDepth > 0 || fExprStack.length > 0;
+    isContinuation[i] = inStringContinuation[i]! || bracketDepth > 0 || fExprStack.length > 0;
     backslashContinued = false;
     let j = 0;
     while (j < line.length) {
@@ -1156,12 +1159,7 @@ function extractGdScriptSymbols(rawLines: string[]): SymbolEntry[] {
           ? Math.max(1, Math.floor(item.indent / 4))
           : 0;
 
-    const kind =
-      item.rawKind === "func"
-        ? item.indent > 0
-          ? "method"
-          : "function"
-        : item.rawKind;
+    const kind = item.rawKind === "func" ? (item.indent > 0 ? "method" : "function") : item.rawKind;
 
     symbols.push({
       kind,
@@ -1299,7 +1297,13 @@ function extractCLikeSymbols(lines: string[]): SymbolEntry[] {
     if (wasInComment) continue;
 
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*") || trimmed.startsWith("#")) {
+    if (
+      !trimmed ||
+      trimmed.startsWith("//") ||
+      trimmed.startsWith("/*") ||
+      trimmed.startsWith("*") ||
+      trimmed.startsWith("#")
+    ) {
       continue;
     }
 
@@ -1428,7 +1432,11 @@ function extractJsonYamlSymbols(lines: string[], isJson: boolean): SymbolEntry[]
       const nextStart =
         idx + 1 < symbols.length ? symbols[idx + 1]!.startLine - 1 : lines.length - 1;
       let endLine = Math.max(cur.startLine, nextStart);
-      while (endLine > cur.startLine && /^\s*[}\]]?,?\s*$/.test(lines[endLine - 1] ?? "") && idx === symbols.length - 1) {
+      while (
+        endLine > cur.startLine &&
+        /^\s*[}\]]?,?\s*$/.test(lines[endLine - 1] ?? "") &&
+        idx === symbols.length - 1
+      ) {
         endLine--;
       }
       cur.endLine = endLine;
@@ -1452,8 +1460,7 @@ function extractJsonYamlSymbols(lines: string[], isJson: boolean): SymbolEntry[]
   }
   for (let idx = 0; idx < symbols.length; idx++) {
     const cur = symbols[idx]!;
-    let endLine =
-      idx + 1 < symbols.length ? symbols[idx + 1]!.startLine - 1 : lines.length;
+    let endLine = idx + 1 < symbols.length ? symbols[idx + 1]!.startLine - 1 : lines.length;
     while (endLine > cur.startLine && !(lines[endLine - 1] ?? "").trim()) {
       endLine--;
     }
@@ -1494,9 +1501,7 @@ function extractCssSymbols(lines: string[], compactOnly = false): SymbolEntry[] 
       } else {
         const am = atRuleRe.exec(trimmed);
         if (am && am[1]) {
-          const endLine = trimmed.includes("{")
-            ? findBraceBlockEnd(lines, i, "c")
-            : i + 1;
+          const endLine = trimmed.includes("{") ? findBraceBlockEnd(lines, i, "c") : i + 1;
           const rest = (am[2] ?? "").trim().replace(/\s+/g, " ").slice(0, 56);
           symbols.push({
             kind: `@${am[1].toLowerCase()}`,
@@ -1509,7 +1514,11 @@ function extractCssSymbols(lines: string[], compactOnly = false): SymbolEntry[] 
           const tm = tokenBlockRe.exec(trimmed);
           if (tm && tm[1]) {
             const endLine = findBraceBlockEnd(lines, i, "c");
-            const header = trimmed.slice(0, trimmed.indexOf("{")).trim().replace(/\s+/g, " ").slice(0, 60);
+            const header = trimmed
+              .slice(0, trimmed.indexOf("{"))
+              .trim()
+              .replace(/\s+/g, " ")
+              .slice(0, 60);
             symbols.push({
               kind: "tokens",
               name: header || tm[1],
@@ -1588,13 +1597,7 @@ const HTML_VOID_ELEMENTS = new Set([
   "wbr",
 ]);
 
-const HTML_RAW_SKIP_TAGS = new Set([
-  "textarea",
-  "title",
-  "xmp",
-  "noembed",
-  "noframes",
-]);
+const HTML_RAW_SKIP_TAGS = new Set(["textarea", "title", "xmp", "noembed", "noframes"]);
 
 const HTML_SEMANTIC_TAGS = new Set([
   "head",
@@ -1611,14 +1614,7 @@ const HTML_SEMANTIC_TAGS = new Set([
   "template",
 ]);
 
-const HTML_CONTAINER_TAGS = new Set([
-  "div",
-  "ul",
-  "ol",
-  "table",
-  "fieldset",
-  "details",
-]);
+const HTML_CONTAINER_TAGS = new Set(["div", "ul", "ol", "table", "fieldset", "details"]);
 
 const COMPONENT_LANDMARK_RE =
   /^(?:[A-Z][A-Za-z0-9]*\.)?(?:[A-Z][A-Za-z0-9]*)?(?:Modal|Drawer|Dialog|Panel|Tabs?|View|Page|Form)$/;
@@ -1664,10 +1660,7 @@ function stripLeadingCols(line: string, colsToStrip: number, tabWidth = 4): stri
  * tabs/spaces, opening-line code (`skipFirstLineForIndent`), and column-0
  * multiline template-literal lines never wipe out top-level symbols.
  */
-function dedentBlockLines(
-  lines: string[],
-  skipFirstLineForIndent = false,
-): string[] {
+function dedentBlockLines(lines: string[], skipFirstLineForIndent = false): string[] {
   const startIdx = skipFirstLineForIndent ? 1 : 0;
   let firstNonEmptyIndent = -1;
   let minPosCols = Infinity;
@@ -1690,11 +1683,7 @@ function dedentBlockLines(
   });
 }
 
-function findMatchingBrace(
-  text: string,
-  start: number,
-  maxLookahead = 2000,
-): number {
+function findMatchingBrace(text: string, start: number, maxLookahead = 2000): number {
   const limit = Math.min(text.length, start + maxLookahead);
   let depth = 0;
   let quote: string | null = null;
@@ -1725,11 +1714,7 @@ function findMatchingBrace(
   return -1;
 }
 
-function findClosingMustache(
-  text: string,
-  start: number,
-  maxLookahead = 2000,
-): number {
+function findClosingMustache(text: string, start: number, maxLookahead = 2000): number {
   const limit = Math.min(text.length, start + maxLookahead);
   let quote: string | null = null;
   let escaped = false;
@@ -1907,15 +1892,11 @@ function extractCommentLandmark(inner: string): string | null {
 
 type TemplateMode = "html" | "vue" | "svelte";
 
-function extractTemplateSymbols(
-  rawLines: string[],
-  mode: TemplateMode = "html",
-): SymbolEntry[] {
+function extractTemplateSymbols(rawLines: string[], mode: TemplateMode = "html"): SymbolEntry[] {
   if (rawLines.length === 0) return [];
-  const lines =
-    rawLines[0]!.startsWith("\uFEFF")
-      ? [rawLines[0]!.slice(1), ...rawLines.slice(1)]
-      : rawLines;
+  const lines = rawLines[0]!.startsWith("\uFEFF")
+    ? [rawLines[0]!.slice(1), ...rawLines.slice(1)]
+    : rawLines;
 
   const text = lines.join("\n");
   const lineStarts: number[] = new Array<number>(lines.length);
@@ -2271,10 +2252,7 @@ function extractTemplateSymbols(
 
     const gtPos = j;
     const selfClosing = lastUnquotedNonWs === "/";
-    const rawAttrSlice = text.slice(
-      nameEnd,
-      selfClosing ? text.lastIndexOf("/", gtPos) : gtPos,
-    );
+    const rawAttrSlice = text.slice(nameEnd, selfClosing ? text.lastIndexOf("/", gtPos) : gtPos);
     const startLineIdx = offsetToLineIdx(tagStart);
     const openEndLineIdx = offsetToLineIdx(gtPos);
     const startLine = startLineIdx + 1;
@@ -2362,9 +2340,7 @@ function extractTemplateSymbols(
           (!parsed.attrs.has("src") && isJsScriptType(parsed.attrs.get("type"))));
 
       if (shouldRecurse) {
-        const closeLineIdx = offsetToLineIdx(
-          closeStart < len ? closeStart : Math.max(0, len - 1),
-        );
+        const closeLineIdx = offsetToLineIdx(closeStart < len ? closeStart : Math.max(0, len - 1));
         const innerLines: string[] = [];
         let innerBaseLineIdx: number;
         let hasFirstRest = false;
@@ -2377,9 +2353,7 @@ function extractTemplateSymbols(
           }
         } else {
           const openLineEnd =
-            openEndLineIdx + 1 < lineStarts.length
-              ? lineStarts[openEndLineIdx + 1]! - 1
-              : len;
+            openEndLineIdx + 1 < lineStarts.length ? lineStarts[openEndLineIdx + 1]! - 1 : len;
           const firstRest = text.slice(gtPos + 1, openLineEnd);
           if (firstRest.trim()) {
             innerBaseLineIdx = openEndLineIdx;
@@ -2442,23 +2416,12 @@ function extractTemplateSymbols(
       // Skip nested Vue control-flow `<template v-if>` / `<template v-for>` wrappers
       // while keeping root `<template>`, named slots (`#header`), and identified templates.
       const keepTemplate =
-        lowerTag !== "template" ||
-        emittedCount === 0 ||
-        Boolean(parsed.vueSlot) ||
-        hasIdentityAttr;
+        lowerTag !== "template" || emittedCount === 0 || Boolean(parsed.vueSlot) || hasIdentityAttr;
 
-      if (
-        keepTemplate &&
-        (isComponent || isSemantic || (isContainer && hasIdentityAttr))
-      ) {
+      if (keepTemplate && (isComponent || isSemantic || (isContainer && hasIdentityAttr))) {
         shouldEmit = true;
         const displayTag = isComponent ? rawTag : lowerTag;
-        const kind =
-          lowerTag === "template"
-            ? "template"
-            : isComponent
-              ? "component"
-              : "block";
+        const kind = lowerTag === "template" ? "template" : isComponent ? "component" : "block";
         emittedSymbol = {
           kind,
           name: formatHtmlTagLabel(displayTag, lowerTag, rawAttrSlice, parsed),
@@ -2658,15 +2621,7 @@ const HEADER_SKIP_EXTS = new Set([
   ".yaml",
   ".toml",
 ]);
-const HEADER_HASH_COMMENT_EXTS = new Set([
-  ".py",
-  ".pyi",
-  ".rb",
-  ".sh",
-  ".bash",
-  ".zsh",
-  ".gd",
-]);
+const HEADER_HASH_COMMENT_EXTS = new Set([".py", ".pyi", ".rb", ".sh", ".bash", ".zsh", ".gd"]);
 const HEADER_MIN_FIRST_SYMBOL_LINE = 4;
 
 /**
@@ -2740,8 +2695,7 @@ export function detectHeaderEndLine(
 
 function formatSymbolLine(s: SymbolEntry): string {
   const indent = "  ".repeat(s.depth);
-  const span =
-    s.endLine > s.startLine ? `L${s.startLine}-L${s.endLine}` : `L${s.startLine}`;
+  const span = s.endLine > s.startLine ? `L${s.startLine}-L${s.endLine}` : `L${s.startLine}`;
   return `${indent}${span} [${s.kind}] ${s.name}`;
 }
 
@@ -2829,8 +2783,7 @@ function packOutlineToBudget(
     const fullNestedFooterLen = formatNestedOmissionFooter(nestedTotalCount, false).length;
     const compactNestedFooterLen = formatNestedOmissionFooter(nestedTotalCount, true).length;
     const fitsFullNested =
-      topChars + fullNestedFooterLen <= charBudget &&
-      topBytes + fullNestedFooterLen <= byteBudget;
+      topChars + fullNestedFooterLen <= charBudget && topBytes + fullNestedFooterLen <= byteBudget;
     const fitsCompactNested =
       !fitsFullNested &&
       topChars + compactNestedFooterLen <= charBudget &&
@@ -2852,9 +2805,7 @@ function packOutlineToBudget(
           const item = items[idx]!;
           const nextOmitted = omittedNested - 1;
           const nextFooterLen =
-            nextOmitted > 0
-              ? formatNestedOmissionFooter(nextOmitted, useCompact).length
-              : 0;
+            nextOmitted > 0 ? formatNestedOmissionFooter(nextOmitted, useCompact).length : 0;
           if (
             usedChars + item.chars + nextFooterLen <= charBudget &&
             usedBytes + item.bytes + nextFooterLen <= byteBudget
@@ -2871,8 +2822,7 @@ function packOutlineToBudget(
       }
 
       const ordered = [...selected].sort((a, b) => a - b);
-      const footer =
-        omittedNested > 0 ? formatNestedOmissionFooter(omittedNested, useCompact) : "";
+      const footer = omittedNested > 0 ? formatNestedOmissionFooter(omittedNested, useCompact) : "";
       if (ordered.length === 0) {
         return `${header}${footer}`;
       }
@@ -2907,10 +2857,7 @@ function packOutlineToBudget(
       const nextOmitted = m - (k + 1);
       const item = items[topIndices[k]!]!;
       if (nextOmitted === 0) {
-        if (
-          usedChars + item.chars <= charBudget &&
-          usedBytes + item.bytes <= byteBudget
-        ) {
+        if (usedChars + item.chars <= charBudget && usedBytes + item.bytes <= byteBudget) {
           pickedCount = k + 1;
           chosenFooter = "";
         }
@@ -2925,8 +2872,7 @@ function packOutlineToBudget(
                 nestedTotalCount > 0
                   ? `\n... (+${nextOmitted} more top-level symbols in L${suffixMinStart[k + 1]!}-L${suffixMaxEnd[k + 1]!} omitted, plus nested; use batch_search or read_file)`
                   : `\n... (+${nextOmitted} more top-level symbols in L${suffixMinStart[k + 1]!}-L${suffixMaxEnd[k + 1]!} omitted; use batch_search or read_file)`;
-              return full.length <= remChars &&
-                Buffer.byteLength(full, "utf8") <= remBytes
+              return full.length <= remChars && Buffer.byteLength(full, "utf8") <= remBytes
                 ? full
                 : null;
             })()
@@ -2956,9 +2902,7 @@ function packOutlineToBudget(
   }
 
   if (packed.pickedCount > 0) {
-    const pickedLines = topIndices
-      .slice(0, packed.pickedCount)
-      .map((idx) => items[idx]!.line);
+    const pickedLines = topIndices.slice(0, packed.pickedCount).map((idx) => items[idx]!.line);
     return `${header}\n${pickedLines.join("\n")}${packed.footer}`;
   }
 
@@ -2993,7 +2937,8 @@ export async function runReadSlices(
       ) {
         corruptedItems.push({
           label: "outlines",
-          value: parsedOutlines.kind === "corrupted_literal" ? parsedOutlines.value : input.outlines,
+          value:
+            parsedOutlines.kind === "corrupted_literal" ? parsedOutlines.value : input.outlines,
           expected: "an array of file path strings",
         });
       } else {
@@ -3027,10 +2972,7 @@ export async function runReadSlices(
   }
 
   const slices: SliceRequest[] = [];
-  const parseSliceShorthand = (
-    raw: string,
-    label: string,
-  ): SliceRequest | null => {
+  const parseSliceShorthand = (raw: string, label: string): SliceRequest | null => {
     const trimmed = raw.trim();
     const match = /^(.+):(\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*)$/.exec(trimmed);
     if (!match || !match[1]!.trim()) {
@@ -3043,20 +2985,15 @@ export async function runReadSlices(
       return null;
     }
     const filePath = match[1]!.trim();
-    const ranges: Array<[number, number]> = match[2]!
-      .split(",")
-      .map((part) => {
-        const seg = part.trim();
-        const dash = seg.indexOf("-");
-        if (dash === -1) {
-          const n = Number(seg);
-          return [n, n] as [number, number];
-        }
-        return [Number(seg.slice(0, dash)), Number(seg.slice(dash + 1))] as [
-          number,
-          number,
-        ];
-      });
+    const ranges: Array<[number, number]> = match[2]!.split(",").map((part) => {
+      const seg = part.trim();
+      const dash = seg.indexOf("-");
+      if (dash === -1) {
+        const n = Number(seg);
+        return [n, n] as [number, number];
+      }
+      return [Number(seg.slice(0, dash)), Number(seg.slice(dash + 1))] as [number, number];
+    });
     return { path: filePath, ranges };
   };
 
@@ -3261,8 +3198,7 @@ export async function runReadSlices(
     const outlineResults = await Promise.all(
       outlines.map(async (rawPath): Promise<RenderedSection> => {
         const absPath = resolvePath(rawPath, baseCwd);
-        const relPath =
-          toPosixPath(path.relative(baseCwd, absPath)) || path.basename(absPath);
+        const relPath = toPosixPath(path.relative(baseCwd, absPath)) || path.basename(absPath);
         try {
           const file = await loadFile(absPath);
           const { symbols, lineCount, headerEnd } = getFileOutline(
@@ -3309,8 +3245,7 @@ export async function runReadSlices(
           };
         }
         const absPath = resolvePath(req.path, baseCwd);
-        const relPath =
-          toPosixPath(path.relative(baseCwd, absPath)) || path.basename(absPath);
+        const relPath = toPosixPath(path.relative(baseCwd, absPath)) || path.basename(absPath);
 
         if (!Array.isArray(req.ranges) || req.ranges.length === 0) {
           return {
@@ -3344,9 +3279,7 @@ export async function runReadSlices(
               continue;
             }
             if (end < start) {
-              blocks.push(
-                `ERROR: startLine (${rawStart}) > endLine (${rawEnd})`,
-              );
+              blocks.push(`ERROR: startLine (${rawStart}) > endLine (${rawEnd})`);
               continue;
             }
 
@@ -3376,13 +3309,10 @@ export async function runReadSlices(
 
   const separator = "\n\n";
   const sepChars = separator.length * Math.max(0, sectionEntries.length - 1);
-  const sepBytes =
-    Buffer.byteLength(separator, "utf8") * Math.max(0, sectionEntries.length - 1);
+  const sepBytes = Buffer.byteLength(separator, "utf8") * Math.max(0, sectionEntries.length - 1);
 
   const charSizes = sectionEntries.map((s) => s.fullText.length);
-  const byteSizes = sectionEntries.map((s) =>
-    Buffer.byteLength(s.fullText, "utf8"),
-  );
+  const byteSizes = sectionEntries.map((s) => Buffer.byteLength(s.fullText, "utf8"));
   const rawChars = charSizes.reduce((sum, n) => sum + n, 0) + sepChars;
   const rawBytes = byteSizes.reduce((sum, n) => sum + n, 0) + sepBytes;
   const isOverBudget = rawChars > maxChars || rawBytes > maxBytes;
@@ -3395,11 +3325,7 @@ export async function runReadSlices(
   }
 
   const activeTip =
-    slices.length > 0
-      ? SLICE_TRUNCATION_TIP
-      : outlines.length > 20
-        ? OUTLINE_BATCH_TIP
-        : null;
+    slices.length > 0 ? SLICE_TRUNCATION_TIP : outlines.length > 20 ? OUTLINE_BATCH_TIP : null;
   const applyTip = activeTip !== null && maxChars > activeTip.length + 200;
   const tipChars = applyTip ? activeTip.length : 0;
   const tipBytes = applyTip ? Buffer.byteLength(activeTip, "utf8") : 0;
@@ -3416,22 +3342,12 @@ export async function runReadSlices(
       entry.kind === "outline" &&
       (charSizes[idx]! > charBudgets[idx]! || byteSizes[idx]! > byteBudgets[idx]!)
     ) {
-      return packOutlineToBudget(
-        entry.header,
-        entry.symbols,
-        charBudgets[idx]!,
-        byteBudgets[idx]!,
-      );
+      return packOutlineToBudget(entry.header, entry.symbols, charBudgets[idx]!, byteBudgets[idx]!);
     }
     return entry.fullText;
   });
 
-  const body = fitSectionsToByteBudget(
-    sections,
-    bodyMaxChars,
-    bodyMaxBytes,
-    separator,
-  );
+  const body = fitSectionsToByteBudget(sections, bodyMaxChars, bodyMaxBytes, separator);
 
   return {
     text: applyTip ? `${body}${activeTip}` : body,

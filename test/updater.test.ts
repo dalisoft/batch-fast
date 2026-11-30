@@ -296,14 +296,22 @@ describe("auto-updater", () => {
 
     // Dirty tree -> notify only
     await fs.writeFile(path.join(cloneDir, "local-edit.txt"), "dirty", "utf8");
-    const dirtyRes = await runPluginUpdate({ pluginDir: cloneDir, background: true, env: cloneEnv });
+    const dirtyRes = await runPluginUpdate({
+      pluginDir: cloneDir,
+      background: true,
+      env: cloneEnv,
+    });
     assert.equal(dirtyRes.status, "available");
     assert.equal(dirtyRes.installKind, "git-dirty");
     assert.equal(await readInstalledVersion(cloneDir), "0.2.0");
 
     // Clean tree -> auto-updates git clone to v0.3.0
     await fs.rm(path.join(cloneDir, "local-edit.txt"));
-    const cleanRes = await runPluginUpdate({ pluginDir: cloneDir, background: true, env: cloneEnv });
+    const cleanRes = await runPluginUpdate({
+      pluginDir: cloneDir,
+      background: true,
+      env: cloneEnv,
+    });
     assert.equal(cleanRes.status, "updated");
     assert.equal(cleanRes.installKind, "git-clone");
     assert.equal(await readInstalledVersion(cloneDir), "0.3.0");
@@ -369,7 +377,16 @@ describe("auto-updater", () => {
 
     const cfgOut = execFileSync(
       process.execPath,
-      [INSTALL_SCRIPT, "config", "--auto-update", "notify", "--interval", "24", "--repo", originRepoUrl],
+      [
+        INSTALL_SCRIPT,
+        "config",
+        "--auto-update",
+        "notify",
+        "--interval",
+        "24",
+        "--repo",
+        originRepoUrl,
+      ],
       { env, encoding: "utf8" },
     );
     assert.match(cfgOut, /autoUpdate\s+: notify/);
@@ -384,15 +401,21 @@ describe("auto-updater", () => {
     assert.equal(await readInstalledVersion(pluginDir), "0.2.0");
 
     // Global update (without --target) also syncs any discovered T3 Code ACP profile
-    const t3ProfileRoot = path.join(cliHome, ".t3", "userdata", "providers", "antigravity", "abcd1234");
+    const t3ProfileRoot = path.join(
+      cliHome,
+      ".t3",
+      "userdata",
+      "providers",
+      "antigravity",
+      "abcd1234",
+    );
     await fs.mkdir(path.join(t3ProfileRoot, "config"), { recursive: true });
     const t3PluginDir = path.join(t3ProfileRoot, "config", "plugins", "batch-fast");
 
-    const applyOut = execFileSync(
-      process.execPath,
-      [INSTALL_SCRIPT, "update"],
-      { env, encoding: "utf8" },
-    );
+    const applyOut = execFileSync(process.execPath, [INSTALL_SCRIPT, "update"], {
+      env,
+      encoding: "utf8",
+    });
     assert.match(applyOut, /Updated batch-fast v0\.2\.0 -> v0\.3\.0/);
     assert.match(applyOut, /Synced T3 Code ACP \(abcd1234\)/);
     assert.match(applyOut, /Version\s+: v0\.3\.0/);
@@ -427,7 +450,10 @@ describe("auto-updater", () => {
     });
     assert.equal(dgRes.status, "up-to-date");
     assert.equal(await readInstalledVersion(downgradePlugin), "0.3.0");
-    assert.match(await fs.readFile(path.join(downgradePlugin, "rules", "AGENTS.md"), "utf8"), /marker:installed-0\.3\.0/);
+    assert.match(
+      await fs.readFile(path.join(downgradePlugin, "rules", "AGENTS.md"), "utf8"),
+      /marker:installed-0\.3\.0/,
+    );
 
     const sameVerPlugin = path.join(rootTmp, "samever-guard", "plugins", "batch-fast");
     await copyRuntimeFixture(sameVerPlugin, "0.2.0", "installed-0.2.0");
@@ -438,7 +464,10 @@ describe("auto-updater", () => {
       env: { ...process.env, BATCH_FAST_CACHE_DIR: path.join(rootTmp, "sv-cache") },
     });
     assert.equal(svRes.status, "up-to-date");
-    assert.match(await fs.readFile(path.join(sameVerPlugin, "rules", "AGENTS.md"), "utf8"), /marker:installed-0\.2\.0/);
+    assert.match(
+      await fs.readFile(path.join(sameVerPlugin, "rules", "AGENTS.md"), "utf8"),
+      /marker:installed-0\.2\.0/,
+    );
 
     // 2. syncRuntimeFilesAtomically writes plugin.json LAST so a failure on dist/mcp-server.mjs does not advance version or leak tmp files
     const partialPlugin = path.join(rootTmp, "partial-swap");
@@ -474,13 +503,34 @@ describe("auto-updater", () => {
       fs.rename = origRename;
     }
     assert.equal(await readInstalledVersion(partialPlugin), "0.2.0");
-    assert.equal((await fs.readdir(path.join(partialPlugin, "dist"))).some((n) => n.includes(".agy-tmp.")), false);
+    assert.equal(
+      (await fs.readdir(path.join(partialPlugin, "dist"))).some((n) => n.includes(".agy-tmp.")),
+      false,
+    );
 
     // 3. git-clone honors --repo override (fetching from verified stagingDir even if origin is broken)
-    const overrideCloneDir = path.join(rootTmp, "override-home", ".gemini", "config", "plugins", "batch-fast");
+    const overrideCloneDir = path.join(
+      rootTmp,
+      "override-home",
+      ".gemini",
+      "config",
+      "plugins",
+      "batch-fast",
+    );
     await fs.mkdir(path.dirname(overrideCloneDir), { recursive: true });
-    git(path.dirname(overrideCloneDir), ["clone", "--branch", "v0.2.0", originRepoUrl, overrideCloneDir]);
-    git(overrideCloneDir, ["remote", "set-url", "origin", "file:///nonexistent-batch-fast-origin.git"]);
+    git(path.dirname(overrideCloneDir), [
+      "clone",
+      "--branch",
+      "v0.2.0",
+      originRepoUrl,
+      overrideCloneDir,
+    ]);
+    git(overrideCloneDir, [
+      "remote",
+      "set-url",
+      "origin",
+      "file:///nonexistent-batch-fast-origin.git",
+    ]);
     const overrideRes = await runPluginUpdate({
       pluginDir: overrideCloneDir,
       repoUrl: originRepoUrl,
@@ -505,7 +555,10 @@ describe("auto-updater", () => {
     // 5. Stale lock held by a dead PID (< 10 min old) is reclaimed immediately
     const deadLockCache = path.join(rootTmp, "dead-lock-cache");
     await fs.mkdir(deadLockCache, { recursive: true });
-    const deadChild = spawn(process.execPath, ["-e", "process.exit(0)"], { stdio: "ignore", windowsHide: true });
+    const deadChild = spawn(process.execPath, ["-e", "process.exit(0)"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
     const deadPid = deadChild.pid!;
     await new Promise<void>((resolve) => deadChild.on("close", () => resolve()));
     await fs.writeFile(
@@ -539,7 +592,14 @@ describe("auto-updater", () => {
       "---\ntrigger: always_on\n---\n# Personal local rule\n",
     );
 
-    const localGitDir = path.join(rootTmp, "local-git-home", ".gemini", "config", "plugins", "batch-fast");
+    const localGitDir = path.join(
+      rootTmp,
+      "local-git-home",
+      ".gemini",
+      "config",
+      "plugins",
+      "batch-fast",
+    );
     await fs.mkdir(path.dirname(localGitDir), { recursive: true });
     git(path.dirname(localGitDir), ["clone", "--branch", "v0.2.0", originRepoUrl, localGitDir]);
     await fs.writeFile(
@@ -610,7 +670,10 @@ describe("auto-updater", () => {
       validateRepoUrl("https://github.com/dalisoft/batch-fast.git"),
       "https://github.com/dalisoft/batch-fast.git",
     );
-    assert.equal(validateRepoUrl(" https://github.com/dalisoft/batch-fast "), "https://github.com/dalisoft/batch-fast");
+    assert.equal(
+      validateRepoUrl(" https://github.com/dalisoft/batch-fast "),
+      "https://github.com/dalisoft/batch-fast",
+    );
     assert.equal(
       validateRepoUrl("file:///tmp/repo.git", { allowCustomRepo: true }),
       "file:///tmp/repo.git",
@@ -622,19 +685,22 @@ describe("auto-updater", () => {
     );
 
     // 2. Transient/unreachable release remote throws immediately instead of falling through to main
-    await assert.rejects(
-      () =>
-        fetchLatestRemoteVersion({
-          repoUrl: pathToFileURL(path.join(rootTmp, "definitely-missing-repo.git")).href,
-          channel: "release",
-          timeoutMs: 3000,
-        }),
+    await assert.rejects(() =>
+      fetchLatestRemoteVersion({
+        repoUrl: pathToFileURL(path.join(rootTmp, "definitely-missing-repo.git")).href,
+        channel: "release",
+        timeoutMs: 3000,
+      }),
     );
 
     // 3. verifyStagedPlugin survives immediate crash (EPIPE) and >128 KiB stderr without crashing or deadlocking
     const crashStage = path.join(rootTmp, "crash-stage");
     await copyRuntimeFixture(crashStage, "0.9.0", "crash");
-    await fs.writeFile(path.join(crashStage, "dist", "mcp-server.mjs"), "process.exit(1);\n", "utf8");
+    await fs.writeFile(
+      path.join(crashStage, "dist", "mcp-server.mjs"),
+      "process.exit(1);\n",
+      "utf8",
+    );
     const crashCheck = await verifyStagedPlugin(crashStage);
     assert.equal(crashCheck.ok, false);
 
@@ -671,9 +737,18 @@ rl.on("line", (line) => {
 
   it("hardens GitHub API fallbacks (no release->main downgrade on error, sanitized html_url, cross-platform home dir)", async () => {
     // 1. GitHub slug extraction & release URL builder
-    assert.equal(extractGithubSlug("https://github.com/dalisoft/batch-fast.git"), "dalisoft/batch-fast");
-    assert.equal(extractGithubSlug("git@github.com:dalisoft/batch-fast.git"), "dalisoft/batch-fast");
-    assert.equal(extractGithubSlug("https://evil.example/github.com/dalisoft/batch-fast.git"), null);
+    assert.equal(
+      extractGithubSlug("https://github.com/dalisoft/batch-fast.git"),
+      "dalisoft/batch-fast",
+    );
+    assert.equal(
+      extractGithubSlug("git@github.com:dalisoft/batch-fast.git"),
+      "dalisoft/batch-fast",
+    );
+    assert.equal(
+      extractGithubSlug("https://evil.example/github.com/dalisoft/batch-fast.git"),
+      null,
+    );
     assert.equal(extractGithubSlug("file:///tmp/origin.git"), null);
     assert.equal(
       buildGithubReleaseUrl("https://github.com/dalisoft/batch-fast.git", "v0.3.1"),
@@ -686,10 +761,22 @@ rl.on("line", (line) => {
     assert.equal(buildGithubReleaseUrl("file:///tmp/origin.git", "v0.3.1"), undefined);
 
     // 2. Cross-platform getHomeDir (Windows USERPROFILE, HOMEDRIVE+HOMEPATH, macOS/Linux HOME)
-    assert.equal(getHomeDir({ USERPROFILE: "C:\\Users\\Alice", HOME: "/home/ignored" }, "win32"), "C:\\Users\\Alice");
-    assert.equal(getHomeDir({ HOMEDRIVE: "D:", HOMEPATH: "\\Users\\Bob" }, "win32"), "D:\\Users\\Bob");
-    assert.equal(getHomeDir({ HOME: "/Users/carol", USERPROFILE: "C:\\ignored" }, "darwin"), "/Users/carol");
-    assert.equal(getHomeDir({ HOME: "/home/dave", USERPROFILE: "C:\\ignored" }, "linux"), "/home/dave");
+    assert.equal(
+      getHomeDir({ USERPROFILE: "C:\\Users\\Alice", HOME: "/home/ignored" }, "win32"),
+      "C:\\Users\\Alice",
+    );
+    assert.equal(
+      getHomeDir({ HOMEDRIVE: "D:", HOMEPATH: "\\Users\\Bob" }, "win32"),
+      "D:\\Users\\Bob",
+    );
+    assert.equal(
+      getHomeDir({ HOME: "/Users/carol", USERPROFILE: "C:\\ignored" }, "darwin"),
+      "/Users/carol",
+    );
+    assert.equal(
+      getHomeDir({ HOME: "/home/dave", USERPROFILE: "C:\\ignored" }, "linux"),
+      "/home/dave",
+    );
 
     const noGitEnv = makeNoGitEnv();
     const ghRepo = "https://github.com/dalisoft/batch-fast.git";
@@ -769,7 +856,10 @@ rl.on("line", (line) => {
     assert.equal(mainApiInfo.ref, "main");
     assert.equal(mainApiInfo.version, null);
     assert.equal(mainApiInfo.commitSha, "deadbeef1234567890");
-    assert.equal(mainApiInfo.releaseUrl, "https://github.com/dalisoft/batch-fast/commit/deadbeef1234567890");
+    assert.equal(
+      mainApiInfo.releaseUrl,
+      "https://github.com/dalisoft/batch-fast/commit/deadbeef1234567890",
+    );
 
     // 6. P0-2: Rate limit (403), 5xx, or network error on /releases/latest throws IMMEDIATELY (never calls /tags or /commits/main)
     for (const status of [403, 500]) {
@@ -900,8 +990,7 @@ rl.on("line", (line) => {
     assert.match(copiedNotice, /--skip-version 0\.3\.0/);
     const expectedInstallerPath = path.join(pluginDir, "scripts", "install.mjs");
     const fixedOverheadBytes =
-      Buffer.byteLength(copiedNotice, "utf8") -
-      Buffer.byteLength(expectedInstallerPath, "utf8");
+      Buffer.byteLength(copiedNotice, "utf8") - Buffer.byteLength(expectedInstallerPath, "utf8");
     assert.ok(
       fixedOverheadBytes <= 185,
       `Expected compact notice fixed overhead <= 185B, got ${fixedOverheadBytes}B: ${copiedNotice}`,
@@ -1041,7 +1130,10 @@ rl.on("line", (line) => {
     );
     assert.match(legacySkipOut, /Skipped batch-fast v0\.3\.0/);
     assert.equal(await readInstalledVersion(legacyDir), "0.2.0");
-    assert.equal((await readUpdateState({ ...env, BATCH_FAST_CACHE_DIR: legacyCache })).skippedVersion, "0.3.0");
+    assert.equal(
+      (await readUpdateState({ ...env, BATCH_FAST_CACHE_DIR: legacyCache })).skippedVersion,
+      "0.3.0",
+    );
 
     // 3. Interactive update --prompt: decline (n), skip (s), clear skip, then accept (y)
     const declineOut = execFileSync(
@@ -1078,7 +1170,14 @@ rl.on("line", (line) => {
     assert.equal(await readInstalledVersion(pluginDir), "0.3.0");
 
     // 4. P1-1: update --prompt when already up-to-date STILL applies --tool-loading AND syncs T3 Code ACP isolated profile
-    const t3ProfileRoot = path.join(cliHome, ".t3", "userdata", "providers", "antigravity", "sync1234");
+    const t3ProfileRoot = path.join(
+      cliHome,
+      ".t3",
+      "userdata",
+      "providers",
+      "antigravity",
+      "sync1234",
+    );
     await fs.mkdir(path.join(t3ProfileRoot, "config"), { recursive: true });
     const t3PluginDir = path.join(t3ProfileRoot, "config", "plugins", "batch-fast");
 
@@ -1151,7 +1250,10 @@ rl.on("line", (line) => {
       { env, encoding: "utf8" },
     );
     assert.match(mainDoc, /update available: main \(abcdef1\)/);
-    assert.match(mainDoc, /Release: https:\/\/github\.com\/dalisoft\/batch-fast\/commit\/abcdef1234567890/);
+    assert.match(
+      mainDoc,
+      /Release: https:\/\/github\.com\/dalisoft\/batch-fast\/commit\/abcdef1234567890/,
+    );
   });
 
   it("treats copied installs inside plugins/batch-fast with src/ as copied instead of dev-source", async () => {
@@ -1175,7 +1277,11 @@ rl.on("line", (line) => {
 
     const linkedPluginDir = path.join(rootTmp, "profile-link", "plugins", "batch-fast");
     await fs.mkdir(path.dirname(linkedPluginDir), { recursive: true });
-    await fs.symlink(outsideWithSrc, linkedPluginDir, process.platform === "win32" ? "junction" : "dir");
+    await fs.symlink(
+      outsideWithSrc,
+      linkedPluginDir,
+      process.platform === "win32" ? "junction" : "dir",
+    );
     assert.equal(await detectInstallKind(linkedPluginDir), "symlink");
   });
 
@@ -1215,13 +1321,20 @@ rl.on("line", (line) => {
     assert.notEqual(isoPaths.lockFile, primaryPaths.lockFile);
 
     // 2. Updating isolated GEMINI_HOME install must NOT mark primary as checked/notified or block primary auto-update
-    const isoUpd = await runPluginUpdate({ pluginDir: isoPluginDir, background: true, env: envBase });
+    const isoUpd = await runPluginUpdate({
+      pluginDir: isoPluginDir,
+      background: true,
+      env: envBase,
+    });
     assert.equal(isoUpd.status, "updated");
     assert.equal(await readInstalledVersion(isoPluginDir), "0.3.0");
     assert.equal(await readInstalledVersion(primaryPluginDir), "0.2.0");
     const primaryStateBefore = await readUpdateState(envBase, primaryPluginDir);
     assert.deepEqual(primaryStateBefore, {});
-    assert.equal(shouldTriggerBackgroundCheck(primaryStateBefore, Date.now(), 24 * 3600 * 1000), true);
+    assert.equal(
+      shouldTriggerBackgroundCheck(primaryStateBefore, Date.now(), 24 * 3600 * 1000),
+      true,
+    );
 
     // Active lock on isolated install must NOT block updating primary
     await fs.mkdir(path.dirname(isoPaths.lockFile), { recursive: true });
@@ -1230,7 +1343,11 @@ rl.on("line", (line) => {
       JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }),
       "utf8",
     );
-    const primaryUpd = await runPluginUpdate({ pluginDir: primaryPluginDir, background: true, env: envBase });
+    const primaryUpd = await runPluginUpdate({
+      pluginDir: primaryPluginDir,
+      background: true,
+      env: envBase,
+    });
     assert.equal(primaryUpd.status, "updated");
     assert.equal(await readInstalledVersion(primaryPluginDir), "0.3.0");
     await fs.rm(isoPaths.lockFile, { force: true });
@@ -1296,7 +1413,13 @@ rl.on("line", (line) => {
     assert.doesNotMatch(isoDoctorOut, /not checked yet/);
 
     // 4. Symlinked isolated GEMINI_HOME profile pointing to primary shares primary's canonical stateFile
-    const linkedGeminiPluginDir = path.join(rootTmp, "linked-gemini-home", "config", "plugins", "batch-fast");
+    const linkedGeminiPluginDir = path.join(
+      rootTmp,
+      "linked-gemini-home",
+      "config",
+      "plugins",
+      "batch-fast",
+    );
     await fs.mkdir(path.dirname(linkedGeminiPluginDir), { recursive: true });
     await fs.symlink(
       primaryPluginDir,
@@ -1309,11 +1432,7 @@ rl.on("line", (line) => {
     const realParent = path.join(rootTmp, "real-parent-for-key");
     const linkParent = path.join(rootTmp, "link-parent-for-key");
     await fs.mkdir(realParent, { recursive: true });
-    await fs.symlink(
-      realParent,
-      linkParent,
-      process.platform === "win32" ? "junction" : "dir",
-    );
+    await fs.symlink(realParent, linkParent, process.platform === "win32" ? "junction" : "dir");
     assert.equal(
       getUpdaterPaths(envBase, path.join(linkParent, "future-plugin")).stateFile,
       getUpdaterPaths(envBase, path.join(realParent, "future-plugin")).stateFile,

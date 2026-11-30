@@ -2,7 +2,10 @@
  * Lightweight case-insensitive subsequence path matcher and ranker.
  */
 
-export interface FuzzyMatchResult { path: string; score: number }
+export interface FuzzyMatchResult {
+  path: string;
+  score: number;
+}
 
 function findContiguousIndex(haystack: string[], needle: string[]): number {
   const maxStart = haystack.length - needle.length;
@@ -108,7 +111,12 @@ export function rankFuzzyPaths(
     const score = fuzzyScorePath(query, candidate);
     if (score >= 0) scored.push({ path: candidate, score });
   }
-  scored.sort((a, b) => b.score - a.score || a.path.length - b.path.length || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  scored.sort(
+    (a, b) =>
+      b.score - a.score ||
+      a.path.length - b.path.length ||
+      (a.path < b.path ? -1 : a.path > b.path ? 1 : 0),
+  );
   return {
     matches: scored.slice(0, maxResults),
     totalMatched: scored.length,

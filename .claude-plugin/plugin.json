@@ -10,15 +10,7 @@
   "homepage": "https://github.com/dalisoft/batch-fast",
   "repository": "https://github.com/dalisoft/batch-fast",
   "license": "MIT",
-  "keywords": [
-    "performance",
-    "latency",
-    "batch",
-    "search",
-    "edit",
-    "mcp",
-    "productivity"
-  ],
+  "keywords": ["performance", "latency", "batch", "search", "edit", "mcp", "productivity"],
   "mcpServers": {
     "fast": {
       "command": "bun",

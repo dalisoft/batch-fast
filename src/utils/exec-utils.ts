@@ -134,8 +134,7 @@ export function decodeProcessOutput(
     return strictUtf8Decoder.decode(candidate);
   } catch {
     const label =
-      fallbackEncoding ??
-      (process.platform === "win32" ? getWindowsFallbackEncoding() : null);
+      fallbackEncoding ?? (process.platform === "win32" ? getWindowsFallbackEncoding() : null);
     if (!label || label === "utf-8") {
       return buf.toString("utf8");
     }
@@ -249,8 +248,7 @@ const WINDOWS_PS_CMDLET_RE =
 const WINDOWS_CMD_ENV_VAR_RE = /%[A-Za-z_][A-Za-z0-9_()]*%/;
 const WINDOWS_CMD_UNQUOTED_SYNTAX_RE =
   /(?:^|[;&|(\r\n])\s*@?(?:set\s+(?:\/[ap]\s+|[A-Za-z_][A-Za-z0-9_]*=)|(?:setlocal|endlocal|rem|call|goto)\b(?!-)|::|(?:cd|chdir)\s+\/d\b|if\s+(?:\/i\s+(?:not\s+)?|(?:not\s+)?(?:errorlevel\s+\d|exist\s|defined\s|cmdextversion\s+\d|[^(\r\n;&|]*==))|for\s+(?:\/[dflr]\b|%%?[A-Za-z]\s+in\b))|(?<![\\`])(?:>>?|<)\s*nul(?=$|[\s;&|)])/i;
-const WINDOWS_CMD_QUOTED_SET_AT_POS_RE =
-  /^@?set[ \t]+(?:\/[ap][ \t]+)?"[A-Za-z_][A-Za-z0-9_]*=/i;
+const WINDOWS_CMD_QUOTED_SET_AT_POS_RE = /^@?set[ \t]+(?:\/[ap][ \t]+)?"[A-Za-z_][A-Za-z0-9_]*=/i;
 const WINDOWS_PS51_CHAIN_OPERATOR_RE = /&&|\|\|/;
 const EXPLICIT_POWERSHELL_INVOCATION_RE =
   /^\s*(?:["']?)(?:pwsh|powershell)(?:\.exe)?(?:["']?)(?:\s|$)/i;
@@ -478,9 +476,7 @@ function hasPowerShellSemicolonChaining(
       const prev = i > 0 ? command[i - 1] : "";
       const prevPrev = i > 1 ? command[i - 2] : "";
       const isEscaped =
-        prev === "^" ||
-        prev === "`" ||
-        (prev === "\\" && (i === 1 || /\s/.test(prevPrev!)));
+        prev === "^" || prev === "`" || (prev === "\\" && (i === 1 || /\s/.test(prevPrev!)));
       if (sawLeadingToken && !isEscaped && (next === " " || next === "\t")) {
         let j = i + 1;
         while (j < command.length && (command[j] === " " || command[j] === "\t")) {
@@ -849,11 +845,7 @@ export function resetWindowsShellCache(): void {
   pendingLegacyPowerShellProbe = null;
 }
 
-function hasDefinedEnvKey(
-  env: NodeJS.ProcessEnv,
-  key: string,
-  platform: NodeJS.Platform,
-): boolean {
+function hasDefinedEnvKey(env: NodeJS.ProcessEnv, key: string, platform: NodeJS.Platform): boolean {
   if (env[key] !== undefined) return true;
   if (platform !== "win32") return false;
   const upper = key.toUpperCase();
@@ -968,23 +960,22 @@ function spawnAndCollect(
 
     let settleFallbackTimer: NodeJS.Timeout | null = null;
     let sigkillTimer: NodeJS.Timeout | null = null;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      sigkillTimer = killChildTree(child.pid, detached);
-      settleFallbackTimer = setTimeout(() => {
-        child.stdout?.destroy();
-        child.stderr?.destroy();
-        finish(null, "SIGKILL");
-      }, 1500);
-      settleFallbackTimer.unref();
-    }, Math.max(options.minTimeoutMs ?? 100, options.timeoutMs));
+    const timer = setTimeout(
+      () => {
+        timedOut = true;
+        sigkillTimer = killChildTree(child.pid, detached);
+        settleFallbackTimer = setTimeout(() => {
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+          finish(null, "SIGKILL");
+        }, 1500);
+        settleFallbackTimer.unref();
+      },
+      Math.max(options.minTimeoutMs ?? 100, options.timeoutMs),
+    );
     timer.unref();
 
-    const finish = (
-      exitCode: number | null,
-      signal: NodeJS.Signals | null,
-      error?: string,
-    ) => {
+    const finish = (exitCode: number | null, signal: NodeJS.Signals | null, error?: string) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);

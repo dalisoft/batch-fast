@@ -11,15 +11,7 @@
   "homepage": "https://github.com/dalisoft/batch-fast",
   "repository": "https://github.com/dalisoft/batch-fast",
   "license": "MIT",
-  "keywords": [
-    "performance",
-    "latency",
-    "batch",
-    "search",
-    "edit",
-    "mcp",
-    "productivity"
-  ],
+  "keywords": ["performance", "latency", "batch", "search", "edit", "mcp", "productivity"],
   "suggestedPrompts": [
     "Search for all route handlers across the codebase and summarize their symbols",
     "Apply related edits across multiple files and run typecheck in one call",

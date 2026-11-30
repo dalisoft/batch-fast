@@ -200,7 +200,10 @@ const HOST_ALIASES: Readonly<Record<string, HostKind>> = {
 /** Resolves a user-supplied host name (CLI flag or `BATCH_FAST_HOST`) to a host kind. */
 export function parseHostKind(raw: unknown): HostKind | null {
   if (typeof raw !== "string") return null;
-  const key = raw.trim().toLowerCase().replace(/[\s_]+/g, "-");
+  const key = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-");
   return HOST_ALIASES[key] ?? null;
 }
 
@@ -338,10 +341,7 @@ export function renderHostGuidelineEntries(
   return out;
 }
 
-export function renderHostGuidelines(
-  kind: HostKind,
-  enabledTools?: Iterable<string>,
-): string[] {
+export function renderHostGuidelines(kind: HostKind, enabledTools?: Iterable<string>): string[] {
   return renderHostGuidelineEntries(kind, enabledTools).map((entry) => entry.text);
 }
 
@@ -360,10 +360,7 @@ export function renderHostInstructions(
 }
 
 /** Markdown rules block for a host's always-on rules file (AGENTS.md, CLAUDE.md). */
-export function renderHostRulesMarkdown(
-  kind: HostKind,
-  enabledTools?: Iterable<string>,
-): string {
+export function renderHostRulesMarkdown(kind: HostKind, enabledTools?: Iterable<string>): string {
   const profile = getHostProfile(kind);
   const guidelines = renderHostGuidelines(kind, enabledTools);
   return [

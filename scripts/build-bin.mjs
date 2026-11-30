@@ -35,7 +35,8 @@ function parseArgs(argv) {
       return next;
     };
     if (arg === "--no-aot") opts.aot = false;
-    else if (arg === "--outfile" || arg.startsWith("--outfile=")) opts.outfile = takeValue("--outfile");
+    else if (arg === "--outfile" || arg.startsWith("--outfile="))
+      opts.outfile = takeValue("--outfile");
     else if (arg === "--target" || arg.startsWith("--target=")) opts.target = takeValue("--target");
     else if (arg === "--bun" || arg.startsWith("--bun=")) opts.bun = takeValue("--bun");
     else if (arg === "-h" || arg === "--help") {
@@ -66,9 +67,12 @@ const useAot = opts.aot && !opts.target && aotAvailable;
 const platformTag = opts.target
   ? opts.target.replace(/^bun-/, "")
   : `${process.platform}-${process.arch}`;
-const isWindowsTarget = opts.target ? opts.target.includes("windows") : process.platform === "win32";
+const isWindowsTarget = opts.target
+  ? opts.target.includes("windows")
+  : process.platform === "win32";
 const outfile = path.resolve(
-  opts.outfile ?? path.join(rootDir, "dist-bin", `batch-fast-${platformTag}${isWindowsTarget ? ".exe" : ""}`),
+  opts.outfile ??
+    path.join(rootDir, "dist-bin", `batch-fast-${platformTag}${isWindowsTarget ? ".exe" : ""}`),
 );
 await fs.mkdir(path.dirname(outfile), { recursive: true });
 

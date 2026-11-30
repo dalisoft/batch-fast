@@ -17,10 +17,10 @@
 //   codemode: true      keep the server in Code Mode instead of listing its tools directly
 import {
   BUN_ISOLATION_ARGS,
-  MCP_SERVER_PATH,
   buildSnapshot,
   bunCommand,
   bunServerEnv,
+  MCP_SERVER_PATH,
 } from "./shared.mjs";
 
 export const PLUGIN_ID = "batch-fast";

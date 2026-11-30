@@ -7,9 +7,7 @@ import { walkFiles } from "../src/utils/fs-utils.js";
 
 type ReaddirFn = (...args: unknown[]) => Promise<unknown>;
 
-function instrumentReaddir(
-  hook?: (dirPath: string) => number | Promise<void> | void,
-): {
+function instrumentReaddir(hook?: (dirPath: string) => number | Promise<void> | void): {
   getCalls: () => number;
   getVisitedPaths: () => string[];
   getInFlight: () => number;
@@ -252,9 +250,15 @@ describe("walkFiles budget & concurrency invariants", () => {
           const cap70 = await walkFiles(bigRoot, { maxDirs: 70 });
           assert.equal(cap70.truncated, true);
           assert.equal(cap70.dirsTruncated, true);
-          assert.ok(bigSpy.getCalls() <= 70, `Expected <= 70 readdir calls, got ${bigSpy.getCalls()}`);
+          assert.ok(
+            bigSpy.getCalls() <= 70,
+            `Expected <= 70 readdir calls, got ${bigSpy.getCalls()}`,
+          );
           assert.equal(bigSpy.getInFlight(), 0);
-          assert.ok(cap70.files.length >= 60, `Expected >= 60 files preserved, got ${cap70.files.length}`);
+          assert.ok(
+            cap70.files.length >= 60,
+            `Expected >= 60 files preserved, got ${cap70.files.length}`,
+          );
           assert.deepEqual(
             cap70.files,
             full.files.slice(0, cap70.files.length),
@@ -300,7 +304,9 @@ describe("walkFiles budget & concurrency invariants", () => {
           `Expected already-scanned batch-1 files preserved, got ${res.files.length}`,
         );
         assert.deepEqual(res.files, full.files.slice(0, res.files.length));
-        const batch2Read = spy.getVisitedPaths().some((p) => /^d(?:0[89]|1\d)$/.test(path.basename(p)));
+        const batch2Read = spy
+          .getVisitedPaths()
+          .some((p) => /^d(?:0[89]|1\d)$/.test(path.basename(p)));
         assert.equal(batch2Read, false, "Batch 2 directories must not be read after timeout");
       } finally {
         spy.restore();
@@ -329,7 +335,9 @@ describe("walkFiles budget & concurrency invariants", () => {
 
       // Timeout mid-batch on nested dirs must preserve already-scanned parent files
       // without creating DFS holes by skipping unscanned child subdirs.
-      const nestedRoot = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-fsutils-timeout-nested-"));
+      const nestedRoot = await fs.mkdtemp(
+        path.join(os.tmpdir(), "batch-fast-fsutils-timeout-nested-"),
+      );
       try {
         await fs.mkdir(path.join(nestedRoot, "d0", "child"), { recursive: true });
         await fs.writeFile(path.join(nestedRoot, "d0", "parent.ts"), "1\n", "utf8");
@@ -419,7 +427,10 @@ describe("walkFiles budget & concurrency invariants", () => {
         const fullRun = await walkFiles(root, { maxFiles: 100 });
         assert.equal(fullRun.truncated, false);
         assert.equal(fullRun.files.length, 49);
-        assert.ok(spy.getMaxInFlight() <= 16, `Expected <=16 concurrent readdirs, got ${spy.getMaxInFlight()}`);
+        assert.ok(
+          spy.getMaxInFlight() <= 16,
+          `Expected <=16 concurrent readdirs, got ${spy.getMaxInFlight()}`,
+        );
         assert.equal(spy.getInFlight(), 0);
 
         spy.reset();

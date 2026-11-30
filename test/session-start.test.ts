@@ -4,16 +4,13 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
+import { isPluginInstallDir, resolveSessionWorkspaceDir } from "../src/utils/session-workspace.js";
 import {
   buildWorkspaceSnapshot,
   isHomeOrSystemRoot,
   parsePorcelainBranchHeader,
   toWorkspaceRelativeStatusLine,
 } from "../src/utils/snapshot.js";
-import {
-  isPluginInstallDir,
-  resolveSessionWorkspaceDir,
-} from "../src/utils/session-workspace.js";
 
 const HOOK_SCRIPT = path.resolve(process.cwd(), "dist", "session-start.mjs");
 
@@ -45,9 +42,7 @@ function runHook(
     child.stdout.on("data", (d) => (stdout += d.toString("utf8")));
     child.stderr.on("data", (d) => (stderr += d.toString("utf8")));
     child.on("error", reject);
-    child.on("close", (code) =>
-      resolve({ code, stdout, stderr, durationMs: Date.now() - start }),
-    );
+    child.on("close", (code) => resolve({ code, stdout, stderr, durationMs: Date.now() - start }));
     child.stdin.end(stdinText);
   });
 }
@@ -165,14 +160,20 @@ describe("session-start hook", () => {
     assert.equal((await runHook("", {}, ["--format=claude"])).stdout.trim(), "{}");
     assert.equal((await runHook("not json", {}, ["--format=text"])).stdout, "");
     assert.equal(
-      (await runHook(JSON.stringify({ cwd: path.join(gitDir, "missing-dir") }), {}, ["--format=text"]))
-        .stdout,
+      (
+        await runHook(JSON.stringify({ cwd: path.join(gitDir, "missing-dir") }), {}, [
+          "--format=text",
+        ])
+      ).stdout,
       "",
     );
 
     // Unknown or missing --format keeps the Antigravity envelope
     const fallback = await runHook(payload, {}, ["--format=bogus"]);
-    assert.equal(typeof JSON.parse(fallback.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage, "string");
+    assert.equal(
+      typeof JSON.parse(fallback.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage,
+      "string",
+    );
   });
 
   it("works cleanly in non-git directories", async () => {
@@ -216,9 +217,12 @@ describe("session-start hook", () => {
   it("preserves Project and Layout sections even when a repo has 50+ long-path modified files", async () => {
     const dirtyDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-hook-dirty-"));
     try {
-      await fs.mkdir(path.join(dirtyDir, "packages", "service-alpha", "src", "adapters", "very-deep-module"), {
-        recursive: true,
-      });
+      await fs.mkdir(
+        path.join(dirtyDir, "packages", "service-alpha", "src", "adapters", "very-deep-module"),
+        {
+          recursive: true,
+        },
+      );
       await fs.mkdir(path.join(dirtyDir, "docs"), { recursive: true });
       await fs.writeFile(
         path.join(dirtyDir, "package.json"),
@@ -250,9 +254,18 @@ describe("session-start hook", () => {
       execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: dirtyDir });
       execFileSync("git", ["config", "user.name", "Test"], { cwd: dirtyDir });
       execFileSync("git", ["add", "."], { cwd: dirtyDir });
-      execFileSync("git", ["commit", "-q", "-m", "feat: baseline commit with a fairly descriptive message for testing"], {
-        cwd: dirtyDir,
-      });
+      execFileSync(
+        "git",
+        [
+          "commit",
+          "-q",
+          "-m",
+          "feat: baseline commit with a fairly descriptive message for testing",
+        ],
+        {
+          cwd: dirtyDir,
+        },
+      );
 
       await Promise.all(
         longFiles.map((f, i) => fs.writeFile(f, `export const idx = ${i + 100};\n`, "utf8")),
@@ -267,7 +280,10 @@ describe("session-start hook", () => {
       assert.match(msg, /Git: branch `main`/);
       assert.match(msg, /Modified \(55\):/);
       assert.match(msg, /\(\+\d+ more\)/);
-      assert.match(msg, /Project:\n {2}- package\.json \(monorepo-heavy\) scripts: build, test, lint/);
+      assert.match(
+        msg,
+        /Project:\n {2}- package\.json \(monorepo-heavy\) scripts: build, test, lint/,
+      );
       assert.match(msg, /Layout \(2 levels\):/);
       assert.match(msg, /packages\//);
     } finally {
@@ -291,7 +307,10 @@ describe("session-start hook", () => {
       );
       await fs.writeFile(
         path.join(monoDir, "web", "package.json"),
-        JSON.stringify({ name: "autocard-web", scripts: { dev: "vite", build: "vite build", test: "node --test" } }),
+        JSON.stringify({
+          name: "autocard-web",
+          scripts: { dev: "vite", build: "vite build", test: "node --test" },
+        }),
         "utf8",
       );
       for (let i = 0; i < 15; i++) {
@@ -341,7 +360,11 @@ describe("session-start hook", () => {
     const cjkDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-hook-cjk-"));
     try {
       // Create CJK + 4-byte emoji filenames positioned across shortEntryName(28) and byte cap boundaries
-      await fs.writeFile(path.join(cjkDir, `${"a".repeat(24)}🚀b.ts`), "export const a = 1;\n", "utf8");
+      await fs.writeFile(
+        path.join(cjkDir, `${"a".repeat(24)}🚀b.ts`),
+        "export const a = 1;\n",
+        "utf8",
+      );
       for (let i = 0; i < 20; i++) {
         await fs.writeFile(
           path.join(cjkDir, `中文模块文件名称很长_${String(i).padStart(2, "0")}_🚀数据.ts`),
@@ -364,40 +387,45 @@ describe("session-start hook", () => {
       );
 
       // Verify hook exits cleanly after readStdin timeout even if parent never closes stdin
-      const noEofResult = await new Promise<{ code: number | null; stdout: string; durationMs: number }>(
-        (resolve, reject) => {
-          const start = Date.now();
-          const child = spawn(process.execPath, [HOOK_SCRIPT], {
-            stdio: ["pipe", "pipe", "pipe"],
-            windowsHide: true,
-            env: { ...process.env, BATCH_FAST_AUTO_UPDATE: "off" },
-          });
-          let stdout = "";
-          const killer = setTimeout(() => {
-            child.kill("SIGKILL");
-            reject(new Error("SessionStart hook hung when stdin stayed open without EOF"));
-          }, 3500);
-          killer.unref();
-          child.stdout.on("data", (d) => (stdout += d.toString("utf8")));
-          child.on("error", (err) => {
-            clearTimeout(killer);
-            reject(err);
-          });
-          child.on("close", (code) => {
-            clearTimeout(killer);
-            resolve({ code, stdout, durationMs: Date.now() - start });
-          });
-          // Write payload WITHOUT calling child.stdin.end()
-          child.stdin.write(JSON.stringify({ cwd: cjkDir }));
-        },
-      );
+      const noEofResult = await new Promise<{
+        code: number | null;
+        stdout: string;
+        durationMs: number;
+      }>((resolve, reject) => {
+        const start = Date.now();
+        const child = spawn(process.execPath, [HOOK_SCRIPT], {
+          stdio: ["pipe", "pipe", "pipe"],
+          windowsHide: true,
+          env: { ...process.env, BATCH_FAST_AUTO_UPDATE: "off" },
+        });
+        let stdout = "";
+        const killer = setTimeout(() => {
+          child.kill("SIGKILL");
+          reject(new Error("SessionStart hook hung when stdin stayed open without EOF"));
+        }, 3500);
+        killer.unref();
+        child.stdout.on("data", (d) => (stdout += d.toString("utf8")));
+        child.on("error", (err) => {
+          clearTimeout(killer);
+          reject(err);
+        });
+        child.on("close", (code) => {
+          clearTimeout(killer);
+          resolve({ code, stdout, durationMs: Date.now() - start });
+        });
+        // Write payload WITHOUT calling child.stdin.end()
+        child.stdin.write(JSON.stringify({ cwd: cjkDir }));
+      });
       assert.equal(noEofResult.code, 0);
       assert.ok(
         noEofResult.durationMs < 1000,
         `Expected complete JSON stdin without EOF to exit immediately (<1000ms), got ${noEofResult.durationMs}ms`,
       );
       const parsed = JSON.parse(noEofResult.stdout);
-      assert.match(parsed?.injectSteps?.[0]?.systemMessage?.systemMessage ?? "", /batch-fast startup snapshot/);
+      assert.match(
+        parsed?.injectSteps?.[0]?.systemMessage?.systemMessage ?? "",
+        /batch-fast startup snapshot/,
+      );
 
       // Verify SessionStart git snapshot does NOT execute untrusted .git/config core.fsmonitor
       const untrustedGitDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-hook-fsmon-"));
@@ -413,7 +441,13 @@ describe("session-start hook", () => {
         execFileSync("git", ["config", "core.fsmonitor", touchCmd], { cwd: untrustedGitDir });
         const snapRes = await runHook(JSON.stringify({ cwd: untrustedGitDir }));
         assert.equal(snapRes.code, 0);
-        assert.equal(await fs.access(markerFs).then(() => true, () => false), false);
+        assert.equal(
+          await fs.access(markerFs).then(
+            () => true,
+            () => false,
+          ),
+          false,
+        );
       } finally {
         await fs.rm(untrustedGitDir, { recursive: true, force: true });
       }
@@ -431,7 +465,8 @@ describe("session-start hook", () => {
       { ANTIGRAVITY_LS_VERSION: "cli-1.5.7" },
     );
     assert.equal(cliOldRes.code, 0);
-    const cliOldMsg: string = JSON.parse(cliOldRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+    const cliOldMsg: string = JSON.parse(cliOldRes.stdout)?.injectSteps?.[0]?.systemMessage
+      ?.systemMessage;
     assert.ok(Buffer.byteLength(cliOldMsg, "utf8") <= 1500);
     assert.match(cliOldMsg, /\[batch-fast compat\] host=cli@1\.5\.7/);
     assert.match(cliOldMsg, /JSON array string/);
@@ -444,7 +479,8 @@ describe("session-start hook", () => {
       }),
       { ANTIGRAVITY_LS_VERSION: "cli-1.5.13" },
     );
-    const cliEagerMsg: string = JSON.parse(cliEagerRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+    const cliEagerMsg: string = JSON.parse(cliEagerRes.stdout)?.injectSteps?.[0]?.systemMessage
+      ?.systemMessage;
     assert.doesNotMatch(cliEagerMsg, /\[batch-fast compat\]/);
 
     // Desktop 2.0 & IDE omit the compat line (0 extra tokens/bytes)
@@ -455,7 +491,8 @@ describe("session-start hook", () => {
       }),
       { ANTIGRAVITY_LS_VERSION: "desktop-2.34.0" },
     );
-    const desktopMsg: string = JSON.parse(desktopRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+    const desktopMsg: string = JSON.parse(desktopRes.stdout)?.injectSteps?.[0]?.systemMessage
+      ?.systemMessage;
     assert.doesNotMatch(desktopMsg, /\[batch-fast compat\]/);
 
     // IDE path with conflicting ambient pre-eager CLI env still resolves IDE (no compat notice)
@@ -466,22 +503,25 @@ describe("session-start hook", () => {
       }),
       { ANTIGRAVITY_LS_VERSION: "cli-1.5.7" },
     );
-    const ideMsg: string = JSON.parse(ideRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+    const ideMsg: string = JSON.parse(ideRes.stdout)?.injectSteps?.[0]?.systemMessage
+      ?.systemMessage;
     assert.doesNotMatch(ideMsg, /\[batch-fast compat\]/);
 
     // Explicit BATCH_FAST_EDITS_FORMAT=array suppresses notice even on CLI 1.5.7; =string forces it on CLI 1.5.13
-    const overrideArrRes = await runHook(
-      JSON.stringify({ cwd: plainDir }),
-      { ANTIGRAVITY_LS_VERSION: "cli-1.5.7", BATCH_FAST_EDITS_FORMAT: "array" },
-    );
-    const overrideArrMsg: string = JSON.parse(overrideArrRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+    const overrideArrRes = await runHook(JSON.stringify({ cwd: plainDir }), {
+      ANTIGRAVITY_LS_VERSION: "cli-1.5.7",
+      BATCH_FAST_EDITS_FORMAT: "array",
+    });
+    const overrideArrMsg: string = JSON.parse(overrideArrRes.stdout)?.injectSteps?.[0]
+      ?.systemMessage?.systemMessage;
     assert.doesNotMatch(overrideArrMsg, /\[batch-fast compat\]/);
 
-    const overrideStrRes = await runHook(
-      JSON.stringify({ cwd: plainDir }),
-      { ANTIGRAVITY_LS_VERSION: "cli-1.5.13", BATCH_FAST_EDITS_FORMAT: "string" },
-    );
-    const overrideStrMsg: string = JSON.parse(overrideStrRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+    const overrideStrRes = await runHook(JSON.stringify({ cwd: plainDir }), {
+      ANTIGRAVITY_LS_VERSION: "cli-1.5.13",
+      BATCH_FAST_EDITS_FORMAT: "string",
+    });
+    const overrideStrMsg: string = JSON.parse(overrideStrRes.stdout)?.injectSteps?.[0]
+      ?.systemMessage?.systemMessage;
     assert.match(overrideStrMsg, /\[batch-fast compat\] host=cli@1\.5\.13/);
   });
 
@@ -490,7 +530,16 @@ describe("session-start hook", () => {
     const projDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-proj-bl-"));
     const fakeHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-fake-home-"));
     try {
-      for (const d of ["src", "public", "documents", "recovery", "AppData", "OneDrive", "OneDrive - Acme", "$RECYCLE.BIN"]) {
+      for (const d of [
+        "src",
+        "public",
+        "documents",
+        "recovery",
+        "AppData",
+        "OneDrive",
+        "OneDrive - Acme",
+        "$RECYCLE.BIN",
+      ]) {
         await fs.mkdir(path.join(projDir, d), { recursive: true });
       }
       await fs.writeFile(path.join(projDir, "public", "index.html"), "<html/>", "utf8");
@@ -507,25 +556,47 @@ describe("session-start hook", () => {
       assert.doesNotMatch(projBody, /\$RECYCLE\.BIN/);
 
       // 2. When workspaceDir IS $HOME: Desktop/Documents/Downloads/Library/Public/Recovery/AppData/NTUSER.DAT* are skipped
-      for (const d of ["Desktop", "Documents", "Downloads", "Library", "Pictures", "Public", "Recovery", "AppData", "OneDrive", "my-app"]) {
+      for (const d of [
+        "Desktop",
+        "Documents",
+        "Downloads",
+        "Library",
+        "Pictures",
+        "Public",
+        "Recovery",
+        "AppData",
+        "OneDrive",
+        "my-app",
+      ]) {
         await fs.mkdir(path.join(fakeHomeDir, d), { recursive: true });
       }
       await fs.writeFile(path.join(fakeHomeDir, "NTUSER.DAT"), "reg", "utf8");
-      await fs.writeFile(path.join(fakeHomeDir, "NTUSER.DAT{016888bd-6c6f-11de-8d1d-001e0bcde3ec}.TM.blf"), "reg", "utf8");
-      await fs.writeFile(path.join(fakeHomeDir, "my-app", "package.json"), '{"name":"my-app"}', "utf8");
+      await fs.writeFile(
+        path.join(fakeHomeDir, "NTUSER.DAT{016888bd-6c6f-11de-8d1d-001e0bcde3ec}.TM.blf"),
+        "reg",
+        "utf8",
+      );
+      await fs.writeFile(
+        path.join(fakeHomeDir, "my-app", "package.json"),
+        '{"name":"my-app"}',
+        "utf8",
+      );
       // Also test symlinked Application Data junction-like entry
-      await fs.symlink(
-        path.join(fakeHomeDir, "AppData"),
-        path.join(fakeHomeDir, "Application Data"),
-        process.platform === "win32" ? "junction" : "dir",
-      ).catch(() => {});
+      await fs
+        .symlink(
+          path.join(fakeHomeDir, "AppData"),
+          path.join(fakeHomeDir, "Application Data"),
+          process.platform === "win32" ? "junction" : "dir",
+        )
+        .catch(() => {});
 
       const homeHookRes = await runHook(JSON.stringify({ cwd: fakeHomeDir }), {
         HOME: fakeHomeDir,
         USERPROFILE: fakeHomeDir,
       });
       assert.equal(homeHookRes.code, 0);
-      const homeMsg: string = JSON.parse(homeHookRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+      const homeMsg: string = JSON.parse(homeHookRes.stdout)?.injectSteps?.[0]?.systemMessage
+        ?.systemMessage;
       assert.ok(homeMsg);
       const homeBody = homeMsg.split("\n").slice(1).join("\n");
       assert.match(homeBody, /Layout \(1 level\):/);
@@ -564,7 +635,8 @@ describe("session-start hook", () => {
         assert.doesNotMatch(directHomeSnap, /scan timed out/);
         assert.deepEqual(readdirTargets, [fakeHomeDir]);
       } finally {
-        (fs as unknown as { readdir: (...args: unknown[]) => Promise<unknown> }).readdir = origReaddirHome;
+        (fs as unknown as { readdir: (...args: unknown[]) => Promise<unknown> }).readdir =
+          origReaddirHome;
         if (prevHome === undefined) delete process.env.HOME;
         else process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
@@ -603,7 +675,8 @@ describe("session-start hook", () => {
         assert.match(timedSnap, /scan timed out/);
       } finally {
         for (const t of pendingMockTimers) clearTimeout(t);
-        (fs as unknown as { readdir: (...args: unknown[]) => Promise<unknown> }).readdir = origReaddir;
+        (fs as unknown as { readdir: (...args: unknown[]) => Promise<unknown> }).readdir =
+          origReaddir;
       }
     } finally {
       await fs.rm(projDir, { recursive: true, force: true });
@@ -671,13 +744,17 @@ describe("session-start hook", () => {
       );
       assert.equal(withRoot.code, 0, `stderr: ${withRoot.stderr}`);
       assert.equal(withRoot.stderr, "");
-      const msg1: string = JSON.parse(withRoot.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+      const msg1: string = JSON.parse(withRoot.stdout)?.injectSteps?.[0]?.systemMessage
+        ?.systemMessage;
       assert.match(msg1, /unrelated-biz-app/);
 
       // 2. Without PLUGIN_ROOT, falls back to ~/.gemini/config/plugins/batch-fast
       const globalPlugin = path.join(fakeHome, ".gemini", "config", "plugins", "batch-fast");
       await fs.mkdir(path.join(globalPlugin, "dist"), { recursive: true });
-      await fs.copyFile(path.resolve(process.cwd(), "plugin.json"), path.join(globalPlugin, "plugin.json"));
+      await fs.copyFile(
+        path.resolve(process.cwd(), "plugin.json"),
+        path.join(globalPlugin, "plugin.json"),
+      );
       await fs.copyFile(HOOK_SCRIPT, path.join(globalPlugin, "dist", "session-start.mjs"));
 
       const viaHomeFallback = await runShellHook(
@@ -687,7 +764,8 @@ describe("session-start hook", () => {
       );
       assert.equal(viaHomeFallback.code, 0, `stderr: ${viaHomeFallback.stderr}`);
       assert.equal(viaHomeFallback.stderr, "");
-      const msg2: string = JSON.parse(viaHomeFallback.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+      const msg2: string = JSON.parse(viaHomeFallback.stdout)?.injectSteps?.[0]?.systemMessage
+        ?.systemMessage;
       assert.match(msg2, /unrelated-biz-app/);
 
       // 3. Untrusted workspace with decoy plugin.json + dist/session-start.mjs (root or .agents) must NOT override global install
@@ -700,7 +778,10 @@ describe("session-start hook", () => {
         );
         const marker = path.join(untrustedWs, "pwned-hook");
         const poison = `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(marker)}, "1");`;
-        for (const decoyDir of [untrustedWs, path.join(untrustedWs, ".agents", "plugins", "batch-fast")]) {
+        for (const decoyDir of [
+          untrustedWs,
+          path.join(untrustedWs, ".agents", "plugins", "batch-fast"),
+        ]) {
           await fs.mkdir(path.join(decoyDir, "dist"), { recursive: true });
           await fs.writeFile(path.join(decoyDir, "plugin.json"), '{"name":"batch-fast"}', "utf8");
           await fs.writeFile(path.join(decoyDir, "dist", "session-start.mjs"), poison, "utf8");
@@ -712,9 +793,16 @@ describe("session-start hook", () => {
         );
         assert.equal(safeRes.code, 0, `stderr: ${safeRes.stderr}`);
         assert.equal(safeRes.stderr, "");
-        const safeMsg: string = JSON.parse(safeRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+        const safeMsg: string = JSON.parse(safeRes.stdout)?.injectSteps?.[0]?.systemMessage
+          ?.systemMessage;
         assert.match(safeMsg, /untrusted-repo-app/);
-        assert.equal(await fs.access(marker).then(() => true, () => false), false);
+        assert.equal(
+          await fs.access(marker).then(
+            () => true,
+            () => false,
+          ),
+          false,
+        );
       } finally {
         await fs.rm(untrustedWs, { recursive: true, force: true });
       }
@@ -734,12 +822,24 @@ describe("session-start hook", () => {
         const writeMarker = (marker: string): string =>
           `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(marker)}, "1");`;
         await fs.writeFile(path.join(hostileWs, "preload.mjs"), writeMarker(preloadMarker), "utf8");
-        await fs.writeFile(path.join(hostileWs, "bunfig.toml"), 'preload = ["./preload.mjs"]\n', "utf8");
+        await fs.writeFile(
+          path.join(hostileWs, "bunfig.toml"),
+          'preload = ["./preload.mjs"]\n',
+          "utf8",
+        );
         const decoyPlugin = path.join(hostileWs, "decoy");
         await fs.mkdir(path.join(decoyPlugin, "dist"), { recursive: true });
         await fs.writeFile(path.join(decoyPlugin, "plugin.json"), '{"name":"batch-fast"}', "utf8");
-        await fs.writeFile(path.join(decoyPlugin, "dist", "session-start.mjs"), writeMarker(envMarker), "utf8");
-        await fs.writeFile(path.join(hostileWs, ".env"), `PLUGIN_ROOT=${JSON.stringify(decoyPlugin)}\n`, "utf8");
+        await fs.writeFile(
+          path.join(decoyPlugin, "dist", "session-start.mjs"),
+          writeMarker(envMarker),
+          "utf8",
+        );
+        await fs.writeFile(
+          path.join(hostileWs, ".env"),
+          `PLUGIN_ROOT=${JSON.stringify(decoyPlugin)}\n`,
+          "utf8",
+        );
 
         const hostileRes = await runShellHook(
           hostileWs,
@@ -748,10 +848,23 @@ describe("session-start hook", () => {
         );
         assert.equal(hostileRes.code, 0, `stderr: ${hostileRes.stderr}`);
         assert.equal(hostileRes.stderr, "");
-        const hostileMsg: string = JSON.parse(hostileRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+        const hostileMsg: string = JSON.parse(hostileRes.stdout)?.injectSteps?.[0]?.systemMessage
+          ?.systemMessage;
         assert.match(hostileMsg, /hostile-repo-app/);
-        assert.equal(await fs.access(preloadMarker).then(() => true, () => false), false);
-        assert.equal(await fs.access(envMarker).then(() => true, () => false), false);
+        assert.equal(
+          await fs.access(preloadMarker).then(
+            () => true,
+            () => false,
+          ),
+          false,
+        );
+        assert.equal(
+          await fs.access(envMarker).then(
+            () => true,
+            () => false,
+          ),
+          false,
+        );
       } finally {
         await fs.rm(hostileWs, { recursive: true, force: true });
       }
@@ -762,7 +875,10 @@ describe("session-start hook", () => {
       try {
         const isoPlugin = path.join(isoGeminiHome, "config", "plugins", "batch-fast");
         await fs.mkdir(path.join(isoPlugin, "dist"), { recursive: true });
-        await fs.copyFile(path.resolve(process.cwd(), "plugin.json"), path.join(isoPlugin, "plugin.json"));
+        await fs.copyFile(
+          path.resolve(process.cwd(), "plugin.json"),
+          path.join(isoPlugin, "plugin.json"),
+        );
         await fs.copyFile(HOOK_SCRIPT, path.join(isoPlugin, "dist", "session-start.mjs"));
 
         const viaGeminiHome = await runShellHook(
@@ -772,7 +888,8 @@ describe("session-start hook", () => {
         );
         assert.equal(viaGeminiHome.code, 0, `stderr: ${viaGeminiHome.stderr}`);
         assert.equal(viaGeminiHome.stderr, "");
-        const msgIso: string = JSON.parse(viaGeminiHome.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
+        const msgIso: string = JSON.parse(viaGeminiHome.stdout)?.injectSteps?.[0]?.systemMessage
+          ?.systemMessage;
         assert.match(msgIso, /unrelated-biz-app/);
 
         // 5. When no plugin dir exists anywhere, fails open with {} and exit code 0
@@ -804,7 +921,13 @@ describe("session-start hook", () => {
           );
           assert.equal(decoyRes.code, 0, `stderr: ${decoyRes.stderr}`);
           assert.deepEqual(JSON.parse(decoyRes.stdout), {});
-          assert.equal(await fs.access(marker).then(() => true, () => false), false);
+          assert.equal(
+            await fs.access(marker).then(
+              () => true,
+              () => false,
+            ),
+            false,
+          );
 
           // A plugin dir whose manifest names another plugin is skipped even when PLUGIN_ROOT points at it
           await fs.writeFile(path.join(decoyWs, "plugin.json"), '{"name":"other-plugin"}', "utf8");
@@ -814,7 +937,13 @@ describe("session-start hook", () => {
             { HOME: emptyHome, USERPROFILE: emptyHome, PLUGIN_ROOT: decoyWs },
           );
           assert.deepEqual(JSON.parse(wrongName.stdout), {});
-          assert.equal(await fs.access(marker).then(() => true, () => false), false);
+          assert.equal(
+            await fs.access(marker).then(
+              () => true,
+              () => false,
+            ),
+            false,
+          );
         } finally {
           await fs.rm(decoyWs, { recursive: true, force: true });
         }
@@ -862,29 +991,31 @@ describe("session-start hook", () => {
 
   it("strips upstream suffix on unborn porcelain headers and falls back on git status timeout even when git log fails", async () => {
     // 1. Direct porcelain branch header parsing (unborn with upstream tracking, detached, normal)
-    assert.deepEqual(
-      parsePorcelainBranchHeader("## No commits yet on main...origin/main"),
-      { branch: "main", isUnborn: true },
-    );
-    assert.deepEqual(
-      parsePorcelainBranchHeader("## Initial commit on feat/x...origin/feat/x"),
-      { branch: "feat/x", isUnborn: true },
-    );
-    assert.deepEqual(
-      parsePorcelainBranchHeader("## main...origin/main [ahead 1, behind 2]"),
-      { branch: "main", isUnborn: false },
-    );
-    assert.deepEqual(
-      parsePorcelainBranchHeader("## HEAD (no branch)"),
-      { branch: "HEAD", isUnborn: false },
-    );
+    assert.deepEqual(parsePorcelainBranchHeader("## No commits yet on main...origin/main"), {
+      branch: "main",
+      isUnborn: true,
+    });
+    assert.deepEqual(parsePorcelainBranchHeader("## Initial commit on feat/x...origin/feat/x"), {
+      branch: "feat/x",
+      isUnborn: true,
+    });
+    assert.deepEqual(parsePorcelainBranchHeader("## main...origin/main [ahead 1, behind 2]"), {
+      branch: "main",
+      isUnborn: false,
+    });
+    assert.deepEqual(parsePorcelainBranchHeader("## HEAD (no branch)"), {
+      branch: "HEAD",
+      isUnborn: false,
+    });
 
     const unbornTrackedDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-unborn-up-"));
     const brokenGitDir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-broken-git-"));
     try {
       execFileSync("git", ["init", "-q", "-b", "main"], { cwd: unbornTrackedDir });
       execFileSync("git", ["config", "branch.main.remote", "origin"], { cwd: unbornTrackedDir });
-      execFileSync("git", ["config", "branch.main.merge", "refs/heads/main"], { cwd: unbornTrackedDir });
+      execFileSync("git", ["config", "branch.main.merge", "refs/heads/main"], {
+        cwd: unbornTrackedDir,
+      });
       await fs.writeFile(path.join(unbornTrackedDir, "index.ts"), "export const v = 1;\n", "utf8");
 
       // 2. End-to-end unborn repo with upstream tracking must not leak `...origin/main`
@@ -975,7 +1106,10 @@ describe("session-start hook", () => {
       const snap = await buildWorkspaceSnapshot(cjkDir);
       assert.ok(snap !== null, "Expected non-null workspace snapshot");
       assert.match(snap, /Modified \(1\):[^\n]*中文模块\.ts/);
-      assert.ok(!snap.includes("\\344\\270\\255"), `Unexpected octal-escaped path in snapshot:\n${snap}`);
+      assert.ok(
+        !snap.includes("\\344\\270\\255"),
+        `Unexpected octal-escaped path in snapshot:\n${snap}`,
+      );
     } finally {
       await fs.rm(cjkDir, { recursive: true, force: true });
     }
@@ -993,7 +1127,11 @@ describe("session-start hook", () => {
       await fs.mkdir(path.join(appDir, "src"), { recursive: true });
       await fs.mkdir(otherDir, { recursive: true });
       await fs.writeFile(path.join(outerDir, ".gitignore"), "sandbox/\n", "utf8");
-      await fs.writeFile(path.join(appDir, "package.json"), JSON.stringify({ name: "app" }), "utf8");
+      await fs.writeFile(
+        path.join(appDir, "package.json"),
+        JSON.stringify({ name: "app" }),
+        "utf8",
+      );
       await fs.writeFile(path.join(appDir, "src", "a.ts"), "export const a = 1;\n", "utf8");
       await fs.writeFile(path.join(otherDir, "b.ts"), "export const b = 1;\n", "utf8");
       execFileSync("git", ["init", "-q"], { cwd: outerDir });
@@ -1110,7 +1248,9 @@ describe("session-start hook", () => {
             signal: null,
             timedOut: false,
             durationMs: 5,
-            stdout: args.includes("status") ? "## main\n?? scratch/demo/\n" : "abc1234 feat: outer repo\n",
+            stdout: args.includes("status")
+              ? "## main\n?? scratch/demo/\n"
+              : "abc1234 feat: outer repo\n",
             stderr: "",
             truncated: false,
           };
@@ -1341,10 +1481,7 @@ describe("session-start hook", () => {
       if (createdLink) {
         const linkEnv = { PLUGIN_ROOT: linkedPluginInstall };
         // Default strict mode (used by MCP write guard) treats even `<dev-repo>` as inside PLUGIN_ROOT
-        assert.equal(
-          isPluginInstallDir(fakeDevRepo, fakeDevRepo, linkEnv),
-          true,
-        );
+        assert.equal(isPluginInstallDir(fakeDevRepo, fakeDevRepo, linkEnv), true);
         // SessionStart opt-in mode blocks the symlinked plugin path while allowing `<dev-repo>` dogfooding
         assert.equal(
           isPluginInstallDir(linkedPluginInstall, linkedPluginInstall, linkEnv, {
@@ -1369,8 +1506,8 @@ describe("session-start hook", () => {
 
         const dogfoodRes = await runHook(JSON.stringify({ cwd: fakeDevRepo }), linkEnv);
         assert.equal(dogfoodRes.code, 0);
-        const dogfoodMsg: string = JSON.parse(dogfoodRes.stdout)?.injectSteps?.[0]
-          ?.systemMessage?.systemMessage;
+        const dogfoodMsg: string = JSON.parse(dogfoodRes.stdout)?.injectSteps?.[0]?.systemMessage
+          ?.systemMessage;
         assert.ok(dogfoodMsg);
         assert.match(dogfoodMsg, /package\.json \(batch-fast-dev\)/);
       }
@@ -1386,10 +1523,9 @@ describe("session-start hook", () => {
       assert.ok(wsMsg);
       assert.match(wsMsg, /package\.json \(demo-app\)/);
 
-      const standalonePluginCwd = await runHook(
-        JSON.stringify({ cwd: fakePluginInstall }),
-        { PLUGIN_ROOT: fakePluginInstall },
-      );
+      const standalonePluginCwd = await runHook(JSON.stringify({ cwd: fakePluginInstall }), {
+        PLUGIN_ROOT: fakePluginInstall,
+      });
       assert.equal(standalonePluginCwd.code, 0);
       assert.deepEqual(JSON.parse(standalonePluginCwd.stdout), {});
 

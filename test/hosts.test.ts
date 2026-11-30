@@ -3,12 +3,12 @@ import { execFileSync, spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { after, before, describe, it } from "node:test";
+import { pathToFileURL } from "node:url";
 import {
+  detectPortedHost,
   HOST_PROFILES,
   PORTED_HOSTS,
-  detectPortedHost,
   parseHostKind,
   renderHostGuidelineEntries,
   renderHostInstructions,
@@ -26,7 +26,9 @@ const BUN_ISOLATION_ARGS = ["--no-env-file", `--config=${path.join(ROOT, "bunfig
 function cleanEnv(extra: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (/^(?:BATCH_FAST_|ANTIGRAVITY_|PLUGIN_ROOT$|AGY_PLUGIN_ROOT$|CLAUDE_PLUGIN_ROOT$)/.test(key)) {
+    if (
+      /^(?:BATCH_FAST_|ANTIGRAVITY_|PLUGIN_ROOT$|AGY_PLUGIN_ROOT$|CLAUDE_PLUGIN_ROOT$)/.test(key)
+    ) {
       delete env[key];
     }
   }
@@ -143,10 +145,16 @@ describe("host profiles", () => {
       resolveHostKind({ clientInfo: { name: "claude-code" }, antigravityDetected: true }),
       "claude-code",
     );
-    assert.equal(resolveHostKind({ clientInfo: { name: "mystery" }, antigravityDetected: true }), "antigravity");
+    assert.equal(
+      resolveHostKind({ clientInfo: { name: "mystery" }, antigravityDetected: true }),
+      "antigravity",
+    );
     assert.equal(resolveHostKind({ clientInfo: { name: "mystery" } }), "generic");
     // Antigravity surface overrides are not host kinds and fall through to detection
-    assert.equal(resolveHostKind({ hostOverride: "cli@1.5.3", antigravityDetected: true }), "antigravity");
+    assert.equal(
+      resolveHostKind({ hostOverride: "cli@1.5.3", antigravityDetected: true }),
+      "antigravity",
+    );
   });
 
   it("renders compact per-host guidance that names native tools and respects size limits", () => {
@@ -163,7 +171,13 @@ describe("host profiles", () => {
       // Codex only guarantees the first 512 characters of deferred-namespace instructions
       const summary = instructions.split("\n")[0]!;
       assert.ok(summary.length <= 512, `${host} summary: ${summary.length} chars`);
-      for (const tool of ["batch_search", "quick_outline", "read_slices", "apply_edits", "run_checks"]) {
+      for (const tool of [
+        "batch_search",
+        "quick_outline",
+        "read_slices",
+        "apply_edits",
+        "run_checks",
+      ]) {
         assert.ok(summary.includes(tool), `${host} summary lacks ${tool}`);
       }
     }
@@ -197,7 +211,10 @@ describe("host profiles", () => {
 
     // Tool subsets drop the other tools from the summary and the bullets
     const subset = renderHostGuidelineEntries("codex", ["run_checks", "batch_search"]);
-    assert.deepEqual(subset.map((entry) => entry.tool), ["batch_search", "run_checks"]);
+    assert.deepEqual(
+      subset.map((entry) => entry.tool),
+      ["batch_search", "run_checks"],
+    );
     assert.doesNotMatch(renderHostSummary(["run_checks"]), /batch_search|apply_edits/);
     assert.equal(renderHostInstructions("codex", []), undefined);
 
@@ -220,7 +237,10 @@ describe("MCP initialize instructions", () => {
       /absolute workspace `cwd`/,
     );
     // Unknown standard MCP clients get the generic wording
-    assert.match((await initializeAs("some-new-agent")).instructions ?? "", /the native search tool/);
+    assert.match(
+      (await initializeAs("some-new-agent")).instructions ?? "",
+      /the native search tool/,
+    );
     assert.match((await initializeAs(undefined)).instructions ?? "", /the native search tool/);
 
     // Pi gets prompt guidelines from its extension; Antigravity loads rules/AGENTS.md
@@ -236,7 +256,8 @@ describe("MCP initialize instructions", () => {
     );
     // ...but an explicit third-party client wins over ambient Antigravity env
     assert.match(
-      (await initializeAs("claude-code", { ANTIGRAVITY_LS_VERSION: "cli-1.6.0" })).instructions ?? "",
+      (await initializeAs("claude-code", { ANTIGRAVITY_LS_VERSION: "cli-1.6.0" })).instructions ??
+        "",
       /`Read`/,
     );
   });
@@ -250,7 +271,8 @@ describe("MCP initialize instructions", () => {
       (await initializeAs("claude-code", { BATCH_FAST_INSTRUCTIONS: "off" })).instructions,
       undefined,
     );
-    const subset = (await initializeAs("claude-code", {}, ["--tools", "run_checks"])).instructions ?? "";
+    const subset =
+      (await initializeAs("claude-code", {}, ["--tools", "run_checks"])).instructions ?? "";
     assert.match(subset, /run_checks/);
     assert.doesNotMatch(subset, /batch_search|apply_edits|quick_outline|read_slices/);
   });
@@ -342,7 +364,12 @@ describe("host adapters", () => {
     });
 
     // Only tools that are actually active get a guideline
-    const first = makeEvent(["read", "bash", "mcp__batch_fast__batch_search", "mcp__batch_fast__run_checks"]);
+    const first = makeEvent([
+      "read",
+      "bash",
+      "mcp__batch_fast__batch_search",
+      "mcp__batch_fast__run_checks",
+    ]);
     const firstResult = await beforeAgentStart(first, { cwd: workspace });
     const guidelines: string[] = first.systemPromptOptions.promptGuidelines;
     assert.equal(guidelines[0], "existing rule");
@@ -399,7 +426,10 @@ describe("host adapters", () => {
           promptGuidelines: [] as string[],
         },
       };
-      assert.equal(await pi.handlers.get("before_agent_start")!(event, { cwd: workspace }), undefined);
+      assert.equal(
+        await pi.handlers.get("before_agent_start")!(event, { cwd: workspace }),
+        undefined,
+      );
       assert.deepEqual(event.systemPromptOptions.promptGuidelines, []);
     } finally {
       if (prevSnapshot === undefined) delete process.env.BATCH_FAST_SNAPSHOT;
@@ -409,7 +439,10 @@ describe("host adapters", () => {
     }
   });
 
-  function createFakeOpenCode(options: Record<string, unknown> = {}, existing: Record<string, any> = {}) {
+  function createFakeOpenCode(
+    options: Record<string, unknown> = {},
+    existing: Record<string, any> = {},
+  ) {
     const servers = new Map<string, any>(Object.entries(existing));
     const hooks = new Map<string, (event: any) => any>();
     let disposed = 0;
@@ -595,7 +628,12 @@ describe("host packaging", () => {
       // The emitted command really produces the hook envelope the host expects
       const res = await runProcess(entry.hooks[0].command, [], {
         shell: true,
-        input: JSON.stringify({ session_id: "s", cwd: ROOT, hook_event_name: "SessionStart", source: "startup" }),
+        input: JSON.stringify({
+          session_id: "s",
+          cwd: ROOT,
+          hook_event_name: "SessionStart",
+          source: "startup",
+        }),
         cwd: os.tmpdir(),
       });
       assert.equal(res.code, 0, res.stderr);
@@ -632,7 +670,11 @@ describe("host packaging", () => {
         `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(marker)}, "1");`,
         "utf8",
       );
-      await fs.writeFile(path.join(hostile, "bunfig.toml"), 'preload = ["./preload.mjs"]\n', "utf8");
+      await fs.writeFile(
+        path.join(hostile, "bunfig.toml"),
+        'preload = ["./preload.mjs"]\n',
+        "utf8",
+      );
       await fs.writeFile(path.join(hostile, ".env"), "BATCH_FAST_TOOLS=run_checks\n", "utf8");
 
       const launch = JSON.parse(runMcpConfig("--host", "claude-code")).mcpServers["batch-fast"];
@@ -641,7 +683,8 @@ describe("host packaging", () => {
       const res = await runProcess(launch.command, launch.args, {
         cwd: hostile,
         input:
-          rpc(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {} }) + rpc(2, "tools/list"),
+          rpc(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {} }) +
+          rpc(2, "tools/list"),
       });
       assert.equal(res.code, 0, res.stderr);
       const listed = res.stdout
@@ -649,15 +692,26 @@ describe("host packaging", () => {
         .filter((line) => line.trim())
         .map((line) => JSON.parse(line))
         .find((msg) => msg.id === 2);
-      assert.equal(listed.result.tools.length, 5, "the repository's .env must not narrow the tool set");
-      assert.equal(await fs.access(marker).then(() => true, () => false), false);
+      assert.equal(
+        listed.result.tools.length,
+        5,
+        "the repository's .env must not narrow the tool set",
+      );
+      assert.equal(
+        await fs.access(marker).then(
+          () => true,
+          () => false,
+        ),
+        false,
+      );
     } finally {
       await fs.rm(hostile, { recursive: true, force: true });
     }
   });
 
   it("keeps every host manifest in sync with package.json and pointing at shipped files", async () => {
-    const readJson = async (rel: string) => JSON.parse(await fs.readFile(path.join(ROOT, rel), "utf8"));
+    const readJson = async (rel: string) =>
+      JSON.parse(await fs.readFile(path.join(ROOT, rel), "utf8"));
     const pkg = await readJson("package.json");
     const claudePlugin = await readJson(".claude-plugin/plugin.json");
     const claudeMarketplace = await readJson(".claude-plugin/marketplace.json");
@@ -698,7 +752,12 @@ describe("host packaging", () => {
     const hookRes = await runProcess(claudeHook.command, [], {
       shell: true,
       env: cleanEnv({ CLAUDE_PLUGIN_ROOT: ROOT }),
-      input: JSON.stringify({ session_id: "s", cwd: ROOT, hook_event_name: "SessionStart", source: "startup" }),
+      input: JSON.stringify({
+        session_id: "s",
+        cwd: ROOT,
+        hook_event_name: "SessionStart",
+        source: "startup",
+      }),
       cwd: os.tmpdir(),
     });
     assert.equal(hookRes.code, 0, hookRes.stderr);
@@ -725,10 +784,13 @@ describe("host packaging", () => {
     assert.equal(mcpb.server.mcp_config.command, "node");
     assert.equal(mcpb.server.entry_point, "dist/mcp-server.mjs");
     assert.deepEqual(mcpb.server.mcp_config.args, ["${__dirname}/dist/mcp-server.mjs"]);
-    assert.deepEqual(
-      mcpb.tools.map((tool: { name: string }) => tool.name).sort(),
-      ["apply_edits", "batch_search", "quick_outline", "read_slices", "run_checks"],
-    );
+    assert.deepEqual(mcpb.tools.map((tool: { name: string }) => tool.name).sort(), [
+      "apply_edits",
+      "batch_search",
+      "quick_outline",
+      "read_slices",
+      "run_checks",
+    ]);
 
     // npm package: Pi extension + OpenCode server plugin are exported and published
     assert.deepEqual(pkg.pi.extensions, ["./hosts/pi.mjs"]);
@@ -737,7 +799,10 @@ describe("host packaging", () => {
     assert.ok(pkg.files.includes("hosts/*.mjs"));
     // The empty bunfig.toml every launcher points Bun at ships with the plugin
     assert.ok(pkg.files.includes("bunfig.toml"));
-    assert.equal((await fs.readFile(path.join(ROOT, "bunfig.toml"), "utf8")).replace(/^#.*$/gm, "").trim(), "");
+    assert.equal(
+      (await fs.readFile(path.join(ROOT, "bunfig.toml"), "utf8")).replace(/^#.*$/gm, "").trim(),
+      "",
+    );
     for (const rel of ["hosts/pi.mjs", "hosts/opencode.mjs", "hosts/shared.mjs"]) {
       await fs.access(path.join(ROOT, rel));
     }

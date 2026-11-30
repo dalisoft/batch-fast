@@ -354,12 +354,8 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(brainMetrics.totalOutputTokens, 800);
 
     // Passing a single session dir (<id>/) also skips chunks/swarm/scratch
-    const singleSessionFiles = await collectTranscriptFiles([
-      path.join(brainDir, "sess-1"),
-    ]);
-    assert.deepEqual(singleSessionFiles, [
-      path.join(sess1Logs, "transcript_full.jsonl"),
-    ]);
+    const singleSessionFiles = await collectTranscriptFiles([path.join(brainDir, "sess-1")]);
+    assert.deepEqual(singleSessionFiles, [path.join(sess1Logs, "transcript_full.jsonl")]);
 
     // Passing an orphan brain session dir directly still ignores non-transcript jsonl
     const orphanDirect = path.join(brainDir, "sess-orphan");
@@ -428,11 +424,27 @@ describe("benchmark analyzer & CLI", () => {
       { args: { CommandLine: JSON.stringify("git -C /repo status -s") } },
       { args: { CommandLine: JSON.stringify('git -C "/my repo" --no-pager diff --stat') } },
       { args: { CommandLine: JSON.stringify('HOME=/tmp LC_ALL=C grep -rn "foo" src/') } },
-      { args: { CommandLine: JSON.stringify('FOO="bar baz" env LC_ALL=C rg -n "Map<String, Object>" src/') } },
+      {
+        args: {
+          CommandLine: JSON.stringify(
+            'FOO="bar baz" env LC_ALL=C rg -n "Map<String, Object>" src/',
+          ),
+        },
+      },
       { args: { CommandLine: JSON.stringify("cd /repo && GIT_PAGER=cat git -C /other log -n 5") } },
       { args: { CommandLine: JSON.stringify("cd /repo; rg foo src/ || true") } },
-      { args: { CommandLine: JSON.stringify('find . -name "*.ts" 2>/dev/null | sort | head -n 20') } },
-      { args: { CommandLine: JSON.stringify("git branch --show-current && git remote -v && git tag --list") } },
+      {
+        args: {
+          CommandLine: JSON.stringify('find . -name "*.ts" 2>/dev/null | sort | head -n 20'),
+        },
+      },
+      {
+        args: {
+          CommandLine: JSON.stringify(
+            "git branch --show-current && git remote -v && git tag --list",
+          ),
+        },
+      },
       { args: { CommandLine: JSON.stringify("git branch --color=always") } },
       { args: { CommandLine: JSON.stringify("git branch --color --list") } },
       { args: { CommandLine: JSON.stringify("git branch --abbrev=8 --list") } },
@@ -477,7 +489,11 @@ describe("benchmark analyzer & CLI", () => {
       { args: { CommandLine: JSON.stringify("find . -name '.DS_Store' -delete") } },
       { args: { CommandLine: JSON.stringify("find . -name '*.tmp' -exec rm {} +") } },
       // Chained, piped, and multi-line mutating commands
-      { args: { CommandLine: JSON.stringify("git remote -v && git push --follow-tags origin main") } },
+      {
+        args: {
+          CommandLine: JSON.stringify("git remote -v && git push --follow-tags origin main"),
+        },
+      },
       { args: { CommandLine: JSON.stringify("cd /repo && git status --short && npm run verify") } },
       { args: { CommandLine: JSON.stringify("ls -la /tmp\nmkdir -p /tmp/out") } },
       { args: { CommandLine: JSON.stringify("cat file.txt | tee out.txt") } },
@@ -519,11 +535,21 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(metrics.redundantSameTurnEditFileCalls, 2);
 
     const readonlyOnly = analyzeTranscriptSessions([
-      [{ type: "PLANNER_RESPONSE", tool_calls: readonlyCmds.map((c) => ({ name: "run_command", ...c })) }],
+      [
+        {
+          type: "PLANNER_RESPONSE",
+          tool_calls: readonlyCmds.map((c) => ({ name: "run_command", ...c })),
+        },
+      ],
     ]);
     assert.equal(readonlyOnly.readonlySearchRunCommandCalls, readonlyCmds.length);
     const nonReadonlyOnly = analyzeTranscriptSessions([
-      [{ type: "PLANNER_RESPONSE", tool_calls: nonReadonlyCmds.map((c) => ({ name: "run_command", ...c })) }],
+      [
+        {
+          type: "PLANNER_RESPONSE",
+          tool_calls: nonReadonlyCmds.map((c) => ({ name: "run_command", ...c })),
+        },
+      ],
     ]);
     assert.equal(nonReadonlyOnly.readonlySearchRunCommandCalls, 0);
   });
@@ -708,7 +734,8 @@ describe("benchmark analyzer & CLI", () => {
         JSON.stringify({
           type: "SYSTEM_MESSAGE",
           created_at: "2026-11-19T05:05:00Z",
-          content: "The following system message was injected by a SessionStart hook:\n[batch-fast startup snapshot] Workspace: /repo",
+          content:
+            "The following system message was injected by a SessionStart hook:\n[batch-fast startup snapshot] Workspace: /repo",
         }),
         JSON.stringify({
           type: "PLANNER_RESPONSE",
@@ -783,13 +810,7 @@ describe("benchmark analyzer & CLI", () => {
 
     const splitMd = execFileSync(
       process.execPath,
-      [
-        BENCHMARK_CLI,
-        "analyze",
-        splitDir,
-        "--since=2026-11-19T05:00:00Z",
-        "--split-usage",
-      ],
+      [BENCHMARK_CLI, "analyze", splitDir, "--since=2026-11-19T05:00:00Z", "--split-usage"],
       { encoding: "utf8" },
     );
     assert.match(splitMd, /# batch-fast Usage Split Benchmark/);
@@ -856,8 +877,14 @@ describe("benchmark analyzer & CLI", () => {
           cache_read_tokens: 185_000,
           output_tokens: 400,
           tool_calls: [
-            { name: "call_mcp_tool", arguments: { ServerName: "batch-fast_fast", ToolName: "read_slices", Arguments: {} } },
-            { name: "call_mcp_tool", arguments: { ServerName: "batch-fast_fast", ToolName: "batch_search", Arguments: {} } },
+            {
+              name: "call_mcp_tool",
+              arguments: { ServerName: "batch-fast_fast", ToolName: "read_slices", Arguments: {} },
+            },
+            {
+              name: "call_mcp_tool",
+              arguments: { ServerName: "batch-fast_fast", ToolName: "batch_search", Arguments: {} },
+            },
           ],
         }),
         JSON.stringify({
@@ -879,7 +906,10 @@ describe("benchmark analyzer & CLI", () => {
           tool_calls: [
             { name: "run_command", arguments: { CommandLine: "echo a" } },
             { name: "run_command", arguments: { CommandLine: "echo b" } },
-            { name: "call_mcp_tool", arguments: { ServerName: "batch-fast_fast", ToolName: "apply_edits", Arguments: {} } },
+            {
+              name: "call_mcp_tool",
+              arguments: { ServerName: "batch-fast_fast", ToolName: "apply_edits", Arguments: {} },
+            },
           ],
         }),
         JSON.stringify({ type: "GENERIC", created_at: "2026-11-19T12:00:11Z", content: "a" }),
@@ -887,7 +917,8 @@ describe("benchmark analyzer & CLI", () => {
         JSON.stringify({
           type: "GENERIC",
           created_at: "2026-11-19T12:00:13Z",
-          content: "Encountered error in step execution: Partial edit applied (1/2 file(s) written; 1 file(s) failed)",
+          content:
+            "Encountered error in step execution: Partial edit applied (1/2 file(s) written; 1 file(s) failed)",
         }),
       ].join("\n"),
     );
@@ -968,7 +999,11 @@ describe("benchmark analyzer & CLI", () => {
           tool_calls: [
             {
               name: "call_mcp_tool",
-              args: { ServerName: "batch-fast_fast", ToolName: "apply_edits", Arguments: { edits: [] } },
+              args: {
+                ServerName: "batch-fast_fast",
+                ToolName: "apply_edits",
+                Arguments: { edits: [] },
+              },
             },
           ],
         }),
@@ -984,7 +1019,15 @@ describe("benchmark analyzer & CLI", () => {
   it("discovers IDE/ACP --local brains, handles middle-truncated cmds, direct MCP arg corruption, git tag parity, and --since coordinator identity", async () => {
     // 1. --local discovers Antigravity IDE and ACP/T3 provider brains
     const multiHome = path.join(tmpDir, "multi-surface-home");
-    const ideLogs = path.join(multiHome, ".gemini", "antigravity-ide", "brain", "ide-1", ".system_generated", "logs");
+    const ideLogs = path.join(
+      multiHome,
+      ".gemini",
+      "antigravity-ide",
+      "brain",
+      "ide-1",
+      ".system_generated",
+      "logs",
+    );
     const acpLogs = path.join(
       multiHome,
       ".t3",
@@ -999,12 +1042,24 @@ describe("benchmark analyzer & CLI", () => {
       "logs",
     );
     const customGeminiHome = path.join(tmpDir, "custom-gemini-home");
-    const customGeminiLogs = path.join(customGeminiHome, "antigravity-acp", "brain", "gh-1", ".system_generated", "logs");
+    const customGeminiLogs = path.join(
+      customGeminiHome,
+      "antigravity-acp",
+      "brain",
+      "gh-1",
+      ".system_generated",
+      "logs",
+    );
     await fs.mkdir(ideLogs, { recursive: true });
     await fs.mkdir(acpLogs, { recursive: true });
     await fs.mkdir(customGeminiLogs, { recursive: true });
     const simpleTurn = (tok: number) =>
-      JSON.stringify({ type: "PLANNER_RESPONSE", created_at: "2026-11-20T10:00:00Z", output_tokens: tok, tool_calls: [] }) + "\n";
+      JSON.stringify({
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-11-20T10:00:00Z",
+        output_tokens: tok,
+        tool_calls: [],
+      }) + "\n";
     await fs.writeFile(path.join(ideLogs, "transcript.jsonl"), simpleTurn(150), "utf8");
     await fs.writeFile(path.join(acpLogs, "transcript.jsonl"), simpleTurn(250), "utf8");
     await fs.writeFile(path.join(customGeminiLogs, "transcript.jsonl"), simpleTurn(100), "utf8");
@@ -1039,11 +1094,20 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-20T10:00:00Z",
           output_tokens: 100,
           tool_calls: [
-            { name: "run_command", args: { CommandLine: '"rg foo src/\n<truncated 400 bytes>\n... bar/"' } },
-            { name: "run_command", args: { CommandLine: JSON.stringify("git tag --contains HEAD") } },
+            {
+              name: "run_command",
+              args: { CommandLine: '"rg foo src/\n<truncated 400 bytes>\n... bar/"' },
+            },
+            {
+              name: "run_command",
+              args: { CommandLine: JSON.stringify("git tag --contains HEAD") },
+            },
             { name: "run_command", args: { CommandLine: JSON.stringify("git tag --merged main") } },
             { name: "run_command", args: { CommandLine: JSON.stringify("git tag -v v0.2.5") } },
-            { name: "run_command", args: { CommandLine: JSON.stringify("git branch --merged main") } },
+            {
+              name: "run_command",
+              args: { CommandLine: JSON.stringify("git branch --merged main") },
+            },
           ],
         }),
         JSON.stringify({
@@ -1051,7 +1115,14 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-20T10:00:05Z",
           output_tokens: 100,
           tool_calls: [
-            { name: "call_mcp_tool", args: { ServerName: '"batch-fast_fast"', ToolName: '"read_slices"', Arguments: '{"slices":[{"path":"a.ts","ranges":true}]}' } },
+            {
+              name: "call_mcp_tool",
+              args: {
+                ServerName: '"batch-fast_fast"',
+                ToolName: '"read_slices"',
+                Arguments: '{"slices":[{"path":"a.ts","ranges":true}]}',
+              },
+            },
           ],
         }),
         JSON.stringify({
@@ -1064,7 +1135,10 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-20T10:00:08Z",
           output_tokens: 100,
           tool_calls: [
-            { name: "call_mcp_tool", args: { ServerName: '"batch-fast_fast"', ToolName: '"apply_edits"', Arguments: "{}" } },
+            {
+              name: "call_mcp_tool",
+              args: { ServerName: '"batch-fast_fast"', ToolName: '"apply_edits"', Arguments: "{}" },
+            },
           ],
         }),
         JSON.stringify({
@@ -1089,8 +1163,14 @@ describe("benchmark analyzer & CLI", () => {
     // 3. --since slicing after coordinator's initial USER_INPUT must NOT misclassify coordinator as a swarm worker,
     //    and direct filterStepsByTime also preserves worker + startup-snapshot identity
     const coordFile = path.join(tmpDir, "resumed-coord.jsonl");
-    await fs.writeFile(coordFile, edgeSteps.map((s) => JSON.stringify(s)).join("\n") + "\n", "utf8");
-    const slicedCoord = await analyzePaths([coordFile], { sinceMs: Date.parse("2026-11-20T09:30:00Z") });
+    await fs.writeFile(
+      coordFile,
+      edgeSteps.map((s) => JSON.stringify(s)).join("\n") + "\n",
+      "utf8",
+    );
+    const slicedCoord = await analyzePaths([coordFile], {
+      sinceMs: Date.parse("2026-11-20T09:30:00Z"),
+    });
     assert.equal(slicedCoord.sessions, 1);
     assert.equal(slicedCoord.swarmWorkerSessions, 0);
 
@@ -1129,8 +1209,18 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-20T11:00:00Z",
           output_tokens: 120,
           tool_calls: [
-            { name: "mcp_batch-fast_fast_quick_outline", args: { paths: ["src/a.ts", "src/b.ts"] } },
-            { name: "call_mcp_tool", args: { ServerName: '"batch-fast_fast"', ToolName: '"quick_outline"', Arguments: '{"paths":false}' } },
+            {
+              name: "mcp_batch-fast_fast_quick_outline",
+              args: { paths: ["src/a.ts", "src/b.ts"] },
+            },
+            {
+              name: "call_mcp_tool",
+              args: {
+                ServerName: '"batch-fast_fast"',
+                ToolName: '"quick_outline"',
+                Arguments: '{"paths":false}',
+              },
+            },
           ],
         }),
         JSON.stringify({
@@ -1174,7 +1264,11 @@ describe("benchmark analyzer & CLI", () => {
             { name: "read_file", args: { Path: "/repo/c.ts" } },
             {
               name: "call_mcp_tool",
-              args: { ServerName: '"batch-fast_fast"', ToolName: '"batch_search"', Arguments: "{}" },
+              args: {
+                ServerName: '"batch-fast_fast"',
+                ToolName: '"batch_search"',
+                Arguments: "{}",
+              },
             },
           ],
         }),
@@ -1301,8 +1395,14 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-22T04:10:00Z",
           output_tokens: 150,
           tool_calls: [
-            { name: "mcp_batch-fast_fast_batch_search", args: { queries: [{ type: "regex", pattern: "truncated" }] } },
-            { name: "mcp_batch-fast_fast_run_checks", args: { commands: [{ name: "test", command: "npm test" }] } },
+            {
+              name: "mcp_batch-fast_fast_batch_search",
+              args: { queries: [{ type: "regex", pattern: "truncated" }] },
+            },
+            {
+              name: "mcp_batch-fast_fast_run_checks",
+              args: { commands: [{ name: "test", command: "npm test" }] },
+            },
           ],
         }),
         JSON.stringify({
@@ -1364,8 +1464,14 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-22T05:00:00Z",
           output_tokens: 200,
           tool_calls: [
-            { name: "mcp_batch-fast_fast_batch_search", args: { queries: [{ type: "text", pattern: "a" }] } },
-            { name: "mcp_batch-fast_fast_batch_search", args: { queries: [{ type: "text", pattern: "b" }] } },
+            {
+              name: "mcp_batch-fast_fast_batch_search",
+              args: { queries: [{ type: "text", pattern: "a" }] },
+            },
+            {
+              name: "mcp_batch-fast_fast_batch_search",
+              args: { queries: [{ type: "text", pattern: "b" }] },
+            },
           ],
         }),
         JSON.stringify({
@@ -1389,8 +1495,18 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-22T05:00:05Z",
           output_tokens: 200,
           tool_calls: [
-            { name: "call_mcp_tool", args: { ServerName: '"batch-fast_fast"', ToolName: '"batch_search"', Arguments: "{}" } },
-            { name: "mcp_batch-fast_fast_apply_edits", args: { edits: [{ path: "a.ts", hunks: [{ target: "a", replacement: "b" }] }] } },
+            {
+              name: "call_mcp_tool",
+              args: {
+                ServerName: '"batch-fast_fast"',
+                ToolName: '"batch_search"',
+                Arguments: "{}",
+              },
+            },
+            {
+              name: "mcp_batch-fast_fast_apply_edits",
+              args: { edits: [{ path: "a.ts", hunks: [{ target: "a", replacement: "b" }] }] },
+            },
           ],
         }),
         JSON.stringify({
@@ -1415,7 +1531,10 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-22T05:00:10Z",
           output_tokens: 150,
           tool_calls: [
-            { name: "call_mcp_tool", args: { ServerName: '"batch-fast_fast"', ToolName: '"apply_edits"', Arguments: "{}" } },
+            {
+              name: "call_mcp_tool",
+              args: { ServerName: '"batch-fast_fast"', ToolName: '"apply_edits"', Arguments: "{}" },
+            },
           ],
         }),
         JSON.stringify({
@@ -1433,7 +1552,10 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-22T05:00:15Z",
           output_tokens: 100,
           tool_calls: [
-            { name: "mcp_batch-fast_fast_apply_edits", args: { edits: [{ path: "a.ts", hunks: [{ target: "b", replacement: "c" }] }] } },
+            {
+              name: "mcp_batch-fast_fast_apply_edits",
+              args: { edits: [{ path: "a.ts", hunks: [{ target: "b", replacement: "c" }] }] },
+            },
           ],
         }),
         JSON.stringify({
@@ -1476,7 +1598,10 @@ describe("benchmark analyzer & CLI", () => {
     assert.match(cmpMd, /batch-fast maxResults caps \| 0 \| 2 \|/);
     assert.match(cmpMd, /batch-fast verify failures \| 0 \| 2 \|/);
     assert.match(cmpMd, /batch-fast dispatch \(eager \/ lazy\) \| 2 \/ 0 \| 4 \/ 2 \|/);
-    assert.match(cmpMd, /Parallel leaks \(same-MCP \(diff-MCP\) \/ multi-run_command\) \| 0 \(1\) \/ 0 \| 1 \(1\) \/ 0 \|/);
+    assert.match(
+      cmpMd,
+      /Parallel leaks \(same-MCP \(diff-MCP\) \/ multi-run_command\) \| 0 \(1\) \/ 0 \| 1 \(1\) \/ 0 \|/,
+    );
 
     const splitUsageMd = formatUsageSplitMarkdown({
       overall: sm,
@@ -1593,9 +1718,27 @@ describe("benchmark analyzer & CLI", () => {
             },
           ],
         }),
-        JSON.stringify({ step_index: 2, type: "GENERIC", status: "DONE", created_at: "2026-11-23T09:00:01Z", content: "slice ok" }),
-        JSON.stringify({ step_index: 3, type: "GENERIC", status: "DONE", created_at: "2026-11-23T09:00:02Z", content: "rg match" }),
-        JSON.stringify({ step_index: 4, type: "GENERIC", status: "DONE", created_at: "2026-11-23T09:00:02Z", content: "sls match" }),
+        JSON.stringify({
+          step_index: 2,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T09:00:01Z",
+          content: "slice ok",
+        }),
+        JSON.stringify({
+          step_index: 3,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T09:00:02Z",
+          content: "rg match",
+        }),
+        JSON.stringify({
+          step_index: 4,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T09:00:02Z",
+          content: "sls match",
+        }),
         JSON.stringify({
           step_index: 5,
           type: "PLANNER_RESPONSE",
@@ -1608,7 +1751,9 @@ describe("benchmark analyzer & CLI", () => {
             },
             {
               name: "run_command",
-              args: { CommandLine: "node dist/mcp-server.mjs --cli edit --verify 'npm test' --json '{}'" },
+              args: {
+                CommandLine: "node dist/mcp-server.mjs --cli edit --verify 'npm test' --json '{}'",
+              },
             },
           ],
         }),
@@ -1617,14 +1762,16 @@ describe("benchmark analyzer & CLI", () => {
           type: "GENERIC",
           status: "DONE",
           created_at: "2026-11-23T09:00:04Z",
-          content: "Created At: 2026-11-23T09:00:03Z\nCompleted At: 2026-11-23T09:00:04Z\nCommand exited with code 1.\n\nCommand output:\nError: Invalid JSON input for 'apply_edits'",
+          content:
+            "Created At: 2026-11-23T09:00:03Z\nCompleted At: 2026-11-23T09:00:04Z\nCommand exited with code 1.\n\nCommand output:\nError: Invalid JSON input for 'apply_edits'",
         }),
         JSON.stringify({
           step_index: 7,
           type: "GENERIC",
           status: "DONE",
           created_at: "2026-11-23T09:00:05Z",
-          content: "Command exited with code 1.\n\nCommand output:\nApplied edits to 1 file(s):\n- a.ts: updated\n\nVerify [FAIL (exit 1) in 45ms] `npm test`:\nFAIL",
+          content:
+            "Command exited with code 1.\n\nCommand output:\nApplied edits to 1 file(s):\n- a.ts: updated\n\nVerify [FAIL (exit 1) in 45ms] `npm test`:\nFAIL",
         }),
       ].join("\n"),
     );
@@ -1661,8 +1808,7 @@ describe("benchmark analyzer & CLI", () => {
             {
               name: "run_command",
               args: {
-                CommandLine:
-                  "node dist/mcp-server.mjs --cli edit --verify 'npm test' --json '{}'",
+                CommandLine: "node dist/mcp-server.mjs --cli edit --verify 'npm test' --json '{}'",
               },
             },
             {
@@ -1713,7 +1859,10 @@ describe("benchmark analyzer & CLI", () => {
           created_at: "2026-11-23T09:15:00Z",
           output_tokens: 90,
           tool_calls: [
-            { name: "mcp_batch-fast_fast_apply_edits", args: { edits: [{ path: "a.ts", hunks: [{ target: "x", replacement: "y" }] }] } },
+            {
+              name: "mcp_batch-fast_fast_apply_edits",
+              args: { edits: [{ path: "a.ts", hunks: [{ target: "x", replacement: "y" }] }] },
+            },
           ],
         }),
         JSON.stringify({
@@ -1721,7 +1870,8 @@ describe("benchmark analyzer & CLI", () => {
           type: "GENERIC",
           status: "DONE",
           created_at: "2026-11-23T09:15:01Z",
-          content: "Applied edits to 1 file(s):\n- a.ts: updated (1 match), lines +0\n\nVerify [ERROR in 5ms] `bad-bin`:\nspawn ENOENT",
+          content:
+            "Applied edits to 1 file(s):\n- a.ts: updated (1 match), lines +0\n\nVerify [ERROR in 5ms] `bad-bin`:\nspawn ENOENT",
         }),
       ].join("\n"),
     );
@@ -1744,7 +1894,13 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 200,
           tool_calls: [{ name: "read_file", args: { Path: "a.ts" } }],
         }),
-        JSON.stringify({ step_index: 2, type: "GENERIC", status: "DONE", created_at: "2026-11-23T10:00:05Z", content: "ok" }),
+        JSON.stringify({
+          step_index: 2,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T10:00:05Z",
+          content: "ok",
+        }),
 
         // Turn 1: healthy hit (95%) + calls enter_plan_mode
         JSON.stringify({
@@ -1757,8 +1913,19 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 150,
           tool_calls: [{ name: "enter_plan_mode", args: {} }],
         }),
-        JSON.stringify({ step_index: 4, type: "GENERIC", status: "DONE", created_at: "2026-11-23T10:00:12Z", content: "Plan mode is on." }),
-        JSON.stringify({ step_index: 5, type: "SYSTEM_MESSAGE", created_at: "2026-11-23T10:00:12Z", content: "[plan review] Plan mode is on: this turn runs on the planning model." }),
+        JSON.stringify({
+          step_index: 4,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T10:00:12Z",
+          content: "Plan mode is on.",
+        }),
+        JSON.stringify({
+          step_index: 5,
+          type: "SYSTEM_MESSAGE",
+          created_at: "2026-11-23T10:00:12Z",
+          content: "[plan review] Plan mode is on: this turn runs on the planning model.",
+        }),
 
         // Turn 2: planModeSwitch miss (streak=1), then calls run_command that takes 90s
         JSON.stringify({
@@ -1771,7 +1938,13 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 120,
           tool_calls: [{ name: "run_command", args: { CommandLine: "npm test" } }],
         }),
-        JSON.stringify({ step_index: 7, type: "GENERIC", status: "DONE", created_at: "2026-11-23T10:01:45Z", content: "tests done" }),
+        JSON.stringify({
+          step_index: 7,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T10:01:45Z",
+          content: "tests done",
+        }),
 
         // Turn 3: activeSlowGap miss (90s active tool gap, streak=2), then ERROR_MESSAGE
         JSON.stringify({
@@ -1784,7 +1957,12 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 100,
           tool_calls: [{ name: "read_file", args: { Path: "b.ts" } }],
         }),
-        JSON.stringify({ step_index: 9, type: "ERROR_MESSAGE", created_at: "2026-11-23T10:04:00Z", content: "deadline exceeded" }),
+        JSON.stringify({
+          step_index: 9,
+          type: "ERROR_MESSAGE",
+          created_at: "2026-11-23T10:04:00Z",
+          content: "deadline exceeded",
+        }),
 
         // Turn 4: errorRetry miss (takes precedence over >=60s gap, streak=3), ends turn idle
         JSON.stringify({
@@ -1798,7 +1976,12 @@ describe("benchmark analyzer & CLI", () => {
           tool_calls: [],
         }),
         // Background task wakes up 15s later -> asyncWakeupFast (partial drop to system prompt 15k/63k, streak=4)
-        JSON.stringify({ step_index: 11, type: "SYSTEM_MESSAGE", created_at: "2026-11-23T10:04:20Z", content: "[Message] sender=conv/task-1 done" }),
+        JSON.stringify({
+          step_index: 11,
+          type: "SYSTEM_MESSAGE",
+          created_at: "2026-11-23T10:04:20Z",
+          content: "[Message] sender=conv/task-1 done",
+        }),
         JSON.stringify({
           step_index: 12,
           type: "PLANNER_RESPONSE",
@@ -1809,7 +1992,13 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 80,
           tool_calls: [{ name: "read_file", args: { Path: "c.ts" } }],
         }),
-        JSON.stringify({ step_index: 13, type: "GENERIC", status: "DONE", created_at: "2026-11-23T10:04:28Z", content: "ok" }),
+        JSON.stringify({
+          step_index: 13,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T10:04:28Z",
+          content: "ok",
+        }),
 
         // Turn 6: recovery hit (97%) -> closes 4-turn sustained collapse run!
         JSON.stringify({
@@ -1822,7 +2011,13 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 80,
           tool_calls: [{ name: "read_file", args: { Path: "d.ts" } }],
         }),
-        JSON.stringify({ step_index: 15, type: "GENERIC", status: "DONE", created_at: "2026-11-23T10:04:35Z", content: "ok" }),
+        JSON.stringify({
+          step_index: 15,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T10:04:35Z",
+          content: "ok",
+        }),
 
         // Turn 7: fastReplicaOrPrefixMiss (10s active tool loop, unexplained drop to 0)
         JSON.stringify({
@@ -1835,7 +2030,13 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 80,
           tool_calls: [{ name: "swarm_wait", args: { since: 1 } }],
         }),
-        JSON.stringify({ step_index: 17, type: "GENERIC", status: "DONE", created_at: "2026-11-23T10:07:30Z", content: "woke up" }),
+        JSON.stringify({
+          step_index: 17,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T10:07:30Z",
+          content: "woke up",
+        }),
 
         // Turn 8: idleOrWaitGap (170s blocking swarm_wait)
         JSON.stringify({
@@ -1848,7 +2049,13 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 80,
           tool_calls: [{ name: "read_file", args: { Path: "e.ts" } }],
         }),
-        JSON.stringify({ step_index: 19, type: "GENERIC", status: "DONE", created_at: "2026-11-23T10:07:35Z", content: "ok" }),
+        JSON.stringify({
+          step_index: 19,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T10:07:35Z",
+          content: "ok",
+        }),
 
         // Turn 9: compaction reset (69k -> 15k) -> NOT counted as non-compact miss, flushes streak (was 2, so not a >=3 run)
         JSON.stringify({
@@ -1861,7 +2068,13 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 80,
           tool_calls: [{ name: "read_file", args: { Path: "huge.ts" } }],
         }),
-        JSON.stringify({ step_index: 21, type: "GENERIC", status: "DONE", created_at: "2026-11-23T10:07:45Z", content: "huge" }),
+        JSON.stringify({
+          step_index: 21,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T10:07:45Z",
+          content: "huge",
+        }),
 
         // Turn 10: context dilution (prev 15k fully cached -> 15k cache_read out of 60k total = 25% HR, 100% retained -> NOT a miss!)
         JSON.stringify({
@@ -1874,7 +2087,13 @@ describe("benchmark analyzer & CLI", () => {
           output_tokens: 80,
           tool_calls: [{ name: "read_file", args: { Path: "f.ts" } }],
         }),
-        JSON.stringify({ step_index: 23, type: "GENERIC", status: "DONE", created_at: "2026-11-23T10:07:52Z", content: "ok" }),
+        JSON.stringify({
+          step_index: 23,
+          type: "GENERIC",
+          status: "DONE",
+          created_at: "2026-11-23T10:07:52Z",
+          content: "ok",
+        }),
 
         // Turn 11: explicit modelSwitch miss
         JSON.stringify({
@@ -1919,7 +2138,10 @@ describe("benchmark analyzer & CLI", () => {
     const clean = analyzeTranscriptSessions([[]]);
     const cmpMd = formatCompareMarkdown(m, clean);
     assert.match(cmpMd, /Prompt Cache misses \(non-compact\) \| 7 \| 0 \| -100\.0% \|/);
-    assert.match(cmpMd, /Sustained cache collapse \(>=3 misses\) \| 1 runs \(4t\) \| 0 runs \(0t\) \|/);
+    assert.match(
+      cmpMd,
+      /Sustained cache collapse \(>=3 misses\) \| 1 runs \(4t\) \| 0 runs \(0t\) \|/,
+    );
 
     const splitMd = formatUsageSplitMarkdown({
       overall: m,
@@ -1927,7 +2149,10 @@ describe("benchmark analyzer & CLI", () => {
       withBatchFast: clean,
     });
     assert.match(splitMd, /Prompt Cache misses \(non-compact\) \| 7 \| 7 \| 0 \| -100\.0% \|/);
-    assert.match(splitMd, /Sustained cache collapse \(>=3 misses\) \| 1 runs \(4t\) \| 1 runs \(4t\) \| 0 runs \(0t\) \|/);
+    assert.match(
+      splitMd,
+      /Sustained cache collapse \(>=3 misses\) \| 1 runs \(4t\) \| 1 runs \(4t\) \| 0 runs \(0t\) \|/,
+    );
   });
 
   it("streams transcript JSONL line-by-line with full parity to parseTranscriptJsonl", async () => {
@@ -1987,8 +2212,8 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(fromStream[fromStream.length - 1]?.step_index, 999);
 
     // Rejects cleanly on unreadable targets (missing path and directory)
-    await assert.rejects(
-      () => parseTranscriptJsonlFile(path.join(streamDir, "does-not-exist.jsonl")),
+    await assert.rejects(() =>
+      parseTranscriptJsonlFile(path.join(streamDir, "does-not-exist.jsonl")),
     );
     await assert.rejects(() => parseTranscriptJsonlFile(streamDir));
   });
@@ -2113,7 +2338,10 @@ describe("benchmark analyzer & CLI", () => {
                 ServerName: '"batch-fast_fast"',
                 ToolName: '"run_checks"',
                 Arguments: JSON.stringify({
-                  commands: JSON.stringify([{ command: "npm run typecheck" }, { command: "npm test" }]),
+                  commands: JSON.stringify([
+                    { command: "npm run typecheck" },
+                    { command: "npm test" },
+                  ]),
                 }),
               },
             },
@@ -2145,7 +2373,7 @@ describe("benchmark analyzer & CLI", () => {
               name: "run_command",
               args: {
                 CommandLine:
-                  'batch-fast mcp --cli check --output-mode full --json \'["npm test"]\'',
+                  "batch-fast mcp --cli check --output-mode full --json '[\"npm test\"]'",
               },
             },
             // 7. --cli via node scripts/install.mjs mcp: --stdin (unknown cmd count -> not single-cmd)
@@ -2159,7 +2387,8 @@ describe("benchmark analyzer & CLI", () => {
             {
               name: "run_command",
               args: {
-                CommandLine: 'npx --yes batch-fast-mcp --cli check --full --compact "npm run lint" "npm test"',
+                CommandLine:
+                  'npx --yes batch-fast-mcp --cli check --full --compact "npm run lint" "npm test"',
               },
             },
             // 9. env -u VAR + corrupted --json commands array must not count as single-cmd
@@ -2167,7 +2396,7 @@ describe("benchmark analyzer & CLI", () => {
               name: "run_command",
               args: {
                 CommandLine:
-                  'env -u BATCH_FAST_TOOLS node dist/mcp-server.mjs --cli check --json \'{"commands":[false]}\'',
+                  "env -u BATCH_FAST_TOOLS node dist/mcp-server.mjs --cli check --json '{\"commands\":[false]}'",
               },
             },
             // Non-cli commands must NOT match as --cli
@@ -2200,15 +2429,24 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(m.totalLogicalOps, 14);
 
     const md = formatMetricsMarkdown(m);
-    assert.match(md, /run_checks hygiene \(full-mode \/ single-cmd\) \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \|/);
+    assert.match(
+      md,
+      /run_checks hygiene \(full-mode \/ single-cmd\) \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \|/,
+    );
     const cmpMd = formatCompareMarkdown(analyzeTranscriptSessions([]), m);
-    assert.match(cmpMd, /run_checks hygiene \(full-mode \/ single-cmd\) \| - \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \| - \|/);
+    assert.match(
+      cmpMd,
+      /run_checks hygiene \(full-mode \/ single-cmd\) \| - \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \| - \|/,
+    );
     const splitMd = formatUsageSplitMarkdown({
       overall: m,
       withBatchFast: m,
       withoutBatchFast: analyzeTranscriptSessions([]),
     });
-    assert.match(splitMd, /run_checks hygiene \(full-mode \/ single-cmd\) \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \| - \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \| - \|/);
+    assert.match(
+      splitMd,
+      /run_checks hygiene \(full-mode \/ single-cmd\) \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \| - \| 4\/9 \(44\.4%\) \/ 3\/9 \(33\.3%\) \| - \|/,
+    );
   });
 
   it("splits multimodal media and >=180k turns between USER_INPUT and tool-loaded GENERIC media (Issue #59)", () => {
@@ -2295,7 +2533,10 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(m.multimodalHighCtxUserOnlyTurns, 3);
     assert.equal(m.multimodalHighCtxToolTurns, 1);
     assert.equal(m.userMediaCount + m.toolMediaCount, m.mediaLoadedCount);
-    assert.equal(m.multimodalHighCtxUserOnlyTurns + m.multimodalHighCtxToolTurns, m.multimodalHighCtxTurns);
+    assert.equal(
+      m.multimodalHighCtxUserOnlyTurns + m.multimodalHighCtxToolTurns,
+      m.multimodalHighCtxTurns,
+    );
 
     const md = formatMetricsMarkdown(m);
     assert.match(
@@ -2303,7 +2544,10 @@ describe("benchmark analyzer & CLI", () => {
       /Multimodal >=180k turns \(media loaded\) \| 4 \(tool:1, user-only:3; 4 media: user:3, tool:1\) \|/,
     );
     const cmpMd = formatCompareMarkdown(analyzeTranscriptSessions([userOnlySession]), m);
-    assert.match(cmpMd, /Multimodal >=180k turns \| 2 \(tool:0, user:2; u2\/t0\) \| 4 \(tool:1, user:3; u3\/t1\) \| \+100\.0% \|/);
+    assert.match(
+      cmpMd,
+      /Multimodal >=180k turns \| 2 \(tool:0, user:2; u2\/t0\) \| 4 \(tool:1, user:3; u3\/t1\) \| \+100\.0% \|/,
+    );
   });
 
   it("computes logical-op packing, classifies main/subagent/swarm sessions, and stratifies --split-usage (Issue #59)", async () => {
@@ -2356,7 +2600,15 @@ describe("benchmark analyzer & CLI", () => {
             name: "mcp_batch-fast_fast_read_slices",
             args: {
               outlines: "src/c.ts",
-              slices: [{ path: "src/a.ts", ranges: [[1, 20], [50, 70]] }],
+              slices: [
+                {
+                  path: "src/a.ts",
+                  ranges: [
+                    [1, 20],
+                    [50, 70],
+                  ],
+                },
+              ],
               lineRanges: ["C:\\repo\\src\\b.ts:L10-L30,L40-L60"],
             },
           },
@@ -2495,10 +2747,26 @@ describe("benchmark analyzer & CLI", () => {
       JSON.stringify({ type: "GENERIC", created_at: "2026-11-26T03:30:07Z", content: "ok" }),
     ];
 
-    await fs.writeFile(path.join(stratifyDir, "main-with.jsonl"), mainWithFast.join("\n") + "\n", "utf8");
-    await fs.writeFile(path.join(stratifyDir, "main-without.jsonl"), mainWithoutFast.join("\n") + "\n", "utf8");
-    await fs.writeFile(path.join(stratifyDir, "subagent.jsonl"), researchSubagent.join("\n") + "\n", "utf8");
-    await fs.writeFile(path.join(stratifyDir, "swarm.jsonl"), swarmWorker.join("\n") + "\n", "utf8");
+    await fs.writeFile(
+      path.join(stratifyDir, "main-with.jsonl"),
+      mainWithFast.join("\n") + "\n",
+      "utf8",
+    );
+    await fs.writeFile(
+      path.join(stratifyDir, "main-without.jsonl"),
+      mainWithoutFast.join("\n") + "\n",
+      "utf8",
+    );
+    await fs.writeFile(
+      path.join(stratifyDir, "subagent.jsonl"),
+      researchSubagent.join("\n") + "\n",
+      "utf8",
+    );
+    await fs.writeFile(
+      path.join(stratifyDir, "swarm.jsonl"),
+      swarmWorker.join("\n") + "\n",
+      "utf8",
+    );
 
     const split = await analyzePathsByUsage([stratifyDir]);
     assert.equal(split.overall.sessions, 4);
@@ -2532,16 +2800,26 @@ describe("benchmark analyzer & CLI", () => {
 
     // Verify markdown renders session types, logical ops, turns/10 ops, and Main Sessions Only apples-to-apples table
     const md = formatUsageSplitMarkdown(split);
-    assert.match(md, /\| Session types \(main \/ subagent \/ swarm\) \| 2 \/ 1 \/ 1 \| 1 \/ 1 \/ 0 \| 1 \/ 0 \/ 1 \| - \|/);
-    assert.match(md, /\| Logical ops \(batch-fast avg packing\) \| 30 \(batch-fast: 23, 2\.88x avg\) \| 6 \| 24 \(batch-fast: 23, 2\.88x avg\) \| - \|/);
+    assert.match(
+      md,
+      /\| Session types \(main \/ subagent \/ swarm\) \| 2 \/ 1 \/ 1 \| 1 \/ 1 \/ 0 \| 1 \/ 0 \/ 1 \| - \|/,
+    );
+    assert.match(
+      md,
+      /\| Logical ops \(batch-fast avg packing\) \| 30 \(batch-fast: 23, 2\.88x avg\) \| 6 \| 24 \(batch-fast: 23, 2\.88x avg\) \| - \|/,
+    );
     assert.match(md, /## Main Sessions Only \(Apples-to-Apples\)/);
     assert.match(md, /\| LLM turns \/ 10 logical ops \| 3\.50 \| 10\.00 \| 1\.88 \| -81\.2% \|/);
 
     // Verify CLI --split-usage --json emits bySessionKind end-to-end
     const splitCliJson = JSON.parse(
-      execFileSync(process.execPath, [BENCHMARK_CLI, "analyze", stratifyDir, "--split-usage", "--json"], {
-        encoding: "utf8",
-      }),
+      execFileSync(
+        process.execPath,
+        [BENCHMARK_CLI, "analyze", stratifyDir, "--split-usage", "--json"],
+        {
+          encoding: "utf8",
+        },
+      ),
     );
     assert.equal(splitCliJson.overall.totalLogicalOps, 30);
     assert.equal(splitCliJson.bySessionKind.main.withBatchFast.avgBatchFastPacking, 3.2);
@@ -2608,7 +2886,14 @@ describe("benchmark analyzer & CLI", () => {
     const isoGemini = path.join(tmpDir, "iso-gemini-home");
     const surfaces = ["antigravity", "antigravity-acp", "antigravity-cli", "antigravity-ide"];
     for (const surface of surfaces) {
-      const logDir = path.join(isoGemini, surface, "brain", `${surface}-1`, ".system_generated", "logs");
+      const logDir = path.join(
+        isoGemini,
+        surface,
+        "brain",
+        `${surface}-1`,
+        ".system_generated",
+        "logs",
+      );
       await fs.mkdir(logDir, { recursive: true });
       await fs.writeFile(
         path.join(logDir, "transcript.jsonl"),
@@ -2657,7 +2942,12 @@ describe("benchmark analyzer & CLI", () => {
         ],
       },
       { type: "GENERIC", tool_call_id: "c1", created_at: "2026-11-27T01:00:05Z", content: "ok" },
-      { type: "GENERIC", tool_call_id: "c2", created_at: "2026-11-27T01:01:35Z", content: "Applied edits to 1 file(s):" },
+      {
+        type: "GENERIC",
+        tool_call_id: "c2",
+        created_at: "2026-11-27T01:01:35Z",
+        content: "Applied edits to 1 file(s):",
+      },
       // Turn 2: update_focus (+3s) + 2 edit_file (+10s, +135s), nextPlanner (+140s) -> llmSec=10s, streamWaitSec=125s, toolExec=5s, longSse60s=+1, longSse120s=1
       {
         type: "PLANNER_RESPONSE",
@@ -2678,7 +2968,7 @@ describe("benchmark analyzer & CLI", () => {
       {
         type: "ERROR_MESSAGE",
         created_at: "2026-11-27T01:03:58Z",
-        error: 'API error (attempt 1): stream reading error: unexpected EOF',
+        error: "API error (attempt 1): stream reading error: unexpected EOF",
       },
       // Turn 3: --cli search using --query and --paths aliases (2 logical ops) + --cli check --file/--from-file (not miscounted as single shell cmd)
       {
@@ -2706,8 +2996,18 @@ describe("benchmark analyzer & CLI", () => {
           },
         ],
       },
-      { type: "GENERIC", tool_call_id: "c6", created_at: "2026-11-27T01:04:05Z", content: "Command exited with code 0.\n\n## Query 1\n" },
-      { type: "GENERIC", tool_call_id: "c7", created_at: "2026-11-27T01:04:05Z", content: "Checks: 2/2 passed\n" },
+      {
+        type: "GENERIC",
+        tool_call_id: "c6",
+        created_at: "2026-11-27T01:04:05Z",
+        content: "Command exited with code 0.\n\n## Query 1\n",
+      },
+      {
+        type: "GENERIC",
+        tool_call_id: "c7",
+        created_at: "2026-11-27T01:04:05Z",
+        content: "Checks: 2/2 passed\n",
+      },
       // Turn 4: errored PLANNER_RESPONSE WITH non-zero ctxTok still counts as network disconnect
       {
         type: "PLANNER_RESPONSE",
@@ -2779,13 +3079,19 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(edgeMetrics.networkErrorCount, 2);
 
     const cmpMd = formatCompareMarkdown(m, edgeMetrics);
-    assert.match(cmpMd, /\| Long SSE turns \(>=60s \/ >=120s\) \| 2 \/ 1 \| 0 \/ 0 \| -100\.0% \/ -100\.0% \|/);
+    assert.match(
+      cmpMd,
+      /\| Long SSE turns \(>=60s \/ >=120s\) \| 2 \/ 1 \| 0 \/ 0 \| -100\.0% \/ -100\.0% \|/,
+    );
     const splitMd = formatUsageSplitMarkdown({
       overall: m,
       withoutBatchFast: edgeMetrics,
       withBatchFast: m,
     });
-    assert.match(splitMd, /\| Long SSE turns \(>=60s \/ >=120s\) \| 2 \/ 1 \| 0 \/ 0 \| 2 \/ 1 \| - \|/);
+    assert.match(
+      splitMd,
+      /\| Long SSE turns \(>=60s \/ >=120s\) \| 2 \/ 1 \| 0 \/ 0 \| 2 \/ 1 \| - \|/,
+    );
     assert.match(splitMd, /\| Network\/SSE disconnect errors \| 2 \| 2 \| 2 \| - \|/);
   });
 });

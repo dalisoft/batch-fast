@@ -13,9 +13,23 @@ import {
 const HAS_RG = spawnSync("rg", ["--version"], { stdio: "ignore" }).status === 0;
 const SUPPORTED_PLATFORM = process.platform !== "win32";
 // The exclusions batch_search passes to ripgrep as `--glob=!**/<dir>/**`
-const EXCLUDED_DIRS = ["node_modules", ".git", "dist", "build", "target", "coverage", "__pycache__", ".venv", ".next"];
+const EXCLUDED_DIRS = [
+  "node_modules",
+  ".git",
+  "dist",
+  "build",
+  "target",
+  "coverage",
+  "__pycache__",
+  ".venv",
+  ".next",
+];
 
-async function write(root: string, rel: string, content: string | Buffer = "needle\n"): Promise<void> {
+async function write(
+  root: string,
+  rel: string,
+  content: string | Buffer = "needle\n",
+): Promise<void> {
   const full = path.join(root, rel);
   await fs.mkdir(path.dirname(full), { recursive: true });
   await fs.writeFile(full, content);
@@ -133,7 +147,9 @@ describe("ignore file parsing", () => {
   });
 });
 
-describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM ? false : "needs ripgrep on a POSIX system" }, () => {
+describe("searchable files match ripgrep", {
+  skip: HAS_RG && SUPPORTED_PLATFORM ? false : "needs ripgrep on a POSIX system",
+}, () => {
   let tmp = "";
 
   before(async () => {
@@ -151,14 +167,19 @@ describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM 
   ): Promise<void> => {
     const own = await ownFiles(cwd, target, opts);
     assert.ok(Array.isArray(own), `unexpected refusal for ${target}: ${JSON.stringify(own)}`);
-    assert.deepEqual(own, rgFiles(cwd, target, opts), `target ${target} ${JSON.stringify(opts.typeGlob ?? "")}`);
+    assert.deepEqual(
+      own,
+      rgFiles(cwd, target, opts),
+      `target ${target} ${JSON.stringify(opts.typeGlob ?? "")}`,
+    );
   };
 
   it("hidden files, whitelists and type filters", async () => {
     const cwd = path.join(tmp, "hidden");
     await fs.mkdir(path.join(cwd, ".git"), { recursive: true });
     await write(cwd, ".gitignore", "!.keep.txt\n");
-    for (const f of [".keep.txt", ".other.txt", ".hid.js", "a.js", ".hdir/in.js", "b.txt"]) await write(cwd, f);
+    for (const f of [".keep.txt", ".other.txt", ".hid.js", "a.js", ".hdir/in.js", "b.txt"])
+      await write(cwd, f);
     await compare(cwd, ".");
     await compare(cwd, ".", { typeGlob: "*.js" });
     assert.deepEqual(await ownFiles(cwd, "."), [".keep.txt", "a.js", "b.txt"]);
@@ -167,7 +188,14 @@ describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM 
 
   it("symlinks, default exclusions and an explicitly targeted excluded directory", async () => {
     const cwd = path.join(tmp, "links");
-    for (const f of ["real/a.txt", "node_modules/pkg/i.js", "dist/out.js", "src/dist/deep.js", "src/a.ts"]) await write(cwd, f);
+    for (const f of [
+      "real/a.txt",
+      "node_modules/pkg/i.js",
+      "dist/out.js",
+      "src/dist/deep.js",
+      "src/a.ts",
+    ])
+      await write(cwd, f);
     await fs.symlink("real", path.join(cwd, "linkdir"));
     await fs.symlink("real/a.txt", path.join(cwd, "linkfile.txt"));
     await compare(cwd, ".");
@@ -197,9 +225,24 @@ describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM 
     await write(cwd, ".rgignore", "!d.txt\n!b.txt\n");
     await write(cwd, "sub/.gitignore", "!keep.log\nlocal.txt\n");
     for (const f of [
-      "a.log", "a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "excluded.txt", "only-root.txt",
-      "sub/x.txt", "sub/y.txt", "sub/keep.log", "sub/drop.log", "sub/local.txt", "sub/only-root.txt", "sub/excluded.txt",
-      "inner/b.log", "inner/c.txt", "inner/sub/x.txt",
+      "a.log",
+      "a.txt",
+      "b.txt",
+      "c.txt",
+      "d.txt",
+      "e.txt",
+      "excluded.txt",
+      "only-root.txt",
+      "sub/x.txt",
+      "sub/y.txt",
+      "sub/keep.log",
+      "sub/drop.log",
+      "sub/local.txt",
+      "sub/only-root.txt",
+      "sub/excluded.txt",
+      "inner/b.log",
+      "inner/c.txt",
+      "inner/sub/x.txt",
     ]) {
       await write(cwd, f);
     }
@@ -212,7 +255,11 @@ describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM 
     assert.ok(Array.isArray(all));
     // Inside the nested repository the outer .gitignore no longer applies
     assert.ok(all.includes("inner/b.log") && all.includes("inner/sub/x.txt"));
-    assert.ok(all.includes("sub/keep.log") && !all.includes("sub/drop.log") && !all.includes("sub/excluded.txt"));
+    assert.ok(
+      all.includes("sub/keep.log") &&
+        !all.includes("sub/drop.log") &&
+        !all.includes("sub/excluded.txt"),
+    );
   });
 
   it("the exclude file of a linked work tree", async () => {
@@ -221,7 +268,13 @@ describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM 
     await write(base, "main/.git/worktrees/wt/commondir", "../..\n");
     await write(base, "wt/.git", `gitdir: ${path.join(base, "main/.git/worktrees/wt")}\n`);
     await write(base, "wt/.gitignore", "from-gitignore.txt\n");
-    for (const f of ["wt/from-exclude.txt", "wt/from-gitignore.txt", "wt/kept.txt", "wt/src/from-exclude.txt"]) await write(base, f);
+    for (const f of [
+      "wt/from-exclude.txt",
+      "wt/from-gitignore.txt",
+      "wt/kept.txt",
+      "wt/src/from-exclude.txt",
+    ])
+      await write(base, f);
     const cwd = path.join(base, "wt");
     await compare(cwd, ".");
     assert.deepEqual(await ownFiles(cwd, "."), ["kept.txt"]);
@@ -234,7 +287,8 @@ describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM 
     await write(home, "gi", "*.tmp\n/src/skip.txt\n");
     const cwd = path.join(base, "repo");
     await fs.mkdir(path.join(cwd, ".git"), { recursive: true });
-    for (const f of ["a.tmp", "src/skip.txt", "src/keep.txt", "skip.txt", "src/b.tmp"]) await write(cwd, f);
+    for (const f of ["a.tmp", "src/skip.txt", "src/keep.txt", "skip.txt", "src/b.tmp"])
+      await write(cwd, f);
     const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: "" };
     await compare(cwd, ".", { env });
     await compare(cwd, "src", { env });
@@ -262,10 +316,26 @@ describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM 
 
     const big = path.join(tmp, "big");
     for (let i = 0; i < 30; i++) await write(big, `f${i}.txt`);
-    const limited = await listSearchableFiles({ root: big, cwd: big, maxFiles: 10, maxDirs: 10, deadline: Date.now() + 30_000 });
-    assert.deepEqual(limited, { ok: false, reason: "the tree is too large for the in-process search", tooLarge: true });
+    const limited = await listSearchableFiles({
+      root: big,
+      cwd: big,
+      maxFiles: 10,
+      maxDirs: 10,
+      deadline: Date.now() + 30_000,
+    });
+    assert.deepEqual(limited, {
+      ok: false,
+      reason: "the tree is too large for the in-process search",
+      tooLarge: true,
+    });
 
-    const outside = await listSearchableFiles({ root: big, cwd, maxFiles: 10, maxDirs: 10, deadline: Date.now() + 30_000 });
+    const outside = await listSearchableFiles({
+      root: big,
+      cwd,
+      maxFiles: 10,
+      maxDirs: 10,
+      deadline: Date.now() + 30_000,
+    });
     assert.equal(outside.ok, false);
   });
 
@@ -279,9 +349,39 @@ describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM 
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const pick = <T,>(items: readonly T[]): T => items[Math.floor(rand() * items.length)]!;
-    const DIRS = ["src", "lib", "a", "b", "docs", "build", "dist", "node_modules", ".hidden", ".cfg", "out", "tmp", "x y", "gen"];
-    const FILES = ["a.ts", "b.js", "c.py", "d.log", "e.txt", ".env", ".hid.js", "Makefile", "f.pyc", "g.tmp", "README.md", "x.min.js", "tmp", "out"];
+    const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)]!;
+    const DIRS = [
+      "src",
+      "lib",
+      "a",
+      "b",
+      "docs",
+      "build",
+      "dist",
+      "node_modules",
+      ".hidden",
+      ".cfg",
+      "out",
+      "tmp",
+      "x y",
+      "gen",
+    ];
+    const FILES = [
+      "a.ts",
+      "b.js",
+      "c.py",
+      "d.log",
+      "e.txt",
+      ".env",
+      ".hid.js",
+      "Makefile",
+      "f.pyc",
+      "g.tmp",
+      "README.md",
+      "x.min.js",
+      "tmp",
+      "out",
+    ];
     const NAMES = [...DIRS, ...FILES];
     const pattern = (): string => {
       const base = pick([
@@ -306,9 +406,9 @@ describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM 
       return (rand() < 0.3 ? "!" : "") + base + (rand() < 0.1 ? "   " : "");
     };
     const ignoreFile = (): string =>
-      Array.from({ length: 1 + Math.floor(rand() * 5) }, () => (rand() < 0.15 ? pick(["# note", "", "\\#x"]) : pattern())).join(
-        rand() < 0.2 ? "\r\n" : "\n",
-      ) + "\n";
+      Array.from({ length: 1 + Math.floor(rand() * 5) }, () =>
+        rand() < 0.15 ? pick(["# note", "", "\\#x"]) : pattern(),
+      ).join(rand() < 0.2 ? "\r\n" : "\n") + "\n";
 
     let compared = 0;
     for (let n = 0; n < 60; n++) {
@@ -334,10 +434,14 @@ describe("searchable files match ripgrep", { skip: HAS_RG && SUPPORTED_PLATFORM 
         if (rand() < 0.08) await write(cwd, path.posix.join(dir, ".rgignore"), ignoreFile());
         if (dir === "" ? rand() < 0.8 : rand() < 0.1) {
           await fs.mkdir(path.join(cwd, dir, ".git", "info"), { recursive: true });
-          if (rand() < 0.4) await write(cwd, path.posix.join(dir, ".git/info/exclude"), ignoreFile());
+          if (rand() < 0.4)
+            await write(cwd, path.posix.join(dir, ".git/info/exclude"), ignoreFile());
         }
       }
-      const targets = [".", ...dirs.filter((d) => d && !d.split("/").some((seg) => seg.startsWith("."))).slice(0, 3)];
+      const targets = [
+        ".",
+        ...dirs.filter((d) => d && !d.split("/").some((seg) => seg.startsWith("."))).slice(0, 3),
+      ];
       for (const target of targets) {
         for (const typeGlob of [undefined, "*.js"]) {
           await compare(cwd, target, { typeGlob });

@@ -42,7 +42,8 @@ const argvList = process.argv.slice(2);
 const args = new Set(argvList);
 const JSON_MODE = args.has("--json");
 const HEAVY = args.has("--scale=heavy");
-const REAL_REPO_ARG = argvList.find((a) => a.startsWith("--real-repo="))?.slice("--real-repo=".length) || "";
+const REAL_REPO_ARG =
+  argvList.find((a) => a.startsWith("--real-repo="))?.slice("--real-repo=".length) || "";
 const FILE_COUNT = HEAVY ? 5000 : 2500;
 const NOISE_COUNT = HEAVY ? 1000 : 500;
 
@@ -128,7 +129,9 @@ class McpTestClient {
     });
     this.child.on("exit", (code, sig) => {
       for (const [, p] of this.pending) {
-        p.reject(new Error(`MCP server exited early (code=${code}, sig=${sig}): ${this.stderrBuf}`));
+        p.reject(
+          new Error(`MCP server exited early (code=${code}, sig=${sig}): ${this.stderrBuf}`),
+        );
       }
       this.pending.clear();
     });
@@ -203,8 +206,14 @@ class McpTestClient {
       }, 30_000);
       timer.unref();
       this.pending.set(key, {
-        resolve: (v) => { clearTimeout(timer); resolve(v); },
-        reject: (e) => { clearTimeout(timer); reject(e); },
+        resolve: (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        reject: (e) => {
+          clearTimeout(timer);
+          reject(e);
+        },
       });
       this.#writeRaw(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
     });
@@ -222,8 +231,14 @@ class McpTestClient {
       }, 5_000);
       timer.unref();
       this.pending.set("__null__", {
-        resolve: (v) => { clearTimeout(timer); resolve(v); },
-        reject: (e) => { clearTimeout(timer); reject(e); },
+        resolve: (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        reject: (e) => {
+          clearTimeout(timer);
+          reject(e);
+        },
       });
       this.#writeRaw(rawString);
     });
@@ -249,12 +264,19 @@ class McpTestClient {
     this.child = null;
     await new Promise((resolve) => {
       const timer = setTimeout(() => {
-        try { child.kill("SIGKILL"); } catch {}
+        try {
+          child.kill("SIGKILL");
+        } catch {}
         resolve();
       }, 3000);
       timer.unref();
-      child.once("exit", () => { clearTimeout(timer); resolve(); });
-      try { child.stdin.end(); } catch {}
+      child.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      try {
+        child.stdin.end();
+      } catch {}
     });
   }
 }
@@ -337,7 +359,9 @@ async function buildLargeMonorepo(rootDir) {
         `export interface ModuleConfig_${i} { id: number; enabled: boolean; }`,
         `export function computeMetrics_${i}(input: number): number {`,
         `  const tag = "${isHot ? "HOT_STRESS_TOKEN" : "normal_tok"}";`,
-        isRare ? `  const needle = "RARE_MULTILINE_START"\n    + "_RARE_MULTILINE_END_${i}";` : `  const v = input * ${(i % 7) + 1};`,
+        isRare
+          ? `  const needle = "RARE_MULTILINE_START"\n    + "_RARE_MULTILINE_END_${i}";`
+          : `  const v = input * ${(i % 7) + 1};`,
         `  return ${i} + (tag.length > 0 ? input : 0);`,
         `}`,
         `export class WorkerService_${i} {`,
@@ -379,7 +403,8 @@ async function buildLargeMonorepo(rootDir) {
     file: path.join(rootDir, "docs/guides/cjk-emoji-flood.md"),
     body: Array.from(
       { length: 200 },
-      (_, i) => `第${i + 1}条：🔥🚀 并发压测多字节锚点 CJK_FLOOD_TOKEN — 汉字与表情混排边界校验_${"中文测试".repeat(10)}`,
+      (_, i) =>
+        `第${i + 1}条：🔥🚀 并发压测多字节锚点 CJK_FLOOD_TOKEN — 汉字与表情混排边界校验_${"中文测试".repeat(10)}`,
     ).join("\n"),
   });
 
@@ -393,7 +418,16 @@ async function buildLargeMonorepo(rootDir) {
   execFileSync("git", ["init", "-q"], { cwd: rootDir });
   execFileSync("git", ["config", "user.email", "stress@batch-fast.local"], { cwd: rootDir });
   execFileSync("git", ["config", "user.name", "Stress Bench"], { cwd: rootDir });
-  execFileSync("git", ["add", "package.json", "docs/guides/cjk-emoji-flood.md", "packages/api/src/routes/mod_0000.ts"], { cwd: rootDir });
+  execFileSync(
+    "git",
+    [
+      "add",
+      "package.json",
+      "docs/guides/cjk-emoji-flood.md",
+      "packages/api/src/routes/mod_0000.ts",
+    ],
+    { cwd: rootDir },
+  );
   execFileSync("git", ["commit", "-q", "-m", "chore: initial stress fixture"], { cwd: rootDir });
   for (let c = 1; c <= 12; c++) {
     const p = path.join(rootDir, "config", `release_${c}.json`);
@@ -402,7 +436,11 @@ async function buildLargeMonorepo(rootDir) {
     execFileSync("git", ["commit", "-q", "-m", `feat: add release config ${c}`], { cwd: rootDir });
   }
   // Leave some dirty + untracked files for realistic git status
-  await fs.appendFile(path.join(rootDir, "packages/api/src/routes/mod_0000.ts"), "\n// dirty line\n", "utf8");
+  await fs.appendFile(
+    path.join(rootDir, "packages/api/src/routes/mod_0000.ts"),
+    "\n// dirty line\n",
+    "utf8",
+  );
 
   return +(performance.now() - t0).toFixed(1);
 }
@@ -413,16 +451,37 @@ async function buildLargeMonorepo(rootDir) {
 
 async function runScenario1BatchSearch(client, nodeFallbackClient, monoDir) {
   const mixed20Queries = [
-    { type: "text", pattern: "HOT_STRESS_TOKEN", outputMode: "files_with_matches", maxResults: 100 },
-    { type: "text", pattern: "HOT_STRESS_TOKEN", outputMode: "count", fileType: "ts", maxResults: 50 },
+    {
+      type: "text",
+      pattern: "HOT_STRESS_TOKEN",
+      outputMode: "files_with_matches",
+      maxResults: 100,
+    },
+    {
+      type: "text",
+      pattern: "HOT_STRESS_TOKEN",
+      outputMode: "count",
+      fileType: "ts",
+      maxResults: 50,
+    },
     { type: "regex", pattern: "computeMetrics_\\d+\\(", fileType: "ts", maxResults: 40 },
-    { type: "regex", pattern: "RARE_MULTILINE_START.*RARE_MULTILINE_END_\\d+", multiline: true, fileType: "ts" },
+    {
+      type: "regex",
+      pattern: "RARE_MULTILINE_START.*RARE_MULTILINE_END_\\d+",
+      multiline: true,
+      fileType: "ts",
+    },
     { type: "text", pattern: "BillingService_1004", fileType: "java" },
     { type: "text", pattern: "def process_1005", fileType: "py" },
     { type: "text", pattern: "RunEngine_1006", fileType: "go" },
     { type: "text", pattern: "execute_1007", fileType: "rust" },
     { type: "text", pattern: "Actor_1008", fileType: "gd" },
-    { type: "text", pattern: "CJK_FLOOD_TOKEN", path: "docs/guides/cjk-emoji-flood.md", maxResults: 150 },
+    {
+      type: "text",
+      pattern: "CJK_FLOOD_TOKEN",
+      path: "docs/guides/cjk-emoji-flood.md",
+      maxResults: 150,
+    },
     { type: "glob", pattern: "**/*.ts", path: "packages/api", maxResults: 50 },
     { type: "glob", pattern: "**/*.json", path: "config", sortBy: "mtime", maxResults: 20 },
     { type: "glob", pattern: "mod_000|mod_001", path: "packages/api/src/routes" }, // triggers auto-recovery
@@ -458,7 +517,7 @@ async function runScenario1BatchSearch(client, nodeFallbackClient, monoDir) {
   }
   const serialLocalMs = +(performance.now() - serialStart).toFixed(1);
   const rgP50 = percentile(rgTimes, 50);
-  const simulatedRemoteSavedSec = +(((20 - 1) * 1.8)).toFixed(1);
+  const simulatedRemoteSavedSec = +((20 - 1) * 1.8).toFixed(1);
 
   // 1c. Extreme CJK/emoji flood (200 heavy matches in single query)
   const floodRes = await client.callTool("batch_search", {
@@ -476,8 +535,19 @@ async function runScenario1BatchSearch(client, nodeFallbackClient, monoDir) {
   const nodeFallbackRes = await nodeFallbackClient.callTool("batch_search", {
     cwd: monoDir,
     queries: [
-      { type: "text", pattern: "HOT_STRESS_TOKEN", outputMode: "count", fileType: "ts", maxResults: 40 },
-      { type: "regex", pattern: "RARE_MULTILINE_START.*RARE_MULTILINE_END_\\d+", multiline: true, fileType: "ts" },
+      {
+        type: "text",
+        pattern: "HOT_STRESS_TOKEN",
+        outputMode: "count",
+        fileType: "ts",
+        maxResults: 40,
+      },
+      {
+        type: "regex",
+        pattern: "RARE_MULTILINE_START.*RARE_MULTILINE_END_\\d+",
+        multiline: true,
+        fileType: "ts",
+      },
       { type: "fuzzy", pattern: "billmod1004", fileType: "java", maxResults: 5 },
     ],
   });
@@ -507,8 +577,8 @@ async function runScenario1BatchSearch(client, nodeFallbackClient, monoDir) {
     serial20LocalMs: serialLocalMs,
     localSpeedupX: +(serialLocalMs / Math.max(1, rgP50)).toFixed(2),
     estWithRemoteCheckSec: {
-      serial20: +((serialLocalMs / 1000) + 20 * 1.8).toFixed(1),
-      batch1: +((rgP50 / 1000) + 1.8).toFixed(1),
+      serial20: +(serialLocalMs / 1000 + 20 * 1.8).toFixed(1),
+      batch1: +(rgP50 / 1000 + 1.8).toFixed(1),
       savedSec: simulatedRemoteSavedSec,
     },
     nodeFallback3qMs: nodeFallbackRes.ms,
@@ -527,34 +597,40 @@ async function runScenario2ReadSlices(client, workDir) {
 
   // 2a. Generate 5,000-line files in 5 languages
   const makeBigTs = (n) =>
-    Array.from({ length: n }, (_, i) =>
-      `export function tsHandler_${i}(arg: string): number {\n  const s = "line_${i}_中文";\n  return s.length + arg.length;\n}\n`,
+    Array.from(
+      { length: n },
+      (_, i) =>
+        `export function tsHandler_${i}(arg: string): number {\n  const s = "line_${i}_中文";\n  return s.length + arg.length;\n}\n`,
     ).join("\n");
   const makeBigJava = (n) =>
     `public class MegaBilling {\n` +
-    Array.from({ length: n }, (_, i) =>
-      `  public int compute_${i}(int v) {\n    // comment ${i}\n    return v + ${i};\n  }\n`,
+    Array.from(
+      { length: n },
+      (_, i) =>
+        `  public int compute_${i}(int v) {\n    // comment ${i}\n    return v + ${i};\n  }\n`,
     ).join("\n") +
     `}\n`;
   const makeBigPy = (n) =>
     `class MegaWorker:\n` +
-    Array.from({ length: n }, (_, i) =>
-      `    def step_${i}(self, x):\n        val = x + ${i}\n        return val\n`,
+    Array.from(
+      { length: n },
+      (_, i) => `    def step_${i}(self, x):\n        val = x + ${i}\n        return val\n`,
     ).join("\n");
   const makeBigGd = (n) =>
     `class_name MegaActor extends Node2D\n` +
-    Array.from({ length: n }, (_, i) =>
-      `func act_${i}(delta: float) -> void:\n\tvar x := delta * ${i}.0\n\tpass\n`,
+    Array.from(
+      { length: n },
+      (_, i) => `func act_${i}(delta: float) -> void:\n\tvar x := delta * ${i}.0\n\tpass\n`,
     ).join("\n");
   const makeBigVue = (n) =>
     `<template>\n<div>\n${Array.from({ length: 100 }, (_, i) => `  <p>Row ${i} 中文</p>`).join("\n")}\n</div>\n</template>\n<script setup lang="ts">\n` +
-    Array.from({ length: n }, (_, i) =>
-      `function vueAction_${i}() {\n  return ${i};\n}\n`,
-    ).join("\n") +
+    Array.from({ length: n }, (_, i) => `function vueAction_${i}() {\n  return ${i};\n}\n`).join(
+      "\n",
+    ) +
     `</script>\n<style scoped>\n.box { color: red; }\n</style>\n`;
 
   const bigFiles = {
-    "mega.ts": makeBigTs(1000),      // ~5,000 lines
+    "mega.ts": makeBigTs(1000), // ~5,000 lines
     "MegaBilling.java": makeBigJava(1000), // ~5,000 lines
     "mega_worker.py": makeBigPy(1250), // ~5,000 lines
     "mega_actor.gd": makeBigGd(1250), // ~5,000 lines
@@ -566,20 +642,17 @@ async function runScenario2ReadSlices(client, workDir) {
 
   // Pathological / ReDoS files
   const pathoFiles = {
-    "patho-long-line.ts":
-      `export const huge = "${"a".repeat(120_000)}";\nexport function afterHuge() { return 1; }\n`,
-    "patho-deep-parens.ts":
-      `export function deep(${"(".repeat(1500)}x${")".repeat(1500)}) { return 1; }\nexport const okAfter = 2;\n`,
-    "patho-unclosed-comment.ts":
-      `/* ${" * ".repeat(20_000)}\nexport function insideUnclosed() { return 0; }\n`,
-    "patho-cjk-emoji.md":
-      Array.from({ length: 300 }, (_, i) => `## 标题_${i}_🔥🚀_多字节截断测试_${"测试".repeat(8)}\n正文内容\n`).join("\n"),
+    "patho-long-line.ts": `export const huge = "${"a".repeat(120_000)}";\nexport function afterHuge() { return 1; }\n`,
+    "patho-deep-parens.ts": `export function deep(${"(".repeat(1500)}x${")".repeat(1500)}) { return 1; }\nexport const okAfter = 2;\n`,
+    "patho-unclosed-comment.ts": `/* ${" * ".repeat(20_000)}\nexport function insideUnclosed() { return 0; }\n`,
+    "patho-cjk-emoji.md": Array.from(
+      { length: 300 },
+      (_, i) => `## 标题_${i}_🔥🚀_多字节截断测试_${"测试".repeat(8)}\n正文内容\n`,
+    ).join("\n"),
     "patho-empty.ts": "",
     "patho-binary.bin": Buffer.from([0x00, 0x01, 0x02, 0xff, 0xfe, 0x00, 0x89, 0x50, 0x4e, 0x47]),
   };
-  await Promise.all(
-    Object.entries(pathoFiles).map(([f, c]) => fs.writeFile(path.join(dir, f), c)),
-  );
+  await Promise.all(Object.entries(pathoFiles).map(([f, c]) => fs.writeFile(path.join(dir, f), c)));
 
   // 40 dense files for max-batch outline stress
   const dense40 = [];
@@ -628,7 +701,10 @@ async function runScenario2ReadSlices(client, workDir) {
     cwd: dir,
     slices: dense40.slice(0, 30).map((f) => ({
       path: f,
-      ranges: [[1, 30], [9999, 10050]],
+      ranges: [
+        [1, 30],
+        [9999, 10050],
+      ],
     })),
   });
   assert.equal(slice30Res.isError, false);
@@ -665,10 +741,11 @@ async function runScenario3ApplyEdits(client, workDir) {
   // Prepare 50 files (mix of LF and CRLF)
   for (let i = 0; i < 50; i++) {
     const eol = i % 2 === 0 ? "\n" : "\r\n";
-    const content = Array.from(
-      { length: 20 },
-      (_, ln) => `export const f${i}_v${ln} = "val_${i}_${ln}"; // 行${ln}`,
-    ).join(eol) + eol;
+    const content =
+      Array.from(
+        { length: 20 },
+        (_, ln) => `export const f${i}_v${ln} = "val_${i}_${ln}"; // 行${ln}`,
+      ).join(eol) + eol;
     await fs.writeFile(path.join(dir, `file_${String(i).padStart(2, "0")}.ts`), content, "utf8");
   }
 
@@ -692,7 +769,10 @@ async function runScenario3ApplyEdits(client, workDir) {
   // Verify special replacement chars ($&, $$, $1) were written literally AND CRLF was preserved on odd files
   const sample0 = await fs.readFile(path.join(dir, "file_00.ts"), "utf8");
   const sample1 = await fs.readFile(path.join(dir, "file_01.ts"), "utf8");
-  assert.ok(sample0.includes('"updated_$&_$$_$1_0_0_🚀"'), "Special $ replacement chars were mangled!");
+  assert.ok(
+    sample0.includes('"updated_$&_$$_$1_0_0_🚀"'),
+    "Special $ replacement chars were mangled!",
+  );
   assert.ok(!sample0.includes("\r\n"), "LF file was accidentally converted to CRLF");
   assert.ok(sample1.includes("\r\n"), "CRLF file lost CRLF line endings");
 
@@ -718,9 +798,20 @@ async function runScenario3ApplyEdits(client, workDir) {
   const rollbackRes = await client.callTool("apply_edits", { cwd: dir, edits: rollbackEdits });
   assert.equal(rollbackRes.isError, true);
   assertInlineSafe(rollbackRes.text, "S3-rollback");
-  assert.equal(await fs.readFile(path.join(dir, "file_00.ts"), "utf8"), snapBefore, "Atomic rollback failed: file_00 mutated!");
-  const newExists = await fs.access(path.join(dir, "brand_new_0.ts")).then(() => true).catch(() => false);
-  assert.equal(newExists, false, "Atomic rollback failed: newly created file was not prevented/unlinked!");
+  assert.equal(
+    await fs.readFile(path.join(dir, "file_00.ts"), "utf8"),
+    snapBefore,
+    "Atomic rollback failed: file_00 mutated!",
+  );
+  const newExists = await fs
+    .access(path.join(dir, "brand_new_0.ts"))
+    .then(() => true)
+    .catch(() => false);
+  assert.equal(
+    newExists,
+    false,
+    "Atomic rollback failed: newly created file was not prevented/unlinked!",
+  );
 
   // 3c. bestEffort: true with 40 valid (including small <=50-line auto-shifted drift) + 10 failing (far >50-line drift + missing hunk) -> verify <= 8800B
   const bestEffortEdits = [];
@@ -740,7 +831,9 @@ async function runScenario3ApplyEdits(client, workDir) {
       // Far drifted line window (>50 lines: exact match is at line 3, window says 60-65)
       bestEffortEdits.push({
         path: `file_${String(i).padStart(2, "0")}.ts`,
-        hunks: [{ target: `f${i}_v2 = "val_${i}_2"`, replacement: "x", startLine: 60, endLine: 65 }],
+        hunks: [
+          { target: `f${i}_v2 = "val_${i}_2"`, replacement: "x", startLine: 60, endLine: 65 },
+        ],
       });
     } else {
       // Mismatched target -> closest-line hint
@@ -771,7 +864,11 @@ async function runScenario3ApplyEdits(client, workDir) {
   for (const c of corruptMatrix) {
     const r = await client.callTool("apply_edits", { cwd: dir, edits: c.edits });
     assert.equal(r.isError, true, `Corrupt case ${c.label} should error`);
-    assert.match(r.text, /nested argument serialization corruption/i, `Missing circuit breaker on ${c.label}`);
+    assert.match(
+      r.text,
+      /nested argument serialization corruption/i,
+      `Missing circuit breaker on ${c.label}`,
+    );
     assert.match(r.text, /Do NOT retry/i);
     assertInlineSafe(r.text, `S3-corrupt-${c.label}`);
   }
@@ -784,7 +881,12 @@ async function runScenario3ApplyEdits(client, workDir) {
   ].join(" ");
   const verifyRes = await client.callTool("apply_edits", {
     cwd: dir,
-    edits: [{ path: "file_00.ts", hunks: [{ target: `f0_v3 = "val_0_3"`, replacement: `f0_v3 = "verified"` }] }],
+    edits: [
+      {
+        path: "file_00.ts",
+        hunks: [{ target: `f0_v3 = "val_0_3"`, replacement: `f0_v3 = "verified"` }],
+      },
+    ],
     verify: `${JSON.stringify(process.execPath)} -e ${JSON.stringify(noisyScript)}`,
     maxVerifyChars: 7500,
   });
@@ -850,9 +952,7 @@ async function runScenario4RunChecks(client, workDir) {
     cwd: dir,
     outputMode: "full",
     maxChars: 8800,
-    commands: [
-      { name: "flood-full", command: `${nodeBin} -e ${JSON.stringify(flood5Mb)}` },
-    ],
+    commands: [{ name: "flood-full", command: `${nodeBin} -e ${JSON.stringify(flood5Mb)}` }],
   });
   assert.equal(floodFull.isError, false);
   const floodFullBytes = assertInlineSafe(floodFull.text, "S4-flood-full");
@@ -868,7 +968,9 @@ async function runScenario4RunChecks(client, workDir) {
   `.replace(/\n/g, " ");
   const timeoutRes = await client.callTool("run_checks", {
     cwd: dir,
-    commands: [{ name: "hang-tree", command: `${nodeBin} -e ${JSON.stringify(spawnerCode)}`, timeoutSec: 1 }],
+    commands: [
+      { name: "hang-tree", command: `${nodeBin} -e ${JSON.stringify(spawnerCode)}`, timeoutSec: 1 },
+    ],
   });
   assert.equal(timeoutRes.isError, false);
   assert.match(timeoutRes.text, /TIMEOUT/);
@@ -876,13 +978,20 @@ async function runScenario4RunChecks(client, workDir) {
   // Wait 600ms after return for SIGKILL grace and verify grandchild is completely dead
   await new Promise((r) => setTimeout(r, 600));
   let grandchildDead = true;
-  if (await fs.access(pidFile).then(() => true).catch(() => false)) {
+  if (
+    await fs
+      .access(pidFile)
+      .then(() => true)
+      .catch(() => false)
+  ) {
     const gcPid = Number((await fs.readFile(pidFile, "utf8")).trim());
     if (Number.isFinite(gcPid) && gcPid > 0) {
       try {
         process.kill(gcPid, 0);
         grandchildDead = false;
-        try { process.kill(gcPid, "SIGKILL"); } catch {}
+        try {
+          process.kill(gcPid, "SIGKILL");
+        } catch {}
       } catch {
         grandchildDead = true;
       }
@@ -959,25 +1068,42 @@ async function runScenario6McpProtocol(monoDir, workDir) {
     for (let i = 0; i < 40; i++) {
       const kind = i % 5;
       if (kind === 0) {
-        promises.push(client.callTool("batch_search", {
-          cwd: monoDir,
-          queries: [{ type: "text", pattern: `computeMetrics_${i * 10}`, fileType: "ts" }],
-        }));
+        promises.push(
+          client.callTool("batch_search", {
+            cwd: monoDir,
+            queries: [{ type: "text", pattern: `computeMetrics_${i * 10}`, fileType: "ts" }],
+          }),
+        );
       } else if (kind === 1) {
-        promises.push(client.callTool("read_slices", {
-          cwd: monoDir,
-          outlines: [`packages/api/src/routes/mod_${String((i * 10) % FILE_COUNT).padStart(4, "0")}.ts`],
-        }));
+        promises.push(
+          client.callTool("read_slices", {
+            cwd: monoDir,
+            outlines: [
+              `packages/api/src/routes/mod_${String((i * 10) % FILE_COUNT).padStart(4, "0")}.ts`,
+            ],
+          }),
+        );
       } else if (kind === 2) {
-        promises.push(client.callTool("run_checks", {
-          cwd: workDir,
-          commands: [{ name: `p-${i}`, command: `${JSON.stringify(process.execPath)} -e "console.log(${i})"` }],
-        }));
+        promises.push(
+          client.callTool("run_checks", {
+            cwd: workDir,
+            commands: [
+              {
+                name: `p-${i}`,
+                command: `${JSON.stringify(process.execPath)} -e "console.log(${i})"`,
+              },
+            ],
+          }),
+        );
       } else if (kind === 3) {
         // Intentional corrupted args in the middle of valid traffic
         promises.push(client.callTool("apply_edits", { cwd: workDir, edits: [true] }));
       } else {
-        promises.push(client.request("ping", {}).then((r) => ({ ok: Boolean(r.result), bytes: 2, isError: false })));
+        promises.push(
+          client
+            .request("ping", {})
+            .then((r) => ({ ok: Boolean(r.result), bytes: 2, isError: false })),
+        );
       }
     }
     const settled = await Promise.all(promises);
@@ -991,7 +1117,11 @@ async function runScenario6McpProtocol(monoDir, workDir) {
     assert.deepEqual(afterPing.result, {});
 
     const rssAfter = getProcessRssMb(client.getPid());
-    assert.equal(client.stderrBuf.trim(), "", `Unexpected stderr output on ${framing}: ${client.stderrBuf}`);
+    assert.equal(
+      client.stderrBuf.trim(),
+      "",
+      `Unexpected stderr output on ${framing}: ${client.stderrBuf}`,
+    );
     await client.close();
 
     results[framing] = {
@@ -1014,7 +1144,11 @@ async function runScenario7EdgePaths(client, workDir) {
   const deepDir = path.join(edgeDir, "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l");
   await fs.mkdir(deepDir, { recursive: true });
   const targetFile = path.join(deepDir, "目标 文件 (v2).ts");
-  await fs.writeFile(targetFile, "export function edgeTarget() {\n  return 'EDGE_OK_1';\n}\n", "utf8");
+  await fs.writeFile(
+    targetFile,
+    "export function edgeTarget() {\n  return 'EDGE_OK_1';\n}\n",
+    "utf8",
+  );
 
   const linkPath = path.join(edgeDir, "alias-link.ts");
   let symlinkTested = false;
@@ -1053,7 +1187,12 @@ async function runScenario7EdgePaths(client, workDir) {
   if (symlinkTested) {
     editEntries.push({
       path: "alias-link.ts",
-      hunks: [{ target: "export function edgeTarget()", replacement: "export function edgeTargetRenamed()" }],
+      hunks: [
+        {
+          target: "export function edgeTarget()",
+          replacement: "export function edgeTargetRenamed()",
+        },
+      ],
     });
   }
   const editRes = await client.callTool("apply_edits", { cwd: edgeDir, edits: editEntries });
@@ -1099,7 +1238,13 @@ async function runScenario8SoakTest(monoDir, workDir) {
           client.callTool("batch_search", {
             cwd: monoDir,
             queries: [
-              { type: "text", pattern: `HOT_STRESS_TOKEN`, outputMode: "count", fileType: "ts", maxResults: 20 },
+              {
+                type: "text",
+                pattern: `HOT_STRESS_TOKEN`,
+                outputMode: "count",
+                fileType: "ts",
+                maxResults: 20,
+              },
               { type: "fuzzy", pattern: `mod_${modIdx}`, maxResults: 5 },
             ],
           }),
@@ -1108,20 +1253,25 @@ async function runScenario8SoakTest(monoDir, workDir) {
         reqs.push(
           client.callTool("read_slices", {
             cwd: monoDir,
-            outlines: [`packages/api/src/routes/mod_${String((i * 10) % FILE_COUNT).padStart(4, "0")}.ts`],
+            outlines: [
+              `packages/api/src/routes/mod_${String((i * 10) % FILE_COUNT).padStart(4, "0")}.ts`,
+            ],
           }),
         );
       } else if (i % 4 === 2) {
         reqs.push(
           client.callTool("run_checks", {
             cwd: workDir,
-            commands: [{ name: `soak-${wave}-${i}`, command: `${JSON.stringify(process.execPath)} -e "console.log('ok')"` }],
+            commands: [
+              {
+                name: `soak-${wave}-${i}`,
+                command: `${JSON.stringify(process.execPath)} -e "console.log('ok')"`,
+              },
+            ],
           }),
         );
       } else {
-        reqs.push(
-          client.callTool("apply_edits", { cwd: workDir, edits: [false, true] }),
-        );
+        reqs.push(client.callTool("apply_edits", { cwd: workDir, edits: [false, true] }));
       }
     }
     const settled = await Promise.all(reqs);
@@ -1170,7 +1320,10 @@ async function runScenario9DiskRollbackAndLargeEdit(client, workDir) {
   await fs.mkdir(dir, { recursive: true });
 
   // 9a. 10,000-line file multi-hunk edit
-  const bigLines = Array.from({ length: 10_000 }, (_, i) => `export const row_${i + 1} = ${i + 1};`);
+  const bigLines = Array.from(
+    { length: 10_000 },
+    (_, i) => `export const row_${i + 1} = ${i + 1};`,
+  );
   const bigPath = path.join(dir, "ten-thousand.ts");
   await fs.writeFile(bigPath, bigLines.join("\n") + "\n", "utf8");
   const bigRes = await client.callTool("apply_edits", {
@@ -1179,16 +1332,35 @@ async function runScenario9DiskRollbackAndLargeEdit(client, workDir) {
       {
         path: "ten-thousand.ts",
         hunks: [
-          { target: "export const row_1 = 1;", replacement: "export const row_1 = 1001;", startLine: 1, endLine: 3 },
-          { target: "export const row_5000 = 5000;", replacement: "export const row_5000 = 15000;", startLine: 4998, endLine: 5002 },
-          { target: "export const row_10000 = 10000;", replacement: "export const row_10000 = 20000;", startLine: 9998, endLine: 10000 },
+          {
+            target: "export const row_1 = 1;",
+            replacement: "export const row_1 = 1001;",
+            startLine: 1,
+            endLine: 3,
+          },
+          {
+            target: "export const row_5000 = 5000;",
+            replacement: "export const row_5000 = 15000;",
+            startLine: 4998,
+            endLine: 5002,
+          },
+          {
+            target: "export const row_10000 = 10000;",
+            replacement: "export const row_10000 = 20000;",
+            startLine: 9998,
+            endLine: 10000,
+          },
         ],
       },
     ],
   });
   assert.equal(bigRes.isError, false, `10k-line edit failed: ${bigRes.text}`);
   const bigAfter = await fs.readFile(bigPath, "utf8");
-  assert.ok(bigAfter.includes("row_1 = 1001;") && bigAfter.includes("row_5000 = 15000;") && bigAfter.includes("row_10000 = 20000;"));
+  assert.ok(
+    bigAfter.includes("row_1 = 1001;") &&
+      bigAfter.includes("row_5000 = 15000;") &&
+      bigAfter.includes("row_10000 = 20000;"),
+  );
 
   // 9b. Overlapping hunk conflict must be cleanly rejected with 0 changes
   const overlapRes = await client.callTool("apply_edits", {
@@ -1208,7 +1380,11 @@ async function runScenario9DiskRollbackAndLargeEdit(client, workDir) {
 
   // 9c. Phase-2 real disk-write failure rollback (only enforceable on non-root POSIX)
   let phase2RollbackVerified = false;
-  if (process.platform !== "win32" && typeof process.getuid === "function" && process.getuid() !== 0) {
+  if (
+    process.platform !== "win32" &&
+    typeof process.getuid === "function" &&
+    process.getuid() !== 0
+  ) {
     const f1 = path.join(dir, "p2_existing_1.ts");
     const f2 = path.join(dir, "p2_existing_2.ts");
     const lockedDir = path.join(dir, "locked_dir");
@@ -1229,11 +1405,22 @@ async function runScenario9DiskRollbackAndLargeEdit(client, workDir) {
         ],
       });
       assert.equal(failRes.isError, true, "Expected Phase-2 disk write failure");
-      assert.equal(await fs.readFile(f1, "utf8"), "const orig = 1;\n", "Phase-2 rollback failed to restore f1!");
-      assert.equal(await fs.readFile(f2, "utf8"), "const orig = 2;\n", "Phase-2 rollback failed to restore f2!");
+      assert.equal(
+        await fs.readFile(f1, "utf8"),
+        "const orig = 1;\n",
+        "Phase-2 rollback failed to restore f1!",
+      );
+      assert.equal(
+        await fs.readFile(f2, "utf8"),
+        "const orig = 2;\n",
+        "Phase-2 rollback failed to restore f2!",
+      );
       const mode1 = (await fs.stat(f1)).mode & 0o777;
       assert.equal(mode1, 0o640, `Phase-2 rollback altered file mode: got 0o${mode1.toString(8)}`);
-      const tempExists = await fs.access(path.join(dir, "p2_new_temp.ts")).then(() => true).catch(() => false);
+      const tempExists = await fs
+        .access(path.join(dir, "p2_new_temp.ts"))
+        .then(() => true)
+        .catch(() => false);
       assert.equal(tempExists, false, "Phase-2 rollback left behind newly created p2_new_temp.ts!");
       phase2RollbackVerified = true;
     } finally {
@@ -1253,7 +1440,10 @@ async function runScenario9DiskRollbackAndLargeEdit(client, workDir) {
 // ---------------------------------------------------------------------------
 
 async function runScenario10GitSecurity(client, monoDir) {
-  const headBefore = execFileSync("git", ["rev-parse", "HEAD"], { cwd: monoDir, encoding: "utf8" }).trim();
+  const headBefore = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: monoDir,
+    encoding: "utf8",
+  }).trim();
   const markerPath = path.join(monoDir, "pwned_marker.txt");
 
   const hostilePayloads = [
@@ -1288,10 +1478,20 @@ async function runScenario10GitSecurity(client, monoDir) {
 
   // Every single one of the 20 hostile queries must return ERROR (rejected by allowlist)
   const errCount = (res.text.match(/ERROR:/g) || []).length;
-  assert.equal(errCount, hostilePayloads.length, `Expected all ${hostilePayloads.length} hostile git queries blocked, got ${errCount}:\n${res.text}`);
-  const headAfter = execFileSync("git", ["rev-parse", "HEAD"], { cwd: monoDir, encoding: "utf8" }).trim();
+  assert.equal(
+    errCount,
+    hostilePayloads.length,
+    `Expected all ${hostilePayloads.length} hostile git queries blocked, got ${errCount}:\n${res.text}`,
+  );
+  const headAfter = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: monoDir,
+    encoding: "utf8",
+  }).trim();
   assert.equal(headAfter, headBefore, "Git HEAD changed during hostile red-team test!");
-  const markerExists = await fs.access(markerPath).then(() => true).catch(() => false);
+  const markerExists = await fs
+    .access(markerPath)
+    .then(() => true)
+    .catch(() => false);
   assert.equal(markerExists, false, "Hostile git command created side-effect file!");
 
   return {
@@ -1313,8 +1513,10 @@ async function runScenario11AllLanguagesAndEmoji(client, workDir) {
   const fixtures = {
     "a.ts": "export interface Alpha { id: string }\nexport class AlphaSvc { run() {} }\n",
     "b.js": "export function betaFn() { return 1; }\n",
-    "c.vue": "<template><div/></template>\n<script setup>\nfunction vueFn() {}\n</script>\n<style>.x{color:red}</style>\n",
-    "d.svelte": "<script>\nexport function svelteFn() {}\n</script>\n<main>Hi</main>\n<style>.s{}</style>\n",
+    "c.vue":
+      "<template><div/></template>\n<script setup>\nfunction vueFn() {}\n</script>\n<style>.x{color:red}</style>\n",
+    "d.svelte":
+      "<script>\nexport function svelteFn() {}\n</script>\n<main>Hi</main>\n<style>.s{}</style>\n",
     "e.css": ":root { --a: 1; }\n@media (max-width: 600px) { .card { padding: 8px; } }\n",
     "f.py": "class PyCls:\n    def py_method(self):\n        return 1\n",
     "g.gd": "class_name GdActor\nsignal hit\nfunc gd_tick():\n\tpass\n",
@@ -1336,7 +1538,19 @@ async function runScenario11AllLanguagesAndEmoji(client, workDir) {
   });
   assert.equal(allRes.isError, false);
   const allBytes = assertInlineSafe(allRes.text, "S11-all-14-files");
-  for (const sym of ["AlphaSvc", "betaFn", "vueFn", "svelteFn", "PyCls", "GdActor", "GoRun", "rs_exec", "JavaSvc", "SubSection", "deploy_all"]) {
+  for (const sym of [
+    "AlphaSvc",
+    "betaFn",
+    "vueFn",
+    "svelteFn",
+    "PyCls",
+    "GdActor",
+    "GoRun",
+    "rs_exec",
+    "JavaSvc",
+    "SubSection",
+    "deploy_all",
+  ]) {
     assert.match(allRes.text, new RegExp(sym), `Missing outline symbol ${sym}`);
   }
 
@@ -1444,17 +1658,30 @@ async function main() {
       scenarios: {},
     };
 
-    report.scenarios.s1_batch_search_monorepo = await runScenario1BatchSearch(client, nodeFallbackClient, monoDir);
+    report.scenarios.s1_batch_search_monorepo = await runScenario1BatchSearch(
+      client,
+      nodeFallbackClient,
+      monoDir,
+    );
     report.scenarios.s2_read_slices_huge_and_redos = await runScenario2ReadSlices(client, workDir);
-    report.scenarios.s3_apply_edits_50_atomic_and_corrupt = await runScenario3ApplyEdits(client, workDir);
+    report.scenarios.s3_apply_edits_50_atomic_and_corrupt = await runScenario3ApplyEdits(
+      client,
+      workDir,
+    );
     report.scenarios.s4_run_checks_flood_and_kill = await runScenario4RunChecks(client, workDir);
     report.scenarios.s5_session_start_latency = await runScenario5SessionStart(monoDir);
     report.scenarios.s6_mcp_stdio_concurrency = await runScenario6McpProtocol(monoDir, workDir);
     report.scenarios.s7_edge_paths_and_symlinks = await runScenario7EdgePaths(client, workDir);
     report.scenarios.s8_soak_200_requests = await runScenario8SoakTest(monoDir, workDir);
-    report.scenarios.s9_disk_rollback_and_10k_file = await runScenario9DiskRollbackAndLargeEdit(client, workDir);
+    report.scenarios.s9_disk_rollback_and_10k_file = await runScenario9DiskRollbackAndLargeEdit(
+      client,
+      workDir,
+    );
     report.scenarios.s10_git_security_redteam = await runScenario10GitSecurity(client, monoDir);
-    report.scenarios.s11_all_languages_and_emoji = await runScenario11AllLanguagesAndEmoji(client, workDir);
+    report.scenarios.s11_all_languages_and_emoji = await runScenario11AllLanguagesAndEmoji(
+      client,
+      workDir,
+    );
     if (REAL_REPO_ARG) {
       report.scenarios.s12_real_repo = await runScenario12RealRepo(client, REAL_REPO_ARG);
     }
@@ -1476,27 +1703,59 @@ async function main() {
       const s11 = report.scenarios.s11_all_languages_and_emoji;
       const s12 = report.scenarios.s12_real_repo;
 
-      console.log(`# batch-fast Stress Benchmark (${report.scale}, ${report.platform}, ${report.runtime})`);
-      console.log(`Fixture: ${s1.files} files (${FILE_COUNT} source + ${NOISE_COUNT} node_modules noise) built in ${setupMs}ms\n`);
+      console.log(
+        `# batch-fast Stress Benchmark (${report.scale}, ${report.platform}, ${report.runtime})`,
+      );
+      console.log(
+        `Fixture: ${s1.files} files (${FILE_COUNT} source + ${NOISE_COUNT} node_modules noise) built in ${setupMs}ms\n`,
+      );
       console.log("| Scenario | Key Measurement | Status |");
       console.log("| :--- | :--- | :---: |");
-      console.log(`| S1: batch_search 20-query monorepo (rg) | P50=${s1.rgBatch20Ms.p50}ms, P95=${s1.rgBatch20Ms.p95}ms vs serial ${s1.serial20LocalMs}ms (${s1.localSpeedupX}x local; ~${s1.estWithRemoteCheckSec.batch1}s vs ~${s1.estWithRemoteCheckSec.serial20}s w/ 1.8s check); flood=${s1.floodMaxBytes}B | PASS |`);
-      console.log(`| S1b: batch_search Node fallback (no rg) | 3 mixed queries (incl. multiline+fuzzy) in ${s1.nodeFallback3qMs}ms, 0 noise leak | PASS |`);
-      console.log(`| S2: read_slices 5x5000L + 40 dense + ReDoS | 5 huge=${s2.huge5Files24kLinesMs}ms (${s2.huge5Bytes}B); 40 dense=${s2.dense40FilesMs}ms (${s2.dense40Bytes}B); ReDoS=${s2.pathologicalReDoSMs}ms; 30 slices=${s2.slice30FilesMs}ms (${s2.slice30Bytes}B) | PASS |`);
-      console.log(`| S3: apply_edits 50-file atomic/rollback/corrupt | 50 files/250 hunks=${s3.atomic50Files250HunksMs}ms (${s3.atomic50Bytes}B); rollback=${s3.rollback50Ms}ms; bestEffort 40/50=${s3.bestEffort40Pass10FailMs}ms (${s3.bestEffortBytes}B); 2MB verify=${s3.verify2MbBytes}B; corrupt=${s3.corruptMatrixCircuitBroken} | PASS |`);
-      console.log(`| S4: run_checks 12-way + 5MB flood + kill | 12x250ms=${s4.concurrent12x250msWallMs}ms (${s4.speedupVsSerial3000msX}x); 5MB compact=${s4.flood5MbCompactMs}ms (${s4.flood5MbCompactBytes}B); full=${s4.flood5MbFullBytes}B; timeout=${s4.timeoutWithKillMs}ms, grandchildReaped=${s4.grandchildReaped} | PASS |`);
-      console.log(`| S5: SessionStart 15x on dirty monorepo | P50=${s5.latencyMs.p50}ms, P95=${s5.latencyMs.p95}ms, Max=${s5.latencyMs.max}ms (${s5.snapshotChars} chars / ${s5.snapshotBytes}B) | PASS |`);
-      console.log(`| S6: MCP stdio 40x concurrent (both framings) | ndjson=${s6.ndjson.concurrent40WallMs}ms (RSS ${s6.ndjson.rssBeforeMb}->${s6.ndjson.rssAfterMb}MB); content-length=${s6["content-length"].concurrent40WallMs}ms (RSS ${s6["content-length"].rssBeforeMb}->${s6["content-length"].rssAfterMb}MB) | PASS |`);
-      console.log(`| S7: Edge paths (12-deep, CJK, spaces, symlink) | search=${s7.searchMs}ms, outline=${s7.outlineMs}ms, edit=${s7.editMs}ms, symlinkDedup=${s7.symlinkDedupVerified} | PASS |`);
-      console.log(`| S8: 400-req soak (128MB heap cap) | wave P95s=[${s8.waveP95Ms.join(", ")}]ms; RSS ${s8.rssStartMb}->w7:${s8.rssWarmWave7Mb}->w10:${s8.rssEndMb}MB (steady delta ${s8.steadyDeltaMb}MB) | PASS |`);
-      console.log(`| S9: Phase-2 disk rollback + 10k-line edit | 10k-line 3-hunk=${s9.edit10kLineMs}ms; overlapRejected=${s9.overlapRejected}; phase2DiskRollback=${s9.phase2DiskRollbackVerified} | PASS |`);
-      console.log(`| S10: Read-only git red-team (20 attacks) | blocked=${s10.blocked}/${s10.hostilePayloadsTested} in ${s10.wallMs}ms, zeroSideEffects=${s10.zeroSideEffects} | PASS |`);
-      console.log(`| S11: All 14 file formats + 4-byte emoji truncation | 14 formats=${s11.allOutlineMs}ms (${s11.allOutlineBytes}B); 5 tight emoji budgets 0 lone surrogates | PASS |`);
+      console.log(
+        `| S1: batch_search 20-query monorepo (rg) | P50=${s1.rgBatch20Ms.p50}ms, P95=${s1.rgBatch20Ms.p95}ms vs serial ${s1.serial20LocalMs}ms (${s1.localSpeedupX}x local; ~${s1.estWithRemoteCheckSec.batch1}s vs ~${s1.estWithRemoteCheckSec.serial20}s w/ 1.8s check); flood=${s1.floodMaxBytes}B | PASS |`,
+      );
+      console.log(
+        `| S1b: batch_search Node fallback (no rg) | 3 mixed queries (incl. multiline+fuzzy) in ${s1.nodeFallback3qMs}ms, 0 noise leak | PASS |`,
+      );
+      console.log(
+        `| S2: read_slices 5x5000L + 40 dense + ReDoS | 5 huge=${s2.huge5Files24kLinesMs}ms (${s2.huge5Bytes}B); 40 dense=${s2.dense40FilesMs}ms (${s2.dense40Bytes}B); ReDoS=${s2.pathologicalReDoSMs}ms; 30 slices=${s2.slice30FilesMs}ms (${s2.slice30Bytes}B) | PASS |`,
+      );
+      console.log(
+        `| S3: apply_edits 50-file atomic/rollback/corrupt | 50 files/250 hunks=${s3.atomic50Files250HunksMs}ms (${s3.atomic50Bytes}B); rollback=${s3.rollback50Ms}ms; bestEffort 40/50=${s3.bestEffort40Pass10FailMs}ms (${s3.bestEffortBytes}B); 2MB verify=${s3.verify2MbBytes}B; corrupt=${s3.corruptMatrixCircuitBroken} | PASS |`,
+      );
+      console.log(
+        `| S4: run_checks 12-way + 5MB flood + kill | 12x250ms=${s4.concurrent12x250msWallMs}ms (${s4.speedupVsSerial3000msX}x); 5MB compact=${s4.flood5MbCompactMs}ms (${s4.flood5MbCompactBytes}B); full=${s4.flood5MbFullBytes}B; timeout=${s4.timeoutWithKillMs}ms, grandchildReaped=${s4.grandchildReaped} | PASS |`,
+      );
+      console.log(
+        `| S5: SessionStart 15x on dirty monorepo | P50=${s5.latencyMs.p50}ms, P95=${s5.latencyMs.p95}ms, Max=${s5.latencyMs.max}ms (${s5.snapshotChars} chars / ${s5.snapshotBytes}B) | PASS |`,
+      );
+      console.log(
+        `| S6: MCP stdio 40x concurrent (both framings) | ndjson=${s6.ndjson.concurrent40WallMs}ms (RSS ${s6.ndjson.rssBeforeMb}->${s6.ndjson.rssAfterMb}MB); content-length=${s6["content-length"].concurrent40WallMs}ms (RSS ${s6["content-length"].rssBeforeMb}->${s6["content-length"].rssAfterMb}MB) | PASS |`,
+      );
+      console.log(
+        `| S7: Edge paths (12-deep, CJK, spaces, symlink) | search=${s7.searchMs}ms, outline=${s7.outlineMs}ms, edit=${s7.editMs}ms, symlinkDedup=${s7.symlinkDedupVerified} | PASS |`,
+      );
+      console.log(
+        `| S8: 400-req soak (128MB heap cap) | wave P95s=[${s8.waveP95Ms.join(", ")}]ms; RSS ${s8.rssStartMb}->w7:${s8.rssWarmWave7Mb}->w10:${s8.rssEndMb}MB (steady delta ${s8.steadyDeltaMb}MB) | PASS |`,
+      );
+      console.log(
+        `| S9: Phase-2 disk rollback + 10k-line edit | 10k-line 3-hunk=${s9.edit10kLineMs}ms; overlapRejected=${s9.overlapRejected}; phase2DiskRollback=${s9.phase2DiskRollbackVerified} | PASS |`,
+      );
+      console.log(
+        `| S10: Read-only git red-team (20 attacks) | blocked=${s10.blocked}/${s10.hostilePayloadsTested} in ${s10.wallMs}ms, zeroSideEffects=${s10.zeroSideEffects} | PASS |`,
+      );
+      console.log(
+        `| S11: All 14 file formats + 4-byte emoji truncation | 14 formats=${s11.allOutlineMs}ms (${s11.allOutlineBytes}B); 5 tight emoji budgets 0 lone surrogates | PASS |`,
+      );
       if (s12) {
-        console.log(`| S12: Real repo live benchmark (${s12.repo}) | 5-query batch_search=${s12.batchSearch5qMs}ms (${s12.batchSearchBytes}B); SessionStart=${s12.sessionStartMs}ms (${s12.sessionStartBytes}B) | PASS |`);
+        console.log(
+          `| S12: Real repo live benchmark (${s12.repo}) | 5-query batch_search=${s12.batchSearch5qMs}ms (${s12.batchSearchBytes}B); SessionStart=${s12.sessionStartMs}ms (${s12.sessionStartBytes}B) | PASS |`,
+        );
       }
       const totalCount = s12 ? 12 : 11;
-      console.log(`\nAll ${totalCount} stress scenarios PASSED in ${report.totalElapsedSec}s (every inline response <= ${INLINE_MAX_BYTES} UTF-8 bytes, 0 lone surrogates).`);
+      console.log(
+        `\nAll ${totalCount} stress scenarios PASSED in ${report.totalElapsedSec}s (every inline response <= ${INLINE_MAX_BYTES} UTF-8 bytes, 0 lone surrogates).`,
+      );
     }
   } finally {
     await client.close();

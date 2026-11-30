@@ -42,11 +42,10 @@ describe("installer", () => {
     const env = makeIsolatedEnv(fakeHome);
     const expectedDir = path.join(fakeHome, ".gemini", "config", "plugins", "batch-fast");
 
-    const out1 = execFileSync(
-      process.execPath,
-      [INSTALL_SCRIPT, "install", "--no-enable"],
-      { env, encoding: "utf8" },
-    );
+    const out1 = execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable"], {
+      env,
+      encoding: "utf8",
+    });
     assert.match(out1, /Installed batch-fast/);
     assert.match(out1, /MCP server\s+: OK \(5 tools:/);
     assert.match(out1, /SessionStart: OK/);
@@ -73,11 +72,19 @@ describe("installer", () => {
     const installedMcpCfg = JSON.parse(
       await fs.readFile(path.join(expectedDir, "mcp_config.json"), "utf8"),
     ) as {
-      mcpServers?: { fast?: { env?: Record<string, string>; tools?: Record<string, { eager?: boolean }> } };
+      mcpServers?: {
+        fast?: { env?: Record<string, string>; tools?: Record<string, { eager?: boolean }> };
+      };
     };
     // The installed server entry starts Bun without its JIT
     assert.deepEqual(installedMcpCfg.mcpServers?.fast?.env, { BUN_JSC_useJIT: "false" });
-    for (const toolName of ["batch_search", "apply_edits", "read_slices", "quick_outline", "run_checks"]) {
+    for (const toolName of [
+      "batch_search",
+      "apply_edits",
+      "read_slices",
+      "quick_outline",
+      "run_checks",
+    ]) {
       assert.equal(
         installedMcpCfg.mcpServers?.fast?.tools?.[toolName]?.eager,
         true,
@@ -126,7 +133,10 @@ describe("installer", () => {
       env: { ...env, BATCH_FAST_EDITS_FORMAT: "garbage", BATCH_FAST_HOST: "garbage" },
       encoding: "utf8",
     });
-    assert.match(afterInstallDoc, /Host compat\s+: editsFormat=string \(active edits schema: string/);
+    assert.match(
+      afterInstallDoc,
+      /Host compat\s+: editsFormat=string \(active edits schema: string/,
+    );
     assert.doesNotMatch(afterInstallDoc, /garbage/);
     execFileSync(process.execPath, [INSTALL_SCRIPT, "config", "--edits-format", "auto"], {
       env,
@@ -134,11 +144,10 @@ describe("installer", () => {
     });
 
     // Uninstall removes directory
-    const rmOut = execFileSync(
-      process.execPath,
-      [INSTALL_SCRIPT, "uninstall", "--no-enable"],
-      { env, encoding: "utf8" },
-    );
+    const rmOut = execFileSync(process.execPath, [INSTALL_SCRIPT, "uninstall", "--no-enable"], {
+      env,
+      encoding: "utf8",
+    });
     assert.match(rmOut, /Removed batch-fast/);
     await assert.rejects(fs.stat(expectedDir));
   });
@@ -254,10 +263,13 @@ describe("installer", () => {
     const run = (args: string[]) =>
       execFileSync(process.execPath, args, { env, encoding: "utf8", stdio: "pipe" });
     const expectFail = (args: string[], pattern: RegExp) => {
-      assert.throws(() => run(args), (err: unknown) => {
-        assert.match(String((err as { stderr?: string })?.stderr ?? ""), pattern);
-        return true;
-      });
+      assert.throws(
+        () => run(args),
+        (err: unknown) => {
+          assert.match(String((err as { stderr?: string })?.stderr ?? ""), pattern);
+          return true;
+        },
+      );
     };
 
     const sandbox = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-safety-"));
@@ -296,11 +308,24 @@ describe("installer", () => {
       const nestedRepo = path.join(ancestorDir, "nested-repo");
       run([INSTALL_SCRIPT, "install", "--target", nestedRepo, "--no-enable"]);
       await fs.mkdir(path.join(nestedRepo, "src"), { recursive: true });
-      await fs.writeFile(path.join(ancestorDir, "plugin.json"), JSON.stringify({ name: "batch-fast" }), "utf8");
+      await fs.writeFile(
+        path.join(ancestorDir, "plugin.json"),
+        JSON.stringify({ name: "batch-fast" }),
+        "utf8",
+      );
       const nestedInstaller = path.join(nestedRepo, "scripts", "install.mjs");
-      expectFail([nestedInstaller, "install", "--target", ancestorDir, "--no-enable"], /ancestor directory/);
-      expectFail([nestedInstaller, "install", "--target", ancestorDir, "--link", "--no-enable"], /ancestor directory/);
-      expectFail([nestedInstaller, "uninstall", "--target", ancestorDir, "--no-enable"], /ancestor directory/);
+      expectFail(
+        [nestedInstaller, "install", "--target", ancestorDir, "--no-enable"],
+        /ancestor directory/,
+      );
+      expectFail(
+        [nestedInstaller, "install", "--target", ancestorDir, "--link", "--no-enable"],
+        /ancestor directory/,
+      );
+      expectFail(
+        [nestedInstaller, "uninstall", "--target", ancestorDir, "--no-enable"],
+        /ancestor directory/,
+      );
       assert.ok((await fs.stat(path.join(nestedRepo, "src"))).isDirectory());
 
       // 3. Reject non-empty non-batch-fast target dirs, other plugins, and regular files
@@ -308,21 +333,46 @@ describe("installer", () => {
       await fs.mkdir(nonPluginDir, { recursive: true });
       const keepUserFile = path.join(nonPluginDir, "important.txt");
       await fs.writeFile(keepUserFile, "do-not-delete", "utf8");
-      expectFail([INSTALL_SCRIPT, "install", "--target", nonPluginDir, "--no-enable"], /Refusing to delete non-empty directory/);
-      expectFail([INSTALL_SCRIPT, "install", "--target", nonPluginDir, "--link", "--no-enable"], /Refusing to delete non-empty directory/);
-      expectFail([INSTALL_SCRIPT, "uninstall", "--target", nonPluginDir, "--no-enable"], /Refusing to delete non-empty directory/);
+      expectFail(
+        [INSTALL_SCRIPT, "install", "--target", nonPluginDir, "--no-enable"],
+        /Refusing to delete non-empty directory/,
+      );
+      expectFail(
+        [INSTALL_SCRIPT, "install", "--target", nonPluginDir, "--link", "--no-enable"],
+        /Refusing to delete non-empty directory/,
+      );
+      expectFail(
+        [INSTALL_SCRIPT, "uninstall", "--target", nonPluginDir, "--no-enable"],
+        /Refusing to delete non-empty directory/,
+      );
       assert.equal(await fs.readFile(keepUserFile, "utf8"), "do-not-delete");
 
       const otherPluginDir = path.join(sandbox, "other-plugin");
       await fs.mkdir(otherPluginDir, { recursive: true });
-      await fs.writeFile(path.join(otherPluginDir, "plugin.json"), JSON.stringify({ name: "other-plugin" }), "utf8");
-      expectFail([INSTALL_SCRIPT, "install", "--target", otherPluginDir, "--no-enable"], /Refusing to delete non-empty directory/);
-      expectFail([INSTALL_SCRIPT, "uninstall", "--target", otherPluginDir, "--no-enable"], /Refusing to delete non-empty directory/);
+      await fs.writeFile(
+        path.join(otherPluginDir, "plugin.json"),
+        JSON.stringify({ name: "other-plugin" }),
+        "utf8",
+      );
+      expectFail(
+        [INSTALL_SCRIPT, "install", "--target", otherPluginDir, "--no-enable"],
+        /Refusing to delete non-empty directory/,
+      );
+      expectFail(
+        [INSTALL_SCRIPT, "uninstall", "--target", otherPluginDir, "--no-enable"],
+        /Refusing to delete non-empty directory/,
+      );
 
       const regularFileTarget = path.join(sandbox, "regular-file.txt");
       await fs.writeFile(regularFileTarget, "keep-file", "utf8");
-      expectFail([INSTALL_SCRIPT, "install", "--target", regularFileTarget, "--no-enable"], /Refusing to delete/);
-      expectFail([INSTALL_SCRIPT, "uninstall", "--target", regularFileTarget, "--no-enable"], /Refusing to delete/);
+      expectFail(
+        [INSTALL_SCRIPT, "install", "--target", regularFileTarget, "--no-enable"],
+        /Refusing to delete/,
+      );
+      expectFail(
+        [INSTALL_SCRIPT, "uninstall", "--target", regularFileTarget, "--no-enable"],
+        /Refusing to delete/,
+      );
       assert.equal(await fs.readFile(regularFileTarget, "utf8"), "keep-file");
 
       // 4. Empty dir, overwrite upgrade, self-uninstall (no src/), and symlink/broken-link safety
@@ -333,7 +383,13 @@ describe("installer", () => {
       await fs.writeFile(staleMarker, "old", "utf8");
       run([INSTALL_SCRIPT, "install", "--target", emptyForInstall, "--no-enable"]);
       await assert.rejects(fs.stat(staleMarker));
-      run([path.join(emptyForInstall, "scripts", "install.mjs"), "uninstall", "--target", emptyForInstall, "--no-enable"]);
+      run([
+        path.join(emptyForInstall, "scripts", "install.mjs"),
+        "uninstall",
+        "--target",
+        emptyForInstall,
+        "--no-enable",
+      ]);
       await assert.rejects(fs.lstat(emptyForInstall));
 
       const emptyForUninstall = path.join(sandbox, "empty-uninstall");
@@ -344,9 +400,24 @@ describe("installer", () => {
       const repoLinkTarget = path.join(sandbox, "dev-link");
       run([INSTALL_SCRIPT, "install", "--target", repoLinkTarget, "--link", "--no-enable"]);
       const symlinkInstaller = path.join(repoLinkTarget, "scripts", "install.mjs");
-      run(["--preserve-symlinks-main", symlinkInstaller, "install", "--target", repoLinkTarget, "--link", "--no-enable"]);
+      run([
+        "--preserve-symlinks-main",
+        symlinkInstaller,
+        "install",
+        "--target",
+        repoLinkTarget,
+        "--link",
+        "--no-enable",
+      ]);
       assert.equal(await fs.realpath(repoLinkTarget), await fs.realpath(process.cwd()));
-      run(["--preserve-symlinks-main", symlinkInstaller, "install", "--target", repoLinkTarget, "--no-enable"]);
+      run([
+        "--preserve-symlinks-main",
+        symlinkInstaller,
+        "install",
+        "--target",
+        repoLinkTarget,
+        "--no-enable",
+      ]);
       assert.ok(!(await fs.lstat(repoLinkTarget)).isSymbolicLink());
       assert.ok((await fs.stat(path.join(repoLinkTarget, "plugin.json"))).isFile());
       run([INSTALL_SCRIPT, "install", "--target", repoLinkTarget, "--link", "--no-enable"]);
@@ -558,11 +629,7 @@ describe("installer", () => {
         "---\ntrigger: always_on\n---\n# My Local Rules\nAlways run pytest.\n",
         "utf8",
       );
-      await fs.writeFile(
-        unicodeRulePath,
-        "---\ntrigger: always_on\n---\n# 团队规则\n",
-        "utf8",
-      );
+      await fs.writeFile(unicodeRulePath, "---\ntrigger: always_on\n---\n# 团队规则\n", "utf8");
       await fs.writeFile(hugeRulePath, "x".repeat(300 * 1024), "utf8");
       await fs.symlink(externalSecret, symlinkRulePath).catch(() => {});
 
@@ -589,7 +656,11 @@ describe("installer", () => {
       const isoGemini = path.join(localRulesHome, "custom-gemini");
       const isoPluginDir = path.join(isoGemini, "config", "plugins", "batch-fast");
       await fs.mkdir(path.join(isoPluginDir, "rules"), { recursive: true });
-      await fs.writeFile(path.join(isoPluginDir, "plugin.json"), '{"name":"batch-fast","version":"0.2.8"}\n', "utf8");
+      await fs.writeFile(
+        path.join(isoPluginDir, "plugin.json"),
+        '{"name":"batch-fast","version":"0.2.8"}\n',
+        "utf8",
+      );
       await fs.writeFile(
         path.join(isoPluginDir, "rules", "iso-extra.local.md"),
         "---\ntrigger: always_on\n---\n# Isolated rule\n",
@@ -600,7 +671,10 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "install", "--no-enable"],
         { env: makeIsolatedEnv(localRulesHome, { GEMINI_HOME: isoGemini }), encoding: "utf8" },
       );
-      assert.match(isoSyncOut, /Migrated isolated local rule file\(s\) to primary plugin dir: rules\/iso-extra\.local\.md/);
+      assert.match(
+        isoSyncOut,
+        /Migrated isolated local rule file\(s\) to primary plugin dir: rules\/iso-extra\.local\.md/,
+      );
       assert.equal(
         await fs.readFile(path.join(pluginDir, "rules", "iso-extra.local.md"), "utf8"),
         "---\ntrigger: always_on\n---\n# Isolated rule\n",
@@ -661,11 +735,10 @@ describe("installer", () => {
       assert.equal(lazyCfg.mcpServers.fast.tools, undefined);
 
       // 2. Plain re-install preserves persisted toolLoading: "lazy" from config.json
-      execFileSync(
-        process.execPath,
-        [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp"],
-        { env, encoding: "utf8" },
-      );
+      execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp"], {
+        env,
+        encoding: "utf8",
+      });
       const afterReinstall = JSON.parse(await fs.readFile(mcpConfigPath, "utf8"));
       assert.equal(afterReinstall.mcpServers.fast.tools, undefined);
 
@@ -701,13 +774,16 @@ describe("installer", () => {
     const targetDir = path.join(busyHome, ".gemini", "config", "plugins", "batch-fast");
     let locker: ReturnType<typeof spawn> | null = null;
     try {
-      execFileSync(
-        process.execPath,
-        [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp"],
-        { env, encoding: "utf8" },
-      );
+      execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp"], {
+        env,
+        encoding: "utf8",
+      });
       const customRuleContent = "---\ntrigger: always_on\n---\nkeep-me\n";
-      await fs.writeFile(path.join(targetDir, "rules", "custom.local.md"), customRuleContent, "utf8");
+      await fs.writeFile(
+        path.join(targetDir, "rules", "custom.local.md"),
+        customRuleContent,
+        "utf8",
+      );
       const targetManifestPath = path.join(targetDir, "plugin.json");
       const beforeManifest = JSON.parse(await fs.readFile(targetManifestPath, "utf8"));
       await fs.writeFile(
@@ -717,11 +793,15 @@ describe("installer", () => {
       );
 
       // Hold a cwd lock inside targetDir (on Windows this causes EBUSY on rename/rmdir)
-      locker = spawn(process.execPath, ["-e", 'console.log("READY"); setInterval(() => {}, 1000);'], {
-        cwd: path.join(targetDir, "dist"),
-        stdio: ["ignore", "pipe", "ignore"],
-        windowsHide: true,
-      });
+      locker = spawn(
+        process.execPath,
+        ["-e", 'console.log("READY"); setInterval(() => {}, 1000);'],
+        {
+          cwd: path.join(targetDir, "dist"),
+          stdio: ["ignore", "pipe", "ignore"],
+          windowsHide: true,
+        },
+      );
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error("locker did not emit READY")), 5000);
         locker!.stdout!.on("data", (chunk: Buffer) => {
@@ -753,10 +833,16 @@ describe("installer", () => {
       );
       for (const dir of [targetDir, path.join(targetDir, "dist"), path.join(targetDir, "rules")]) {
         const entries = await fs.readdir(dir);
-        assert.equal(entries.some((n) => n.includes(".agy-tmp.")), false);
+        assert.equal(
+          entries.some((n) => n.includes(".agy-tmp.")),
+          false,
+        );
       }
       const parentEntries = await fs.readdir(path.dirname(targetDir));
-      assert.equal(parentEntries.some((n) => n.includes(".agy-trash-")), false);
+      assert.equal(
+        parentEntries.some((n) => n.includes(".agy-trash-")),
+        false,
+      );
 
       if (process.platform === "win32") {
         assert.throws(
@@ -790,15 +876,11 @@ describe("installer", () => {
   it("starts standalone MCP server and forwards flags cleanly via 'mcp' subcommand", async () => {
     const mcpResult = await new Promise<{ code: number | null; stdout: string; stderr: string }>(
       (resolve, reject) => {
-        const child = spawn(
-          process.execPath,
-          [INSTALL_SCRIPT, "mcp", "--schema-compat=minimal"],
-          {
-            stdio: ["pipe", "pipe", "pipe"],
-            windowsHide: true,
-            env: makeIsolatedEnv(fakeHome),
-          },
-        );
+        const child = spawn(process.execPath, [INSTALL_SCRIPT, "mcp", "--schema-compat=minimal"], {
+          stdio: ["pipe", "pipe", "pipe"],
+          windowsHide: true,
+          env: makeIsolatedEnv(fakeHome),
+        });
         let stdout = "";
         let stderr = "";
         const timer = setTimeout(() => {
@@ -860,16 +942,14 @@ describe("installer", () => {
       const env = makeIsolatedEnv(ambientHome, {
         BATCH_FAST_TOOLS: "batch_search,quick_outline,run_checks",
       });
-      execFileSync(
-        process.execPath,
-        [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp"],
-        { env, encoding: "utf8" },
-      );
-      const doctorOut = execFileSync(
-        process.execPath,
-        [INSTALL_SCRIPT, "doctor"],
-        { env, encoding: "utf8" },
-      );
+      execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp"], {
+        env,
+        encoding: "utf8",
+      });
+      const doctorOut = execFileSync(process.execPath, [INSTALL_SCRIPT, "doctor"], {
+        env,
+        encoding: "utf8",
+      });
       assert.match(doctorOut, /MCP server\s+: OK \(5 tools:/);
     } finally {
       await fs.rm(ambientHome, { recursive: true, force: true });
@@ -881,7 +961,10 @@ describe("installer", () => {
     try {
       const env = makeIsolatedEnv(cfgHome);
       const customTarget = path.join(cfgHome, 'custom "$plugin"');
-      const expectedPosix = path.join(customTarget, "dist", "mcp-server.mjs").split(path.sep).join("/");
+      const expectedPosix = path
+        .join(customTarget, "dist", "mcp-server.mjs")
+        .split(path.sep)
+        .join("/");
       // Bun must not load .env / bunfig.toml from the repository the host starts the server in
       const isolation = [
         "--no-env-file",
@@ -902,7 +985,15 @@ describe("installer", () => {
 
       const minOut = execFileSync(
         process.execPath,
-        [INSTALL_SCRIPT, "mcp-config", "--quiet", "--host=generic", "--schema-compat=minimal", "--target", customTarget],
+        [
+          INSTALL_SCRIPT,
+          "mcp-config",
+          "--quiet",
+          "--host=generic",
+          "--schema-compat=minimal",
+          "--target",
+          customTarget,
+        ],
         { env, encoding: "utf8" },
       );
       assert.deepEqual(JSON.parse(minOut).mcpServers["batch-fast"], {
@@ -914,7 +1005,15 @@ describe("installer", () => {
       // 2. Antigravity mcp_config.json uses tools.<name>.eager (no invalid toolLoading key) and respects --tool-loading lazy
       const agyOut = execFileSync(
         process.execPath,
-        [INSTALL_SCRIPT, "mcp-config", "--quiet", "--host", "antigravity", "--target", customTarget],
+        [
+          INSTALL_SCRIPT,
+          "mcp-config",
+          "--quiet",
+          "--host",
+          "antigravity",
+          "--target",
+          customTarget,
+        ],
         { env, encoding: "utf8" },
       );
       const agyCfg = JSON.parse(agyOut);
@@ -925,7 +1024,17 @@ describe("installer", () => {
 
       const agyLazyOut = execFileSync(
         process.execPath,
-        [INSTALL_SCRIPT, "mcp-config", "--quiet", "--host", "antigravity", "--tool-loading", "lazy", "--target", customTarget],
+        [
+          INSTALL_SCRIPT,
+          "mcp-config",
+          "--quiet",
+          "--host",
+          "antigravity",
+          "--tool-loading",
+          "lazy",
+          "--target",
+          customTarget,
+        ],
         { env, encoding: "utf8" },
       );
       assert.equal(JSON.parse(agyLazyOut).mcpServers.fast.tools, undefined);
@@ -933,7 +1042,15 @@ describe("installer", () => {
       // 3. Host-agnostic rules template handles read_slices, shared cwd, dev schema bounds, filtered CLI subcommands, and shell quoting
       const sliceRulesOut = execFileSync(
         process.execPath,
-        [INSTALL_SCRIPT, "mcp-config", "--rules", "--tools", "read_slices", "--target", customTarget],
+        [
+          INSTALL_SCRIPT,
+          "mcp-config",
+          "--rules",
+          "--tools",
+          "read_slices",
+          "--target",
+          customTarget,
+        ],
         { env, encoding: "utf8" },
       );
       assert.match(sliceRulesOut, /`read_slices`/);
@@ -962,7 +1079,10 @@ describe("installer", () => {
       assert.match(subsetRulesOut, /--cli <search\|outline\|check>/);
       assert.doesNotMatch(subsetRulesOut, /`apply_edits`/);
       assert.doesNotMatch(subsetRulesOut, /`read_slices`/);
-      assert.doesNotMatch(subsetRulesOut, /mcp_batch-fast_fast_|call_mcp_tool|toolSummary|SessionStart/);
+      assert.doesNotMatch(
+        subsetRulesOut,
+        /mcp_batch-fast_fast_|call_mcp_tool|toolSummary|SessionStart/,
+      );
 
       // 4. --tools wires server-side --tools args (and filters Antigravity eager map)
       const filteredJsonOut = execFileSync(
@@ -983,7 +1103,13 @@ describe("installer", () => {
       );
       assert.deepEqual(JSON.parse(filteredJsonOut).mcpServers["batch-fast"], {
         command: "bun",
-        args: [...isolation, expectedPosix, "--tools", "batch_search,quick_outline", "--schema-compat=minimal"],
+        args: [
+          ...isolation,
+          expectedPosix,
+          "--tools",
+          "batch_search,quick_outline",
+          "--schema-compat=minimal",
+        ],
         env: { BUN_JSC_useJIT: "false" },
       });
 
@@ -1025,10 +1151,14 @@ describe("installer", () => {
       );
       assert.throws(
         () =>
-          execFileSync(process.execPath, [INSTALL_SCRIPT, "mcp-config", "--tools", "batch_search,"], {
-            env,
-            encoding: "utf8",
-          }),
+          execFileSync(
+            process.execPath,
+            [INSTALL_SCRIPT, "mcp-config", "--tools", "batch_search,"],
+            {
+              env,
+              encoding: "utf8",
+            },
+          ),
         /empty tool entry/i,
       );
       assert.throws(
@@ -1048,11 +1178,10 @@ describe("installer", () => {
     const stgHome = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-doc-storage-"));
     try {
       const env = makeIsolatedEnv(stgHome);
-      execFileSync(
-        process.execPath,
-        [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp"],
-        { env, encoding: "utf8" },
-      );
+      execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp"], {
+        env,
+        encoding: "utf8",
+      });
 
       // Seed fake conversations DB and a stale (>60d) brain session transcript
       const convDir = path.join(stgHome, ".gemini", "antigravity", "conversations");
@@ -1073,24 +1202,29 @@ describe("installer", () => {
       await fs.writeFile(trFile, '{"type":"USER_INPUT"}\n', "utf8");
       const oldDate = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
       await fs.utimes(trFile, oldDate, oldDate);
-      await fs.utimes(path.join(stgHome, ".gemini", "antigravity", "brain", "old-session-1"), oldDate, oldDate);
-
-      const docOut = execFileSync(
-        process.execPath,
-        [INSTALL_SCRIPT, "doctor"],
-        { env, encoding: "utf8" },
+      await fs.utimes(
+        path.join(stgHome, ".gemini", "antigravity", "brain", "old-session-1"),
+        oldDate,
+        oldDate,
       );
-      assert.match(docOut, /Storage\s+:.*conversations:.*1 DBs.*1 brain dirs; 1 session\(s\) older than 60d/);
+
+      const docOut = execFileSync(process.execPath, [INSTALL_SCRIPT, "doctor"], {
+        env,
+        encoding: "utf8",
+      });
+      assert.match(
+        docOut,
+        /Storage\s+:.*conversations:.*1 DBs.*1 brain dirs; 1 session\(s\) older than 60d/,
+      );
 
       // Also detects antigravity-acp storage and skips storage scan during install hot path
       const acpConvDir = path.join(stgHome, ".gemini", "antigravity-acp", "conversations");
       await fs.mkdir(acpConvDir, { recursive: true });
       await fs.writeFile(path.join(acpConvDir, "acp-session.PB"), "y".repeat(2048), "utf8");
-      const docOut2 = execFileSync(
-        process.execPath,
-        [INSTALL_SCRIPT, "doctor"],
-        { env, encoding: "utf8" },
-      );
+      const docOut2 = execFileSync(process.execPath, [INSTALL_SCRIPT, "doctor"], {
+        env,
+        encoding: "utf8",
+      });
       assert.match(docOut2, /Storage\s+:.*conversations:.*2 DBs/);
       const reinstallOut = execFileSync(
         process.execPath,

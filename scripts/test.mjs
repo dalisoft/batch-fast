@@ -11,16 +11,16 @@ const tmpDir = path.join(rootDir, ".tmp");
 const tmpOutDir = path.join(tmpDir, "tests");
 
 if (!process.versions.bun) {
-  console.error("Run the tests with Bun (bun scripts/test.mjs): the suite is bundled with Bun's bundler. Add --node to run the bundled suite with Node.js.");
+  console.error(
+    "Run the tests with Bun (bun scripts/test.mjs): the suite is bundled with Bun's bundler. Add --node to run the bundled suite with Node.js.",
+  );
   process.exit(1);
 }
 // `--node` runs the bundled suite with `node --test` instead of `bun test`: the bundles in dist/
 // also have to work on Node.js (Claude Desktop starts the server with its own Node.js)
 const onNode = process.argv.includes("--node");
 
-const entries = (await fs.readdir(testDir))
-  .filter((f) => f.endsWith(".test.ts"))
-  .sort();
+const entries = (await fs.readdir(testDir)).filter((f) => f.endsWith(".test.ts")).sort();
 
 if (entries.length === 0) {
   console.error("No test files found in test/");
@@ -80,7 +80,11 @@ try {
   } else {
     const nodeVersion = spawnSync("node", ["--version"], { encoding: "utf8" });
     if (nodeVersion.status !== 0) throw new Error("--node needs Node.js on PATH");
-    const [nodeMajor, nodeMinor] = nodeVersion.stdout.trim().replace(/^v/, "").split(".").map(Number);
+    const [nodeMajor, nodeMinor] = nodeVersion.stdout
+      .trim()
+      .replace(/^v/, "")
+      .split(".")
+      .map(Number);
     const supportsTestConcurrency = nodeMajor > 20 || (nodeMajor === 20 && nodeMinor >= 10);
     const envConcurrency = Number.parseInt(process.env.BATCH_FAST_TEST_CONCURRENCY ?? "", 10);
     const concurrencyArgs = supportsTestConcurrency

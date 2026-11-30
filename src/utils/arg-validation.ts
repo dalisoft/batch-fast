@@ -105,8 +105,7 @@ export function parseMaybeStringOrJsonArray(value: unknown): ParsedArrayResult {
 
 export const TOOL_VALIDATION_EXAMPLES = {
   batch_search: '{"queries":[{"type":"text","pattern":"foo","path":"src"}]}',
-  apply_edits:
-    '{"edits":[{"path":"src/app.ts","hunks":[{"target":"old","replacement":"new"}]}]}',
+  apply_edits: '{"edits":[{"path":"src/app.ts","hunks":[{"target":"old","replacement":"new"}]}]}',
   read_slices: '{"outlines":["src/app.ts"],"lineRanges":["src/app.ts:1-60"]}',
   read_slices_line_range: '{"lineRanges":["src/app.ts:1-60"]}',
   quick_outline: '{"paths":["src/app.ts"]}',

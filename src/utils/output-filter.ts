@@ -124,10 +124,7 @@ export function sliceUtf8BytesTail(text: string, maxBytes: number): string {
   return text.slice(startIndex);
 }
 
-export function truncateHeadTailWithByteNotice(
-  text: string,
-  maxBytes: number,
-): string {
+export function truncateHeadTailWithByteNotice(text: string, maxBytes: number): string {
   if (!Number.isFinite(maxBytes) || maxBytes <= 0) return "";
   const limit = Math.trunc(maxBytes);
   if (limit <= 0) return "";
@@ -152,10 +149,7 @@ export function truncateHeadTailWithByteNotice(
 
   let head = sliceUtf8Bytes(text, headBudget);
   const lastNewline = head.lastIndexOf("\n");
-  if (
-    lastNewline > 0 &&
-    Buffer.byteLength(head.slice(0, lastNewline), "utf8") > headBudget * 0.5
-  ) {
+  if (lastNewline > 0 && Buffer.byteLength(head.slice(0, lastNewline), "utf8") > headBudget * 0.5) {
     head = head.slice(0, lastNewline);
   }
 
@@ -200,14 +194,15 @@ export function truncateWithByteNotice(text: string, maxBytes: number): string {
   }
   let slice = sliceUtf8Bytes(text, cutoffBytes);
   const lastNewline = slice.lastIndexOf("\n");
-  if (lastNewline > 0 && Buffer.byteLength(slice.slice(0, lastNewline), "utf8") > cutoffBytes * 0.6) {
+  if (
+    lastNewline > 0 &&
+    Buffer.byteLength(slice.slice(0, lastNewline), "utf8") > cutoffBytes * 0.6
+  ) {
     slice = slice.slice(0, lastNewline);
   }
   const shownBytes = Buffer.byteLength(slice, "utf8");
   const result = `${slice}\n... [truncated: showed ${shownBytes} of ${totalBytes} bytes]`;
-  return Buffer.byteLength(result, "utf8") <= limit
-    ? result
-    : sliceUtf8Bytes(result, limit);
+  return Buffer.byteLength(result, "utf8") <= limit ? result : sliceUtf8Bytes(result, limit);
 }
 
 export function sliceSafeChars(text: string, maxChars: number): string {
@@ -238,10 +233,7 @@ export function sliceSafeCharsTail(text: string, maxChars: number): string {
   return text.slice(start);
 }
 
-export function truncateHeadTailWithNotice(
-  text: string,
-  maxChars: number,
-): string {
+export function truncateHeadTailWithNotice(text: string, maxChars: number): string {
   if (!Number.isFinite(maxChars) || maxChars <= 0) return "";
   const limit = Math.trunc(maxChars);
   if (limit <= 0) return "";
@@ -310,10 +302,7 @@ export function truncateWithNotice(text: string, maxChars: number): string {
  * share keep their exact size and donate 100% of their unused share to larger
  * items. Sum of returned budgets equals min(sum(sizes), totalBudget).
  */
-export function computeWaterFillBudgets(
-  sizes: number[],
-  totalBudget: number,
-): number[] {
+export function computeWaterFillBudgets(sizes: number[], totalBudget: number): number[] {
   if (sizes.length === 0) return [];
   const budgets = new Array<number>(sizes.length).fill(0);
   if (!Number.isFinite(totalBudget) || totalBudget <= 0) return budgets;
@@ -376,9 +365,7 @@ export function fitSectionsToBudget(
     maxChars - sepTotal,
   );
 
-  const fitted = sections
-    .map((sec, idx) => truncateChar(sec, budgets[idx] ?? 0))
-    .join(separator);
+  const fitted = sections.map((sec, idx) => truncateChar(sec, budgets[idx] ?? 0)).join(separator);
   return fitted.length <= maxChars ? fitted : truncateChar(fitted, maxChars);
 }
 
@@ -395,9 +382,7 @@ export function fitSectionsToByteBudget(
   truncateMode: TruncateMode = "head",
 ): string {
   const truncateBytes =
-    truncateMode === "head-tail"
-      ? truncateHeadTailWithByteNotice
-      : truncateWithByteNotice;
+    truncateMode === "head-tail" ? truncateHeadTailWithByteNotice : truncateWithByteNotice;
   const charFitted = fitSectionsToBudget(sections, maxChars, separator, truncateMode);
   if (maxBytes === undefined) {
     return charFitted;
@@ -417,21 +402,12 @@ export function fitSectionsToByteBudget(
     maxBytes - sepBytes,
   );
 
-  const byteFittedSections = sections.map((sec, idx) =>
-    truncateBytes(sec, byteBudgets[idx] ?? 0),
-  );
+  const byteFittedSections = sections.map((sec, idx) => truncateBytes(sec, byteBudgets[idx] ?? 0));
   let fitted = byteFittedSections.join(separator);
   if (fitted.length > maxChars) {
-    fitted = fitSectionsToBudget(
-      byteFittedSections,
-      maxChars,
-      separator,
-      truncateMode,
-    );
+    fitted = fitSectionsToBudget(byteFittedSections, maxChars, separator, truncateMode);
   }
-  return Buffer.byteLength(fitted, "utf8") <= maxBytes
-    ? fitted
-    : truncateBytes(fitted, maxBytes);
+  return Buffer.byteLength(fitted, "utf8") <= maxBytes ? fitted : truncateBytes(fitted, maxBytes);
 }
 
 /**
@@ -673,8 +649,7 @@ function foldGreenBuildPhaseLines(lines: string[]): {
 const SMALL_FAILURE_VERBATIM_LINES = 25;
 const MIN_STACK_FOLD_FRAMES = 3;
 
-const EXTERNAL_JS_FRAME_PATTERN =
-  /^\s+at\s+.*(?:[(/\\]node_modules[/\\]|\(?node:|\(internal\/)/;
+const EXTERNAL_JS_FRAME_PATTERN = /^\s+at\s+.*(?:[(/\\]node_modules[/\\]|\(?node:|\(internal\/)/;
 const EXTERNAL_PY_FRAME_PATTERN =
   /^\s+File\s+"[^"]*(?:site-packages|dist-packages|[/\\]lib[/\\]python[\d.]*[/\\])[^"]*"/i;
 const EXTERNAL_JVM_FRAME_PATTERN =
@@ -912,19 +887,14 @@ function packTailIndices(
     if (chosenRev.length > 0) {
       const nextIdx = chosenRev[chosenRev.length - 1]!;
       if (nextIdx > idx + 1) {
-        const gapMarkerLen = formatOmittedLinesMarker(
-          nextIdx - idx - 1,
-          markTruncated,
-        ).length;
+        const gapMarkerLen = formatOmittedLinesMarker(nextIdx - idx - 1, markTruncated).length;
         add = lineLen + 1 + gapMarkerLen + 1;
       } else {
         add = lineLen + 1;
       }
     }
     const headerLen =
-      leadingOmission && idx > 0
-        ? formatOmittedLinesMarker(idx, markTruncated).length + 1
-        : 0;
+      leadingOmission && idx > 0 ? formatOmittedLinesMarker(idx, markTruncated).length + 1 : 0;
 
     if (usedChars + add + headerLen <= budget) {
       chosenRev.push(idx);
@@ -941,13 +911,8 @@ function packTailIndices(
   };
 }
 
-function compactSingleOversizedErrorLine(
-  line: string,
-  lineIdx: number,
-  limit: number,
-): string {
-  const rawPrefix =
-    lineIdx > 0 ? `${formatOmittedLinesMarker(lineIdx, true)}\n` : "";
+function compactSingleOversizedErrorLine(line: string, lineIdx: number, limit: number): string {
+  const rawPrefix = lineIdx > 0 ? `${formatOmittedLinesMarker(lineIdx, true)}\n` : "";
   const prefix = limit - rawPrefix.length >= 40 ? rawPrefix : "";
   const avail = limit - prefix.length;
   if (line.length <= avail) {
@@ -1030,20 +995,11 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
     const allIndices = Array.from({ length: lines.length }, (_, idx) => idx);
     const tailPacked = packTailIndices(lines, allIndices, limit, true, true);
     if (tailPacked.text) return tailPacked.text;
-    return compactSingleOversizedErrorLine(
-      lines[lines.length - 1]!,
-      lines.length - 1,
-      limit,
-    );
+    return compactSingleOversizedErrorLine(lines[lines.length - 1]!, lines.length - 1, limit);
   }
 
   const candidateIndices = [...keepIndices].sort((a, b) => a - b);
-  const fullCandidatesText = renderSelectedIndices(
-    lines,
-    candidateIndices,
-    true,
-    true,
-  );
+  const fullCandidatesText = renderSelectedIndices(lines, candidateIndices, true, true);
   if (fullCandidatesText.length <= limit) {
     return fullCandidatesText;
   }
@@ -1056,11 +1012,7 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
 
   // Single-line / last-line oversized error: allocate full limit across ~28% head + ~72% tail
   if (firstErrorLineIdx === candidateIndices[candidateIndices.length - 1]!) {
-    return compactSingleOversizedErrorLine(
-      lines[firstErrorLineIdx]!,
-      firstErrorLineIdx,
-      limit,
-    );
+    return compactSingleOversizedErrorLine(lines[firstErrorLineIdx]!, firstErrorLineIdx, limit);
   }
 
   // Early error exists distinct from the tail:
@@ -1074,8 +1026,7 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
 
   if (headBudget >= 24 && firstPosInCandidates !== -1) {
     const prevIdx = firstErrorLineIdx - 1;
-    const leadIfPrev =
-      prevIdx > 0 ? formatOmittedLinesMarker(prevIdx, true).length + 1 : 0;
+    const leadIfPrev = prevIdx > 0 ? formatOmittedLinesMarker(prevIdx, true).length + 1 : 0;
     const prevLine = prevIdx >= 0 ? lines[prevIdx]! : "";
     const firstLine = lines[firstErrorLineIdx]!;
     if (
@@ -1107,19 +1058,10 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
     const remainingCandidates = candidateIndices.filter((idx) => idx > firstErrorLineIdx);
     const minHeadReserve = Math.max(40, headBudget);
     const maxTailBudget = Math.max(0, limit - minHeadReserve - maxSepLen);
-    const tailPacked = packTailIndices(
-      lines,
-      remainingCandidates,
-      maxTailBudget,
-      false,
-      true,
-    );
+    const tailPacked = packTailIndices(lines, remainingCandidates, maxTailBudget, false, true);
     if (tailPacked.indices.length > 0) {
       const omitted = tailPacked.indices[0]! - firstErrorLineIdx - 1;
-      const sep =
-        omitted > 0
-          ? `\n${formatOmittedLinesMarker(omitted, true)}\n`
-          : "\n";
+      const sep = omitted > 0 ? `\n${formatOmittedLinesMarker(omitted, true)}\n` : "\n";
       const availForFirst = limit - tailPacked.text.length - sep.length;
       if (availForFirst >= 24) {
         const firstRendered = compactSingleOversizedErrorLine(
@@ -1155,44 +1097,26 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
       }
     }
     if (tailOnly.text) return tailOnly.text;
-    return compactSingleOversizedErrorLine(
-      lines[firstErrorLineIdx]!,
-      firstErrorLineIdx,
-      limit,
-    );
+    return compactSingleOversizedErrorLine(lines[firstErrorLineIdx]!, firstErrorLineIdx, limit);
   }
 
   const headText = renderSelectedIndices(lines, headIndices, true, true);
   const headLastIdx = headIndices[headIndices.length - 1]!;
   const remainingCandidates = candidateIndices.filter((idx) => idx > headLastIdx);
   const tailBudget = Math.max(0, limit - headText.length - maxSepLen);
-  const tailPacked = packTailIndices(
-    lines,
-    remainingCandidates,
-    tailBudget,
-    false,
-    true,
-  );
+  const tailPacked = packTailIndices(lines, remainingCandidates, tailBudget, false, true);
 
   if (tailPacked.indices.length > 0) {
     const omitted = tailPacked.indices[0]! - headLastIdx - 1;
-    const sep =
-      omitted > 0
-        ? `\n${formatOmittedLinesMarker(omitted, true)}\n`
-        : "\n";
+    const sep = omitted > 0 ? `\n${formatOmittedLinesMarker(omitted, true)}\n` : "\n";
     const combinedResult = `${headText}${sep}${tailPacked.text}`;
-    return combinedResult.length <= limit
-      ? combinedResult
-      : sliceSafeChars(combinedResult, limit);
+    return combinedResult.length <= limit ? combinedResult : sliceSafeChars(combinedResult, limit);
   }
 
   if (remainingCandidates.length > 0 && tailBudget > 6) {
     const lastIdx = remainingCandidates[remainingCandidates.length - 1]!;
     const omitted = lastIdx - headLastIdx - 1;
-    const sep =
-      omitted > 0
-        ? `\n${formatOmittedLinesMarker(omitted, true)}\n`
-        : "\n";
+    const sep = omitted > 0 ? `\n${formatOmittedLinesMarker(omitted, true)}\n` : "\n";
     const availTail = limit - headText.length - sep.length;
     if (availTail > 3) {
       const tailSlice = `...${sliceSafeCharsTail(lines[lastIdx]!, availTail - 3)}`;
@@ -1446,15 +1370,10 @@ export function renderPreparedCompactCommandOutput(
 export function formatCompactCommandOutputWithMeta(
   params: FormatCompactCommandOutputParams,
 ): CompactCommandOutputMeta {
-  return renderPreparedCompactCommandOutput(
-    prepareCompactCommandOutput(params),
-    params.maxChars,
-  );
+  return renderPreparedCompactCommandOutput(prepareCompactCommandOutput(params), params.maxChars);
 }
 
-export function formatCompactCommandOutput(
-  params: FormatCompactCommandOutputParams,
-): string {
+export function formatCompactCommandOutput(params: FormatCompactCommandOutputParams): string {
   return formatCompactCommandOutputWithMeta(params).text;
 }
 

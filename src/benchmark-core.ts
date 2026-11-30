@@ -163,8 +163,7 @@ function serializeErrorField(value: unknown): string {
 
 function hasNetworkDisconnectError(error: unknown, content?: unknown): boolean {
   const errStr = serializeErrorField(error).trim();
-  const hasMeaningfulError =
-    errStr.length > 0 && errStr !== "{}" && errStr !== "[]";
+  const hasMeaningfulError = errStr.length > 0 && errStr !== "{}" && errStr !== "[]";
   const target = hasMeaningfulError ? errStr : serializeErrorField(content);
   return target.length > 0 && NETWORK_DISCONNECT_ERROR_RE.test(target);
 }
@@ -287,12 +286,7 @@ const GIT_BRANCH_VALUE_FLAGS = new Set([
   "--format",
 ]);
 
-const KNOWN_SYSTEM_BIN_PREFIXES = [
-  "/bin/",
-  "/usr/bin/",
-  "/usr/local/bin/",
-  "/opt/homebrew/bin/",
-];
+const KNOWN_SYSTEM_BIN_PREFIXES = ["/bin/", "/usr/bin/", "/usr/local/bin/", "/opt/homebrew/bin/"];
 
 const BATCH_FAST_TOOL_RE =
   /(?:^|[_:./-])(batch_search|apply_edits|read_slices|quick_outline|run_checks)$/;
@@ -345,9 +339,7 @@ function unwrapJsonString(val: unknown): string {
   return val;
 }
 
-function getCallArgs(
-  call: TranscriptToolCall,
-): Record<string, unknown> | undefined {
+function getCallArgs(call: TranscriptToolCall): Record<string, unknown> | undefined {
   const raw = call.args ?? call.arguments;
   if (!raw) return undefined;
   if (typeof raw === "string") {
@@ -369,8 +361,7 @@ function getCallArgs(
 
 function getCommandString(args?: Record<string, unknown>): string {
   if (!args) return "";
-  const val =
-    args.CommandLine ?? args.commandLine ?? args.command ?? args.cmd ?? "";
+  const val = args.CommandLine ?? args.commandLine ?? args.command ?? args.cmd ?? "";
   return unwrapJsonString(val);
 }
 
@@ -497,12 +488,7 @@ function parseSafeShellSegments(cmd: string): ShellToken[][] | null {
       ) {
         break;
       }
-      if (
-        ch === "=" &&
-        !quoted &&
-        !isEnvAssign &&
-        /^[A-Za-z_][A-Za-z0-9_]*$/.test(value)
-      ) {
+      if (ch === "=" && !quoted && !isEnvAssign && /^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) {
         isEnvAssign = true;
       }
       value += ch;
@@ -866,9 +852,7 @@ function isReadonlyGit(args: string[]): boolean {
   return false;
 }
 
-function classifyShellSegment(
-  tokens: ShellToken[],
-): "readonly_search" | "benign_glue" | "other" {
+function classifyShellSegment(tokens: ShellToken[]): "readonly_search" | "benign_glue" | "other" {
   let idx = 0;
   // Skip leading inline KEY=VALUE env assignments
   while (idx < tokens.length && tokens[idx]!.isEnvAssign) {
@@ -911,16 +895,11 @@ function classifyShellSegment(
     return "readonly_search";
   }
   if (cmdName === "find") {
-    return args.some((a) => FIND_MUTATING_ARGS.has(a))
-      ? "other"
-      : "readonly_search";
+    return args.some((a) => FIND_MUTATING_ARGS.has(a)) ? "other" : "readonly_search";
   }
   if (cmdName === "fd") {
     return args.some(
-      (a) =>
-        FD_MUTATING_ARGS.has(a) ||
-        a.startsWith("--exec=") ||
-        a.startsWith("--exec-batch="),
+      (a) => FD_MUTATING_ARGS.has(a) || a.startsWith("--exec=") || a.startsWith("--exec-batch="),
     )
       ? "other"
       : "readonly_search";
@@ -1011,9 +990,7 @@ async function parseTranscriptJsonlFileDetailed(
   return { steps, malformedLines };
 }
 
-export async function parseTranscriptJsonlFile(
-  filePath: string,
-): Promise<TranscriptStep[]> {
+export async function parseTranscriptJsonlFile(filePath: string): Promise<TranscriptStep[]> {
   const { steps } = await parseTranscriptJsonlFileDetailed(filePath);
   return steps;
 }
@@ -1119,7 +1096,11 @@ function tokenizeCliSegment(seg: string): CliSegmentToken[] {
       if (
         ch === "\\" &&
         i + 1 < len &&
-        (seg[i + 1] === " " || seg[i + 1] === "\t" || seg[i + 1] === '"' || seg[i + 1] === "'" || seg[i + 1] === "\\")
+        (seg[i + 1] === " " ||
+          seg[i + 1] === "\t" ||
+          seg[i + 1] === '"' ||
+          seg[i + 1] === "'" ||
+          seg[i + 1] === "\\")
       ) {
         value += seg[i + 1]!;
         i += 2;
@@ -1176,7 +1157,11 @@ function parseBatchFastCliSegment(seg: string): BatchFastCliInvocation | null {
     }
     if (!t.startsQuoted && t.value === "env") {
       idx++;
-      while (idx < tokens.length && !tokens[idx]!.startsQuoted && tokens[idx]!.value.startsWith("-")) {
+      while (
+        idx < tokens.length &&
+        !tokens[idx]!.startsQuoted &&
+        tokens[idx]!.value.startsWith("-")
+      ) {
         const flag = tokens[idx]!.value;
         if (flag === "-u" || flag === "--unset" || flag === "-C" || flag === "--chdir") {
           idx += 2;
@@ -1269,9 +1254,7 @@ function extractBatchFastToolName(call: TranscriptToolCall): string | null {
       callArgs?.ToolName ?? callArgs?.toolName ?? callArgs?.tool_name ?? "",
     );
     const isFastServer =
-      !serverName ||
-      /(?:^|[_:/-])fast$/i.test(serverName) ||
-      /batch-fast/i.test(serverName);
+      !serverName || /(?:^|[_:/-])fast$/i.test(serverName) || /batch-fast/i.test(serverName);
     const m = isFastServer ? BATCH_FAST_TOOL_RE.exec(toolName) : null;
     return m?.[1] ?? null;
   }
@@ -1299,9 +1282,7 @@ function isPlainRecord(val: unknown): val is Record<string, unknown> {
   return val !== null && typeof val === "object" && !Array.isArray(val);
 }
 
-function extractBatchFastInnerArgs(
-  call: TranscriptToolCall,
-): Record<string, unknown> | null {
+function extractBatchFastInnerArgs(call: TranscriptToolCall): Record<string, unknown> | null {
   const outer = getCallArgs(call);
   if (!outer) return null;
   if ((call.name ?? "") !== "call_mcp_tool") return outer;
@@ -1353,10 +1334,7 @@ function countLineRangeSpecOps(spec: string): number {
   return Math.max(1, parts.length);
 }
 
-function countApplyEditsOps(
-  inner: Record<string, unknown>,
-  cliVerify?: string,
-): number {
+function countApplyEditsOps(inner: Record<string, unknown>, cliVerify?: string): number {
   const eds = maybeParseJsonValue(inner.edits);
   let editOps = 0;
   if (Array.isArray(eds)) {
@@ -1468,7 +1446,10 @@ function inspectMcpRunChecks(
   return { isFullMode, isSingleCommand: false, commandCount: null };
 }
 
-function splitLongFlag(raw: string, valueFlags: ReadonlySet<string>): {
+function splitLongFlag(
+  raw: string,
+  valueFlags: ReadonlySet<string>,
+): {
   flag: string;
   inlineVal: string | undefined;
 } {
@@ -1551,10 +1532,7 @@ function inspectCliRunChecks(args: string[]): RunChecksInspection {
   if (jsonRaw !== undefined) {
     try {
       const parsed: unknown = JSON.parse(jsonRaw);
-      if (
-        Array.isArray(parsed) &&
-        parsed.every((c) => typeof c === "string" || isPlainRecord(c))
-      ) {
+      if (Array.isArray(parsed) && parsed.every((c) => typeof c === "string" || isPlainRecord(c))) {
         jsonCmdCount = parsed.length;
       } else if (isPlainRecord(parsed)) {
         const modeVal = maybeParseJsonValue(parsed.outputMode);
@@ -1563,10 +1541,7 @@ function inspectCliRunChecks(args: string[]): RunChecksInspection {
           jsonOutputMode = modeStr;
         }
         const cmds = maybeParseJsonValue(parsed.commands);
-        if (
-          Array.isArray(cmds) &&
-          cmds.every((c) => typeof c === "string" || isPlainRecord(c))
-        ) {
+        if (Array.isArray(cmds) && cmds.every((c) => typeof c === "string" || isPlainRecord(c))) {
           jsonCmdCount = cmds.length;
         }
       }
@@ -1577,11 +1552,7 @@ function inspectCliRunChecks(args: string[]): RunChecksInspection {
 
   const effectiveMode = cliOutputMode ?? jsonOutputMode ?? "compact";
   const commandCount =
-    jsonCmdCount !== null
-      ? jsonCmdCount
-      : positionalCount > 0
-        ? positionalCount
-        : null;
+    jsonCmdCount !== null ? jsonCmdCount : positionalCount > 0 ? positionalCount : null;
   return {
     isFullMode: effectiveMode === "full",
     isSingleCommand: commandCount === 1,
@@ -1679,7 +1650,8 @@ function countCliLogicalOps(
       }
       if (raw === "-h" || raw === "--help") return 1;
       const { flag, inlineVal } = splitLongFlag(raw, CLI_SEARCH_VALUE_FLAGS);
-      const consumeVal = (): string | undefined => (inlineVal !== undefined ? inlineVal : args[++i]);
+      const consumeVal = (): string | undefined =>
+        inlineVal !== undefined ? inlineVal : args[++i];
       if (flag === "--json") {
         jsonRaw = consumeVal();
         continue;
@@ -1731,7 +1703,8 @@ function countCliLogicalOps(
       }
       if (raw === "-h" || raw === "--help") return 1;
       const { flag, inlineVal } = splitLongFlag(raw, CLI_OUTLINE_VALUE_FLAGS);
-      const consumeVal = (): string | undefined => (inlineVal !== undefined ? inlineVal : args[++i]);
+      const consumeVal = (): string | undefined =>
+        inlineVal !== undefined ? inlineVal : args[++i];
       if (flag === "--json") {
         jsonRaw = consumeVal();
         continue;
@@ -1782,7 +1755,8 @@ function countCliLogicalOps(
       }
       if (raw === "-h" || raw === "--help") return 1;
       const { flag, inlineVal } = splitLongFlag(raw, CLI_SLICE_VALUE_FLAGS);
-      const consumeVal = (): string | undefined => (inlineVal !== undefined ? inlineVal : args[++i]);
+      const consumeVal = (): string | undefined =>
+        inlineVal !== undefined ? inlineVal : args[++i];
       if (flag === "--json") {
         jsonRaw = consumeVal();
         continue;
@@ -1831,7 +1805,8 @@ function countCliLogicalOps(
       }
       if (raw === "-h" || raw === "--help") return 1;
       const { flag, inlineVal } = splitLongFlag(raw, CLI_EDIT_VALUE_FLAGS);
-      const consumeVal = (): string | undefined => (inlineVal !== undefined ? inlineVal : args[++i]);
+      const consumeVal = (): string | undefined =>
+        inlineVal !== undefined ? inlineVal : args[++i];
       if (flag === "--json") {
         jsonRaw = consumeVal();
         continue;
@@ -1893,10 +1868,7 @@ function getCanonicalToolName(call: TranscriptToolCall): string {
   return name;
 }
 
-function hasCorruptedBatchFastArgs(
-  call: TranscriptToolCall,
-  fastTool: string,
-): boolean {
+function hasCorruptedBatchFastArgs(call: TranscriptToolCall, fastTool: string): boolean {
   const inner = extractBatchFastInnerArgs(call);
   if (!inner) return false;
   if (fastTool === "apply_edits") {
@@ -1967,10 +1939,7 @@ function hasCorruptedBatchFastArgs(
   if (fastTool === "run_checks") {
     const cmds = maybeParseJsonValue(inner.commands);
     if (typeof cmds === "boolean" || cmds === null) return true;
-    return (
-      Array.isArray(cmds) &&
-      cmds.some((c) => typeof c !== "string" && !isPlainRecord(c))
-    );
+    return Array.isArray(cmds) && cmds.some((c) => typeof c !== "string" && !isPlainRecord(c));
   }
   return false;
 }
@@ -2045,8 +2014,7 @@ export function filterStepsByTime(
   return out;
 }
 
-const HOST_METADATA_PREFIX_RE =
-  /^(?:(?:Created At|Completed At):[^\r\n]*(?:\r?\n|$)|\r?\n)+/;
+const HOST_METADATA_PREFIX_RE = /^(?:(?:Created At|Completed At):[^\r\n]*(?:\r?\n|$)|\r?\n)+/;
 
 const HOST_SPILL_FIRST_LINE_RE =
   /^(?:The output was large and was saved to:|(?:The (?:tool's |command's )?|Tool |Command )?output was truncated\b[^\r\n]*output\.txt)/i;
@@ -2055,8 +2023,7 @@ const HOST_SPILL_MULTILINE_HEAD_RE =
   /^(?:The (?:tool's |command's )?|Tool |Command )?output was truncated\b/i;
 
 const AGY_BUDGET_TRUNCATED_RE = /(?:^|\n)\.\.\.\s*\[truncated:/;
-const AGY_MAX_RESULTS_CAPPED_RE =
-  /(?:^|\n)\.\.\.\s*\[truncated(?: at \d+|; showing )/;
+const AGY_MAX_RESULTS_CAPPED_RE = /(?:^|\n)\.\.\.\s*\[truncated(?: at \d+|; showing )/;
 const AGY_ERROR_HEAD_RE =
   /^(?:Encountered error in step execution|Error invalid tool call|Partial edit applied|Atomic edit aborted)\b/;
 const AGY_VERIFY_FAILED_RE = /(?:^|\n)Verify \[(?:FAIL\b|TIMEOUT\b|ERROR\b)/;
@@ -2069,10 +2036,7 @@ function isHostSpillBody(body: string): boolean {
   const headLines = body.split(/\r?\n/, 3);
   const firstLine = headLines[0] ?? "";
   if (HOST_SPILL_FIRST_LINE_RE.test(firstLine)) return true;
-  if (
-    HOST_SPILL_MULTILINE_HEAD_RE.test(firstLine) &&
-    headLines.join("\n").includes("output.txt")
-  ) {
+  if (HOST_SPILL_MULTILINE_HEAD_RE.test(firstLine) && headLines.join("\n").includes("output.txt")) {
     return true;
   }
   return false;
@@ -2120,20 +2084,14 @@ function pairToolCallResult(
 
   // 3. Only when planner.step_index is absent (minimal synthetic fixtures),
   //    fall back to positional pairing when counts match 1:1.
-  if (
-    plannerIdx === undefined &&
-    genericByIndex.size === 0 &&
-    genericSteps.length === totalCalls
-  ) {
+  if (plannerIdx === undefined && genericByIndex.size === 0 && genericSteps.length === totalCalls) {
     return genericSteps[callIdx];
   }
 
   return undefined;
 }
 
-export function analyzeTranscriptSessions(
-  sessions: TranscriptStep[][],
-): BenchmarkMetrics {
+export function analyzeTranscriptSessions(sessions: TranscriptStep[][]): BenchmarkMetrics {
   let validSessions = 0;
   let mainSessions = 0;
   let subagentSessions = 0;
@@ -2292,11 +2250,7 @@ export function analyzeTranscriptSessions(
       llmTurns += 1;
 
       const tPlanner = parseTimeMs(step.created_at);
-      if (
-        prevPlannerMs !== null &&
-        tPlanner !== null &&
-        !prevTurnHadUserInputBetween
-      ) {
+      if (prevPlannerMs !== null && tPlanner !== null && !prevTurnHadUserInputBetween) {
         const gapSec = (tPlanner - prevPlannerMs) / 1000;
         if (gapSec >= 0 && gapSec <= 3600) {
           turnGapsTotal += 1;
@@ -2317,9 +2271,7 @@ export function analyzeTranscriptSessions(
       const safeCacheTok = Number.isFinite(cacheTok) && cacheTok > 0 ? cacheTok : 0;
       const ctxTok = safeInTok + safeCacheTok;
       const curModel =
-        typeof step.model === "string" && step.model.trim()
-          ? step.model.trim()
-          : null;
+        typeof step.model === "string" && step.model.trim() ? step.model.trim() : null;
       const calls = Array.isArray(step.tool_calls) ? step.tool_calls : [];
       const hasBlockingTool = calls.some(
         (c) => typeof c.name === "string" && BLOCKING_TOOLS.has(c.name),
@@ -2347,8 +2299,7 @@ export function analyzeTranscriptSessions(
         }
 
         if (prevCacheCtxTok !== null) {
-          const isCompacted =
-            prevCacheCtxTok >= 30_000 && ctxTok < prevCacheCtxTok * 0.78;
+          const isCompacted = prevCacheCtxTok >= 30_000 && ctxTok < prevCacheCtxTok * 0.78;
           if (isCompacted) {
             flushMissStreak();
             cacheMissAttribution.compactionResets += 1;
@@ -2365,8 +2316,7 @@ export function analyzeTranscriptSessions(
                 prevCachePlannerMs !== null && tPlanner !== null
                   ? (tPlanner - prevCachePlannerMs) / 1000
                   : null;
-              const validGapSec =
-                rawGapSec !== null && rawGapSec >= 0 ? rawGapSec : null;
+              const validGapSec = rawGapSec !== null && rawGapSec >= 0 ? rawGapSec : null;
 
               if (prevCacheHadPlanSwitch || betweenCachePlanNotice) {
                 cacheMissAttribution.planModeSwitch += 1;
@@ -2375,19 +2325,12 @@ export function analyzeTranscriptSessions(
               } else if (betweenCacheError) {
                 cacheMissAttribution.errorRetry += 1;
               } else if (validGapSec !== null && validGapSec >= 60) {
-                if (
-                  betweenCacheUserInput ||
-                  !prevCacheHadCalls ||
-                  prevCacheHadBlockingTool
-                ) {
+                if (betweenCacheUserInput || !prevCacheHadCalls || prevCacheHadBlockingTool) {
                   cacheMissAttribution.idleOrWaitGap += 1;
                 } else {
                   cacheMissAttribution.activeSlowGap += 1;
                 }
-              } else if (
-                !prevCacheHadCalls &&
-                (betweenCacheSysMsg || betweenCacheUserInput)
-              ) {
+              } else if (!prevCacheHadCalls && (betweenCacheSysMsg || betweenCacheUserInput)) {
                 cacheMissAttribution.asyncWakeupFast += 1;
               } else {
                 cacheMissAttribution.fastReplicaOrPrefixMiss += 1;
@@ -2482,15 +2425,10 @@ export function analyzeTranscriptSessions(
               agyCliCalls += 1;
               sessionFastCalls += 1;
               mcpCallsThisTurn += 1;
-              agyToolsThisTurn.set(
-                cliFastTool,
-                (agyToolsThisTurn.get(cliFastTool) ?? 0) + 1,
-              );
+              agyToolsThisTurn.set(cliFastTool, (agyToolsThisTurn.get(cliFastTool) ?? 0) + 1);
               agyCallsThisTurn.push({ callIdx, call, fastTool: cliFastTool });
               const rcInfo =
-                cliFastTool === "run_checks"
-                  ? inspectCliRunChecks(cliInv.args)
-                  : undefined;
+                cliFastTool === "run_checks" ? inspectCliRunChecks(cliInv.args) : undefined;
               if (rcInfo) {
                 if (rcInfo.isFullMode) runChecksFullModeCalls += 1;
                 if (rcInfo.isSingleCommand) runChecksSingleCommandCalls += 1;
@@ -2617,8 +2555,7 @@ export function analyzeTranscriptSessions(
             }
           }
         }
-        const anyGenericHasToolCallId =
-          anyGenericHasExplicitCallId || anyGenericMatchesCallId;
+        const anyGenericHasToolCallId = anyGenericHasExplicitCallId || anyGenericMatchesCallId;
 
         if (hasUiProgressCall && genericSteps.length > 0) {
           for (let callIdx = 0; callIdx < calls.length; callIdx++) {
@@ -2719,8 +2656,7 @@ export function analyzeTranscriptSessions(
             const gt = parseTimeMs(gs.created_at);
             if (gt !== null) execGenericTimes.push(gt);
           }
-          const startAnchorTimes =
-            execGenericTimes.length > 0 ? execGenericTimes : genericTimes;
+          const startAnchorTimes = execGenericTimes.length > 0 ? execGenericTimes : genericTimes;
           let firstGeneric = startAnchorTimes[0]!;
           for (let k = 1; k < startAnchorTimes.length; k++) {
             const gt = startAnchorTimes[k]!;
@@ -2734,9 +2670,7 @@ export function analyzeTranscriptSessions(
           const llmSec = Math.max(0, (firstGeneric - tPlanner) / 1000);
           const spreadSec = Math.max(0, (lastGeneric - firstGeneric) / 1000);
           const execSec =
-            nextPlannerMs !== null
-              ? Math.max(0, (nextPlannerMs - lastGeneric) / 1000)
-              : 0;
+            nextPlannerMs !== null ? Math.max(0, (nextPlannerMs - lastGeneric) / 1000) : 0;
           const sseDurSec = Math.max(0, (lastGeneric - tPlanner) / 1000);
           if (sseDurSec <= 600) {
             if (sseDurSec >= 60) longSse60sTurns += 1;
@@ -2819,8 +2753,7 @@ export function analyzeTranscriptSessions(
     totalLogicalOps,
     batchFastLogicalOps,
     avgBatchFastPacking: fastTotal > 0 ? round2(batchFastLogicalOps / fastTotal) : 0,
-    turnsPer10LogicalOps:
-      totalLogicalOps > 0 ? round2((llmTurns / totalLogicalOps) * 10) : 0,
+    turnsPer10LogicalOps: totalLogicalOps > 0 ? round2((llmTurns / totalLogicalOps) * 10) : 0,
     singleToolTurnRatio: toolTurns > 0 ? singleToolTurns / toolTurns : 0,
     consecutiveSingleChainsExtraTurns,
     activeTimeSec: round2(activeTimeSec),
@@ -2899,9 +2832,7 @@ function isBrainPath(target: string): boolean {
   return parts.includes(".system_generated") || parts.includes("brain");
 }
 
-export async function collectTranscriptFiles(
-  inputs: string[],
-): Promise<string[]> {
+export async function collectTranscriptFiles(inputs: string[]): Promise<string[]> {
   const found: string[] = [];
   const seenRealFiles = new Set<string>();
   const visitedRealDirs = new Set<string>();
@@ -2918,11 +2849,7 @@ export async function collectTranscriptFiles(
     found.push(filePath);
   }
 
-  async function walk(
-    target: string,
-    depth = 0,
-    inBrainLayout = false,
-  ): Promise<void> {
+  async function walk(target: string, depth = 0, inBrainLayout = false): Promise<void> {
     if (depth > 10) return;
     let stat;
     try {
@@ -2989,20 +2916,13 @@ export async function collectTranscriptFiles(
       }
     }
 
-    const dirNames = new Set(
-      resolvedEntries.filter((e) => e.isDir).map((e) => e.name),
-    );
-    const fileNames = new Set(
-      resolvedEntries.filter((e) => e.isFile).map((e) => e.name),
-    );
+    const dirNames = new Set(resolvedEntries.filter((e) => e.isDir).map((e) => e.name));
+    const fileNames = new Set(resolvedEntries.filter((e) => e.isFile).map((e) => e.name));
 
     const isSystemGeneratedDir = path.basename(target) === ".system_generated";
     const hasSystemGeneratedChild = dirNames.has(".system_generated");
     const brainContext =
-      inBrainLayout ||
-      isSystemGeneratedDir ||
-      hasSystemGeneratedChild ||
-      isBrainPath(target);
+      inBrainLayout || isSystemGeneratedDir || hasSystemGeneratedChild || isBrainPath(target);
 
     // Prefer transcript_full.jsonl over transcript.jsonl if both exist in same dir,
     // while still recursing into nested subdirectories.
@@ -3098,9 +3018,7 @@ async function sortFilesByRecentMtime(
     }
   }
   withMtime.sort(
-    (a, b) =>
-      b.mtimeMs - a.mtimeMs ||
-      (a.file < b.file ? -1 : a.file > b.file ? 1 : 0),
+    (a, b) => b.mtimeMs - a.mtimeMs || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0),
   );
   return withMtime.map((x) => x.file);
 }
@@ -3116,8 +3034,7 @@ async function loadSingleTranscriptFile(
   untilMs?: number,
 ): Promise<LoadedTranscriptOutcome> {
   try {
-    const { steps: rawSteps, malformedLines } =
-      await parseTranscriptJsonlFileDetailed(file);
+    const { steps: rawSteps, malformedLines } = await parseTranscriptJsonlFileDetailed(file);
     if (rawSteps.length === 0 && malformedLines > 0) {
       return {
         kind: "skipped",
@@ -3169,11 +3086,7 @@ export async function loadSessionsFromFiles(
     let cursor = 0;
     while (cursor < orderedFiles.length && sessions.length < recent) {
       const remaining = recent - sessions.length;
-      const batchLen = Math.min(
-        concurrency,
-        remaining,
-        orderedFiles.length - cursor,
-      );
+      const batchLen = Math.min(concurrency, remaining, orderedFiles.length - cursor);
       const batch = orderedFiles.slice(cursor, cursor + batchLen);
       cursor += batchLen;
       const outcomes = await Promise.all(
@@ -3197,11 +3110,7 @@ export async function loadSessionsFromFiles(
       while (true) {
         const idx = nextIdx++;
         if (idx >= orderedFiles.length) break;
-        outcomes[idx] = await loadSingleTranscriptFile(
-          orderedFiles[idx]!,
-          sinceMs,
-          untilMs,
-        );
+        outcomes[idx] = await loadSingleTranscriptFile(orderedFiles[idx]!, sinceMs, untilMs);
       }
     }),
   );
@@ -3237,9 +3146,7 @@ async function loadFilteredSessions(
     onSkippedFile?.(skipped);
   };
   const orderedFiles =
-    recent !== undefined
-      ? await sortFilesByRecentMtime(files, recordSkipped)
-      : files;
+    recent !== undefined ? await sortFilesByRecentMtime(files, recordSkipped) : files;
 
   return loadSessionsFromFiles(orderedFiles, options);
 }
@@ -3314,13 +3221,9 @@ export function formatMetricsMarkdown(m: BenchmarkMetrics): string {
   const fastTotal = Object.values(m.batchFastToolCalls).reduce((a, b) => a + b, 0);
   const rcTotal = m.batchFastToolCalls.run_checks ?? 0;
   const editRedundancy =
-    m.editFileCalls > 0
-      ? pct(m.redundantSameTurnEditFileCalls / m.editFileCalls)
-      : "0.0%";
+    m.editFileCalls > 0 ? pct(m.redundantSameTurnEditFileCalls / m.editFileCalls) : "0.0%";
   const readonlyShellRatio =
-    m.runCommandCalls > 0
-      ? pct(m.readonlySearchRunCommandCalls / m.runCommandCalls)
-      : "0.0%";
+    m.runCommandCalls > 0 ? pct(m.readonlySearchRunCommandCalls / m.runCommandCalls) : "0.0%";
   const multimodalCell =
     m.mediaLoadedCount > 0
       ? `${m.multimodalHighCtxTurns} (tool:${m.multimodalHighCtxToolTurns}, user-only:${m.multimodalHighCtxUserOnlyTurns}; ${m.mediaLoadedCount} media: user:${m.userMediaCount}, tool:${m.toolMediaCount})`
@@ -3414,10 +3317,7 @@ function formatDelta(before: number, after: number): string {
   return `${d >= 0 ? "+" : ""}${d.toFixed(1)}%`;
 }
 
-export function formatCompareMarkdown(
-  before: BenchmarkMetrics,
-  after: BenchmarkMetrics,
-): string {
+export function formatCompareMarkdown(before: BenchmarkMetrics, after: BenchmarkMetrics): string {
   const showRunChecksHygiene =
     (before.batchFastToolCalls.run_checks ?? 0) > 0 ||
     (after.batchFastToolCalls.run_checks ?? 0) > 0;
@@ -3495,8 +3395,7 @@ export function formatUsageSplitMarkdown(split: UsageSplitMetrics): string {
     m.runCommandCalls > 0 ? m.readonlySearchRunCommandCalls / m.runCommandCalls : 0;
   const fastSum = (m: BenchmarkMetrics): number =>
     Object.values(m.batchFastToolCalls).reduce((a, b) => a + b, 0);
-  const hasMixedSessionKinds =
-    overall.subagentSessions > 0 || overall.swarmWorkerSessions > 0;
+  const hasMixedSessionKinds = overall.subagentSessions > 0 || overall.swarmWorkerSessions > 0;
   const fmtKinds = (m: BenchmarkMetrics): string =>
     `${m.mainSessions} / ${m.subagentSessions} / ${m.swarmWorkerSessions}`;
   const fmtSplitMultimodal = (m: BenchmarkMetrics): string =>

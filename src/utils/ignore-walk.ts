@@ -250,7 +250,9 @@ async function readGitExclude(dir: string, marker: GitMarker): Promise<IgnoreRul
       const m = /^gitdir: (.+?)\r?$/.exec(head);
       if (!m) return null;
       const realGitDir = path.resolve(dir, m[1]!);
-      const common = ((await fs.readFile(path.join(realGitDir, "commondir"), "utf8")).split("\n")[0] ?? "").replace(/\r$/, "");
+      const common = (
+        (await fs.readFile(path.join(realGitDir, "commondir"), "utf8")).split("\n")[0] ?? ""
+      ).replace(/\r$/, "");
       if (!common) return null;
       commonDir = path.resolve(realGitDir, common);
     } catch (err) {
@@ -311,12 +313,17 @@ async function loadGlobalRules(env: NodeJS.ProcessEnv, cwd: string): Promise<Ign
   };
   const excludesFileOf = (config: string | null): string | null => {
     if (config === null) return null;
-    const m = /^[^\S\n]*excludesfile[^\S\n]*=[^\S\n]*"?[^\S\n]*(.+?)[^\S\n]*"?[^\S\n]*$/im.exec(config);
+    const m = /^[^\S\n]*excludesfile[^\S\n]*=[^\S\n]*"?[^\S\n]*(.+?)[^\S\n]*"?[^\S\n]*$/im.exec(
+      config,
+    );
     if (!m) return null;
     return home ? m[1]!.replaceAll("~", home) : m[1]!;
   };
-  let file: string | null = home ? excludesFileOf(await readConfig(path.join(home, ".gitconfig"))) : null;
-  if (file === null && xdg) file = excludesFileOf(await readConfig(path.join(xdg, "git", "config")));
+  let file: string | null = home
+    ? excludesFileOf(await readConfig(path.join(home, ".gitconfig")))
+    : null;
+  if (file === null && xdg)
+    file = excludesFileOf(await readConfig(path.join(xdg, "git", "config")));
   if (file === null && xdg) file = path.join(xdg, "git", "ignore");
   if (file === null) return null;
   return readIgnoreFile(path.resolve(cwd, file));
@@ -364,7 +371,11 @@ async function listFiles(options: SearchableFilesOptions): Promise<SearchableFil
   const typeMatcher = options.typeMatcher;
 
   const rootRelNative = path.relative(options.cwd, options.root);
-  if (rootRelNative === ".." || rootRelNative.startsWith(`..${path.sep}`) || path.isAbsolute(rootRelNative)) {
+  if (
+    rootRelNative === ".." ||
+    rootRelNative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(rootRelNative)
+  ) {
     return { ok: false, reason: "search root is outside the working directory" };
   }
   // Global rules see the path the way ripgrep prints it: relative to the working directory
@@ -393,7 +404,14 @@ async function listFiles(options: SearchableFilesOptions): Promise<SearchableFil
           readIgnoreFile(path.join(dir, ".gitignore")),
           gitMarker(dir),
         ]);
-        return { dir, rgignore, ignore, gitignore, marker, exclude: await readGitExclude(dir, marker) };
+        return {
+          dir,
+          rgignore,
+          ignore,
+          gitignore,
+          marker,
+          exclude: await readGitExclude(dir, marker),
+        };
       }),
     ),
   ]);
@@ -408,7 +426,12 @@ async function listFiles(options: SearchableFilesOptions): Promise<SearchableFil
     });
   }
 
-  const matchIgnore = (entryAbs: string, entryRel: string, isDir: boolean, dir: DirNode): MatchResult => {
+  const matchIgnore = (
+    entryAbs: string,
+    entryRel: string,
+    isDir: boolean,
+    dir: DirNode,
+  ): MatchResult => {
     let custom: MatchResult = "none";
     let ignore: MatchResult = "none";
     let gitignore: MatchResult = "none";
@@ -420,8 +443,10 @@ async function listFiles(options: SearchableFilesOptions): Promise<SearchableFil
       if (custom === "none" && node.rgignore) custom = matchIgnoreRules(node.rgignore, rel, isDir);
       if (ignore === "none" && node.ignore) ignore = matchIgnoreRules(node.ignore, rel, isDir);
       if (dir.anyGit && !sawGit) {
-        if (gitignore === "none" && node.gitignore) gitignore = matchIgnoreRules(node.gitignore, rel, isDir);
-        if (exclude === "none" && node.exclude) exclude = matchIgnoreRules(node.exclude, rel, isDir);
+        if (gitignore === "none" && node.gitignore)
+          gitignore = matchIgnoreRules(node.gitignore, rel, isDir);
+        if (exclude === "none" && node.exclude)
+          exclude = matchIgnoreRules(node.exclude, rel, isDir);
       }
       sawGit = sawGit || node.hasGit;
     }
@@ -429,7 +454,8 @@ async function listFiles(options: SearchableFilesOptions): Promise<SearchableFil
     if (ignore !== "none") return ignore;
     if (gitignore !== "none") return gitignore;
     if (exclude !== "none") return exclude;
-    if (dir.anyGit && globalRules) return matchIgnoreRules(globalRules, cwdRelPrefix + entryRel, isDir);
+    if (dir.anyGit && globalRules)
+      return matchIgnoreRules(globalRules, cwdRelPrefix + entryRel, isDir);
     return "none";
   };
 
@@ -493,7 +519,13 @@ async function listFiles(options: SearchableFilesOptions): Promise<SearchableFil
       const isDir = entry.isDirectory();
       if (!isDir && !entry.isFile()) {
         // Symlinks are not followed, and devices, sockets and pipes are not searched
-        if (entry.isSymbolicLink() || entry.isFIFO() || entry.isSocket() || entry.isBlockDevice() || entry.isCharacterDevice()) {
+        if (
+          entry.isSymbolicLink() ||
+          entry.isFIFO() ||
+          entry.isSocket() ||
+          entry.isBlockDevice() ||
+          entry.isCharacterDevice()
+        ) {
           continue;
         }
         return unsupported("a directory entry has no known type");
@@ -541,6 +573,7 @@ async function listFiles(options: SearchableFilesOptions): Promise<SearchableFil
     level = next.flat();
   }
   if (timedOut) return { ok: false, reason: "listing the tree takes too long", timedOut: true };
-  if (tooLarge) return { ok: false, reason: "the tree is too large for the in-process search", tooLarge: true };
+  if (tooLarge)
+    return { ok: false, reason: "the tree is too large for the in-process search", tooLarge: true };
   return { ok: true, files };
 }

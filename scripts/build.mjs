@@ -27,7 +27,8 @@ const entrypoints = [
   {
     in: path.join(rootDir, "src", "updater.ts"),
     out: path.join(distDir, "updater.mjs"),
-    banner: "#!/usr/bin/env bun\n// batch-fast Background & CLI Auto-Updater (zero-dependency ESM)\n",
+    banner:
+      "#!/usr/bin/env bun\n// batch-fast Background & CLI Auto-Updater (zero-dependency ESM)\n",
     executable: true,
   },
 ];

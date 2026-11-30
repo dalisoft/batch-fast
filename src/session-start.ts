@@ -1,14 +1,14 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { truncateWithByteNotice } from "./utils/output-filter.js";
 import {
   formatSessionStartCompatNotice,
   readSavedEditsFormat,
   resolveHostCompat,
 } from "./utils/host-compat.js";
-import { buildWorkspaceSnapshot } from "./utils/snapshot.js";
+import { truncateWithByteNotice } from "./utils/output-filter.js";
 import { resolveSessionWorkspaceDir } from "./utils/session-workspace.js";
+import { buildWorkspaceSnapshot } from "./utils/snapshot.js";
 import {
   consumeSnapshotUpdateNotice,
   readInstalledVersion,
@@ -230,15 +230,8 @@ async function main(): Promise<void> {
       return;
     }
 
-    const pluginDir = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "..",
-    );
-    const workspaceDir = await resolveSessionWorkspaceDir(
-      payload,
-      pluginDir,
-      process.env,
-    );
+    const pluginDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+    const workspaceDir = await resolveSessionWorkspaceDir(payload, pluginDir, process.env);
 
     if (!workspaceDir) {
       writeAndExit(empty);
@@ -264,11 +257,7 @@ async function main(): Promise<void> {
           readInstalledVersion(pluginDir),
           readUpdateState(process.env, pluginDir),
         ]);
-        updateNotice = await consumeSnapshotUpdateNotice(
-          pluginDir,
-          currentVersion,
-          process.env,
-        );
+        updateNotice = await consumeSnapshotUpdateNotice(pluginDir, currentVersion, process.env);
         if (shouldTriggerBackgroundCheck(state, Date.now(), settings.checkIntervalMs)) {
           const updaterPath = path.join(pluginDir, "dist", "updater.mjs");
           const hasUpdater = await fs
@@ -323,9 +312,7 @@ async function main(): Promise<void> {
       }
     }
 
-    const trailingNotices = [compatNotice, updateNotice].filter(
-      (n): n is string => Boolean(n),
-    );
+    const trailingNotices = [compatNotice, updateNotice].filter((n): n is string => Boolean(n));
     let messageText = snapshot;
     if (trailingNotices.length > 0) {
       const suffix = trailingNotices.join("\n");

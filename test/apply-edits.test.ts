@@ -4,11 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
+  type FileEdit,
   isGitInternalPath,
   parseStrictBooleanSwitch,
   resolveDisableVerifyFromEnv,
   runApplyEdits,
-  type FileEdit,
 } from "../src/tools/apply-edits.js";
 
 describe("apply_edits", () => {
@@ -44,9 +44,7 @@ describe("apply_edits", () => {
         },
         {
           path: "b.ts",
-          hunks: [
-            { target: "flag = false", replacement: "flag = true" },
-          ],
+          hunks: [{ target: "flag = false", replacement: "flag = true" }],
         },
         {
           path: "nested/created.txt",
@@ -104,20 +102,25 @@ describe("apply_edits", () => {
     const res = await runApplyEdits({
       cwd: tmpDir,
       bestEffort: true,
-      edits: [{
-        path: "short.txt",
-        hunks: [
-          { target: "TODO", replacement: "done in other", startLine: 1255, endLine: 1259 },
-          { target: "other header", replacement: "updated header", startLine: 2 },
-          { target: "TODO\n", replacement: "done in short\n" },
-        ],
-      }],
+      edits: [
+        {
+          path: "short.txt",
+          hunks: [
+            { target: "TODO", replacement: "done in other", startLine: 1255, endLine: 1259 },
+            { target: "other header", replacement: "updated header", startLine: 2 },
+            { target: "TODO\n", replacement: "done in short\n" },
+          ],
+        },
+      ],
     });
 
     assert.equal(res.isError, true);
     // Hunk #1: target also exists in short.txt, so drift detection wins over
     // the length error and suggests the exact corrected bounds.
-    assert.match(res.text, /short\.txt hunk #1: target text not found within lines 1255-1259\. Exact match found outside range at L1/);
+    assert.match(
+      res.text,
+      /short\.txt hunk #1: target text not found within lines 1255-1259\. Exact match found outside range at L1/,
+    );
     assert.match(res.text, /use startLine: 1, endLine: 1 or omit both bounds/i);
     assert.match(res.text, /short\.txt hunk #2: startLine 2 exceeds file length \(1 line\)/);
     assert.match(res.text, /check 'path' and refresh the line bounds/i);
@@ -150,13 +153,18 @@ describe("apply_edits", () => {
 
     const res = await runApplyEdits({
       cwd: tmpDir,
-      edits: [{
-        path: "reversed.txt",
-        hunks: [{ target: "alpha", replacement: "beta", startLine: 20, endLine: 1 }],
-      }],
+      edits: [
+        {
+          path: "reversed.txt",
+          hunks: [{ target: "alpha", replacement: "beta", startLine: 20, endLine: 1 }],
+        },
+      ],
     });
     assert.equal(res.isError, true);
-    assert.match(res.text, /reversed\.txt hunk #1: Invalid line range: startLine \(20\) > endLine \(1\)/);
+    assert.match(
+      res.text,
+      /reversed\.txt hunk #1: Invalid line range: startLine \(20\) > endLine \(1\)/,
+    );
     assert.equal(await fs.readFile(file, "utf8"), "alpha\n");
   });
 
@@ -167,10 +175,12 @@ describe("apply_edits", () => {
 
     const res = await runApplyEdits({
       cwd: tmpDir,
-      edits: [{
-        path: "shrunk.ts",
-        hunks: [{ target: "target marker", replacement: "replaced marker", startLine: 150 }],
-      }],
+      edits: [
+        {
+          path: "shrunk.ts",
+          hunks: [{ target: "target marker", replacement: "replaced marker", startLine: 150 }],
+        },
+      ],
     });
     assert.equal(res.isError, true);
     assert.match(res.text, /Exact match found outside range at L91/);
@@ -185,10 +195,12 @@ describe("apply_edits", () => {
 
     const inBounds = await runApplyEdits({
       cwd: tmpDir,
-      edits: [{
-        path: "empty.txt",
-        hunks: [{ target: "anything", replacement: "x", startLine: 1 }],
-      }],
+      edits: [
+        {
+          path: "empty.txt",
+          hunks: [{ target: "anything", replacement: "x", startLine: 1 }],
+        },
+      ],
     });
     assert.equal(inBounds.isError, true);
     assert.match(inBounds.text, /empty\.txt hunk #1: target text not found/);
@@ -196,13 +208,18 @@ describe("apply_edits", () => {
 
     const outOfBounds = await runApplyEdits({
       cwd: tmpDir,
-      edits: [{
-        path: "empty.txt",
-        hunks: [{ target: "anything", replacement: "x", startLine: 2 }],
-      }],
+      edits: [
+        {
+          path: "empty.txt",
+          hunks: [{ target: "anything", replacement: "x", startLine: 2 }],
+        },
+      ],
     });
     assert.equal(outOfBounds.isError, true);
-    assert.match(outOfBounds.text, /empty\.txt hunk #1: startLine 2 exceeds file length \(1 line\)/);
+    assert.match(
+      outOfBounds.text,
+      /empty\.txt hunk #1: startLine 2 exceeds file length \(1 line\)/,
+    );
     assert.equal(await fs.readFile(file, "utf8"), "");
   });
 
@@ -210,14 +227,9 @@ describe("apply_edits", () => {
     const dupFile = path.join(tmpDir, "dup.ts");
     await fs.writeFile(
       dupFile,
-      [
-        "function one() {",
-        "  return value;",
-        "}",
-        "function two() {",
-        "  return value;",
-        "}",
-      ].join("\n"),
+      ["function one() {", "  return value;", "}", "function two() {", "  return value;", "}"].join(
+        "\n",
+      ),
       "utf8",
     );
 
@@ -328,9 +340,7 @@ describe("apply_edits", () => {
 
     const passRes = await runApplyEdits({
       cwd: tmpDir,
-      edits: [
-        { path: "check.js", hunks: [{ target: "x = 1", replacement: "x = 2" }] },
-      ],
+      edits: [{ path: "check.js", hunks: [{ target: "x = 1", replacement: "x = 2" }] }],
       verify: `${JSON.stringify(process.execPath)} -e "console.log('12 tests passed')"`,
     });
     assert.equal(passRes.isError, false);
@@ -339,9 +349,7 @@ describe("apply_edits", () => {
 
     const failRes = await runApplyEdits({
       cwd: tmpDir,
-      edits: [
-        { path: "check.js", hunks: [{ target: "x = 2", replacement: "x = 3" }] },
-      ],
+      edits: [{ path: "check.js", hunks: [{ target: "x = 2", replacement: "x = 3" }] }],
       verify: `${JSON.stringify(process.execPath)} -e "console.error('TypeError: bad value'); process.exit(1)"`,
     });
     assert.equal(failRes.isError, false);
@@ -542,13 +550,15 @@ describe("apply_edits", () => {
     const retry = await runApplyEdits({
       cwd: tmpDir,
       bestEffort: true,
-      edits: [{
-        path: "be-miss.java",
-        hunks: [
-          { target: "class ShopIncome", replacement: "class ShopIncomeUpdated" },
-          { target: 'case "ERP" -> "实付"', replacement: 'case "ERP" -> "已支付"' },
-        ],
-      }],
+      edits: [
+        {
+          path: "be-miss.java",
+          hunks: [
+            { target: "class ShopIncome", replacement: "class ShopIncomeUpdated" },
+            { target: 'case "ERP" -> "实付"', replacement: 'case "ERP" -> "已支付"' },
+          ],
+        },
+      ],
     });
     assert.equal(retry.isError, false);
     const retriedContent = await fs.readFile(missFile, "utf8");
@@ -607,7 +617,10 @@ describe("apply_edits", () => {
     });
     assert.equal(wideRes.isError, true);
     assert.match(wideRes.text, /Closest match near line 86/);
-    assert.ok(wideRes.text.length < 1500, `Expected compact hint, got ${wideRes.text.length} chars`);
+    assert.ok(
+      wideRes.text.length < 1500,
+      `Expected compact hint, got ${wideRes.text.length} chars`,
+    );
 
     // 3. Verify compact output strips Pino level:30 JSON noise + Maven Help footer and preserves Spring Description + Caused by
     const noisyVerifyScript = [
@@ -712,7 +725,10 @@ describe("apply_edits", () => {
 
     // agy CLI 1.5.x can deliver a long native edits array as [] (or stringified "[]", "true", "null").
     for (const emptyPayload of [[], "[]"]) {
-      const emptyRes = await runApplyEdits({ cwd: tmpDir, edits: emptyPayload as unknown as never[] });
+      const emptyRes = await runApplyEdits({
+        cwd: tmpDir,
+        edits: emptyPayload as unknown as never[],
+      });
       assert.equal(emptyRes.isError, true);
       assert.match(emptyRes.text, /nested argument serialization corruption/i);
       assert.match(emptyRes.text, /edits: received array \(len=0\)/);
@@ -739,7 +755,10 @@ describe("apply_edits", () => {
     ]) {
       const badJson = await runApplyEdits({ cwd: tmpDir, edits: badPayload });
       assert.equal(badJson.isError, true);
-      assert.match(badJson.text, /^Error: 'edits' is not a valid JSON array \(0 files modified\): \S/);
+      assert.match(
+        badJson.text,
+        /^Error: 'edits' is not a valid JSON array \(0 files modified\): \S/,
+      );
     }
 
     const emptyStr = await runApplyEdits({ cwd: tmpDir, edits: "   " });
@@ -797,7 +816,10 @@ describe("apply_edits", () => {
 
     assert.equal(await fs.readFile(firstFile, "utf8"), "first orig\n");
     assert.equal(await fs.readFile(targetFile, "utf8"), "target orig\n");
-    assert.equal((await fs.readdir(realSubDir)).some((n) => n.startsWith(".agy-tmp-")), false);
+    assert.equal(
+      (await fs.readdir(realSubDir)).some((n) => n.startsWith(".agy-tmp-")),
+      false,
+    );
   });
 
   it("rolls back target file and removes partial created file when rename and fallback direct write both fail", async () => {
@@ -862,7 +884,10 @@ describe("apply_edits", () => {
     assert.equal(await fs.readFile(firstFile, "utf8"), "first orig\n");
     assert.equal(await fs.readFile(targetFile, "utf8"), "target orig\n");
     await assert.rejects(() => fs.stat(newFile), { code: "ENOENT" });
-    assert.equal((await fs.readdir(realSubDir)).some((n) => n.startsWith(".agy-tmp-")), false);
+    assert.equal(
+      (await fs.readdir(realSubDir)).some((n) => n.startsWith(".agy-tmp-")),
+      false,
+    );
   });
 
   it("fails fast on non-ENOENT errors in create without overwriting or deleting existing files", async () => {
@@ -926,7 +951,10 @@ describe("apply_edits", () => {
         ],
       });
       assert.equal(partialRes.isError, true);
-      assert.match(partialRes.text, /Partial edit applied \(1\/2 file\(s\) written; 1 file\(s\) failed/);
+      assert.match(
+        partialRes.text,
+        /Partial edit applied \(1\/2 file\(s\) written; 1 file\(s\) failed/,
+      );
       assert.match(partialRes.text, /EBUSY/);
     } finally {
       fs.readFile = origReadFile;
@@ -1045,10 +1073,19 @@ describe("apply_edits", () => {
 
     // 5. Long emoji line in mismatch snippet does not emit a lone surrogate
     const emojiFile = path.join(realSubDir, "emoji.ts");
-    await fs.writeFile(emojiFile, `const token = "${"x".repeat(142)}${"🚀".repeat(30)}";\n`, "utf8");
+    await fs.writeFile(
+      emojiFile,
+      `const token = "${"x".repeat(142)}${"🚀".repeat(30)}";\n`,
+      "utf8",
+    );
     const emojiMiss = await runApplyEdits({
       cwd: realSubDir,
-      edits: [{ path: "emoji.ts", hunks: [{ startLine: 1, endLine: 1, target: "nonexistent", replacement: "y" }] }],
+      edits: [
+        {
+          path: "emoji.ts",
+          hunks: [{ startLine: 1, endLine: 1, target: "nonexistent", replacement: "y" }],
+        },
+      ],
     });
     assert.equal(emojiMiss.isError, true);
     assert.equal(
@@ -1090,7 +1127,7 @@ describe("apply_edits", () => {
         '  "✓ built in 1.41s",',
         '  "",',
         '  "> @demo/web@1.0.0 typecheck /repo/packages/web",',
-        '  "src/Table.tsx(42,11): error TS2322: Type \'string\' is not assignable to type \'number\'.",',
+        "  \"src/Table.tsx(42,11): error TS2322: Type 'string' is not assignable to type 'number'.\",",
         '  "  42 | const rows: number = \\"invalid\\";",',
         '  "     |       ~~~~",',
         '  "Found 1 error in src/Table.tsx:42",',
@@ -1241,9 +1278,13 @@ describe("apply_edits", () => {
     const batchDir = path.join(tmpDir, "best-effort-many");
     await fs.mkdir(batchDir, { recursive: true });
 
-    const longSegment = "packages/very-long-workspace-module-name/src/components/deeply-nested-feature-directory/sub-module-layer";
+    const longSegment =
+      "packages/very-long-workspace-module-name/src/components/deeply-nested-feature-directory/sub-module-layer";
     const okCount = 48;
-    const edits: Array<{ path: string; hunks: Array<{ target: string; replacement: string; startLine?: number; endLine?: number }> }> = [];
+    const edits: Array<{
+      path: string;
+      hunks: Array<{ target: string; replacement: string; startLine?: number; endLine?: number }>;
+    }> = [];
     const okAbsPaths: string[] = [];
 
     for (let i = 1; i <= okCount; i++) {
@@ -1274,7 +1315,8 @@ describe("apply_edits", () => {
         {
           startLine: 1,
           endLine: 10,
-          target: "export function criticalWidget() {\n  const mode = 'production';\n  return mode;\n}",
+          target:
+            "export function criticalWidget() {\n  const mode = 'production';\n  return mode;\n}",
           replacement: "export function criticalWidget() {\n  return 'updated';\n}",
         },
       ],
@@ -1293,7 +1335,10 @@ describe("apply_edits", () => {
       `Expected <= 8800 bytes, got ${Buffer.byteLength(res.text, "utf8")}`,
     );
     assert.match(res.text, /Partial edit applied \(48\/49 file\(s\) written; 1 file\(s\) failed/);
-    assert.match(res.text, /Failed \(retry all intended edits for these failed files; skip applied files\):/);
+    assert.match(
+      res.text,
+      /Failed \(retry all intended edits for these failed files; skip applied files\):/,
+    );
     assert.match(res.text, /Exact match found outside range at L66-L69/);
     assert.match(res.text, /\.\.\. \(\+\d+ more applied file\(s\) omitted; total 48 written\)/);
     assert.match(res.text, /Verify skipped/);
@@ -1302,11 +1347,17 @@ describe("apply_edits", () => {
     const failedIdx = res.text.indexOf("Failed (retry all intended edits");
     const appliedIdx = res.text.indexOf("\nApplied:");
     assert.ok(failedIdx > 0, "Expected Failed section");
-    assert.ok(appliedIdx > failedIdx, `Expected Failed (${failedIdx}) before Applied (${appliedIdx})`);
+    assert.ok(
+      appliedIdx > failedIdx,
+      `Expected Failed (${failedIdx}) before Applied (${appliedIdx})`,
+    );
 
     // Spot-check disk state: valid files updated, failed file untouched
     assert.equal(await fs.readFile(okAbsPaths[0]!, "utf8"), "export const item_1 = 2;\n");
-    assert.equal(await fs.readFile(okAbsPaths[okCount - 1]!, "utf8"), `export const item_${okCount} = 2;\n`);
+    assert.equal(
+      await fs.readFile(okAbsPaths[okCount - 1]!, "utf8"),
+      `export const item_${okCount} = 2;\n`,
+    );
     assert.match(await fs.readFile(failAbs, "utf8"), /const mode = 'production';/);
   });
 
@@ -1370,11 +1421,17 @@ describe("apply_edits", () => {
     const multiFailEdits: FileEdit[] = [];
     for (let i = 1; i <= 6; i++) {
       const f = path.join(subDir, `fail_${i}.ts`);
-      const body = Array.from({ length: 25 }, (_, k) => `export const uniqueSymbolFile${i}_Line${k} = "${"x".repeat(90)}";`).join("\n") + "\n";
+      const body =
+        Array.from(
+          { length: 25 },
+          (_, k) => `export const uniqueSymbolFile${i}_Line${k} = "${"x".repeat(90)}";`,
+        ).join("\n") + "\n";
       await fs.writeFile(f, body, "utf8");
       multiFailEdits.push({
         path: `fail_${i}.ts`,
-        hunks: [{ target: `export const uniqueSymbolFile${i}_Line12 = "MISMATCH";`, replacement: "y" }],
+        hunks: [
+          { target: `export const uniqueSymbolFile${i}_Line12 = "MISMATCH";`, replacement: "y" },
+        ],
       });
     }
     const multiAbort = await runApplyEdits({ cwd: subDir, edits: multiFailEdits });
@@ -1456,7 +1513,10 @@ describe("apply_edits", () => {
     assert.equal(isGitInternalPath("/repo/.GIT/config", "darwin"), true);
     assert.equal(isGitInternalPath("C:\\repo\\.GIT\\config", "win32"), true);
     assert.equal(isGitInternalPath("C:\\repo\\.git.\\config", "win32"), true);
-    assert.equal(isGitInternalPath("C:\\repo\\.git::$INDEX_ALLOCATION\\hooks\\pre-commit", "win32"), true);
+    assert.equal(
+      isGitInternalPath("C:\\repo\\.git::$INDEX_ALLOCATION\\hooks\\pre-commit", "win32"),
+      true,
+    );
     assert.equal(isGitInternalPath("C:\\repo\\.git .:$DATA", "win32"), true);
     assert.equal(isGitInternalPath("/repo/.gitignore", "linux"), false);
     assert.equal(isGitInternalPath("/repo/.github/workflows/ci.yml", "linux"), false);
@@ -1484,7 +1544,10 @@ describe("apply_edits", () => {
     assert.equal(directRes.isError, true);
     assert.match(directRes.text, /\.git\/config: refusing to modify Git internal metadata path/);
     assert.match(directRes.text, /\.git\/HEAD: refusing to modify Git internal metadata path/);
-    assert.match(directRes.text, /\.git\/hooks\/pre-commit: refusing to modify Git internal metadata path/);
+    assert.match(
+      directRes.text,
+      /\.git\/hooks\/pre-commit: refusing to modify Git internal metadata path/,
+    );
     assert.equal(await fs.readFile(gitConfigPath, "utf8"), "[core]\n\tbare = false\n");
     assert.equal(await fs.readFile(gitHeadPath, "utf8"), "ref: refs/heads/main\n");
 
@@ -1494,7 +1557,11 @@ describe("apply_edits", () => {
     const symGitDir = path.join(subDir, "git-dir-link");
     try {
       await fs.symlink(gitConfigPath, symConfig);
-      await fs.symlink(path.join(subDir, ".git"), symGitDir, process.platform === "win32" ? "junction" : "dir");
+      await fs.symlink(
+        path.join(subDir, ".git"),
+        symGitDir,
+        process.platform === "win32" ? "junction" : "dir",
+      );
     } catch {
       symlinksSupported = false;
     }
@@ -1502,13 +1569,22 @@ describe("apply_edits", () => {
       const symRes = await runApplyEdits({
         cwd: subDir,
         edits: [
-          { path: "innocent-link.txt", hunks: [{ target: "bare = false", replacement: "bare = true" }] },
+          {
+            path: "innocent-link.txt",
+            hunks: [{ target: "bare = false", replacement: "bare = true" }],
+          },
           { path: "git-dir-link/new-sub/hook.sh", create: "#!/bin/sh\n" },
         ],
       });
       assert.equal(symRes.isError, true);
-      assert.match(symRes.text, /innocent-link\.txt: refusing to modify Git internal metadata path/);
-      assert.match(symRes.text, /git-dir-link\/new-sub\/hook\.sh: refusing to modify Git internal metadata path/);
+      assert.match(
+        symRes.text,
+        /innocent-link\.txt: refusing to modify Git internal metadata path/,
+      );
+      assert.match(
+        symRes.text,
+        /git-dir-link\/new-sub\/hook\.sh: refusing to modify Git internal metadata path/,
+      );
       assert.equal(await fs.readFile(gitConfigPath, "utf8"), "[core]\n\tbare = false\n");
     }
 
@@ -1523,7 +1599,10 @@ describe("apply_edits", () => {
     });
     assert.equal(legitRes.isError, false);
     assert.equal(await fs.readFile(path.join(subDir, ".gitignore"), "utf8"), "node_modules/\n");
-    assert.equal(await fs.readFile(path.join(subDir, ".github/workflows/ci.yml"), "utf8"), "name: CI\n");
+    assert.equal(
+      await fs.readFile(path.join(subDir, ".github/workflows/ci.yml"), "utf8"),
+      "name: CI\n",
+    );
     assert.equal(await fs.readFile(path.join(subDir, ".gitattributes"), "utf8"), "* text=auto\n");
 
     // 4. Worktree / submodule regular `.git` file is also protected end-to-end
@@ -1533,9 +1612,7 @@ describe("apply_edits", () => {
     await fs.writeFile(wtGitFile, "gitdir: /main-repo/.git/worktrees/wt1\n", "utf8");
     const wtRes = await runApplyEdits({
       cwd: wtDir,
-      edits: [
-        { path: ".git", hunks: [{ target: "wt1", replacement: "pwn" }] },
-      ],
+      edits: [{ path: ".git", hunks: [{ target: "wt1", replacement: "pwn" }] }],
     });
     assert.equal(wtRes.isError, true);
     assert.match(wtRes.text, /\.git: refusing to modify Git internal metadata path/);
@@ -1548,8 +1625,8 @@ describe("apply_edits", () => {
 
     // Minimal PNG header + IHDR bytes containing NUL bytes
     const pngBytes = Buffer.from([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+      0x52,
     ]);
     const pngPath = path.join(subDir, "logo.png");
     const txtPath = path.join(subDir, "notes.txt");
@@ -1597,7 +1674,10 @@ describe("apply_edits", () => {
 
     await fs.writeFile(
       bomHunkPath,
-      Buffer.concat([utf8Bom, Buffer.from("export const a = 1;\r\nexport const b = 2;\r\n", "utf8")]),
+      Buffer.concat([
+        utf8Bom,
+        Buffer.from("export const a = 1;\r\nexport const b = 2;\r\n", "utf8"),
+      ]),
     );
     await fs.writeFile(
       bomOverwritePath,
@@ -1637,7 +1717,10 @@ describe("apply_edits", () => {
     // 1. Hunk edit on line 1 matched without needing \uFEFF and preserved both BOM and CRLF
     const rawHunk = await fs.readFile(bomHunkPath);
     assert.deepEqual(rawHunk.subarray(0, 3), utf8Bom);
-    assert.equal(rawHunk.subarray(3).toString("utf8"), "export const a = 10;\r\nexport const b = 2;\r\n");
+    assert.equal(
+      rawHunk.subarray(3).toString("utf8"),
+      "export const a = 10;\r\nexport const b = 2;\r\n",
+    );
 
     // 2. create + overwrite: true preserved UTF-8 BOM on disk
     const rawOverwrite = await fs.readFile(bomOverwritePath);
@@ -1667,7 +1750,10 @@ describe("apply_edits", () => {
       edits: [{ path: "settings.reg", hunks: [{ target: "5.00", replacement: "6.00" }] }],
     });
     assert.equal(utf16Res.isError, true);
-    assert.match(utf16Res.text, /UTF-16 encoded file is not supported \(convert to UTF-8 first\): .*\[UTF-16 LE\]/);
+    assert.match(
+      utf16Res.text,
+      /UTF-16 encoded file is not supported \(convert to UTF-8 first\): .*\[UTF-16 LE\]/,
+    );
     assert.deepEqual(await fs.readFile(utf16Path), utf16Bytes);
 
     // 6. create + overwrite: true also rejects UTF-16 LE/BE (including zero-NUL CJK UTF-16) and peeks >8KB binaries without full readFile
@@ -1675,14 +1761,22 @@ describe("apply_edits", () => {
       Buffer.from([0xff, 0xfe]),
       Buffer.from("中文配置测试", "utf16le"),
     ]);
-    assert.equal(cjkUtf16Le.includes(0x00), false, "CJK UTF-16 LE fixture must contain zero NUL bytes");
+    assert.equal(
+      cjkUtf16Le.includes(0x00),
+      false,
+      "CJK UTF-16 LE fixture must contain zero NUL bytes",
+    );
     const cjkUtf16Path = path.join(subDir, "cjk-utf16le.txt");
     await fs.writeFile(cjkUtf16Path, cjkUtf16Le);
 
     const utf16BePayload = Buffer.from("中文配置", "utf16le");
     utf16BePayload.swap16();
     const cjkUtf16Be = Buffer.concat([Buffer.from([0xfe, 0xff]), utf16BePayload]);
-    assert.equal(cjkUtf16Be.includes(0x00), false, "CJK UTF-16 BE fixture must contain zero NUL bytes");
+    assert.equal(
+      cjkUtf16Be.includes(0x00),
+      false,
+      "CJK UTF-16 BE fixture must contain zero NUL bytes",
+    );
     const cjkUtf16BePath = path.join(subDir, "cjk-utf16be.txt");
     await fs.writeFile(cjkUtf16BePath, cjkUtf16Be);
 
@@ -1698,9 +1792,18 @@ describe("apply_edits", () => {
     });
     assert.equal(overwriteUtf16Res.isError, true);
     assert.match(overwriteUtf16Res.text, /Partial edit applied \(1\/4 file\(s\) written/);
-    assert.match(overwriteUtf16Res.text, /settings\.reg: UTF-16 encoded file is not supported \(convert to UTF-8 first\) \[UTF-16 LE\]/);
-    assert.match(overwriteUtf16Res.text, /cjk-utf16le\.txt: UTF-16 encoded file is not supported \(convert to UTF-8 first\) \[UTF-16 LE\]/);
-    assert.match(overwriteUtf16Res.text, /cjk-utf16be\.txt: UTF-16 encoded file is not supported \(convert to UTF-8 first\) \[UTF-16 BE\]/);
+    assert.match(
+      overwriteUtf16Res.text,
+      /settings\.reg: UTF-16 encoded file is not supported \(convert to UTF-8 first\) \[UTF-16 LE\]/,
+    );
+    assert.match(
+      overwriteUtf16Res.text,
+      /cjk-utf16le\.txt: UTF-16 encoded file is not supported \(convert to UTF-8 first\) \[UTF-16 LE\]/,
+    );
+    assert.match(
+      overwriteUtf16Res.text,
+      /cjk-utf16be\.txt: UTF-16 encoded file is not supported \(convert to UTF-8 first\) \[UTF-16 BE\]/,
+    );
     assert.deepEqual(await fs.readFile(utf16Path), utf16Bytes);
     assert.deepEqual(await fs.readFile(cjkUtf16Path), cjkUtf16Le);
     assert.deepEqual(await fs.readFile(cjkUtf16BePath), cjkUtf16Be);
@@ -1727,7 +1830,11 @@ describe("apply_edits", () => {
       });
       assert.equal(largeBinRes.isError, true);
       assert.match(largeBinRes.text, /large\.bin: Cannot overwrite binary file with text content/);
-      assert.equal(fullReadAttempted, false, "Expected >8KB binary overwrite rejection via header peek without full fs.readFile");
+      assert.equal(
+        fullReadAttempted,
+        false,
+        "Expected >8KB binary overwrite rejection via header peek without full fs.readFile",
+      );
     } finally {
       fs.readFile = origReadFile;
     }
@@ -1751,7 +1858,11 @@ describe("apply_edits", () => {
           },
         ],
       });
-      assert.equal(editRes.isError, false, `Expected long CJK edit to succeed, got:\n${editRes.text}`);
+      assert.equal(
+        editRes.isError,
+        false,
+        `Expected long CJK edit to succeed, got:\n${editRes.text}`,
+      );
       assert.equal(await fs.readFile(longCjkPath, "utf8"), "export const count = 2;\n");
 
       // 2. Atomic rollback cleans up newly created nested directories while preserving pre-existing ancestors
@@ -1770,10 +1881,15 @@ describe("apply_edits", () => {
       assert.equal(rollbackRes.isError, true);
       assert.match(rollbackRes.text, /Write failed \(changes rolled back\)/);
 
-      const nestedExists = await fs
-        .lstat(path.join(keepDir, "nested"))
-        .then(() => true, () => false);
-      assert.equal(nestedExists, false, "Expected orphaned nested/deep/dir directories to be removed on rollback");
+      const nestedExists = await fs.lstat(path.join(keepDir, "nested")).then(
+        () => true,
+        () => false,
+      );
+      assert.equal(
+        nestedExists,
+        false,
+        "Expected orphaned nested/deep/dir directories to be removed on rollback",
+      );
       assert.equal(await fs.readFile(path.join(keepDir, "keep.txt"), "utf8"), "stay\n");
       const remainingEntries = await fs.readdir(keepDir);
       assert.deepEqual(remainingEntries, ["keep.txt"]);
@@ -1785,11 +1901,7 @@ describe("apply_edits", () => {
   it("preserves mixed CRLF/LF line endings on untouched lines and matches local span EOL", async () => {
     // 1. Editing a single LF line in a mixed CRLF+LF file preserves all untouched CRLF lines verbatim
     const mixedLfEdit = path.join(tmpDir, "mixed-lf-edit.txt");
-    await fs.writeFile(
-      mixedLfEdit,
-      "win1\r\nwin2\r\nunix3\nwin4\r\n",
-      "utf8",
-    );
+    await fs.writeFile(mixedLfEdit, "win1\r\nwin2\r\nunix3\nwin4\r\n", "utf8");
     const r1 = await runApplyEdits({
       cwd: tmpDir,
       edits: [
@@ -1808,11 +1920,7 @@ describe("apply_edits", () => {
     // 2. Editing a single CRLF line in a mostly-LF file preserves untouched LF lines verbatim
     //    and uses CRLF for newly inserted lines inside that span
     const mixedCrlfEdit = path.join(tmpDir, "mixed-crlf-edit.txt");
-    await fs.writeFile(
-      mixedCrlfEdit,
-      "unix1\nunix2\nwin3\r\nunix4\nunix5\n",
-      "utf8",
-    );
+    await fs.writeFile(mixedCrlfEdit, "unix1\nunix2\nwin3\r\nunix4\nunix5\n", "utf8");
     const r2 = await runApplyEdits({
       cwd: tmpDir,
       edits: [
@@ -2047,7 +2155,10 @@ describe("apply_edits", () => {
     });
     assert.equal(verifyOomRes.isError, false);
     assert.match(verifyOomRes.text, /Applied edits to 0 file\(s\) \(1 unchanged\):/);
-    assert.match(verifyOomRes.text, /Verify \[FAIL \(exit 137 \/ SIGKILL - possible OOM\) in \d+ms\]/);
+    assert.match(
+      verifyOomRes.text,
+      /Verify \[FAIL \(exit 137 \/ SIGKILL - possible OOM\) in \d+ms\]/,
+    );
     assert.match(verifyOomRes.text, /Terminated \(exit 137 \/ SIGKILL - possible OOM\)/);
     assert.equal(await fs.readFile(mixedNoop, "utf8"), mixedInitial);
     assert.equal((await fs.stat(mixedNoop)).mtimeMs, mixedBefore.mtimeMs);
@@ -2075,14 +2186,31 @@ describe("apply_edits", () => {
       edits: bulkEdits,
     });
     assert.equal(bulkRes.isError, true);
-    assert.match(bulkRes.text, /Partial edit applied \(0\/49 file\(s\) written, 48 unchanged; 1 file\(s\) failed/);
+    assert.match(
+      bulkRes.text,
+      /Partial edit applied \(0\/49 file\(s\) written, 48 unchanged; 1 file\(s\) failed/,
+    );
     assert.match(bulkRes.text, /total 0 written, 48 unchanged\)/);
   });
   it("rejects hunk edits on non-UTF-8 files without corrupting bytes while allowing explicit create+overwrite", async () => {
     // CP1252 (0xe9 = 'é') + GBK (0xd6 0xd0 0xce 0xc4 = '中文') without NUL or UTF-16 BOM
     const legacyBytes = Buffer.from([
-      0x2f, 0x2f, 0x20, 0x63, 0x61, 0x66, 0xe9, 0x0a,
-      0x2f, 0x2f, 0x20, 0xd6, 0xd0, 0xce, 0xc4, 0x0a,
+      0x2f,
+      0x2f,
+      0x20,
+      0x63,
+      0x61,
+      0x66,
+      0xe9,
+      0x0a,
+      0x2f,
+      0x2f,
+      0x20,
+      0xd6,
+      0xd0,
+      0xce,
+      0xc4,
+      0x0a,
       ...Buffer.from("const x = 1;\n", "ascii"),
     ]);
     const legacyPath = path.join(tmpDir, "legacy-non-utf8.js");
@@ -2156,7 +2284,11 @@ describe("apply_edits", () => {
           hunks: [
             { oldText: "const a = 1;", newText: "const a = 10;" } as unknown as never,
             { old_string: "const b = 2;\n", new_string: "" } as unknown as never,
-            { target: "const c = 3;", oldText: "const c = 3;", replacement: "const c = 30;" } as unknown as never,
+            {
+              target: "const c = 3;",
+              oldText: "const c = 3;",
+              replacement: "const c = 30;",
+            } as unknown as never,
           ],
         },
       ],
@@ -2172,7 +2304,11 @@ describe("apply_edits", () => {
         {
           path: "alias-edits.ts",
           hunks: [
-            { target: "const a = 10;", oldText: "const a = 99;", replacement: "const a = 0;" } as unknown as never,
+            {
+              target: "const a = 10;",
+              oldText: "const a = 99;",
+              replacement: "const a = 0;",
+            } as unknown as never,
           ],
         },
       ],
@@ -2188,7 +2324,12 @@ describe("apply_edits", () => {
         {
           path: "alias-edits.ts",
           hunks: [
-            { oldText: "const a = 10;", replacement: "x", newText: "y", new_string: "z" } as unknown as never,
+            {
+              oldText: "const a = 10;",
+              replacement: "x",
+              newText: "y",
+              new_string: "z",
+            } as unknown as never,
           ],
         },
       ],
@@ -2201,9 +2342,7 @@ describe("apply_edits", () => {
       edits: [
         {
           path: "alias-edits.ts",
-          hunks: [
-            { oldText: "a", old_string: "b", newText: "x" } as unknown as never,
-          ],
+          hunks: [{ oldText: "a", old_string: "b", newText: "x" } as unknown as never],
         },
       ],
     });
@@ -2297,8 +2436,14 @@ describe("apply_edits", () => {
       });
       assert.equal(dryDiffRes.isError, false, dryDiffRes.text);
       assert.match(dryDiffRes.text, /--- a\/mod\.ts\n\+\+\+ b\/mod\.ts/);
-      assert.match(dryDiffRes.text, /@@ -2,5 \+2,5 @@\n const line2 = 2;\n const line3 = 3;\n-const line4 = 4;\n\+const line4 = 40;\n const line5 = 5;\n const line6 = 6;/);
-      assert.match(dryDiffRes.text, /@@ -10,5 \+10,5 @@\n const line10 = 10;\n const line11 = 11;\n-const line12 = 12;\n\+const line12 = 120;\n const line13 = 13;\n const line14 = 14;/);
+      assert.match(
+        dryDiffRes.text,
+        /@@ -2,5 \+2,5 @@\n const line2 = 2;\n const line3 = 3;\n-const line4 = 4;\n\+const line4 = 40;\n const line5 = 5;\n const line6 = 6;/,
+      );
+      assert.match(
+        dryDiffRes.text,
+        /@@ -10,5 \+10,5 @@\n const line10 = 10;\n const line11 = 11;\n-const line12 = 12;\n\+const line12 = 120;\n const line13 = 13;\n const line14 = 14;/,
+      );
 
       // 3. diff=true with passing verify appends compact diff in remaining budget
       const passVerifyDiff = await runApplyEdits({
@@ -2336,7 +2481,10 @@ describe("apply_edits", () => {
       assert.doesNotMatch(failVerifyDiff.text, /@@/);
 
       // 5. Large multi-file / oversized diff respects 8800B ceiling and keeps complete line stats
-      const bigContent = Array.from({ length: 150 }, (_, i) => `export const item${i} = "${"v".repeat(70)}";`).join("\n") + "\n";
+      const bigContent =
+        Array.from({ length: 150 }, (_, i) => `export const item${i} = "${"v".repeat(70)}";`).join(
+          "\n",
+        ) + "\n";
       await fs.writeFile(path.join(diffDir, "big.ts"), bigContent, "utf8");
       const bulkDiffRes = await runApplyEdits({
         cwd: diffDir,
@@ -2397,18 +2545,11 @@ describe("apply_edits", () => {
         ],
       });
       assert.equal(joinNewlineOnlyRes.isError, false, joinNewlineOnlyRes.text);
-      assert.match(
-        joinNewlineOnlyRes.text,
-        /@@ -1,3 \+1,2 @@\n-foo\n-bar\n\+foobar\n baz/,
-      );
+      assert.match(joinNewlineOnlyRes.text, /@@ -1,3 \+1,2 @@\n-foo\n-bar\n\+foobar\n baz/);
 
       // 6b. Multi-span newline-drop cascade pulls merged line and keeps subsequent hunk line numbers exact
       const cascadeFile = path.join(diffDir, "cascade.txt");
-      await fs.writeFile(
-        cascadeFile,
-        "aaa\nbbb\nccc\nddd\neee\nfff\nggg\nhhh\niii\njjj\n",
-        "utf8",
-      );
+      await fs.writeFile(cascadeFile, "aaa\nbbb\nccc\nddd\neee\nfff\nggg\nhhh\niii\njjj\n", "utf8");
       const cascadeRes = await runApplyEdits({
         cwd: diffDir,
         dryRun: true,
@@ -2425,17 +2566,15 @@ describe("apply_edits", () => {
         ],
       });
       assert.equal(cascadeRes.isError, false, cascadeRes.text);
-      assert.match(
-        cascadeRes.text,
-        /@@ -1,5 \+1,3 @@\n-aaa\n-bbb\n-ccc\n\+AAAccc\n ddd\n eee/,
-      );
-      assert.match(
-        cascadeRes.text,
-        /@@ -8,3 \+6,3 @@\n hhh\n iii\n-jjj\n\+JJJ/,
-      );
+      assert.match(cascadeRes.text, /@@ -1,5 \+1,3 @@\n-aaa\n-bbb\n-ccc\n\+AAAccc\n ddd\n eee/);
+      assert.match(cascadeRes.text, /@@ -8,3 \+6,3 @@\n hhh\n iii\n-jjj\n\+JJJ/);
 
       // 7. Oversized >8.5 KB single-line diff block does not silently hide smaller subsequent diffs
-      await fs.writeFile(path.join(diffDir, "minified.js"), `const x="${"a".repeat(8700)}";\n`, "utf8");
+      await fs.writeFile(
+        path.join(diffDir, "minified.js"),
+        `const x="${"a".repeat(8700)}";\n`,
+        "utf8",
+      );
       const mixedOversize = await runApplyEdits({
         cwd: diffDir,
         dryRun: true,
@@ -2526,7 +2665,10 @@ describe("apply_edits", () => {
         ],
       });
       assert.equal(onlyDashTrunc.isError, false, onlyDashTrunc.text);
-      assert.match(onlyDashTrunc.text, /\n--- a\/only-dash-fits\.sql\n\+\+\+ b\/only-dash-fits\.sql\n@@ -1,2 \+1,2 @@\n--- keep\n/);
+      assert.match(
+        onlyDashTrunc.text,
+        /\n--- a\/only-dash-fits\.sql\n\+\+\+ b\/only-dash-fits\.sql\n@@ -1,2 \+1,2 @@\n--- keep\n/,
+      );
       assert.match(onlyDashTrunc.text, /diff truncated to fit 8800B budget/);
 
       // 8. create+overwrite with trailing-newline-only change emits trailing-newline diff
@@ -2615,7 +2757,12 @@ describe("apply_edits", () => {
           {
             path: "service.ts",
             hunks: [
-              { startLine: 1, endLine: 10, target: "const dup = 'same';", replacement: "const dup = 'x';" },
+              {
+                startLine: 1,
+                endLine: 10,
+                target: "const dup = 'same';",
+                replacement: "const dup = 'x';",
+              },
             ],
           },
         ],
@@ -2671,7 +2818,12 @@ describe("apply_edits", () => {
           {
             path: "service.ts",
             hunks: [
-              { startLine: 1, endLine: 5, target: "export function alpha() {\n  return 'alpha_v2';\n}", replacement: "x" },
+              {
+                startLine: 1,
+                endLine: 5,
+                target: "export function alpha() {\n  return 'alpha_v2';\n}",
+                replacement: "x",
+              },
               { startLine: 6, endLine: 10, target: "  return 'alpha_v2';", replacement: "y" },
             ],
           },
@@ -2688,13 +2840,23 @@ describe("apply_edits", () => {
         edits: [
           {
             path: "short.ts",
-            hunks: [{ startLine: 50, endLine: 40, target: "const s2 = 2;", replacement: "const s2 = 99;" }],
+            hunks: [
+              {
+                startLine: 50,
+                endLine: 40,
+                target: "const s2 = 2;",
+                replacement: "const s2 = 99;",
+              },
+            ],
           },
         ],
       });
       assert.equal(invertedRes.isError, true);
       assert.match(invertedRes.text, /Invalid line range: startLine \(50\) > endLine \(40\)/);
-      assert.equal(await fs.readFile(shortFile, "utf8"), "const s1 = 1;\nconst s2 = 2;\nconst s3 = 3;\n");
+      assert.equal(
+        await fs.readFile(shortFile, "utf8"),
+        "const s1 = 1;\nconst s2 = 2;\nconst s3 = 3;\n",
+      );
 
       // 7. Omitted endLine with startLine > totalLines recovers cleanly with non-inverted L30+ label
       const openEndedRes = await runApplyEdits({
@@ -2708,7 +2870,10 @@ describe("apply_edits", () => {
       });
       assert.equal(openEndedRes.isError, false, openEndedRes.text);
       assert.match(openEndedRes.text, /auto-shifted L30\+->L2/);
-      assert.equal(await fs.readFile(shortFile, "utf8"), "const s1 = 1;\nconst s2 = 22;\nconst s3 = 3;\n");
+      assert.equal(
+        await fs.readFile(shortFile, "utf8"),
+        "const s1 = 1;\nconst s2 = 22;\nconst s3 = 3;\n",
+      );
 
       // 8. Exact 50 vs 51 line boundary check (match at L101-L103: endLine=51 -> drift=50 OK; endLine=50 -> drift=51 rejected)
       const boundary51Res = await runApplyEdits({
@@ -2841,7 +3006,8 @@ describe("apply_edits", () => {
             hunks: [
               {
                 target: "function a() {\r\n    return value + 2;\r\n}",
-                replacement: "function a() {\r\n    const next = value + 3;\r\n    return next;\r\n}",
+                replacement:
+                  "function a() {\r\n    const next = value + 3;\r\n    return next;\r\n}",
               },
             ],
           },
@@ -2873,7 +3039,12 @@ describe("apply_edits", () => {
       // 5. An exact match never reports the fallback note (existing output stays byte-identical)
       const exactRes = await runApplyEdits({
         cwd: dir,
-        edits: [{ path: "eof.ts", hunks: [{ target: "\tbeta_call(2);", replacement: "\tbeta_call(3);" }] }],
+        edits: [
+          {
+            path: "eof.ts",
+            hunks: [{ target: "\tbeta_call(2);", replacement: "\tbeta_call(3);" }],
+          },
+        ],
       });
       assert.equal(exactRes.isError, false, exactRes.text);
       assert.match(exactRes.text, /eof\.ts: updated \(1 match\), lines/);
@@ -2894,7 +3065,10 @@ describe("apply_edits", () => {
       const ambiguous = await runApplyEdits({
         cwd: dir,
         edits: [
-          { path: "dup.ts", hunks: [{ target: "\tdoWork(alpha);", replacement: "\tdoWork(beta);" }] },
+          {
+            path: "dup.ts",
+            hunks: [{ target: "\tdoWork(alpha);", replacement: "\tdoWork(beta);" }],
+          },
         ],
       });
       assert.equal(ambiguous.isError, true);
@@ -2910,7 +3084,9 @@ describe("apply_edits", () => {
         edits: [
           {
             path: "dup.ts",
-            hunks: [{ target: "\tdoWork(alpha);", replacement: "\tdoWork(beta);", replaceAll: true }],
+            hunks: [
+              { target: "\tdoWork(alpha);", replacement: "\tdoWork(beta);", replaceAll: true },
+            ],
           },
         ],
       });
@@ -2926,7 +3102,12 @@ describe("apply_edits", () => {
           {
             path: "dup.ts",
             hunks: [
-              { startLine: 4, endLine: 6, target: "\tdoWork(alpha);", replacement: "\tdoWork(beta);" },
+              {
+                startLine: 4,
+                endLine: 6,
+                target: "\tdoWork(alpha);",
+                replacement: "\tdoWork(beta);",
+              },
             ],
           },
         ],
@@ -2944,7 +3125,12 @@ describe("apply_edits", () => {
           {
             path: "dup.ts",
             hunks: [
-              { startLine: 3, endLine: 4, target: "\tdoWork(alpha);", replacement: "\tdoWork(gamma);" },
+              {
+                startLine: 3,
+                endLine: 4,
+                target: "\tdoWork(alpha);",
+                replacement: "\tdoWork(gamma);",
+              },
             ],
           },
         ],
@@ -2959,9 +3145,15 @@ describe("apply_edits", () => {
       for (const weakTarget of ["\t}", "\treturn;", "\n\t\n", "\t\n"]) {
         const weakRes = await runApplyEdits({
           cwd: dir,
-          edits: [{ path: "weak.ts", hunks: [{ target: weakTarget, replacement: "\tchanged();" }] }],
+          edits: [
+            { path: "weak.ts", hunks: [{ target: weakTarget, replacement: "\tchanged();" }] },
+          ],
         });
-        assert.equal(weakRes.isError, true, `target ${JSON.stringify(weakTarget)} must be rejected`);
+        assert.equal(
+          weakRes.isError,
+          true,
+          `target ${JSON.stringify(weakTarget)} must be rejected`,
+        );
         assert.match(weakRes.text, /target text not found/);
         assert.doesNotMatch(weakRes.text, /indent-normalized|ignoring indentation/);
       }
@@ -2981,7 +3173,12 @@ describe("apply_edits", () => {
           {
             path: "drift.ts",
             hunks: [
-              { startLine: 1, endLine: 5, target: "  return compute(far);", replacement: "  return 0;" },
+              {
+                startLine: 1,
+                endLine: 5,
+                target: "  return compute(far);",
+                replacement: "  return 0;",
+              },
             ],
           },
         ],
@@ -3195,7 +3392,10 @@ describe("apply_edits", () => {
       );
       const missing = await tryHunk({ ...good, anchorStart: "export class Missing" });
       assert.equal(missing.isError, true);
-      assert.match(missing.text, /anchorStart mismatch at L3 \(actual: "export function compute\(x: number\) \{"\)/);
+      assert.match(
+        missing.text,
+        /anchorStart mismatch at L3 \(actual: "export function compute\(x: number\) \{"\)/,
+      );
       assert.doesNotMatch(missing.text, /Found near/);
 
       // 2. Stricter than a substring check: the anchor must be a prefix of the trimmed line
@@ -3207,7 +3407,10 @@ describe("apply_edits", () => {
       const shortPrefix = await tryHunk({ ...good, endLine: 4, anchorEnd: "const" });
       assert.equal(shortPrefix.isError, true);
       assert.match(shortPrefix.text, /anchorEnd mismatch at L4/);
-      assert.match(shortPrefix.text, /under 6 non-whitespace chars must equal the whole trimmed line/);
+      assert.match(
+        shortPrefix.text,
+        /under 6 non-whitespace chars must equal the whole trimmed line/,
+      );
       // ...and at least one anchor has to be strong, so `}` alone never guards a range
       const bothWeak = await tryHunk({
         startLine: 5,
@@ -3218,33 +3421,71 @@ describe("apply_edits", () => {
       });
       assert.equal(bothWeak.isError, true);
       assert.match(bothWeak.text, /range edit anchors are too weak/);
-      const loneBrace = await tryHunk({ startLine: 6, endLine: 6, anchorStart: "}", replacement: "x" });
+      const loneBrace = await tryHunk({
+        startLine: 6,
+        endLine: 6,
+        anchorStart: "}",
+        replacement: "x",
+      });
       assert.equal(loneBrace.isError, true);
       assert.match(loneBrace.text, /range edit anchors are too weak/);
 
       // 4. Invalid combinations
       const withReplaceAll = await tryHunk({ ...good, replaceAll: true });
       assert.equal(withReplaceAll.isError, true);
-      assert.match(withReplaceAll.text, /'replaceAll' cannot be combined with 'anchorStart'\/'anchorEnd'/);
+      assert.match(
+        withReplaceAll.text,
+        /'replaceAll' cannot be combined with 'anchorStart'\/'anchorEnd'/,
+      );
       const withTarget = await tryHunk({ ...good, target: "export function compute" });
       assert.equal(withTarget.isError, true);
       assert.match(withTarget.text, /'target' cannot be combined with 'anchorStart'\/'anchorEnd'/);
-      const noEndLine = await tryHunk({ startLine: 3, anchorStart: "export function compute", replacement: "x" });
+      const noEndLine = await tryHunk({
+        startLine: 3,
+        anchorStart: "export function compute",
+        replacement: "x",
+      });
       assert.equal(noEndLine.isError, true);
       assert.match(noEndLine.text, /needs integer 'endLine' >= 'startLine'/);
-      const noStartLine = await tryHunk({ endLine: 6, anchorStart: "export function compute", anchorEnd: "}", replacement: "x" });
+      const noStartLine = await tryHunk({
+        endLine: 6,
+        anchorStart: "export function compute",
+        anchorEnd: "}",
+        replacement: "x",
+      });
       assert.equal(noStartLine.isError, true);
       assert.match(noStartLine.text, /needs integer 'startLine' >= 1/);
-      const noAnchorEnd = await tryHunk({ startLine: 3, endLine: 6, anchorStart: "export function compute", replacement: "x" });
+      const noAnchorEnd = await tryHunk({
+        startLine: 3,
+        endLine: 6,
+        anchorStart: "export function compute",
+        replacement: "x",
+      });
       assert.equal(noAnchorEnd.isError, true);
       assert.match(noAnchorEnd.text, /multi-line range edit needs 'anchorEnd'/);
-      const noAnchorStart = await tryHunk({ startLine: 3, endLine: 6, anchorEnd: "}", replacement: "x" });
+      const noAnchorStart = await tryHunk({
+        startLine: 3,
+        endLine: 6,
+        anchorEnd: "}",
+        replacement: "x",
+      });
       assert.equal(noAnchorStart.isError, true);
       assert.match(noAnchorStart.text, /needs a non-empty 'anchorStart'/);
-      const pastEof = await tryHunk({ startLine: 8, endLine: 40, anchorStart: "export const LIMIT", anchorEnd: "}", replacement: "x" });
+      const pastEof = await tryHunk({
+        startLine: 8,
+        endLine: 40,
+        anchorStart: "export const LIMIT",
+        anchorEnd: "}",
+        replacement: "x",
+      });
       assert.equal(pastEof.isError, true);
       assert.match(pastEof.text, /range L8-L40 exceeds file length \(8 lines\)/);
-      const noReplacement = await tryHunk({ startLine: 3, endLine: 6, anchorStart: "export function compute", anchorEnd: "}" });
+      const noReplacement = await tryHunk({
+        startLine: 3,
+        endLine: 6,
+        anchorStart: "export function compute",
+        anchorEnd: "}",
+      });
       assert.equal(noReplacement.isError, true);
       assert.match(noReplacement.text, /'replacement' must be a string/);
       // Without anchors a missing target is still the plain validation error
@@ -3290,13 +3531,19 @@ describe("apply_edits", () => {
         );
         assert.equal(blocked.isError, true);
         assert.match(blocked.text, /^Validation failed \(0 files modified\):/);
-        assert.match(blocked.text, /'verify' is disabled on this server \(--disable-verify \/ BATCH_FAST_DISABLE_VERIFY\)/);
+        assert.match(
+          blocked.text,
+          /'verify' is disabled on this server \(--disable-verify \/ BATCH_FAST_DISABLE_VERIFY\)/,
+        );
         assert.equal(await fs.readFile(file, "utf8"), "export const value = 1;\n");
         await assert.rejects(fs.access(marker));
       }
 
       // A blank verify is "no verify": the edit goes through
-      const blank = await runApplyEdits({ cwd: dir, edits, verify: "   " }, { disableVerify: true });
+      const blank = await runApplyEdits(
+        { cwd: dir, edits, verify: "   " },
+        { disableVerify: true },
+      );
       assert.equal(blank.isError, false, blank.text);
       assert.equal(await fs.readFile(file, "utf8"), "export const value = 2;\n");
 

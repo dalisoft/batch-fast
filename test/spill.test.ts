@@ -14,20 +14,19 @@ import {
   truncateWithByteNotice,
 } from "../src/utils/output-filter.js";
 import {
-  SPILL_FILENAME_RE,
-  SPILL_MAX_FILE_BYTES,
-  SPILL_MAX_FILES,
-  SPILL_TTL_MS,
   capSpillContent,
   isSpillEnabled,
   resolveSpillDir,
   rotateSpillFiles,
+  SPILL_FILENAME_RE,
+  SPILL_MAX_FILE_BYTES,
+  SPILL_MAX_FILES,
+  SPILL_TTL_MS,
   writeSpillFile,
 } from "../src/utils/spill.js";
 
 const nodeBin = JSON.stringify(process.execPath);
-const LONE_SURROGATE_RE =
-  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const LONE_SURROGATE_RE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const SPILL_FOOTER_RE =
   /\n\.\.\. \[Full output saved: (.+?) \([^)]+\); inspect with read_file\(StartLine, EndLine\) or batch_search\]$/;
 
@@ -95,8 +94,17 @@ describe("spill-on-overflow (Issue #80)", () => {
       const smallCompact = await runChecks({
         outputMode: "compact",
         commands: [
-          { name: "ok-pass", command: await writeScript("ok-pass.mjs", ["console.log('All 5 tests passed');"]) },
-          { name: "ok-fail", command: await writeScript("ok-fail.mjs", ["console.error('Error: tiny');", "process.exitCode = 1;"]) },
+          {
+            name: "ok-pass",
+            command: await writeScript("ok-pass.mjs", ["console.log('All 5 tests passed');"]),
+          },
+          {
+            name: "ok-fail",
+            command: await writeScript("ok-fail.mjs", [
+              "console.error('Error: tiny');",
+              "process.exitCode = 1;",
+            ]),
+          },
         ],
       });
       assert.equal(smallCompact.isError, false);
@@ -106,7 +114,13 @@ describe("spill-on-overflow (Issue #80)", () => {
       const smallFull = await runChecks({
         outputMode: "full",
         commands: [
-          { name: "small-full", command: await writeScript("small-full.mjs", ["console.log('alpha');", "console.log('beta');"]) },
+          {
+            name: "small-full",
+            command: await writeScript("small-full.mjs", [
+              "console.log('alpha');",
+              "console.log('beta');",
+            ]),
+          },
         ],
       });
       assert.equal(smallFull.isError, false);
@@ -273,7 +287,8 @@ describe("spill-on-overflow (Issue #80)", () => {
         path.join(searchDir, "ascii.ts"),
         Array.from(
           { length: 180 },
-          (_, i) => `export const asciiRow${i} = "ASCII_SPILL_HIT_${String(i).padStart(3, "0")}_${"x".repeat(70)}";`,
+          (_, i) =>
+            `export const asciiRow${i} = "ASCII_SPILL_HIT_${String(i).padStart(3, "0")}_${"x".repeat(70)}";`,
         ).join("\n") + "\n",
         "utf8",
       );
@@ -281,11 +296,16 @@ describe("spill-on-overflow (Issue #80)", () => {
         path.join(searchDir, "cjk.ts"),
         Array.from(
           { length: 140 },
-          (_, i) => `export const cjkRow${i} = "CJK_SPILL_HIT_${String(i).padStart(3, "0")}_中文搜索结果🚀_${"数据内容".repeat(12)}";`,
+          (_, i) =>
+            `export const cjkRow${i} = "CJK_SPILL_HIT_${String(i).padStart(3, "0")}_中文搜索结果🚀_${"数据内容".repeat(12)}";`,
         ).join("\n") + "\n",
         "utf8",
       );
-      await fsp.writeFile(path.join(searchDir, "small.ts"), "export const SMALL_ONLY = 1;\n", "utf8");
+      await fsp.writeFile(
+        path.join(searchDir, "small.ts"),
+        "export const SMALL_ONLY = 1;\n",
+        "utf8",
+      );
 
       // 1. Non-truncated query -> 0 spill files
       const smallSearch = await runBatchSearch({
@@ -346,7 +366,10 @@ describe("spill-on-overflow (Issue #80)", () => {
       await fsp.mkdir(workDir, { recursive: true });
       await fsp.writeFile(
         path.join(workDir, "big.ts"),
-        Array.from({ length: 80 }, (_, i) => `const line_${i} = "SMALL_BUDGET_HIT_${i}_${"z".repeat(50)}";`).join("\n") + "\n",
+        Array.from(
+          { length: 80 },
+          (_, i) => `const line_${i} = "SMALL_BUDGET_HIT_${i}_${"z".repeat(50)}";`,
+        ).join("\n") + "\n",
         "utf8",
       );
 
@@ -397,11 +420,17 @@ describe("spill-on-overflow (Issue #80)", () => {
   it("enforces security & privacy guardrails (private cache dir, kill switch, anti-symlink, POSIX 0o700/0o600, fail-open)", async () => {
     // 1. Private cache dir resolution precedence (NEVER /tmp)
     assert.equal(
-      resolveSpillDir({ BATCH_FAST_CACHE_DIR: "/custom/cache", GEMINI_HOME: "/gem", HOME: "/home/u" }, "linux"),
+      resolveSpillDir(
+        { BATCH_FAST_CACHE_DIR: "/custom/cache", GEMINI_HOME: "/gem", HOME: "/home/u" },
+        "linux",
+      ),
       path.join(path.resolve("/custom/cache"), "spills"),
     );
     assert.equal(
-      resolveSpillDir({ BATCH_FAST_CACHE_DIR: "   ", GEMINI_HOME: "/gem-home", HOME: "/home/u" }, "linux"),
+      resolveSpillDir(
+        { BATCH_FAST_CACHE_DIR: "   ", GEMINI_HOME: "/gem-home", HOME: "/home/u" },
+        "linux",
+      ),
       path.join(path.resolve("/gem-home"), "cache", "batch-fast", "spills"),
     );
     assert.equal(
@@ -415,10 +444,18 @@ describe("spill-on-overflow (Issue #80)", () => {
 
     // 2. Kill switch BATCH_FAST_SPILL
     for (const offVal of ["0", "off", "OFF", "false", "False", "no", " NO "]) {
-      assert.equal(isSpillEnabled({ BATCH_FAST_SPILL: offVal }), false, `expected disabled for ${offVal}`);
+      assert.equal(
+        isSpillEnabled({ BATCH_FAST_SPILL: offVal }),
+        false,
+        `expected disabled for ${offVal}`,
+      );
     }
     for (const onVal of [undefined, "", "1", "on", "true", "yes"]) {
-      assert.equal(isSpillEnabled({ BATCH_FAST_SPILL: onVal }), true, `expected enabled for ${String(onVal)}`);
+      assert.equal(
+        isSpillEnabled({ BATCH_FAST_SPILL: onVal }),
+        true,
+        `expected enabled for ${String(onVal)}`,
+      );
     }
 
     await withIsolatedSpillEnv(
@@ -478,7 +515,9 @@ describe("spill-on-overflow (Issue #80)", () => {
         process.env.BATCH_FAST_CACHE_DIR = symCache;
         const failOpenRes = await runChecks({
           outputMode: "full",
-          commands: [{ name: "sym-test", command: `${nodeBin} -e "console.log('S'.repeat(12000))"` }],
+          commands: [
+            { name: "sym-test", command: `${nodeBin} -e "console.log('S'.repeat(12000))"` },
+          ],
         });
         assert.equal(failOpenRes.isError, false);
         assert.equal(extractSpillPath(failOpenRes.text), null);
@@ -538,7 +577,11 @@ describe("spill-on-overflow (Issue #80)", () => {
       }
 
       // Read-only cacheDir on non-root POSIX -> fails open cleanly without turning tool result into an error
-      if (process.platform !== "win32" && typeof process.getuid === "function" && process.getuid() !== 0) {
+      if (
+        process.platform !== "win32" &&
+        typeof process.getuid === "function" &&
+        process.getuid() !== 0
+      ) {
         const roCache = path.join(rootDir, "ro-cache");
         await fsp.mkdir(roCache, { recursive: true, mode: 0o500 });
         try {
@@ -546,7 +589,9 @@ describe("spill-on-overflow (Issue #80)", () => {
           process.env.BATCH_FAST_CACHE_DIR = roCache;
           const roRes = await runChecks({
             outputMode: "full",
-            commands: [{ name: "ro-failopen", command: `${nodeBin} -e "console.log('R'.repeat(12000))"` }],
+            commands: [
+              { name: "ro-failopen", command: `${nodeBin} -e "console.log('R'.repeat(12000))"` },
+            ],
           });
           assert.equal(roRes.isError, false);
           assert.equal(extractSpillPath(roRes.text), null);
@@ -561,7 +606,9 @@ describe("spill-on-overflow (Issue #80)", () => {
   it("caps spill files at <= 2 MiB cleanly and rotates deterministically (>20 files, same-ms ties, 24h TTL)", async () => {
     // 1. > 2 MiB multibyte payload is capped <= 2 MiB without lone surrogates
     const unit = "中文测试🚀ABCD"; // 16 UTF-8 bytes per unit
-    const bigRaw = unit.repeat(Math.ceil((SPILL_MAX_FILE_BYTES + 200_000) / Buffer.byteLength(unit, "utf8")));
+    const bigRaw = unit.repeat(
+      Math.ceil((SPILL_MAX_FILE_BYTES + 200_000) / Buffer.byteLength(unit, "utf8")),
+    );
     const capped = capSpillContent(bigRaw);
     assert.equal(capped.capped, true);
     assert.ok(capped.originalBytes > SPILL_MAX_FILE_BYTES);
@@ -639,7 +686,11 @@ describe("spill-on-overflow (Issue #80)", () => {
         assert.ok(remainingRegular.includes(createdNames[i]!), `Expected ${createdNames[i]} kept`);
       }
       for (let i = 0; i < 6; i++) {
-        assert.equal(remainingRegular.includes(createdNames[i]!), false, `Expected ${createdNames[i]} evicted`);
+        assert.equal(
+          remainingRegular.includes(createdNames[i]!),
+          false,
+          `Expected ${createdNames[i]} evicted`,
+        );
       }
       assert.equal(fs.existsSync(unrelated), true);
       if (hasSymEntry) {
@@ -688,7 +739,11 @@ describe("spill-on-overflow (Issue #80)", () => {
       const sessionStartEntry = path.resolve("dist", "session-start.mjs");
       const projDir = path.join(rootDir, "proj");
       await fsp.mkdir(projDir, { recursive: true });
-      await fsp.writeFile(path.join(projDir, "package.json"), JSON.stringify({ name: "demo", version: "1.0.0" }), "utf8");
+      await fsp.writeFile(
+        path.join(projDir, "package.json"),
+        JSON.stringify({ name: "demo", version: "1.0.0" }),
+        "utf8",
+      );
       const ss = spawnSync(process.execPath, [sessionStartEntry], {
         input: JSON.stringify({ cwd: projDir, hookEventName: "SessionStart" }),
         encoding: "utf8",

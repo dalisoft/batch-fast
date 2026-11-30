@@ -2,12 +2,12 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  type AnalyzeOptions,
   analyzePaths,
   analyzePathsByUsage,
   formatCompareMarkdown,
   formatMetricsMarkdown,
   formatUsageSplitMarkdown,
-  type AnalyzeOptions,
   type SkippedTranscriptFile,
 } from "./benchmark-core.js";
 
@@ -62,9 +62,7 @@ function getHomeDir(env: NodeJS.ProcessEnv = process.env): string {
     : env.HOME || env.USERPROFILE || os.homedir();
 }
 
-async function discoverLocalBrainDirs(
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<string[]> {
+async function discoverLocalBrainDirs(env: NodeJS.ProcessEnv = process.env): Promise<string[]> {
   const home = getHomeDir(env);
   const seen = new Set<string>();
   const dirs: string[] = [];
@@ -93,20 +91,12 @@ async function discoverLocalBrainDirs(
   };
 
   // Also discover ACP / T3 Code Antigravity provider brains under ~/.t3/userdata/providers/antigravity/*/antigravity-acp/brain
-  const t3ProvidersDir = path.join(
-    home,
-    ".t3",
-    "userdata",
-    "providers",
-    "antigravity",
-  );
+  const t3ProvidersDir = path.join(home, ".t3", "userdata", "providers", "antigravity");
   try {
     const entries = await fs.readdir(t3ProvidersDir, { withFileTypes: true });
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
-      await addIfExistingDir(
-        path.join(t3ProvidersDir, entry.name, "antigravity-acp", "brain"),
-      );
+      await addIfExistingDir(path.join(t3ProvidersDir, entry.name, "antigravity-acp", "brain"));
     }
   } catch {
     // ~/.t3 not present
@@ -248,9 +238,7 @@ async function main(argv: string[]): Promise<void> {
       const split = await analyzePathsByUsage(targets, opts);
       warnSkippedFiles(skippedFiles);
       process.stdout.write(
-        asJson
-          ? `${JSON.stringify(split, null, 2)}\n`
-          : `${formatUsageSplitMarkdown(split)}\n`,
+        asJson ? `${JSON.stringify(split, null, 2)}\n` : `${formatUsageSplitMarkdown(split)}\n`,
       );
       return;
     }
@@ -258,9 +246,7 @@ async function main(argv: string[]): Promise<void> {
     const metrics = await analyzePaths(targets, opts);
     warnSkippedFiles(skippedFiles);
     process.stdout.write(
-      asJson
-        ? `${JSON.stringify(metrics, null, 2)}\n`
-        : `${formatMetricsMarkdown(metrics)}\n`,
+      asJson ? `${JSON.stringify(metrics, null, 2)}\n` : `${formatMetricsMarkdown(metrics)}\n`,
     );
     return;
   }

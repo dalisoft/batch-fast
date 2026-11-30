@@ -46,9 +46,15 @@ export const AGENTS = Object.freeze([
     linePrefix: (n) => `${n}: `,
     mcpName: (server, tool) => `mcp_${server}_fast_${tool}`,
     read: (p, start, end) => ["read_file", { AbsolutePath: p, StartLine: start, EndLine: end }],
-    search: (q) => ["grep_search", { Query: q.pattern, SearchPath: q.path ?? ".", IsRegex: q.type === "regex" }],
+    search: (q) => [
+      "grep_search",
+      { Query: q.pattern, SearchPath: q.path ?? ".", IsRegex: q.type === "regex" },
+    ],
     glob: (q) => ["find_by_name", { Pattern: q.pattern, SearchDirectory: "." }],
-    edit: (p, h) => ["edit_file", { TargetFile: p, TargetContent: h.target, ReplacementContent: h.replacement }],
+    edit: (p, h) => [
+      "edit_file",
+      { TargetFile: p, TargetContent: h.target, ReplacementContent: h.replacement },
+    ],
     shell: (command) => ["run_command", { CommandLine: command }],
   },
   {
@@ -60,7 +66,10 @@ export const AGENTS = Object.freeze([
     linePrefix: (n) => `${String(n).padStart(6)}\t`,
     mcpName: (server, tool) => `mcp__plugin_${server}_fast__${tool}`,
     read: (p, start, end) => ["Read", { file_path: p, offset: start, limit: end - start + 1 }],
-    search: (q) => ["Grep", { pattern: q.pattern, path: q.path ?? ".", output_mode: "content", "-n": true }],
+    search: (q) => [
+      "Grep",
+      { pattern: q.pattern, path: q.path ?? ".", output_mode: "content", "-n": true },
+    ],
     glob: (q) => ["Glob", { pattern: q.pattern }],
     edit: (p, h) => ["Edit", { file_path: p, old_string: h.target, new_string: h.replacement }],
     shell: (command) => ["Bash", { command }],
@@ -74,7 +83,12 @@ export const AGENTS = Object.freeze([
     linePrefix: () => "",
     mcpName: (server, tool) => `mcp__${server}__${tool}`,
     read: (p, start, end) => ["shell", { command: `sed -n '${start},${end}p' ${shellQuote(p)}` }],
-    search: (q) => ["shell", { command: `rg -n ${q.type === "regex" ? "" : "-F "}${shellQuote(q.pattern)} ${shellQuote(q.path ?? ".")}` }],
+    search: (q) => [
+      "shell",
+      {
+        command: `rg -n ${q.type === "regex" ? "" : "-F "}${shellQuote(q.pattern)} ${shellQuote(q.path ?? ".")}`,
+      },
+    ],
     glob: (q) => ["shell", { command: `rg --files -g ${shellQuote(q.pattern)}` }],
     edit: (p, h) => ["apply_patch", { path: p, target: h.target, replacement: h.replacement }],
     shell: (command) => ["shell", { command }],
@@ -102,7 +116,12 @@ export const AGENTS = Object.freeze([
     linePrefix: () => "",
     mcpName: (server, tool) => `${server}_${tool}`,
     read: (p, start, end) => ["read", { path: p, offset: start, limit: end - start + 1 }],
-    search: (q) => ["bash", { command: `rg -n ${q.type === "regex" ? "" : "-F "}${shellQuote(q.pattern)} ${shellQuote(q.path ?? ".")}` }],
+    search: (q) => [
+      "bash",
+      {
+        command: `rg -n ${q.type === "regex" ? "" : "-F "}${shellQuote(q.pattern)} ${shellQuote(q.path ?? ".")}`,
+      },
+    ],
     glob: (q) => ["bash", { command: `rg --files -g ${shellQuote(q.pattern)}` }],
     edit: (p, h) => ["edit", { path: p, oldText: h.target, newText: h.replacement }],
     shell: (command) => ["bash", { command }],
@@ -118,7 +137,12 @@ const SYMBOL_RE =
 
 function countOccurrences(haystack, needle) {
   let count = 0;
-  for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + needle.length)) count += 1;
+  for (
+    let at = haystack.indexOf(needle);
+    at >= 0;
+    at = haystack.indexOf(needle, at + needle.length)
+  )
+    count += 1;
   return count;
 }
 
@@ -135,8 +159,12 @@ export function planWorkload(files) {
     .sort((a, b) => utf8Bytes(b.content) - utf8Bytes(a.content) || a.path.localeCompare(b.path))
     .slice(0, 8)
     .map((f) => ({ ...f, lines: f.content.split("\n") }));
-  if (sources.length < 4) throw new Error("the repository needs at least four source files of 4 KB or more");
-  const corpus = files.filter((f) => SOURCE_EXT.test(f.path)).map((f) => f.content).join("\n");
+  if (sources.length < 4)
+    throw new Error("the repository needs at least four source files of 4 KB or more");
+  const corpus = files
+    .filter((f) => SOURCE_EXT.test(f.path))
+    .map((f) => f.content)
+    .join("\n");
 
   // Names defined in the chosen files that occur 2 to 20 times in the sources: a search for one
   // returns a result a person would read, not one line and not a flood
@@ -152,10 +180,16 @@ export function planWorkload(files) {
       seen.add(name);
       taken += 1;
       const line = file.content.slice(0, (match.index ?? 0) + match[0].length).split("\n").length;
-      symbols.push({ name, path: file.path, line, dir: file.path.includes("/") ? file.path.slice(0, file.path.indexOf("/")) : "." });
+      symbols.push({
+        name,
+        path: file.path,
+        line,
+        dir: file.path.includes("/") ? file.path.slice(0, file.path.indexOf("/")) : ".",
+      });
     }
   }
-  if (symbols.length < 12) throw new Error("too few distinct names found in the largest source files");
+  if (symbols.length < 12)
+    throw new Error("too few distinct names found in the largest source files");
 
   // Lines to edit: unique in their file, of ordinary length, spread through the file
   const anchors = [];
@@ -168,15 +202,25 @@ export function planWorkload(files) {
         const line = file.lines[i];
         const trimmed = line.trim();
         if (trimmed.length < 24 || trimmed.length > 110 || counts.get(line) !== 1) continue;
-        if (/^(?:\/\/|#|\*|\/\*)/.test(trimmed) || /[`\\]$/.test(trimmed) || anchors.some((a) => a.path === file.path && a.target === line)) continue;
+        if (
+          /^(?:\/\/|#|\*|\/\*)/.test(trimmed) ||
+          /[`\\]$/.test(trimmed) ||
+          anchors.some((a) => a.path === file.path && a.target === line)
+        )
+          continue;
         const indent = line.slice(0, line.length - line.trimStart().length);
         const comment = COMMENT_HASH_EXT.test(file.path) ? "#" : "//";
-        anchors.push({ path: file.path, target: line, replacement: `${line}\n${indent}${comment} simulated edit ${anchors.length + 1}` });
+        anchors.push({
+          path: file.path,
+          target: line,
+          replacement: `${line}\n${indent}${comment} simulated edit ${anchors.length + 1}`,
+        });
         break;
       }
     }
   }
-  if (anchors.length < 9) throw new Error("too few lines to edit found in the largest source files");
+  if (anchors.length < 9)
+    throw new Error("too few lines to edit found in the largest source files");
 
   const text = (s) => ({ kind: "search", type: "text", pattern: s.name, path: s.dir });
   const regex = (s) => ({ kind: "search", type: "regex", pattern: `\\b${s.name}\\(`, path: s.dir });
@@ -187,10 +231,16 @@ export function planWorkload(files) {
     const start = Math.max(1, s.line - 10);
     return { kind: "read", path: s.path, start, end: Math.min(total, start + 69) };
   };
-  const edit = (a) => ({ kind: "edit", path: a.path, target: a.target, replacement: a.replacement });
+  const edit = (a) => ({
+    kind: "edit",
+    path: a.path,
+    target: a.target,
+    replacement: a.replacement,
+  });
   const check = (name, command) => ({ kind: "check", name, command });
   const marker = "simulated edit";
-  const grepCheck = (paths) => check("edits", `grep -c ${shellQuote(marker)} ${paths.map(shellQuote).join(" ")}`);
+  const grepCheck = (paths) =>
+    check("edits", `grep -c ${shellQuote(marker)} ${paths.map(shellQuote).join(" ")}`);
   const wcCheck = (paths) => check("lines", `wc -l ${paths.map(shellQuote).join(" ")}`);
   const extOf = (p) => p.slice(p.lastIndexOf("."));
   const sym = (i) => symbols[i % symbols.length];
@@ -204,7 +254,14 @@ export function planWorkload(files) {
     {
       id: "trace-and-patch",
       steps: [
-        step("lookup", [text(sym(0)), text(sym(1)), text(sym(2)), text(sym(3)), regex(sym(4)), glob(`**/*${extOf(sources[0].path)}`)]),
+        step("lookup", [
+          text(sym(0)),
+          text(sym(1)),
+          text(sym(2)),
+          text(sym(3)),
+          regex(sym(4)),
+          glob(`**/*${extOf(sources[0].path)}`),
+        ]),
         step("read", [outline(sources[0]), outline(sources[1]), outline(sources[2])]),
         step("read", [read(sym(0)), read(sym(1)), read(sym(2)), read(sym(4))]),
         change([edit(anc(0)), edit(anc(1)), edit(anc(3))]),
@@ -214,7 +271,14 @@ export function planWorkload(files) {
     {
       id: "bug-hunt",
       steps: [
-        step("lookup", [text(sym(6)), text(sym(7)), text(sym(8)), regex(sym(9)), text(sym(10)), text(sym(11))]),
+        step("lookup", [
+          text(sym(6)),
+          text(sym(7)),
+          text(sym(8)),
+          regex(sym(9)),
+          text(sym(10)),
+          text(sym(11)),
+        ]),
         step("read", [read(sym(6)), read(sym(7)), read(sym(8)), read(sym(9)), read(sym(10))]),
         step("lookup", [text(sym(1)), regex(sym(6)), text(sym(3))]),
         step("read", [outline(sources[3]), outline(sources[1]), read(sym(11)), read(sym(3))]),
@@ -225,13 +289,35 @@ export function planWorkload(files) {
     {
       id: "refactor",
       steps: [
-        step("read", [outline(sources[0]), outline(sources[1]), outline(sources[2]), outline(sources[3])]),
+        step("read", [
+          outline(sources[0]),
+          outline(sources[1]),
+          outline(sources[2]),
+          outline(sources[3]),
+        ]),
         step("lookup", [text(sym(2)), text(sym(5)), glob(`**/*${extOf(sources[1].path)}`)]),
-        step("read", [read(sym(0)), read(sym(2)), read(sym(4)), read(sym(5)), read(sym(7)), read(sym(9))]),
-        change([edit(anc(0)), edit(anc(2)), edit(anc(3)), edit(anc(5)), edit(anc(6)), edit(anc(8))]),
+        step("read", [
+          read(sym(0)),
+          read(sym(2)),
+          read(sym(4)),
+          read(sym(5)),
+          read(sym(7)),
+          read(sym(9)),
+        ]),
+        change([
+          edit(anc(0)),
+          edit(anc(2)),
+          edit(anc(3)),
+          edit(anc(5)),
+          edit(anc(6)),
+          edit(anc(8)),
+        ]),
         step("lookup", [text(sym(2)), regex(sym(5))]),
         change([edit(anc(1)), edit(anc(7))]),
-        step("checks", [wcCheck(sources.slice(0, 4).map((f) => f.path)), grepCheck(uniquePaths(anchors))]),
+        step("checks", [
+          wcCheck(sources.slice(0, 4).map((f) => f.path)),
+          grepCheck(uniquePaths(anchors)),
+        ]),
       ],
     },
   ];
@@ -264,7 +350,8 @@ export function baselineTurns(task, agent, parallel) {
     });
     const edits = calls.filter((c) => c.action.kind === "edit");
     const rest = calls.filter((c) => c.action.kind !== "edit");
-    for (const group of [edits, rest]) for (const part of chunk(group, Math.max(1, parallel))) turns.push(part);
+    for (const group of [edits, rest])
+      for (const part of chunk(group, Math.max(1, parallel))) turns.push(part);
   }
   return turns;
 }
@@ -279,7 +366,9 @@ export function batchedTurns(task, agent, serverName) {
       tool = "batch_search";
       args = {
         queries: step.actions.map((a) =>
-          a.kind === "glob" ? { type: "glob", pattern: a.pattern } : { type: a.type, pattern: a.pattern, path: a.path },
+          a.kind === "glob"
+            ? { type: "glob", pattern: a.pattern }
+            : { type: a.type, pattern: a.pattern, path: a.path },
         ),
       };
     } else if (step.family === "read") {
@@ -299,12 +388,23 @@ export function batchedTurns(task, agent, serverName) {
         byPath.get(a.path).push({ target: a.target, replacement: a.replacement });
       }
       tool = "apply_edits";
-      args = { edits: [...byPath].map(([path, hunks]) => ({ path, hunks })), verify: kinds("check")[0].command };
+      args = {
+        edits: [...byPath].map(([path, hunks]) => ({ path, hunks })),
+        verify: kinds("check")[0].command,
+      };
     } else {
       tool = "run_checks";
       args = { commands: step.actions.map((a) => ({ name: a.name, command: a.command })) };
     }
-    return [{ name: agent.mcpName(serverName, tool), tool, args, actions: step.actions.length, mcp: true }];
+    return [
+      {
+        name: agent.mcpName(serverName, tool),
+        tool,
+        args,
+        actions: step.actions.length,
+        mcp: true,
+      },
+    ];
   });
 }
 
@@ -314,8 +414,20 @@ export function batchedTurns(task, agent, serverName) {
 const KEPT_MARKERS =
   /\[(?:batch|agy)-fast startup snapshot\]|<\/?USER_REQUEST>|\.\.\. \[truncated:|Verify \[(?:PASS|FAIL|TIMEOUT|ERROR)\b|output\.txt/g;
 const PATH_KEYS = new Set([
-  "path", "paths", "cwd", "file", "files", "outlines", "linerange", "lineranges", "file_path", "filepath",
-  "absolutepath", "targetfile", "searchpath", "searchdirectory",
+  "path",
+  "paths",
+  "cwd",
+  "file",
+  "files",
+  "outlines",
+  "linerange",
+  "lineranges",
+  "file_path",
+  "filepath",
+  "absolutepath",
+  "targetfile",
+  "searchpath",
+  "searchdirectory",
 ]);
 const COMMAND_KEYS = new Set(["command", "commandline", "verify"]);
 const KEPT_KEYS = new Set(["type", "output_mode"]);
@@ -344,7 +456,8 @@ export function createDeidentifier() {
   const segment = (name, isLast) => {
     if (name === "" || name === "." || name === "..") return name;
     const dot = name.lastIndexOf(".");
-    const ext = isLast && dot > 0 && /^\.[A-Za-z0-9]{1,5}$/.test(name.slice(dot)) ? name.slice(dot) : "";
+    const ext =
+      isLast && dot > 0 && /^\.[A-Za-z0-9]{1,5}$/.test(name.slice(dot)) ? name.slice(dot) : "";
     const key = `${ext ? "f" : "d"}:${name}`;
     if (!names.has(key)) names.set(key, `${ext ? "f" : "d"}${names.size + 1}${ext}`);
     return names.get(key);
@@ -354,7 +467,10 @@ export function createDeidentifier() {
     const range = /:(\d+(?:-\d+)?)$/.exec(raw);
     const body = range ? raw.slice(0, range.index) : raw;
     const parts = body.split(/[\\/]/);
-    return parts.map((p, i) => segment(p, i === parts.length - 1)).join("/") + (range ? `:${range[1]}` : "");
+    return (
+      parts.map((p, i) => segment(p, i === parts.length - 1)).join("/") +
+      (range ? `:${range[1]}` : "")
+    );
   };
   const text = (raw) => {
     let out = "";
@@ -380,7 +496,9 @@ export function createDeidentifier() {
     }
     if (Array.isArray(raw)) return raw.map((item) => value(item, key));
     if (raw !== null && typeof raw === "object") {
-      return Object.fromEntries(Object.entries(raw).map(([childKey, child]) => [childKey, value(child, childKey)]));
+      return Object.fromEntries(
+        Object.entries(raw).map(([childKey, child]) => [childKey, value(child, childKey)]),
+      );
     }
     return raw;
   };
@@ -406,13 +524,21 @@ export class TranscriptBuilder {
     this.clockMs += Math.max(0, Math.round(ms));
   }
   push(step) {
-    this.steps.push({ step_index: this.steps.length, created_at: new Date(this.clockMs).toISOString(), ...step });
+    this.steps.push({
+      step_index: this.steps.length,
+      created_at: new Date(this.clockMs).toISOString(),
+      ...step,
+    });
   }
   system(content) {
     this.push({ type: "SYSTEM_MESSAGE", source: "SYSTEM", content: this.deid.text(content) });
   }
   user(content) {
-    this.push({ type: "USER_INPUT", source: "USER", content: `<USER_REQUEST>${this.deid.text(content)}</USER_REQUEST>` });
+    this.push({
+      type: "USER_INPUT",
+      source: "USER",
+      content: `<USER_REQUEST>${this.deid.text(content)}</USER_REQUEST>`,
+    });
   }
   /** @returns {string[]} the ids given to the calls, in order */
   planner({ inputTokens, cacheReadTokens, outputTokens, calls = [] }) {
@@ -425,12 +551,22 @@ export class TranscriptBuilder {
       input_tokens: inputTokens,
       cache_read_tokens: cacheReadTokens,
       output_tokens: outputTokens,
-      tool_calls: calls.map((call, i) => ({ id: ids[i], name: call.name, args: this.deid.value(call.args) })),
+      tool_calls: calls.map((call, i) => ({
+        id: ids[i],
+        name: call.name,
+        args: this.deid.value(call.args),
+      })),
     });
     return ids;
   }
   toolResult(callId, content) {
-    this.push({ type: "GENERIC", source: "TOOL", status: "DONE", tool_call_id: callId, content: this.deid.text(content) });
+    this.push({
+      type: "GENERIC",
+      source: "TOOL",
+      status: "DONE",
+      tool_call_id: callId,
+      content: this.deid.text(content),
+    });
   }
   toJsonl() {
     return `${this.steps.map((step) => JSON.stringify(step)).join("\n")}\n`;
@@ -447,19 +583,49 @@ export class TranscriptBuilder {
  *
  * @returns the transcript builder and the totals of the session
  */
-export async function playSession({ agent, turns, execute, overheadBytes = 0, snapshot = "", prompt, options = DEFAULTS, builder = new TranscriptBuilder() }) {
+export async function playSession({
+  agent,
+  turns,
+  execute,
+  overheadBytes = 0,
+  snapshot = "",
+  prompt,
+  options = DEFAULTS,
+  builder = new TranscriptBuilder(),
+}) {
   const totals = {
-    actions: 0, llmTurns: 0, toolCalls: 0, remoteChecks: 0, uncachedTokens: 0, cacheReadTokens: 0,
-    outputTokens: 0, contextTokens: 0, toolReturnBytes: 0, toolMs: 0,
+    actions: 0,
+    llmTurns: 0,
+    toolCalls: 0,
+    remoteChecks: 0,
+    uncachedTokens: 0,
+    cacheReadTokens: 0,
+    outputTokens: 0,
+    contextTokens: 0,
+    toolReturnBytes: 0,
+    toolMs: 0,
   };
   if (snapshot) builder.system(snapshot);
   builder.user(prompt);
-  let context = options.baseTokens + tokensOf(overheadBytes + utf8Bytes(snapshot) + utf8Bytes(prompt));
+  let context =
+    options.baseTokens + tokensOf(overheadBytes + utf8Bytes(snapshot) + utf8Bytes(prompt));
   let cached = 0;
   const turn = async (calls, extraOutputTokens) => {
-    const output = extraOutputTokens + tokensOf(calls.reduce((sum, c) => sum + utf8Bytes(JSON.stringify({ name: c.name, arguments: c.args })), 0));
+    const output =
+      extraOutputTokens +
+      tokensOf(
+        calls.reduce(
+          (sum, c) => sum + utf8Bytes(JSON.stringify({ name: c.name, arguments: c.args })),
+          0,
+        ),
+      );
     builder.advance(1000);
-    const ids = builder.planner({ inputTokens: context - cached, cacheReadTokens: cached, outputTokens: output, calls });
+    const ids = builder.planner({
+      inputTokens: context - cached,
+      cacheReadTokens: cached,
+      outputTokens: output,
+      calls,
+    });
     totals.llmTurns += 1;
     totals.uncachedTokens += context - cached;
     totals.cacheReadTokens += cached;
@@ -479,7 +645,11 @@ export async function playSession({ agent, turns, execute, overheadBytes = 0, sn
       totals.toolMs += result.ms;
       // Antigravity checks edits, shell commands and server tools remotely before running them;
       // its own read and search tools are not checked (docs/ANALYSIS_REPORT.md)
-      if (agent.remoteChecks && (call.mcp || call.action?.kind === "edit" || call.action?.kind === "check")) totals.remoteChecks += 1;
+      if (
+        agent.remoteChecks &&
+        (call.mcp || call.action?.kind === "edit" || call.action?.kind === "check")
+      )
+        totals.remoteChecks += 1;
       context += tokensOf(bytes);
     }
   };
@@ -497,7 +667,10 @@ export function addTotals(a, b) {
 /** The rows of the Real-World Benchmarks table, per logical action. */
 export function metricsOf(totals, weights = DEFAULTS.quotaWeights) {
   const per = (n) => n / totals.actions;
-  const quota = weights[0] * totals.uncachedTokens + weights[1] * totals.cacheReadTokens + weights[2] * totals.outputTokens;
+  const quota =
+    weights[0] * totals.uncachedTokens +
+    weights[1] * totals.cacheReadTokens +
+    weights[2] * totals.outputTokens;
   return {
     turnsPer10: per(totals.llmTurns) * 10,
     requestsPer10: per(totals.llmTurns + totals.remoteChecks) * 10,
@@ -517,7 +690,9 @@ export function metricsOf(totals, weights = DEFAULTS.quotaWeights) {
  */
 export function ratioOf(metrics, reference) {
   const out = {};
-  for (const key of Object.keys(metrics)) out[key] = key === "cacheHitRate" ? metrics[key] - reference[key] : metrics[key] / reference[key];
+  for (const key of Object.keys(metrics))
+    out[key] =
+      key === "cacheHitRate" ? metrics[key] - reference[key] : metrics[key] / reference[key];
   return out;
 }
 
@@ -531,13 +706,43 @@ const delta = (base, val) => {
 
 export const TABLE_ROWS = Object.freeze([
   { key: "turnsPer10", label: "LLM turns / 10 actions", format: (n) => n.toFixed(2) },
-  { key: "requestsPer10", label: "Upstream requests / 10 actions (LLM + remote checks)", format: (n) => n.toFixed(2), onlyRemoteChecks: true },
-  { key: "cacheHitRate", label: "Prompt Cache hit rate (modelled)", format: (n) => `${(n * 100).toFixed(1)}%`, points: true },
-  { key: "uncachedPerAction", label: "Uncached fresh input / action", format: (n) => `${int(n)} tok` },
-  { key: "quotaPerAction", label: "Est. billable quota / action (1 : 0.1 : 5)", format: (n) => `${int(n)} eq` },
-  { key: "toolReturnKbPerAction", label: "Tool-return upload / action (actual bytes)", format: (n) => `${n.toFixed(2)} KB` },
-  { key: "incrementalKbPerAction", label: "Incremental text upload / action", format: (n) => `${n.toFixed(1)} KB` },
-  { key: "fullContextKbPerAction", label: "Full-context text upload / action", format: (n) => `${n.toFixed(1)} KB` },
+  {
+    key: "requestsPer10",
+    label: "Upstream requests / 10 actions (LLM + remote checks)",
+    format: (n) => n.toFixed(2),
+    onlyRemoteChecks: true,
+  },
+  {
+    key: "cacheHitRate",
+    label: "Prompt Cache hit rate (modelled)",
+    format: (n) => `${(n * 100).toFixed(1)}%`,
+    points: true,
+  },
+  {
+    key: "uncachedPerAction",
+    label: "Uncached fresh input / action",
+    format: (n) => `${int(n)} tok`,
+  },
+  {
+    key: "quotaPerAction",
+    label: "Est. billable quota / action (1 : 0.1 : 5)",
+    format: (n) => `${int(n)} eq`,
+  },
+  {
+    key: "toolReturnKbPerAction",
+    label: "Tool-return upload / action (actual bytes)",
+    format: (n) => `${n.toFixed(2)} KB`,
+  },
+  {
+    key: "incrementalKbPerAction",
+    label: "Incremental text upload / action",
+    format: (n) => `${n.toFixed(1)} KB`,
+  },
+  {
+    key: "fullContextKbPerAction",
+    label: "Full-context text upload / action",
+    format: (n) => `${n.toFixed(1)} KB`,
+  },
 ]);
 
 /**
@@ -558,13 +763,20 @@ export function formatAgentTable(agent, arms, label = (_key, fallback) => fallba
   const lines = [`| ${head.join(" | ")} |`, `| :--- |${" ---: |".repeat(head.length - 1)}`];
   for (const row of TABLE_ROWS) {
     if (row.onlyRemoteChecks && !agent.remoteChecks) continue;
-    const cells = arms.map((arm, i) => (i === 0 ? row.format(arm.metrics[row.key]) : `**${row.format(arm.metrics[row.key])}**`));
+    const cells = arms.map((arm, i) =>
+      i === 0 ? row.format(arm.metrics[row.key]) : `**${row.format(arm.metrics[row.key])}**`,
+    );
     const deltas = others.map((arm) =>
       row.points
-        ? `${((arm.metrics[row.key] - base.metrics[row.key]) * 100).toFixed(1)} pp`.replace(/^(?=\d)/, "+")
+        ? `${((arm.metrics[row.key] - base.metrics[row.key]) * 100).toFixed(1)} pp`.replace(
+            /^(?=\d)/,
+            "+",
+          )
         : delta(base.metrics[row.key], arm.metrics[row.key]),
     );
-    lines.push(`| **${label(`row:${row.key}`, row.label)}** | ${[...cells, ...deltas].join(" | ")} |`);
+    lines.push(
+      `| **${label(`row:${row.key}`, row.label)}** | ${[...cells, ...deltas].join(" | ")} |`,
+    );
   }
   return lines.join("\n");
 }

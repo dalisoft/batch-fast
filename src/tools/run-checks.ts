@@ -1,22 +1,23 @@
 import { promises as fs } from "node:fs";
 import { performance } from "node:perf_hooks";
 import {
+  type CorruptedItem,
   formatCorruptedArrayError,
   isPlainObject,
   parseMaybeJsonArray,
   TOOL_VALIDATION_EXAMPLES,
   withValidationExample,
-  type CorruptedItem,
 } from "../utils/arg-validation.js";
-import { MCP_CALL_BUDGET_SEC, runShellCommandAsync, type ExecResult } from "../utils/exec-utils.js";
+import { type ExecResult, MCP_CALL_BUDGET_SEC, runShellCommandAsync } from "../utils/exec-utils.js";
 import { resolvePath } from "../utils/fs-utils.js";
 import {
-  DEFAULT_INLINE_MAX_BYTES,
   computeWaterFillBudgets,
+  DEFAULT_INLINE_MAX_BYTES,
   fitSectionsToByteBudget,
   formatCompactCommandOutputWithMeta,
   formatExitFailureLabel,
   normalizeTerminalOutput,
+  type PreparedCompactCommandOutput,
   prepareCompactCommandOutput,
   renderPreparedCompactCommandOutput,
   sliceSafeChars,
@@ -25,7 +26,6 @@ import {
   truncateHeadTailWithNotice,
   truncateWithByteNotice,
   truncateWithNotice,
-  type PreparedCompactCommandOutput,
 } from "../utils/output-filter.js";
 import { reserveSpill } from "../utils/spill.js";
 
@@ -211,12 +211,7 @@ export async function runChecks(
         };
       }
     }
-    const cmdTimeoutSec = clampInt(
-      spec.timeoutSec,
-      1,
-      MCP_CALL_BUDGET_SEC,
-      defaultTimeoutSec,
-    );
+    const cmdTimeoutSec = clampInt(spec.timeoutSec, 1, MCP_CALL_BUDGET_SEC, defaultTimeoutSec);
     normalized.push({
       index: i,
       name: spec.name?.trim() || `check-${i + 1}`,
@@ -275,12 +270,8 @@ export async function runChecks(
   const formatNotRunBlock = (spec: NormalizedCommand, availChars: number): string => {
     const baseHeader = `## [NOT RUN] ${spec.name}`;
     const notRunBudgetTotal =
-      failedCount > 0
-        ? Math.min(availChars, Math.floor(availChars * 0.35))
-        : availChars;
-    const perNotRunShare = Math.floor(
-      notRunBudgetTotal / Math.max(1, notRunCount),
-    );
+      failedCount > 0 ? Math.min(availChars, Math.floor(availChars * 0.35)) : availChars;
+    const perNotRunShare = Math.floor(notRunBudgetTotal / Math.max(1, notRunCount));
     const cmdRoom = perNotRunShare - baseHeader.length - 3; // "\n$ "
     if (cmdRoom < 16) {
       return baseHeader.length <= perNotRunShare || perNotRunShare < 16
@@ -301,14 +292,8 @@ export async function runChecks(
     const fullPrefix = `${headerLine}\n$ ${cmd}\n`;
     const headerLineBytes = Buffer.byteLength(headerLine, "utf8");
     const fullPrefixBytes = Buffer.byteLength(fullPrefix, "utf8");
-    const maxPrefixChars = Math.max(
-      headerLine.length + 24,
-      Math.floor(blockCharShare * 0.35),
-    );
-    const maxPrefixBytes = Math.max(
-      headerLineBytes + 24,
-      Math.floor(blockByteShare * 0.35),
-    );
+    const maxPrefixChars = Math.max(headerLine.length + 24, Math.floor(blockCharShare * 0.35));
+    const maxPrefixBytes = Math.max(headerLineBytes + 24, Math.floor(blockByteShare * 0.35));
     if (fullPrefix.length <= maxPrefixChars && fullPrefixBytes <= maxPrefixBytes) {
       return fullPrefix;
     }
@@ -349,9 +334,7 @@ export async function runChecks(
           ]
             .filter(Boolean)
             .join("\n");
-          const rawBody = result.error
-            ? `spawn error: ${result.error}`
-            : combined || "(no output)";
+          const rawBody = result.error ? `spawn error: ${result.error}` : combined || "(no output)";
           const fullBlock = `${fullPrefix}${rawBody}`;
           return {
             notRun: false as const,
@@ -371,9 +354,7 @@ export async function runChecks(
     fullPreparedEntries !== null &&
     fullPreparedEntries.some(
       (entry, idx) =>
-        Boolean(outcomes[idx]?.passed) &&
-        !entry.notRun &&
-        entry.rawBody !== "(no output)",
+        Boolean(outcomes[idx]?.passed) && !entry.notRun && entry.rawBody !== "(no output)",
     );
 
   interface CompactPassEntry {
@@ -467,8 +448,7 @@ export async function runChecks(
         Buffer.byteLength(separator, "utf8"),
     );
     const totalSepChars = separator.length * Math.max(0, outcomes.length - 1);
-    const totalSepBytes =
-      Buffer.byteLength(separator, "utf8") * Math.max(0, outcomes.length - 1);
+    const totalSepBytes = Buffer.byteLength(separator, "utf8") * Math.max(0, outcomes.length - 1);
     const availChars = Math.max(0, bodyBudget - totalSepChars);
     const availBytes = Math.max(0, bodyByteBudget - totalSepBytes);
 
@@ -494,8 +474,7 @@ export async function runChecks(
 
       const totalRawFullChars = rawEntries.reduce((sum, e) => sum + e.charSize, 0);
       const totalRawFullBytes = rawEntries.reduce((sum, e) => sum + e.byteSize, 0);
-      const willTruncateFull =
-        totalRawFullChars > availChars || totalRawFullBytes > availBytes;
+      const willTruncateFull = totalRawFullChars > availChars || totalRawFullBytes > availBytes;
       const canReserveFullTip =
         willTruncateFull &&
         hasPassingOutputInFullMode &&
@@ -529,10 +508,7 @@ export async function runChecks(
           byteShare,
         );
         const allowedChars = Math.max(0, charShare - prefix.length);
-        const allowedBytes = Math.max(
-          0,
-          byteShare - Buffer.byteLength(prefix, "utf8"),
-        );
+        const allowedBytes = Math.max(0, byteShare - Buffer.byteLength(prefix, "utf8"));
         let body = entry.rawBody;
         if (Buffer.byteLength(body, "utf8") > allowedBytes) {
           body = truncateHeadTailWithByteNotice(body, allowedBytes);
@@ -581,10 +557,7 @@ export async function runChecks(
         // When verbose PASS summaries would starve FAIL output, shrink PASS summaries first
         // so FAIL blocks ALWAYS keep up to 60% of available pool (never starved by long PASS names).
         if (passEntries.length > 0) {
-          const totalFailDemandChars = failEntries.reduce(
-            (sum, f) => sum + f.pass1Block.length,
-            0,
-          );
+          const totalFailDemandChars = failEntries.reduce((sum, f) => sum + f.pass1Block.length, 0);
           const totalFailDemandBytes = failEntries.reduce(
             (sum, f) => sum + Buffer.byteLength(f.pass1Block, "utf8"),
             0,
@@ -643,16 +616,10 @@ export async function runChecks(
               const shareChars = passCharShares[pIdx] ?? 0;
               const shareBytes = passByteShares[pIdx] ?? 0;
               let shrunk = p.fullBlock;
-              if (
-                shrunk.length > shareChars ||
-                Buffer.byteLength(shrunk, "utf8") > shareBytes
-              ) {
+              if (shrunk.length > shareChars || Buffer.byteLength(shrunk, "utf8") > shareBytes) {
                 truncated = true;
                 const noCmd = `${p.compactHeader}: ${p.body}`;
-                if (
-                  noCmd.length <= shareChars &&
-                  Buffer.byteLength(noCmd, "utf8") <= shareBytes
-                ) {
+                if (noCmd.length <= shareChars && Buffer.byteLength(noCmd, "utf8") <= shareBytes) {
                   shrunk = noCmd;
                 } else {
                   const hdrBytes = Buffer.byteLength(p.compactHeader, "utf8");
@@ -664,10 +631,7 @@ export async function runChecks(
                       bodyBytesAvail - 3,
                     );
                     shrunk = `${p.compactHeader}: ${trimmedBody}...`;
-                  } else if (
-                    p.compactHeader.length <= shareChars &&
-                    hdrBytes <= shareBytes
-                  ) {
+                  } else if (p.compactHeader.length <= shareChars && hdrBytes <= shareBytes) {
                     shrunk = p.compactHeader;
                   } else {
                     shrunk = sliceUtf8Bytes(
@@ -714,10 +678,7 @@ export async function runChecks(
           const allowedBodyChars = Math.max(0, blockCharBudget - headerChars);
           const allowedBodyBytes = Math.max(0, blockByteBudget - headerBytes);
 
-          if (
-            entry.pass1Body.length <= allowedBodyChars &&
-            pass1BodyBytes <= allowedBodyBytes
-          ) {
+          if (entry.pass1Body.length <= allowedBodyChars && pass1BodyBytes <= allowedBodyBytes) {
             blocks[entry.index] = `${effectiveHeader}${entry.pass1Body}`;
             continue;
           }
@@ -751,10 +712,7 @@ export async function runChecks(
                 Math.floor(basisChars * (allowedBodyBytes / curBytes) * 0.98),
               ),
             );
-            compactedBody = renderPreparedCompactCommandOutput(
-              entry.prepared,
-              targetChars,
-            ).text;
+            compactedBody = renderPreparedCompactCommandOutput(entry.prepared, targetChars).text;
           }
 
           blocks[entry.index] = `${effectiveHeader}${compactedBody}`;
@@ -773,9 +731,7 @@ export async function runChecks(
     const fittedBlocks = fitSectionsToByteBudget(
       nonEmptyBlocks,
       appendFullTip ? Math.max(0, bodyBudget - fullModeTip.length) : bodyBudget,
-      appendFullTip
-        ? Math.max(0, bodyByteBudget - fullModeTipBytes)
-        : bodyByteBudget,
+      appendFullTip ? Math.max(0, bodyByteBudget - fullModeTipBytes) : bodyByteBudget,
       separator,
       "head-tail",
     );
@@ -815,10 +771,7 @@ export async function runChecks(
           maxBytes - reservation.footerBytes,
         );
         const withFooter = `${reduced.text}${footer}`;
-        if (
-          withFooter.length <= maxChars &&
-          Buffer.byteLength(withFooter, "utf8") <= maxBytes
-        ) {
+        if (withFooter.length <= maxChars && Buffer.byteLength(withFooter, "utf8") <= maxBytes) {
           return { text: withFooter, isError: false };
         }
       }
@@ -828,10 +781,7 @@ export async function runChecks(
   return { text: initial.text, isError: false };
 }
 
-function buildRunChecksSpillContent(
-  summaryHeader: string,
-  outcomes: CheckRunOutcome[],
-): string {
+function buildRunChecksSpillContent(summaryHeader: string, outcomes: CheckRunOutcome[]): string {
   const sections: string[] = [summaryHeader];
   for (const { spec, result, passed } of outcomes) {
     if (!result) {

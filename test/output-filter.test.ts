@@ -26,24 +26,21 @@ describe("output-filter", () => {
       computeWaterFillBudgets([0, 0, 0, 0, 2000, 2000], 2000),
       [0, 0, 0, 0, 1000, 1000],
     );
-    assert.deepEqual(
-      computeWaterFillBudgets([10, 500, 10, 500], 420),
-      [10, 200, 10, 200],
-    );
+    assert.deepEqual(computeWaterFillBudgets([10, 500, 10, 500], 420), [10, 200, 10, 200]);
 
     // Remainder distributes evenly (max - min <= 1) and never exceeds requested size
     const budgets = computeWaterFillBudgets([10, 20, 30, 100], 77);
     assert.equal(budgets[0], 10);
     assert.equal(budgets[1], 20);
-    assert.equal(budgets.reduce((a, b) => a + b, 0), 77);
+    assert.equal(
+      budgets.reduce((a, b) => a + b, 0),
+      77,
+    );
     assert.ok(budgets[2]! <= 30 && budgets[3]! <= 100);
     assert.ok(Math.abs(budgets[2]! - budgets[3]!) <= 1);
 
     // Sanitizes negative/NaN item sizes as 0
-    assert.deepEqual(
-      computeWaterFillBudgets([-5, Number.NaN, 100], 60),
-      [0, 0, 60],
-    );
+    assert.deepEqual(computeWaterFillBudgets([-5, Number.NaN, 100], 60), [0, 0, 60]);
 
     // fitSectionsToBudget & fitSectionsToByteBudget inherit water-filling cleanly
     const fitted = fitSectionsToBudget(["[]", "[]", "A".repeat(400), "B".repeat(400)], 500);
@@ -309,10 +306,7 @@ describe("output-filter", () => {
       maxChars: 4000,
     });
     assert.equal(res25.collapsedLines, 10);
-    assert.match(
-      res25.text,
-      /\.\.\. \(collapsed 10 build\/pass lines; last: ✓ passing spec 10\)/,
-    );
+    assert.match(res25.text, /\.\.\. \(collapsed 10 build\/pass lines; last: ✓ passing spec 10\)/);
     for (let i = 11; i <= 25; i++) {
       assert.match(res25.text, new RegExp(`✓ passing spec ${i}(?:\\n|$)`));
     }
@@ -320,12 +314,16 @@ describe("output-filter", () => {
 
   it("uses head-root + tail-priority compaction with [truncated: marker and surrogate safety", () => {
     const lines = [
-      ...Array.from({ length: 20 }, (_, i) => `dist/assets/chunk-${i}.js   10.${i} kB │ gzip: 3.1 kB`),
+      ...Array.from(
+        { length: 20 },
+        (_, i) => `dist/assets/chunk-${i}.js   10.${i} kB │ gzip: 3.1 kB`,
+      ),
       "src/core.ts(10,1): error TS2304: FIRST_ROOT_CAUSE_MISSING_SYMBOL",
       "  10 | export const broken = FIRST_ROOT_CAUSE_MISSING_SYMBOL;",
       ...Array.from(
         { length: 80 },
-        (_, i) => `src/cascade-${i}.ts(${i + 1},5): error TS2322: cascade failure padding ${"x".repeat(35)}`,
+        (_, i) =>
+          `src/cascade-${i}.ts(${i + 1},5): error TS2322: cascade failure padding ${"x".repeat(35)}`,
       ),
       "src/final.ts(99,9): error TS2345: FINAL_TAIL_FAILURE_MARKER",
       "Found 82 errors in 82 files.",
@@ -434,7 +432,10 @@ describe("output-filter", () => {
       maxChars: 300,
     });
     assert.equal(resSingle.truncated, true);
-    assert.ok(resSingle.text.length <= 300 && resSingle.text.length >= 260, `got ${resSingle.text.length}`);
+    assert.ok(
+      resSingle.text.length <= 300 && resSingle.text.length >= 260,
+      `got ${resSingle.text.length}`,
+    );
     assert.match(resSingle.text, /^Error: a+/);
     assert.match(resSingle.text, /\[truncated: folded \d+ chars\]/);
     assert.match(resSingle.text, /REAL_CAUSE_AT_END$/);
@@ -449,7 +450,10 @@ describe("output-filter", () => {
       maxChars: 900,
     });
     assert.equal(resShortTail.truncated, true);
-    assert.ok(resShortTail.text.length <= 900 && resShortTail.text.length >= 820, `got ${resShortTail.text.length}`);
+    assert.ok(
+      resShortTail.text.length <= 900 && resShortTail.text.length >= 820,
+      `got ${resShortTail.text.length}`,
+    );
     assert.match(resShortTail.text, /^Error: a+/);
     assert.match(resShortTail.text, /REAL_CAUSE_AT_END/);
     assert.match(resShortTail.text, /npm ERR! code 1$/);
@@ -527,7 +531,10 @@ describe("output-filter", () => {
     });
     const elapsedMs = performance.now() - start;
 
-    assert.ok(elapsedMs < 500, `Expected linear-time < 500ms on adversarial input, took ${elapsedMs.toFixed(1)}ms`);
+    assert.ok(
+      elapsedMs < 500,
+      `Expected linear-time < 500ms on adversarial input, took ${elapsedMs.toFixed(1)}ms`,
+    );
     assert.ok(res.text.length <= 1000);
     assert.match(res.text, /tail line 15/);
   });
@@ -626,7 +633,8 @@ describe("output-filter", () => {
     const tscLines = [
       ...Array.from(
         { length: 14 },
-        (_, i) => `src/models.ts(${10 + i},5): error TS2322: Type 'string' is not assignable to type 'number'.`,
+        (_, i) =>
+          `src/models.ts(${10 + i},5): error TS2322: Type 'string' is not assignable to type 'number'.`,
       ),
       "src/models.ts(90,1): error TS2304: Cannot find name 'Foo'.",
       "src/api.ts(3,9): error TS2345: Argument of type 'X' is not assignable to parameter of type 'Y'.",
@@ -692,10 +700,22 @@ describe("output-filter", () => {
     assert.equal(formatExitFailureLabel(137, null), "exit 137 / SIGKILL - possible OOM");
     assert.equal(formatExitFailureLabel(139, null), "exit 139 / SIGSEGV - segmentation fault");
     assert.equal(formatExitFailureLabel(134, null), "exit 134 / SIGABRT - process aborted");
-    assert.equal(formatExitFailureLabel(0xc0000005, null), "exit 0xC0000005 / STATUS_ACCESS_VIOLATION");
-    assert.equal(formatExitFailureLabel(-1073741819, null), "exit 0xC0000005 / STATUS_ACCESS_VIOLATION");
-    assert.equal(formatExitFailureLabel(0xc00000fd, null), "exit 0xC00000FD / STATUS_STACK_OVERFLOW");
-    assert.equal(formatExitFailureLabel(0xc0000409, null), "exit 0xC0000409 / STATUS_STACK_BUFFER_OVERRUN");
+    assert.equal(
+      formatExitFailureLabel(0xc0000005, null),
+      "exit 0xC0000005 / STATUS_ACCESS_VIOLATION",
+    );
+    assert.equal(
+      formatExitFailureLabel(-1073741819, null),
+      "exit 0xC0000005 / STATUS_ACCESS_VIOLATION",
+    );
+    assert.equal(
+      formatExitFailureLabel(0xc00000fd, null),
+      "exit 0xC00000FD / STATUS_STACK_OVERFLOW",
+    );
+    assert.equal(
+      formatExitFailureLabel(0xc0000409, null),
+      "exit 0xC0000409 / STATUS_STACK_BUFFER_OVERRUN",
+    );
     assert.equal(formatExitFailureLabel(1, null), "exit 1");
     assert.equal(formatExitFailureLabel(null, null), "exit err");
 
@@ -778,7 +798,11 @@ describe("output-filter", () => {
     const cases = [
       {
         lead: Array.from({ length: 12 }, (_, i) => `ok ${i + 1} - pass #${i + 1}`),
-        body: ["not ok 13 - computes cart discount", "  ---", "  location: '/repo/test/cart.test.ts:42:3'"],
+        body: [
+          "not ok 13 - computes cart discount",
+          "  ---",
+          "  location: '/repo/test/cart.test.ts:42:3'",
+        ],
         tail: ["# fail 1"],
         expect: [/not ok 13 - computes cart discount/, /cart\.test\.ts:42:3/],
       },
@@ -832,7 +856,13 @@ describe("output-filter", () => {
       maxChars: 650,
     }).text;
     assert.match(hijackOut, /● Cart › applies tax rate/);
-    for (const noise of [/● Console/, /\(SSG\)/, /status check: not ok/, /viewport dims: × 1080/, /1920 × 1080/]) {
+    for (const noise of [
+      /● Console/,
+      /\(SSG\)/,
+      /status check: not ok/,
+      /viewport dims: × 1080/,
+      /1920 × 1080/,
+    ]) {
       assert.doesNotMatch(hijackOut, noise);
     }
 

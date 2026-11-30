@@ -130,11 +130,7 @@ describe("read_slices", () => {
     );
     assert.deepEqual(
       pySyms.map((s) => `${s.kind}:${s.name}:${s.startLine}-${s.endLine}`),
-      [
-        "class:Worker:1-3",
-        "method:run:2-3",
-        "function:helper:5-6",
-      ],
+      ["class:Worker:1-3", "method:run:2-3", "function:helper:5-6"],
     );
 
     const goSyms = extractSymbols(
@@ -220,11 +216,7 @@ describe("read_slices", () => {
     const tsSyms = extractSymbols("complex.ts", tsComplex);
     assert.deepEqual(
       tsSyms.map((s) => `${s.kind}:${s.name}:${s.startLine}-${s.endLine}`),
-      [
-        "class:Multi:1-10",
-        "method:send:2-9",
-        "function:build:12-17",
-      ],
+      ["class:Multi:1-10", "method:send:2-9", "function:build:12-17"],
     );
 
     const javaSyms = extractSymbols(
@@ -324,12 +316,7 @@ describe("read_slices", () => {
     );
     assert.deepEqual(
       pySyms.map((s) => `${s.kind}:${s.name}:${s.startLine}-${s.endLine}`),
-      [
-        "class:Model:1-17",
-        "method:__init__:2-9",
-        "method:area:11-17",
-        "function:build:21-24",
-      ],
+      ["class:Model:1-17", "method:__init__:2-9", "method:area:11-17", "function:build:21-24"],
     );
 
     // Comment between stacked decorators still preserves the full decorator range
@@ -422,7 +409,7 @@ describe("read_slices", () => {
         "</script>",
         "",
         "<template>",
-        "  <header class=\"top-bar\">",
+        '  <header class="top-bar">',
         "    <template #slotA>nested</template>",
         "  </header>",
         ...Array.from({ length: 32 }, (_, i) => `  <div>row ${i}</div>`),
@@ -439,7 +426,9 @@ describe("read_slices", () => {
       ].join("\n"),
     );
     assert.ok(vueSyms.some((s) => s.kind === "script" && s.startLine === 1 && s.endLine === 6));
-    assert.ok(vueSyms.some((s) => s.kind === "function" && s.name === "toggleMenu" && s.startLine === 3));
+    assert.ok(
+      vueSyms.some((s) => s.kind === "function" && s.name === "toggleMenu" && s.startLine === 3),
+    );
     assert.ok(vueSyms.some((s) => s.kind === "template" && s.startLine === 8 && s.endLine === 46));
     assert.ok(vueSyms.some((s) => s.kind === "style" && s.startLine === 48 && s.endLine === 53));
     assert.ok(vueSyms.some((s) => s.kind === "@media" && s.startLine === 50));
@@ -465,7 +454,9 @@ describe("read_slices", () => {
     );
     assert.ok(cssSyms.some((s) => s.kind === "section" && s.name === "Design Tokens"));
     assert.ok(cssSyms.some((s) => s.kind === "tokens" && s.name === ":root" && s.endLine === 4));
-    assert.ok(cssSyms.some((s) => s.kind === "tokens" && s.name.includes("data-theme") && s.endLine === 7));
+    assert.ok(
+      cssSyms.some((s) => s.kind === "tokens" && s.name.includes("data-theme") && s.endLine === 7),
+    );
     assert.ok(cssSyms.some((s) => s.kind === "@keyframes" && s.name === "fadeIn"));
     assert.ok(cssSyms.some((s) => s.kind === "@media"));
 
@@ -492,9 +483,18 @@ describe("read_slices", () => {
     const modeSym = tsNoSemiSyms.find((s) => s.name === "RuntimeMode");
     const fnSym = tsNoSemiSyms.find((s) => s.name === "startServer");
     const routeSym = tsNoSemiSyms.find((s) => s.kind === "route" && s.name === "GET /api/health");
-    assert.ok(modeSym && modeSym.startLine === 1 && modeSym.endLine === 1, `Bad type span: ${JSON.stringify(modeSym)}`);
-    assert.ok(fnSym && fnSym.startLine === 7 && fnSym.endLine === 56, `Bad fn span: ${JSON.stringify(fnSym)}`);
-    assert.ok(routeSym && routeSym.startLine === 52 && routeSym.endLine === 54, `Bad route: ${JSON.stringify(routeSym)}`);
+    assert.ok(
+      modeSym && modeSym.startLine === 1 && modeSym.endLine === 1,
+      `Bad type span: ${JSON.stringify(modeSym)}`,
+    );
+    assert.ok(
+      fnSym && fnSym.startLine === 7 && fnSym.endLine === 56,
+      `Bad fn span: ${JSON.stringify(fnSym)}`,
+    );
+    assert.ok(
+      routeSym && routeSym.startLine === 52 && routeSym.endLine === 54,
+      `Bad route: ${JSON.stringify(routeSym)}`,
+    );
   });
 
   it("supports up to 40 outlines with multi-file fairness and hard-caps explicit maxChars <= 8800 UTF-8 bytes", async () => {
@@ -538,7 +538,10 @@ describe("read_slices", () => {
     const bigSliceFile = path.join(tmpDir, "big-slice.ts");
     await fs.writeFile(
       bigSliceFile,
-      Array.from({ length: 300 }, (_, i) => `export const row_${i} = "${"中文测试".repeat(10)}";`).join("\n"),
+      Array.from(
+        { length: 300 },
+        (_, i) => `export const row_${i} = "${"中文测试".repeat(10)}";`,
+      ).join("\n"),
       "utf8",
     );
     const capped = await runReadSlices({
@@ -562,7 +565,8 @@ describe("read_slices", () => {
       densePaths.push(rel);
       const body = Array.from(
         { length: 25 },
-        (_, k) => `export function handler_${i}_${k}_veryLongSymbolNameForBudgetTest() { return ${k}; }`,
+        (_, k) =>
+          `export function handler_${i}_${k}_veryLongSymbolNameForBudgetTest() { return ${k}; }`,
       ).join("\n");
       await fs.writeFile(path.join(tmpDir, rel), body, "utf8");
     }
@@ -573,7 +577,10 @@ describe("read_slices", () => {
       `Expected <= 8800B, got ${Buffer.byteLength(denseRes.text, "utf8")}`,
     );
     assert.match(denseRes.text, /module_29\.ts/);
-    assert.match(denseRes.text, /more top-level symbols in L\d+-L25 omitted; use batch_search or read_file/);
+    assert.match(
+      denseRes.text,
+      /more top-level symbols in L\d+-L25 omitted; use batch_search or read_file/,
+    );
     assert.match(denseRes.text, /batch 10-20 files per call/);
   });
 
@@ -769,7 +776,9 @@ describe("read_slices", () => {
     // 2. TS multiline backtick template must not emit fake symbols or swallow real classes below
     const tplSyms = extractSymbols(
       "tpl.ts",
-      ["const s = `", "export class Fake {", "`;", "export class Real {", "  m() {}", "}"].join("\n"),
+      ["const s = `", "export class Fake {", "`;", "export class Real {", "  m() {}", "}"].join(
+        "\n",
+      ),
     );
     assert.deepEqual(
       tplSyms.map((s) => `${s.kind}:${s.name}:${s.startLine}-${s.endLine}`),
@@ -807,7 +816,9 @@ describe("read_slices", () => {
     // 5. Shell parameter expansion with `#` inside `${...}`
     const shSyms = extractSymbols(
       "s.sh",
-      ["f() {", "  local b=${1##*/}", "  local n=${#b}", '  echo "$b $n"', "}", "g() { :; }"].join("\n"),
+      ["f() {", "  local b=${1##*/}", "  local n=${#b}", '  echo "$b $n"', "}", "g() { :; }"].join(
+        "\n",
+      ),
     );
     assert.deepEqual(
       shSyms.map((s) => `${s.name}:${s.startLine}-${s.endLine}`),
@@ -902,7 +913,18 @@ describe("read_slices", () => {
     assert.match(precedenceRes.text, /\[class\] Server/);
 
     // Corrupted payloads (including mixed invalid + corrupted arrays) ALWAYS trigger circuit-breaker advice
-    for (const bad of [false, null, "false", "null", [true], [null], [false, ""], ["", false], [123, true], [null, 123]]) {
+    for (const bad of [
+      false,
+      null,
+      "false",
+      "null",
+      [true],
+      [null],
+      [false, ""],
+      ["", false],
+      [123, true],
+      [null, 123],
+    ]) {
       const badRes = await runQuickOutline({
         cwd: tmpDir,
         paths: bad as unknown as string[],
@@ -936,11 +958,7 @@ describe("read_slices", () => {
     const htmlQuickPath = path.join(tmpDir, "quick.html");
     await fs.writeFile(
       htmlQuickPath,
-      [
-        "<body>",
-        '  <main><section id="hero"><Modal /></section></main>',
-        "</body>",
-      ].join("\n"),
+      ["<body>", '  <main><section id="hero"><Modal /></section></main>', "</body>"].join("\n"),
       "utf8",
     );
     const htmlQuickRes = await runQuickOutline({ cwd: tmpDir, paths: ["quick.html"] });
@@ -976,7 +994,7 @@ describe("read_slices", () => {
       '    <textarea><section id="inside-ta">x</section><script>var a=1;</textarea>', // 22 (RCDATA: no phantom or swallow)
       '    <div class="plain-wrapper"><div id="app"><main><section id="settings"><form id="prefs-form"></form></section></main></div></div>', // 23
       '    <div id="multi\nline">x</div>', // 24-25 (multiline id normalized to single line)
-      "    <footer id=\"real-footer\">ok</footer>", // 26
+      '    <footer id="real-footer">ok</footer>', // 26
       '    <script type="module">/* banner */', // 27 (opening-line code + col-0 template + mixed tabs)
       "      const sql = `SELECT *", // 28
       "FROM users`;", // 29
@@ -992,17 +1010,39 @@ describe("read_slices", () => {
     assert.deepEqual(extractSymbols("legacy.htm", htmlDoc), htmlSyms);
     assert.ok(htmlSyms.every((s) => s.depth >= 0 && s.depth <= 2 && s.endLine >= s.startLine));
     assert.ok(htmlSyms.every((s) => !s.name.includes("\n")));
-    assert.ok(htmlSyms.some((s) => s.kind === "block" && s.name === "<head>" && s.startLine === 3 && s.endLine === 14));
+    assert.ok(
+      htmlSyms.some(
+        (s) => s.kind === "block" && s.name === "<head>" && s.startLine === 3 && s.endLine === 14,
+      ),
+    );
     assert.ok(htmlSyms.some((s) => s.kind === "tokens" && s.name === ":root"));
-    assert.ok(htmlSyms.some((s) => s.kind === "script" && s.name === '<script src="/vendor/bundle.js">'));
-    assert.ok(htmlSyms.some((s) => s.kind === "section" && s.name === "Header" && s.startLine === 16));
-    assert.ok(htmlSyms.some((s) => s.kind === "block" && s.name === "<header>" && s.startLine === 18));
+    assert.ok(
+      htmlSyms.some((s) => s.kind === "script" && s.name === '<script src="/vendor/bundle.js">'),
+    );
+    assert.ok(
+      htmlSyms.some((s) => s.kind === "section" && s.name === "Header" && s.startLine === 16),
+    );
+    assert.ok(
+      htmlSyms.some((s) => s.kind === "block" && s.name === "<header>" && s.startLine === 18),
+    );
     assert.ok(htmlSyms.some((s) => s.kind === "block" && s.name === "<footer #real-footer>"));
     assert.ok(htmlSyms.some((s) => s.kind === "block" && s.name === "<div #multi line>"));
     // Dedent fix: inline script with opening-line comment + col-0 template literal + tabs keeps bootApp()!
-    assert.ok(htmlSyms.some((s) => s.kind === "function" && s.name === "bootApp" && s.startLine === 30 && s.endLine === 32));
+    assert.ok(
+      htmlSyms.some(
+        (s) =>
+          s.kind === "function" && s.name === "bootApp" && s.startLine === 30 && s.endLine === 32,
+      ),
+    );
     // Exclusions: RCDATA inner tags, commented-out tags, plain-class wrapper
-    assert.ok(!htmlSyms.some((s) => s.name.includes("inside-ta") || s.name.includes("commented-out") || s.name.includes("plain-wrapper")));
+    assert.ok(
+      !htmlSyms.some(
+        (s) =>
+          s.name.includes("inside-ta") ||
+          s.name.includes("commented-out") ||
+          s.name.includes("plain-wrapper"),
+      ),
+    );
     assert.equal(htmlSyms.filter((s) => s.name === "<section>").length, 0);
 
     // Standalone component landmarks (<Modal />, <Drawer />, <Panel />, <Tabs.Panel />) + Vue body mustache + <template v-if> filtering
@@ -1014,7 +1054,7 @@ describe("read_slices", () => {
       "  <main>",
       "    <p>{{ a<section && items.some(x => x.ok) }}</p>",
       '    <template v-if="ready"><Modal /><Drawer /><Panel /><Tabs.Panel /></template>',
-      "    <template #footer><footer id=\"slot-footer\">ok</footer></template>",
+      '    <template #footer><footer id="slot-footer">ok</footer></template>',
       "  </main>",
       "</template>",
     ].join("\n");
@@ -1056,7 +1096,7 @@ describe("read_slices", () => {
     // Processing instruction with apostrophe `<?php // don't ?>` must NOT swallow file
     const phpSyms = extractSymbols(
       "view.html",
-      "<?php // don't swallow ?>\n<main><footer id=\"ok\">x</footer></main>",
+      '<?php // don\'t swallow ?>\n<main><footer id="ok">x</footer></main>',
     );
     assert.ok(phpSyms.some((s) => s.name === "<footer #ok>"));
 
@@ -1069,7 +1109,10 @@ describe("read_slices", () => {
     const svelteDos = extractSymbols("dos5.svelte", "{".repeat(150_000) + "<main>ok</main>");
     const vueDos = extractSymbols("dos6.vue", "{{".repeat(75_000) + "<main>ok</main>");
     const dosMs = performance.now() - t0;
-    assert.ok(dosMs < 2000, `Expected linear-time DoS handling (<2000ms total), got ${dosMs.toFixed(1)}ms`);
+    assert.ok(
+      dosMs < 2000,
+      `Expected linear-time DoS handling (<2000ms total), got ${dosMs.toFixed(1)}ms`,
+    );
     assert.ok(svelteDos.some((s) => s.name === "<main>"));
     assert.ok(vueDos.some((s) => s.name === "<main>"));
   });
@@ -1082,7 +1125,10 @@ describe("read_slices", () => {
     const classRel = "breadth-first/giant_class.ts";
     const classBody = [
       "export class GiantEngine {",
-      ...Array.from({ length: 100 }, (_, i) => `  method_${String(i).padStart(3, "0")}() { return ${i}; }`),
+      ...Array.from(
+        { length: 100 },
+        (_, i) => `  method_${String(i).padStart(3, "0")}() { return ${i}; }`,
+      ),
       "}",
       "export function trailingInit() { return 1; }",
       "export function trailingSync() { return 2; }",
@@ -1125,13 +1171,20 @@ describe("read_slices", () => {
     const asciiRel = "breadth-first/many_funcs.ts";
     const asciiLines: string[] = [];
     for (let i = 0; i < 300; i++) {
-      asciiLines.push(`export function computePipelineStage_${String(i).padStart(3, "0")}() {`, `  return ${i};`, "}");
+      asciiLines.push(
+        `export function computePipelineStage_${String(i).padStart(3, "0")}() {`,
+        `  return ${i};`,
+        "}",
+      );
     }
     await fs.writeFile(path.join(tmpDir, asciiRel), asciiLines.join("\n"), "utf8");
     const asciiRes = await runReadSlices({ cwd: tmpDir, outlines: [asciiRel] });
     assert.equal(asciiRes.isError, false);
     assert.ok(Buffer.byteLength(asciiRes.text, "utf8") <= 8_800);
-    const asciiMatch = /\n\.\.\. \(\+(\d+) more top-level symbols in L(\d+)-L(\d+) omitted; use batch_search or read_file\)$/.exec(asciiRes.text);
+    const asciiMatch =
+      /\n\.\.\. \(\+(\d+) more top-level symbols in L(\d+)-L(\d+) omitted; use batch_search or read_file\)$/.exec(
+        asciiRes.text,
+      );
     assert.ok(asciiMatch);
     assert.equal(Number(asciiMatch[2]), (300 - Number(asciiMatch[1])) * 3 + 1);
     assert.equal(Number(asciiMatch[3]), 900);
@@ -1145,7 +1198,10 @@ describe("read_slices", () => {
     const h2Res = await runReadSlices({ cwd: tmpDir, outlines: [h2Rel], maxChars: 1_200 });
     assert.equal(h2Res.isError, false);
     assert.ok(h2Res.text.length <= 1_200);
-    const h2Match = /\n\.\.\. \(\+(\d+) more top-level symbols in L(\d+)-L(\d+) omitted; use batch_search or read_file\)$/.exec(h2Res.text);
+    const h2Match =
+      /\n\.\.\. \(\+(\d+) more top-level symbols in L(\d+)-L(\d+) omitted; use batch_search or read_file\)$/.exec(
+        h2Res.text,
+      );
     assert.ok(h2Match);
     assert.equal(Number(h2Match[2]), (80 - Number(h2Match[1])) * 2 + 1);
     assert.equal(Number(h2Match[3]), 160);
@@ -1225,22 +1281,19 @@ describe("read_slices", () => {
       path.join(bomDir, "bom.ts"),
       Buffer.concat([
         utf8Bom,
-        Buffer.from("export function greet(name: string): string {\r\n  return name;\r\n}\r\n", "utf8"),
+        Buffer.from(
+          "export function greet(name: string): string {\r\n  return name;\r\n}\r\n",
+          "utf8",
+        ),
       ]),
     );
     await fs.writeFile(
       path.join(bomDir, "bom.json"),
-      Buffer.concat([
-        utf8Bom,
-        Buffer.from('{\n  "service": "api",\n  "port": 3000\n}\n', "utf8"),
-      ]),
+      Buffer.concat([utf8Bom, Buffer.from('{\n  "service": "api",\n  "port": 3000\n}\n', "utf8")]),
     );
     await fs.writeFile(
       path.join(bomDir, "bom.yaml"),
-      Buffer.concat([
-        utf8Bom,
-        Buffer.from("services:\n  web:\n    port: 8080\n", "utf8"),
-      ]),
+      Buffer.concat([utf8Bom, Buffer.from("services:\n  web:\n    port: 8080\n", "utf8")]),
     );
 
     const bomRes = await runReadSlices({
@@ -1274,8 +1327,14 @@ describe("read_slices", () => {
       outlines: ["le.ps1", "be.rc", "u32.txt"],
     });
     assert.equal(encRes.isError, false);
-    assert.match(encRes.text, /le\.ps1\nERROR: UTF-16 encoded file is not supported \(convert to UTF-8 first\): .*\[UTF-16 LE\]/);
-    assert.match(encRes.text, /be\.rc\nERROR: UTF-16 encoded file is not supported \(convert to UTF-8 first\): .*\[UTF-16 BE\]/);
+    assert.match(
+      encRes.text,
+      /le\.ps1\nERROR: UTF-16 encoded file is not supported \(convert to UTF-8 first\): .*\[UTF-16 LE\]/,
+    );
+    assert.match(
+      encRes.text,
+      /be\.rc\nERROR: UTF-16 encoded file is not supported \(convert to UTF-8 first\): .*\[UTF-16 BE\]/,
+    );
     assert.match(encRes.text, /u32\.txt\nERROR: Binary file cannot be read as text:/);
   });
 
@@ -1327,11 +1386,17 @@ describe("read_slices", () => {
         assert.equal(qoFrag.isError, true);
         assert.match(qoFrag.text, /\nExample: \{"paths":\["src\/app\.ts"\]\}/);
 
-        const rsOutFrag = await runReadSlices({ cwd: bareDir, outlines: frag as unknown as string[] });
+        const rsOutFrag = await runReadSlices({
+          cwd: bareDir,
+          outlines: frag as unknown as string[],
+        });
         assert.equal(rsOutFrag.isError, true);
         assert.match(rsOutFrag.text, /\nExample: \{"outlines":\["src\/app\.ts"\]/);
 
-        const rsRangeFrag = await runReadSlices({ cwd: bareDir, lineRanges: frag as unknown as string[] });
+        const rsRangeFrag = await runReadSlices({
+          cwd: bareDir,
+          lineRanges: frag as unknown as string[],
+        });
         assert.equal(rsRangeFrag.isError, true);
         assert.match(rsRangeFrag.text, /\nExample: \{"lineRanges":\["src\/app\.ts:1-60"\]\}/);
       }
@@ -1454,7 +1519,7 @@ describe("read_slices", () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "batch-fast-outline-cache-"));
     try {
       const file = path.join(dir, "mod.ts");
-      const first = "import x from \"x\";\n\nexport function alpha(): number {\n  return 1;\n}\n";
+      const first = 'import x from "x";\n\nexport function alpha(): number {\n  return 1;\n}\n';
       // Same size and same number of lines as `first`: only the bytes differ
       const second = first.replace("alpha", "gamma");
       const longer = `${first}\nexport class Beta {\n  run(): void {}\n}\n`;

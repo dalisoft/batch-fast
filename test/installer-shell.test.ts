@@ -51,7 +51,10 @@ async function withFixture(run: (fixture: InstallerFixture) => Promise<void>): P
 test("piped install never executes a workspace-local decoy installer", posixOnly, async () => {
   await withFixture(async ({ project, env }) => {
     await fs.writeFile(path.join(project, "plugin.json"), JSON.stringify({ name: "batch-fast" }));
-    await fs.writeFile(path.join(project, "scripts", "install.mjs"), 'console.log("DECOY_EXECUTED");\n');
+    await fs.writeFile(
+      path.join(project, "scripts", "install.mjs"),
+      'console.log("DECOY_EXECUTED");\n',
+    );
     const source = await fs.readFile(INSTALL_SH, "utf8");
     const res = spawnSync("sh", ["-s"], {
       cwd: project,
@@ -65,27 +68,41 @@ test("piped install never executes a workspace-local decoy installer", posixOnly
   });
 });
 
-test("explicit local shell install resolves its own directory from another cwd", posixOnly, async () => {
-  await withFixture(async ({ project, repo, env }) => {
-    await fs.copyFile(INSTALL_SH, path.join(repo, "install.sh"));
-    await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "batch-fast" }));
-    await fs.writeFile(
-      path.join(repo, "scripts", "install.mjs"),
-      'console.log("LOCAL_INSTALLER", process.argv.slice(2).join(" "));\n',
-    );
-    const absolutePath = path.join(repo, "install.sh");
-    const res = spawnSync("sh", [absolutePath, "doctor"], { cwd: project, env, encoding: "utf8" });
-    assert.equal(res.status, 0, res.stderr);
-    assert.match(res.stdout, /LOCAL_INSTALLER doctor/);
-    assert.doesNotMatch(res.stderr, /REMOTE_CLONE_ATTEMPT/);
-  });
-});
+test(
+  "explicit local shell install resolves its own directory from another cwd",
+  posixOnly,
+  async () => {
+    await withFixture(async ({ project, repo, env }) => {
+      await fs.copyFile(INSTALL_SH, path.join(repo, "install.sh"));
+      await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "batch-fast" }));
+      await fs.writeFile(
+        path.join(repo, "scripts", "install.mjs"),
+        'console.log("LOCAL_INSTALLER", process.argv.slice(2).join(" "));\n',
+      );
+      const absolutePath = path.join(repo, "install.sh");
+      const res = spawnSync("sh", [absolutePath, "doctor"], {
+        cwd: project,
+        env,
+        encoding: "utf8",
+      });
+      assert.equal(res.status, 0, res.stderr);
+      assert.match(res.stdout, /LOCAL_INSTALLER doctor/);
+      assert.doesNotMatch(res.stderr, /REMOTE_CLONE_ATTEMPT/);
+    });
+  },
+);
 
 test("explicit local shell install rejects another plugin's manifest", posixOnly, async () => {
   await withFixture(async ({ project, repo, env }) => {
     await fs.copyFile(INSTALL_SH, path.join(repo, "install.sh"));
-    await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "different-plugin" }));
-    await fs.writeFile(path.join(repo, "scripts", "install.mjs"), 'console.log("WRONG_PLUGIN_EXECUTED");\n');
+    await fs.writeFile(
+      path.join(repo, "plugin.json"),
+      JSON.stringify({ name: "different-plugin" }),
+    );
+    await fs.writeFile(
+      path.join(repo, "scripts", "install.mjs"),
+      'console.log("WRONG_PLUGIN_EXECUTED");\n',
+    );
     const res = spawnSync("sh", [path.join(repo, "install.sh")], {
       cwd: project,
       env,
@@ -97,60 +114,80 @@ test("explicit local shell install rejects another plugin's manifest", posixOnly
   });
 });
 
-test("explicit and installed shell invocations forward mcp and mcp-config without injecting install", posixOnly, async () => {
-  await withFixture(async ({ project, repo, env }) => {
-    await fs.copyFile(INSTALL_SH, path.join(repo, "install.sh"));
-    await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "batch-fast" }));
-    await fs.writeFile(
-      path.join(repo, "scripts", "install.mjs"),
-      "console.log(JSON.stringify(process.argv.slice(2)));\n",
-    );
+test(
+  "explicit and installed shell invocations forward mcp and mcp-config without injecting install",
+  posixOnly,
+  async () => {
+    await withFixture(async ({ project, repo, env }) => {
+      await fs.copyFile(INSTALL_SH, path.join(repo, "install.sh"));
+      await fs.writeFile(path.join(repo, "plugin.json"), JSON.stringify({ name: "batch-fast" }));
+      await fs.writeFile(
+        path.join(repo, "scripts", "install.mjs"),
+        "console.log(JSON.stringify(process.argv.slice(2)));\n",
+      );
 
-    const localShell = path.join(repo, "install.sh");
-    const mcpCfgRes = spawnSync("sh", [localShell, "mcp-config", "--host", "generic", "--quiet"], {
-      cwd: project,
-      env,
-      encoding: "utf8",
-    });
-    assert.equal(mcpCfgRes.status, 0, mcpCfgRes.stderr);
-    assert.deepEqual(JSON.parse(mcpCfgRes.stdout), ["mcp-config", "--host", "generic", "--quiet"]);
+      const localShell = path.join(repo, "install.sh");
+      const mcpCfgRes = spawnSync(
+        "sh",
+        [localShell, "mcp-config", "--host", "generic", "--quiet"],
+        {
+          cwd: project,
+          env,
+          encoding: "utf8",
+        },
+      );
+      assert.equal(mcpCfgRes.status, 0, mcpCfgRes.stderr);
+      assert.deepEqual(JSON.parse(mcpCfgRes.stdout), [
+        "mcp-config",
+        "--host",
+        "generic",
+        "--quiet",
+      ]);
 
-    const mcpRes = spawnSync("sh", [localShell, "mcp", "--schema-compat=minimal"], {
-      cwd: project,
-      env,
-      encoding: "utf8",
-    });
-    assert.equal(mcpRes.status, 0, mcpRes.stderr);
-    assert.deepEqual(JSON.parse(mcpRes.stdout), ["mcp", "--schema-compat=minimal"]);
+      const mcpRes = spawnSync("sh", [localShell, "mcp", "--schema-compat=minimal"], {
+        cwd: project,
+        env,
+        encoding: "utf8",
+      });
+      assert.equal(mcpRes.status, 0, mcpRes.stderr);
+      assert.deepEqual(JSON.parse(mcpRes.stdout), ["mcp", "--schema-compat=minimal"]);
 
-    // Non-subcommand invocations must still default to `install`
-    const flagRes = spawnSync("sh", [localShell, "--project", project], {
-      cwd: project,
-      env,
-      encoding: "utf8",
-    });
-    assert.equal(flagRes.status, 0, flagRes.stderr);
-    assert.deepEqual(JSON.parse(flagRes.stdout), ["install", "--project", project]);
+      // Non-subcommand invocations must still default to `install`
+      const flagRes = spawnSync("sh", [localShell, "--project", project], {
+        cwd: project,
+        env,
+        encoding: "utf8",
+      });
+      assert.equal(flagRes.status, 0, flagRes.stderr);
+      assert.deepEqual(JSON.parse(flagRes.stdout), ["install", "--project", project]);
 
-    // Installed target fallback when piped without a local checkout
-    const installedScripts = path.join(env.HOME!, ".gemini", "config", "plugins", "batch-fast", "scripts");
-    await fs.mkdir(installedScripts, { recursive: true });
-    await fs.writeFile(
-      path.join(installedScripts, "install.mjs"),
-      "console.log(JSON.stringify(process.argv.slice(2)));\n",
-    );
-    const source = await fs.readFile(INSTALL_SH, "utf8");
-    const pipedInstalledRes = spawnSync("sh", ["-s", "--", "mcp-config", "--quiet"], {
-      cwd: project,
-      env,
-      input: source,
-      encoding: "utf8",
+      // Installed target fallback when piped without a local checkout
+      const installedScripts = path.join(
+        env.HOME!,
+        ".gemini",
+        "config",
+        "plugins",
+        "batch-fast",
+        "scripts",
+      );
+      await fs.mkdir(installedScripts, { recursive: true });
+      await fs.writeFile(
+        path.join(installedScripts, "install.mjs"),
+        "console.log(JSON.stringify(process.argv.slice(2)));\n",
+      );
+      const source = await fs.readFile(INSTALL_SH, "utf8");
+      const pipedInstalledRes = spawnSync("sh", ["-s", "--", "mcp-config", "--quiet"], {
+        cwd: project,
+        env,
+        input: source,
+        encoding: "utf8",
+      });
+      assert.equal(pipedInstalledRes.status, 0, pipedInstalledRes.stderr);
+      assert.deepEqual(JSON.parse(pipedInstalledRes.stdout), ["mcp-config", "--quiet"]);
+      assert.doesNotMatch(pipedInstalledRes.stderr, /REMOTE_CLONE_ATTEMPT/);
     });
-    assert.equal(pipedInstalledRes.status, 0, pipedInstalledRes.stderr);
-    assert.deepEqual(JSON.parse(pipedInstalledRes.stdout), ["mcp-config", "--quiet"]);
-    assert.doesNotMatch(pipedInstalledRes.stderr, /REMOTE_CLONE_ATTEMPT/);
-  });
-});
+  },
+);
 
 test("shell installer handles unset or empty HOME safely under set -eu", posixOnly, async () => {
   await withFixture(async ({ tmp, project, repo, env }) => {
@@ -174,11 +211,15 @@ test("shell installer handles unset or empty HOME safely under set -eu", posixOn
     assert.doesNotMatch(helpRes.stderr, /unbound|not set/i);
 
     const customTarget = path.join(tmp, "custom-target");
-    const emptyHomeRes = spawnSync("sh", [path.join(repo, "install.sh"), "--target", customTarget], {
-      cwd: project,
-      env: { ...env, HOME: "" },
-      encoding: "utf8",
-    });
+    const emptyHomeRes = spawnSync(
+      "sh",
+      [path.join(repo, "install.sh"), "--target", customTarget],
+      {
+        cwd: project,
+        env: { ...env, HOME: "" },
+        encoding: "utf8",
+      },
+    );
     assert.equal(emptyHomeRes.status, 0, emptyHomeRes.stderr);
     assert.deepEqual(JSON.parse(emptyHomeRes.stdout), ["install", "--target", customTarget]);
     assert.doesNotMatch(emptyHomeRes.stderr, /unbound|not set/i);

@@ -1,4 +1,4 @@
-import { promises as fs, type Dirent } from "node:fs";
+import { type Dirent, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -114,7 +114,8 @@ export async function readTextFile(
   let crlfCount = 0;
   let lfCount = 0;
   for (let i = rawContent.indexOf("\n"); i !== -1; i = rawContent.indexOf("\n", i + 1)) lfCount++;
-  for (let i = rawContent.indexOf("\r\n"); i !== -1; i = rawContent.indexOf("\r\n", i + 2)) crlfCount++;
+  for (let i = rawContent.indexOf("\r\n"); i !== -1; i = rawContent.indexOf("\r\n", i + 2))
+    crlfCount++;
   const lfOnlyCount = lfCount - crlfCount;
   const eol: "\r\n" | "\n" = crlfCount > lfOnlyCount ? "\r\n" : "\n";
   const mixedEol = crlfCount > 0 && lfOnlyCount > 0;
@@ -194,7 +195,9 @@ function compileGlobBody(normalized: string): string {
       } else {
         const parts = splitBraceAlternatives(normalized.slice(i + 1, close));
         const sub = parts
-          .map((part) => compileGlobBody(part.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/)+/g, "**/")))
+          .map((part) =>
+            compileGlobBody(part.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/)+/g, "**/")),
+          )
           .join("|");
         re += `(?:${sub})`;
         i = close + 1;
@@ -283,26 +286,19 @@ export interface WalkResult {
   dirsTruncated?: boolean;
 }
 
-export async function walkFiles(
-  rootDir: string,
-  options: WalkOptions = {},
-): Promise<WalkResult> {
+export async function walkFiles(rootDir: string, options: WalkOptions = {}): Promise<WalkResult> {
   const maxFiles = Math.max(0, Math.trunc(options.maxFiles ?? 5000));
   const maxDepth = options.maxDepth ?? 32;
   const includeHidden = options.includeHidden ?? false;
   const ignoreDirs = options.ignoreDirs ?? DEFAULT_IGNORE_DIRS;
   const fileFilter = options.fileFilter;
   const timeoutMs =
-    options.timeoutMs !== undefined &&
-    Number.isFinite(options.timeoutMs) &&
-    options.timeoutMs > 0
+    options.timeoutMs !== undefined && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
       ? Math.max(1, Math.trunc(options.timeoutMs))
       : null;
   const deadline = timeoutMs !== null ? Date.now() + timeoutMs : null;
   const maxDirs =
-    options.maxDirs !== undefined &&
-    Number.isFinite(options.maxDirs) &&
-    options.maxDirs > 0
+    options.maxDirs !== undefined && Number.isFinite(options.maxDirs) && options.maxDirs > 0
       ? Math.max(1, Math.trunc(options.maxDirs))
       : null;
 
@@ -350,10 +346,7 @@ export async function walkFiles(
   const computeBatchSize = (): number => {
     if (maxDirs === null) return DEFAULT_BATCH_SIZE;
     const remaining = maxDirs - visitedDirs - waitQueue.length;
-    return Math.min(
-      DEFAULT_BATCH_SIZE,
-      Math.max(1, Math.floor(remaining / DEFAULT_BATCH_SIZE)),
-    );
+    return Math.min(DEFAULT_BATCH_SIZE, Math.max(1, Math.floor(remaining / DEFAULT_BATCH_SIZE)));
   };
   const timeoutTimer =
     timeoutMs !== null
@@ -513,12 +506,7 @@ export async function walkFiles(
       try {
         for (let j = 0; j < slice.length; j++) {
           if (filesTruncated) return false;
-          const completed = await visit(
-            slice[j]!.abs,
-            slice[j]!.rel,
-            depth + 1,
-            prefetches[j],
-          );
+          const completed = await visit(slice[j]!.abs, slice[j]!.rel, depth + 1, prefetches[j]);
           if (!completed) return false;
           completedInSlice = j + 1;
         }

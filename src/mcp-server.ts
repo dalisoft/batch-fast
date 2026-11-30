@@ -1,15 +1,15 @@
 import { runBatchFastCli } from "./cli-runner.js";
 import {
   ALL_MCP_TOOLS,
+  type BatchFastToolName,
   createBatchFastServer,
   parseMcpServerCliArgs,
   parseToolFilter,
   printMcpServerHelp,
-  type BatchFastToolName,
 } from "./mcp-server-core.js";
 import {
-  PORTED_HOSTS,
   getHostProfile,
+  PORTED_HOSTS,
   parseHostKind,
   renderHostGuidelineEntries,
   renderHostRulesMarkdown,
@@ -18,16 +18,16 @@ import {
 
 export {
   ALL_MCP_TOOLS,
+  type BatchFastServerOptions,
+  type BatchFastToolName,
   createBatchFastServer,
   parseMcpServerCliArgs,
   parseSchemaCompatMode,
   parseServerCliArgs,
   parseToolFilter,
   printMcpServerHelp,
-  sanitizeSchemaToMinimalSubset,
-  type BatchFastServerOptions,
-  type BatchFastToolName,
   type SchemaCompatMode,
+  sanitizeSchemaToMinimalSubset,
 } from "./mcp-server-core.js";
 
 /**
@@ -90,9 +90,7 @@ function main(): void {
         process.exitCode = code;
       })
       .catch((err) => {
-        process.stderr.write(
-          `Error: ${err instanceof Error ? err.message : String(err)}\n`,
-        );
+        process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
         process.exitCode = 1;
       });
     return;

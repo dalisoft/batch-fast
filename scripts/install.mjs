@@ -103,9 +103,7 @@ function getGlobalPluginDir() {
 
 function getUpdaterCacheDir() {
   const custom = process.env.BATCH_FAST_CACHE_DIR?.trim();
-  return custom
-    ? path.resolve(custom)
-    : path.join(getHomeDir(), ".gemini", "cache", PLUGIN_NAME);
+  return custom ? path.resolve(custom) : path.join(getHomeDir(), ".gemini", "cache", PLUGIN_NAME);
 }
 
 async function getUpdaterStatePath(targetDir) {
@@ -119,11 +117,7 @@ async function getUpdaterStatePath(targetDir) {
   if (canonTarget === canonDefault) {
     return path.join(cacheDir, "update-state.json");
   }
-  const installKey = crypto
-    .createHash("sha256")
-    .update(canonTarget)
-    .digest("hex")
-    .slice(0, 16);
+  const installKey = crypto.createHash("sha256").update(canonTarget).digest("hex").slice(0, 16);
   return path.join(cacheDir, "installs", installKey, "update-state.json");
 }
 
@@ -131,9 +125,7 @@ async function readJsonSafe(filePath) {
   try {
     const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? parsed
-      : null;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -241,17 +233,13 @@ function parseArgs(argv) {
     } else if (a === "--edits-format") {
       const next = args[i + 1];
       if (!next || !["auto", "array", "string"].includes(next.toLowerCase())) {
-        throw new Error(
-          "Invalid value after --edits-format (expected: auto | array | string)",
-        );
+        throw new Error("Invalid value after --edits-format (expected: auto | array | string)");
       }
       editsFormat = args[++i].toLowerCase();
     } else if (a === "--tool-loading") {
       const next = args[i + 1];
       if (!next || !["eager", "lazy"].includes(next.toLowerCase())) {
-        throw new Error(
-          "Invalid value after --tool-loading (expected: eager | lazy)",
-        );
+        throw new Error("Invalid value after --tool-loading (expected: eager | lazy)");
       }
       toolLoading = args[++i].toLowerCase();
     } else if (a === "--host" || a.startsWith("--host=")) {
@@ -284,9 +272,7 @@ function parseArgs(argv) {
         ? a.slice("--schema-compat=".length)
         : args[i + 1];
       if (!next || (!a.startsWith("--schema-compat=") && next.startsWith("-"))) {
-        throw new Error(
-          "Missing value after --schema-compat (expected: standard | minimal)",
-        );
+        throw new Error("Missing value after --schema-compat (expected: standard | minimal)");
       }
       if (!a.startsWith("--schema-compat=")) i++;
       const normalizedCompat = next.trim().toLowerCase();
@@ -321,9 +307,7 @@ function parseArgs(argv) {
   }
 
   if (positional.length > 1) {
-    throw new Error(
-      `Unexpected extra argument: '${positional[1]}'. Run with --help for usage.`,
-    );
+    throw new Error(`Unexpected extra argument: '${positional[1]}'. Run with --help for usage.`);
   }
   if (positional.length === 1) {
     command = positional[0];
@@ -570,12 +554,7 @@ async function canonicalizeEntryComparePath(p) {
 
 function isStrictAncestorPath(ancestorPath, descendantPath) {
   const rel = path.relative(ancestorPath, descendantPath);
-  return (
-    rel !== "" &&
-    rel !== ".." &&
-    !rel.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(rel)
-  );
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
 async function assertRemovableTarget(targetPath, stat) {
@@ -665,9 +644,7 @@ async function verifyMcpServerLive(mcpScriptPath) {
         .filter(Boolean);
       if (lines.length < 2) {
         reject(
-          new Error(
-            `MCP server returned incomplete response (exit ${code}): ${stderr || stdout}`,
-          ),
+          new Error(`MCP server returned incomplete response (exit ${code}): ${stderr || stdout}`),
         );
         return;
       }
@@ -707,9 +684,7 @@ async function verifyMcpServerLive(mcpScriptPath) {
     child.stdin.write(
       JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n",
     );
-    child.stdin.write(
-      JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) + "\n",
-    );
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) + "\n");
     child.stdin.end();
   });
 }
@@ -940,7 +915,10 @@ async function snapshotLocalRuleFiles(pluginDir) {
     try {
       const content = await fs.readFile(fullPath);
       if (content.length > MAX_LOCAL_RULE_BYTES) {
-        skipped.push({ name, reason: `exceeds ${Math.round(MAX_LOCAL_RULE_BYTES / 1024)}KB limit` });
+        skipped.push({
+          name,
+          reason: `exceeds ${Math.round(MAX_LOCAL_RULE_BYTES / 1024)}KB limit`,
+        });
         continue;
       }
       preserved.push({ name, content, mode: (st.mode & 0o777) | 0o600 });
@@ -1129,7 +1107,12 @@ async function syncIsolatedPluginDir(resolvedSrc, primaryGlobalDir, isolated, op
   try {
     await removeTargetPath(isolated.pluginDir, isoStat, { quiet: opts.quiet });
   } catch (err) {
-    if (!opts.useLink && isoStat?.isDirectory() && !isoStat.isSymbolicLink() && isLockedTargetError(err)) {
+    if (
+      !opts.useLink &&
+      isoStat?.isDirectory() &&
+      !isoStat.isSymbolicLink() &&
+      isLockedTargetError(err)
+    ) {
       try {
         await syncRuntimeFilesAtomically(resolvedSrc, isolated.pluginDir);
       } catch (syncErr) {
@@ -1172,10 +1155,7 @@ async function syncIsolatedPluginDir(resolvedSrc, primaryGlobalDir, isolated, op
       }
     }
     if (mode === "symlink" && !opts.useLink && preservedIsoLocalRules.length > 0) {
-      migratedToPrimary = await restoreLocalRuleFiles(
-        primaryRealPath,
-        preservedIsoLocalRules,
-      );
+      migratedToPrimary = await restoreLocalRuleFiles(primaryRealPath, preservedIsoLocalRules);
     }
   }
 
@@ -1281,10 +1261,7 @@ async function inspectLocalAntigravityStorage() {
   };
 
   const geminiRootsByKey = new Map();
-  for (const candidate of [
-    path.join(home, ".gemini"),
-    process.env.GEMINI_HOME?.trim() || "",
-  ]) {
+  for (const candidate of [path.join(home, ".gemini"), process.env.GEMINI_HOME?.trim() || ""]) {
     if (!candidate) continue;
     if (Date.now() >= deadlineMs) {
       partial = true;
@@ -1400,9 +1377,7 @@ async function inspectLocalAntigravityStorage() {
             }
             for (const logName of ["transcript.jsonl", "transcript_full.jsonl"]) {
               try {
-                const st = await fs.stat(
-                  path.join(sessDir, ".system_generated", "logs", logName),
-                );
+                const st = await fs.stat(path.join(sessDir, ".system_generated", "logs", logName));
                 transcriptBytes += st.size;
                 if (st.mtimeMs > latestMtime) latestMtime = st.mtimeMs;
               } catch {
@@ -1487,17 +1462,11 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   const updaterCfg = (await readJsonSafe(path.join(cacheDir, "config.json"))) || {};
   const updaterState = (await readJsonSafe(statePath)) || {};
   const effectiveAutoMode =
-    process.env.BATCH_FAST_AUTO_UPDATE?.trim().toLowerCase() ||
-    updaterCfg.autoUpdate ||
-    "auto";
+    process.env.BATCH_FAST_AUTO_UPDATE?.trim().toLowerCase() || updaterCfg.autoUpdate || "auto";
   const effectiveInterval =
-    process.env.BATCH_FAST_UPDATE_INTERVAL_HOURS?.trim() ||
-    updaterCfg.checkIntervalHours ||
-    4;
+    process.env.BATCH_FAST_UPDATE_INTERVAL_HOURS?.trim() || updaterCfg.checkIntervalHours || 4;
   const effectiveChannel =
-    process.env.BATCH_FAST_UPDATE_CHANNEL?.trim().toLowerCase() ||
-    updaterCfg.channel ||
-    "release";
+    process.env.BATCH_FAST_UPDATE_CHANNEL?.trim().toLowerCase() || updaterCfg.channel || "release";
   const rawEnvEditsFormat = process.env.BATCH_FAST_EDITS_FORMAT?.trim().toLowerCase() || "";
   const validEnvEditsFormat = ["auto", "array", "string"].includes(rawEnvEditsFormat)
     ? rawEnvEditsFormat
@@ -1528,25 +1497,19 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     )
       ? rawHostOverride
       : "";
-  const hostEnvLabel =
-    validHostOverride || process.env.ANTIGRAVITY_LS_VERSION?.trim() || "auto";
+  const hostEnvLabel = validHostOverride || process.env.ANTIGRAVITY_LS_VERSION?.trim() || "auto";
 
   const isolatedProfiles = doctorOpts.checkIsolated
     ? await Promise.all(
-        (await discoverIsolatedPluginDirs(targetDir)).map((iso) =>
-          inspectIsolatedPluginDir(iso),
-        ),
+        (await discoverIsolatedPluginDirs(targetDir)).map((iso) => inspectIsolatedPluginDir(iso)),
       )
     : [];
   report.isolatedProfiles = isolatedProfiles;
-  report.localStorage = doctorOpts.checkStorage
-    ? await inspectLocalAntigravityStorage()
-    : null;
+  report.localStorage = doctorOpts.checkStorage ? await inspectLocalAntigravityStorage() : null;
 
   const missingTools = EXPECTED_MCP_TOOLS.filter((t) => !mcpCheck.tools.includes(t));
   const hasAllExpectedTools = missingTools.length === 0;
-  const hasLocalRules =
-    report.agyValidated === false ? await hasLocalRuleFiles(targetDir) : false;
+  const hasLocalRules = report.agyValidated === false ? await hasLocalRuleFiles(targetDir) : false;
 
   if (!quiet) {
     console.log("batch-fast health check:");
@@ -1580,8 +1543,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     const skipCmp = updaterState.skippedVersion
       ? compareSemverSimple(updaterState.skippedVersion, installedVersion)
       : null;
-    const hasActiveSkip =
-      Boolean(updaterState.skippedVersion) && (skipCmp === null || skipCmp > 0);
+    const hasActiveSkip = Boolean(updaterState.skippedVersion) && (skipCmp === null || skipCmp > 0);
     const hasMainUpdate =
       !updaterState.availableVersion &&
       Boolean(updaterState.availableCommit) &&
@@ -1620,9 +1582,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
       console.log(`      Release: ${updaterState.availableReleaseUrl}`);
     }
     if (hasAgy) {
-      console.log(
-        `  - agy validate: ${report.agyValidated ? "PASSED (--strict)" : "FAILED"}`,
-      );
+      console.log(`  - agy validate: ${report.agyValidated ? "PASSED (--strict)" : "FAILED"}`);
       if (!report.agyValidated && report.agyValidateOutput) {
         for (const line of report.agyValidateOutput.split(/\r?\n/).slice(0, 12)) {
           if (line.trim()) console.log(`      ${line.trim()}`);
@@ -1829,7 +1789,9 @@ async function runInstall(opts) {
     console.log("");
     console.log("Installation complete. Next steps:");
     console.log("  - Antigravity CLI (agy)    : Start a new session to activate batch-fast.");
-    console.log("  - Antigravity Desktop / IDE: Open Customizations -> Installed and ensure 'batch-fast' is enabled.");
+    console.log(
+      "  - Antigravity Desktop / IDE: Open Customizations -> Installed and ensure 'batch-fast' is enabled.",
+    );
     if (isolatedTargets.length > 0) {
       console.log(
         `  - T3 Code / ACP (${isolatedTargets.length})        : Start a new thread (or reload provider) to activate batch-fast.`,
@@ -1880,7 +1842,9 @@ async function runConfig(opts) {
     console.log(`  - autoUpdate        : ${cfg.autoUpdate || "auto"}`);
     console.log(`  - checkIntervalHours: ${cfg.checkIntervalHours || 4}`);
     console.log(`  - channel           : ${cfg.channel || "release"}`);
-    console.log(`  - repoUrl           : ${cfg.repoUrl || "https://github.com/dalisoft/batch-fast.git"}`);
+    console.log(
+      `  - repoUrl           : ${cfg.repoUrl || "https://github.com/dalisoft/batch-fast.git"}`,
+    );
     console.log(`  - editsFormat       : ${cfg.editsFormat || "auto"}`);
     console.log(`  - toolLoading       : ${cfg.toolLoading || "eager"}`);
     if (appliedToolLoadingNote) {
@@ -1890,11 +1854,15 @@ async function runConfig(opts) {
 }
 
 function invokeUpdaterJson(updaterPath, args) {
-  const res = spawnSync(process.execPath, [...bunIsolationArgs(updaterPath), updaterPath, ...args, "--json"], {
-    encoding: "utf8",
-    timeout: 60_000,
-    windowsHide: true,
-  });
+  const res = spawnSync(
+    process.execPath,
+    [...bunIsolationArgs(updaterPath), updaterPath, ...args, "--json"],
+    {
+      encoding: "utf8",
+      timeout: 60_000,
+      windowsHide: true,
+    },
+  );
   let parsed = null;
   try {
     parsed = JSON.parse((res.stdout || "").trim());
@@ -1930,9 +1898,7 @@ async function runUpdate(opts) {
   checkBunVersion();
   const resolvedDst = path.resolve(opts.targetDir);
   if (!(await pathExists(resolvedDst))) {
-    throw new Error(
-      `batch-fast is not installed at ${resolvedDst}. Run 'install' first.`,
-    );
+    throw new Error(`batch-fast is not installed at ${resolvedDst}. Run 'install' first.`);
   }
 
   if (opts.autoUpdate || opts.intervalHours !== null || opts.editsFormat || opts.toolLoading) {
@@ -1948,9 +1914,7 @@ async function runUpdate(opts) {
   // are never sent to an older installed dist/updater.mjs that might ignore unknown flags.
   const repoUpdater = path.join(REPO_ROOT, "dist", "updater.mjs");
   const installedUpdater = path.join(resolvedDst, "dist", "updater.mjs");
-  const updaterPath = (await pathExists(repoUpdater))
-    ? repoUpdater
-    : installedUpdater;
+  const updaterPath = (await pathExists(repoUpdater)) ? repoUpdater : installedUpdater;
   if (!(await pathExists(updaterPath))) {
     throw new Error("Missing dist/updater.mjs. Run 'bun run build' or reinstall batch-fast.");
   }
@@ -1964,7 +1928,9 @@ async function runUpdate(opts) {
       : ["--plugin-dir", resolvedDst, "--skip-version", rawVer];
     const skipParsed = invokeUpdaterJson(updaterPath, skipArgs);
     if (skipParsed.status === "error") {
-      throw new Error(skipParsed.error || skipParsed.message || "Failed to update skip preference.");
+      throw new Error(
+        skipParsed.error || skipParsed.message || "Failed to update skip preference.",
+      );
     }
     if (skipParsed.status !== expectedStatus) {
       throw new Error(
@@ -2063,9 +2029,7 @@ async function runUpdate(opts) {
           `  - Skip v${parsed.latestVersion}: bun "${installerScriptPath}" update --skip-version ${parsed.latestVersion}`,
         );
       }
-      console.log(
-        `  - Notify-only: bun "${installerScriptPath}" config --auto-update notify`,
-      );
+      console.log(`  - Notify-only: bun "${installerScriptPath}" config --auto-update notify`);
     }
   }
 
@@ -2101,8 +2065,7 @@ async function runUpdate(opts) {
             ? await canonicalizeExistingPath(isolated.pluginDir)
             : null;
         const alreadyLinkedToGlobal =
-          resolvedLinkTarget !== null &&
-          toComparePath(resolvedLinkTarget) === linkTargetCompare;
+          resolvedLinkTarget !== null && toComparePath(resolvedLinkTarget) === linkTargetCompare;
         if (!alreadyLinkedToGlobal) {
           await syncIsolatedPluginDir(linkTarget, linkTarget, isolated, {
             ...opts,
@@ -2120,7 +2083,9 @@ async function runUpdate(opts) {
     }
     if (!opts.quiet) {
       console.log("");
-      console.log("Update complete. Start a new session (or reload Desktop/IDE window) to load the updated MCP server.");
+      console.log(
+        "Update complete. Start a new session (or reload Desktop/IDE window) to load the updated MCP server.",
+      );
     }
   }
 }
@@ -2263,9 +2228,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
     };
     if (opts.toolLoading !== "lazy") {
       const eagerTools = selectedTools ?? EXPECTED_MCP_TOOLS;
-      serverCfg.tools = Object.fromEntries(
-        eagerTools.map((name) => [name, { eager: true }]),
-      );
+      serverCfg.tools = Object.fromEntries(eagerTools.map((name) => [name, { eager: true }]));
     }
     return `${JSON.stringify(
       {
@@ -2456,7 +2419,7 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
   }
   if (enabled.has("batch_search")) {
     bullets.push(
-      "- **Batch searches & respect schema bounds**: Pack multiple queries into one `batch_search` using per-query `path`; `pattern` is always required (e.g., `\"*\"` for `glob`), glob uses `*`/`{a,b}` (no `|`), `contextLines` is `0..10`, and for large `git diff`/`git show` run `--stat` or path-scoped diffs first.",
+      '- **Batch searches & respect schema bounds**: Pack multiple queries into one `batch_search` using per-query `path`; `pattern` is always required (e.g., `"*"` for `glob`), glob uses `*`/`{a,b}` (no `|`), `contextLines` is `0..10`, and for large `git diff`/`git show` run `--stat` or path-scoped diffs first.',
     );
   }
   if (enabled.has("apply_edits")) {
@@ -2466,7 +2429,7 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
   }
   if (enabled.has("run_checks")) {
     bullets.push(
-      "- **Use `run_checks` for >=2 commands**: Keep single lightweight commands in the native shell (or use `run_checks` when 1 command emits >10 KB noisy logs); default to `outputMode: \"compact\"` (use `\"full\"` only when passing stdout is needed) and stay within the shared `150`s MCP budget.",
+      '- **Use `run_checks` for >=2 commands**: Keep single lightweight commands in the native shell (or use `run_checks` when 1 command emits >10 KB noisy logs); default to `outputMode: "compact"` (use `"full"` only when passing stdout is needed) and stay within the shared `150`s MCP budget.',
     );
   }
   if (enabled.has("batch_search") || enabled.has("apply_edits") || enabled.has("run_checks")) {
@@ -2482,9 +2445,7 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
     ["apply_edits", "edit"],
     ["run_checks", "check"],
   ];
-  const cliSubcmds = cliMap
-    .filter(([tool]) => enabled.has(tool))
-    .map(([, sub]) => sub);
+  const cliSubcmds = cliMap.filter(([tool]) => enabled.has(tool)).map(([, sub]) => sub);
   if (cliSubcmds.length > 0) {
     const cliNotes = [];
     if (enabled.has("batch_search")) {
@@ -2558,9 +2519,7 @@ async function main() {
   if (process.argv[2] === "mcp") {
     const mcpServerPath = path.join(REPO_ROOT, "dist", "mcp-server.mjs");
     if (!(await pathExists(mcpServerPath))) {
-      throw new Error(
-        `Built MCP server not found at ${mcpServerPath}. Run 'bun run build' first.`,
-      );
+      throw new Error(`Built MCP server not found at ${mcpServerPath}. Run 'bun run build' first.`);
     }
     process.argv = [process.argv[0], mcpServerPath, ...process.argv.slice(3)];
     await import(pathToFileURL(mcpServerPath).href);

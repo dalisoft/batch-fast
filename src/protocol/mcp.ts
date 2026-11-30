@@ -7,9 +7,7 @@ export interface McpToolDefinition {
   inputSchema: Record<string, unknown>;
 }
 
-export type McpToolDefinitionProvider =
-  | McpToolDefinition
-  | (() => McpToolDefinition);
+export type McpToolDefinitionProvider = McpToolDefinition | (() => McpToolDefinition);
 
 export interface McpClientInfo {
   name?: string;
@@ -26,9 +24,7 @@ export interface McpToolResult {
   isError?: boolean;
 }
 
-export type McpToolHandler = (
-  args: Record<string, unknown>,
-) => Promise<McpToolResult>;
+export type McpToolHandler = (args: Record<string, unknown>) => Promise<McpToolResult>;
 
 export interface RegisteredTool {
   definition: McpToolDefinitionProvider;
@@ -103,10 +99,7 @@ export class McpStdioServer {
     // Receives the client's workspace root directories (MCP roots).
     onWorkspaceRoots?: (paths: string[]) => void;
     // Optional predicate to skip lazy roots/list when a tool call already specifies an absolute cwd.
-    shouldRequestRoots?: (
-      toolName: string,
-      args: Record<string, unknown>,
-    ) => boolean;
+    shouldRequestRoots?: (toolName: string, args: Record<string, unknown>) => boolean;
     // Receives client metadata during MCP initialize before tools/list is served.
     // May return host-specific `instructions` for the initialize result.
     onInitialize?: (info: {
@@ -260,18 +253,12 @@ export class McpStdioServer {
     }
   }
 
-  registerTool(
-    definition: McpToolDefinitionProvider,
-    handler: McpToolHandler,
-  ): void {
+  registerTool(definition: McpToolDefinitionProvider, handler: McpToolHandler): void {
     const name = typeof definition === "function" ? definition().name : definition.name;
     this.tools.set(name, { definition, handler });
   }
 
-  async handleMessage(
-    raw: unknown,
-    useContentLength = false,
-  ): Promise<JsonRpcResponse | null> {
+  async handleMessage(raw: unknown, useContentLength = false): Promise<JsonRpcResponse | null> {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return {
         jsonrpc: "2.0",
@@ -281,8 +268,7 @@ export class McpStdioServer {
     }
 
     const msg = raw as JsonRpcRequest;
-    const hasId =
-      Object.hasOwn(msg, "id") && msg.id !== undefined;
+    const hasId = Object.hasOwn(msg, "id") && msg.id !== undefined;
     const id = hasId ? (msg.id ?? null) : null;
     const method = typeof msg.method === "string" ? msg.method : "";
 
@@ -338,9 +324,7 @@ export class McpStdioServer {
 
     if (method === "initialize") {
       const requested =
-        typeof msg.params?.protocolVersion === "string"
-          ? msg.params.protocolVersion.trim()
-          : "";
+        typeof msg.params?.protocolVersion === "string" ? msg.params.protocolVersion.trim() : "";
       const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.has(requested)
         ? requested
         : DEFAULT_PROTOCOL_VERSION;
@@ -413,8 +397,7 @@ export class McpStdioServer {
     }
 
     if (method === "tools/call") {
-      const name =
-        typeof msg.params?.name === "string" ? msg.params.name : "";
+      const name = typeof msg.params?.name === "string" ? msg.params.name : "";
       const tool = this.tools.get(name);
       if (!tool) {
         return {
@@ -530,8 +513,7 @@ export class McpStdioServer {
       }
     };
 
-    this.sendToClient = (request, useContentLength) =>
-      writeResponse(request, useContentLength);
+    this.sendToClient = (request, useContentLength) => writeResponse(request, useContentLength);
 
     let drainExitCalled = false;
     const triggerDrainExit = () => {
@@ -624,9 +606,7 @@ export class McpStdioServer {
         };
         void Promise.all(promises)
           .then((responses) => {
-            const nonNull = responses.filter(
-              (r): r is JsonRpcResponse => r !== null,
-            );
+            const nonNull = responses.filter((r): r is JsonRpcResponse => r !== null);
             if (nonNull.length > 0) {
               writeResponse(nonNull, useContentLength);
             }
@@ -695,18 +675,13 @@ export class McpStdioServer {
           }
           discardingOversizedLine = false;
           buffer =
-            nlIdx + 1 >= buffer.length
-              ? Buffer.alloc(0)
-              : Buffer.from(buffer.subarray(nlIdx + 1));
+            nlIdx + 1 >= buffer.length ? Buffer.alloc(0) : Buffer.from(buffer.subarray(nlIdx + 1));
           continue;
         }
 
         // Trim leading blank lines / whitespace
         let offset = 0;
-        while (
-          offset < buffer.length &&
-          (buffer[offset] === 0x0a || buffer[offset] === 0x0d)
-        ) {
+        while (offset < buffer.length && (buffer[offset] === 0x0a || buffer[offset] === 0x0d)) {
           offset++;
         }
         if (offset > 0) {
@@ -716,13 +691,8 @@ export class McpStdioServer {
 
         // Check for optional Content-Length / Content-Type LSP-style header framing
         const headerProbe = buffer.subarray(0, 16).toString("latin1").toLowerCase();
-        if (
-          headerProbe.startsWith("content-length:") ||
-          headerProbe.startsWith("content-type:")
-        ) {
-          const headerScan = buffer
-            .subarray(0, Math.min(buffer.length, 16_384))
-            .toString("latin1");
+        if (headerProbe.startsWith("content-length:") || headerProbe.startsWith("content-type:")) {
+          const headerScan = buffer.subarray(0, Math.min(buffer.length, 16_384)).toString("latin1");
           const sepMatch = /\r?\n\r?\n/.exec(headerScan);
           if (!sepMatch) {
             if (buffer.length >= 16_384) {
@@ -756,7 +726,11 @@ export class McpStdioServer {
             continue;
           }
           const contentLength = Number(clMatches[0]![1]!);
-          if (!Number.isSafeInteger(contentLength) || contentLength < 0 || contentLength > maxFrameBytes) {
+          if (
+            !Number.isSafeInteger(contentLength) ||
+            contentLength < 0 ||
+            contentLength > maxFrameBytes
+          ) {
             writeResponse(
               {
                 jsonrpc: "2.0",
@@ -772,9 +746,7 @@ export class McpStdioServer {
           if (buffer.length < bodyStart + contentLength) {
             break; // wait for complete body
           }
-          const bodyText = buffer
-            .subarray(bodyStart, bodyStart + contentLength)
-            .toString("utf8");
+          const bodyText = buffer.subarray(bodyStart, bodyStart + contentLength).toString("utf8");
           buffer = buffer.subarray(bodyStart + contentLength);
           dispatchRawJson(bodyText, true);
           continue;
@@ -806,9 +778,7 @@ export class McpStdioServer {
         }
 
         const lineLen =
-          newlineIdx > 0 && buffer[newlineIdx - 1] === 0x0d
-            ? newlineIdx - 1
-            : newlineIdx;
+          newlineIdx > 0 && buffer[newlineIdx - 1] === 0x0d ? newlineIdx - 1 : newlineIdx;
         if (lineLen > maxFrameBytes) {
           writeResponse(
             {
@@ -852,10 +822,7 @@ export class McpStdioServer {
       this.stdinEnded = true;
       if (flushTrailing && remaining.length > 0) {
         const lowerRem = remaining.toLowerCase();
-        if (
-          !lowerRem.startsWith("content-length:") &&
-          !lowerRem.startsWith("content-type:")
-        ) {
+        if (!lowerRem.startsWith("content-length:") && !lowerRem.startsWith("content-type:")) {
           dispatchRawJson(remaining, false);
         }
       }

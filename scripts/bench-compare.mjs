@@ -24,7 +24,15 @@ import { fileURLToPath } from "node:url";
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function parseArgs(argv) {
-  const opts = { repo: rootDir, rounds: 60, passes: 1, json: "", markdown: false, only: "", specs: [] };
+  const opts = {
+    repo: rootDir,
+    rounds: 60,
+    passes: 1,
+    json: "",
+    markdown: false,
+    only: "",
+    specs: [],
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--repo") opts.repo = path.resolve(argv[++i]);
@@ -42,7 +50,9 @@ function parseArgs(argv) {
     }
   }
   if (opts.specs.length === 0) {
-    console.error("Usage: bench-compare.mjs [--repo <dir>] [--rounds <n>] [--passes <n>] [--only <text>] [--json <file>] [--markdown] <name>::<command>[::<arg>...] ...");
+    console.error(
+      "Usage: bench-compare.mjs [--repo <dir>] [--rounds <n>] [--passes <n>] [--only <text>] [--json <file>] [--markdown] <name>::<command>[::<arg>...] ...",
+    );
     process.exit(1);
   }
   return opts;
@@ -52,7 +62,9 @@ const opts = parseArgs(process.argv.slice(2));
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 if (!process.versions.bun) {
-  console.error("Run this script with Bun (bun scripts/bench-compare.mjs ...): it reads the CPU time and peak memory of each server from Bun.spawn.");
+  console.error(
+    "Run this script with Bun (bun scripts/bench-compare.mjs ...): it reads the CPU time and peak memory of each server from Bun.spawn.",
+  );
   process.exit(1);
 }
 
@@ -125,12 +137,19 @@ class Client {
 const repo = opts.repo;
 const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "bf-bench-compare-"));
 const editFile = path.join(scratch, "edit.ts");
-const editBody = ["const a = 1;", ...Array.from({ length: 400 }, (_, i) => `export const v${i} = ${i};`), "const z = 1;", ""].join("\n");
+const editBody = [
+  "const a = 1;",
+  ...Array.from({ length: 400 }, (_, i) => `export const v${i} = ${i};`),
+  "const z = 1;",
+  "",
+].join("\n");
 
 // Largest source files of the repository, for the outline and slice scenarios
 const sourceFiles = [];
 for (const dir of ["src/tools", "src/utils", "src"]) {
-  for (const entry of await fs.readdir(path.join(repo, dir), { withFileTypes: true }).catch(() => [])) {
+  for (const entry of await fs
+    .readdir(path.join(repo, dir), { withFileTypes: true })
+    .catch(() => [])) {
     if (!entry.isFile() || !entry.name.endsWith(".ts")) continue;
     const rel = `${dir}/${entry.name}`;
     sourceFiles.push({ rel, size: (await fs.stat(path.join(repo, rel))).size });
@@ -145,38 +164,132 @@ if (bigFiles.length < 3) {
 
 const text = (pattern, extra = {}) => ({ type: "text", pattern, ...extra });
 const allScenarios = [
-  ["search: 1 text query, one folder", () => ["batch_search", { cwd: repo, queries: [text("resolveHostKind", { path: "src" })] }]],
-  ["search: 1 text query, whole repo", () => ["batch_search", { cwd: repo, queries: [text("resolveHostKind")] }]],
-  ["search: 1 case-insensitive text query", () => ["batch_search", { cwd: repo, queries: [text("resolvehostkind", { caseSensitive: false })] }]],
-  ["search: 1 regex query, one folder", () => ["batch_search", { cwd: repo, queries: [{ type: "regex", pattern: "export (async )?function \\w+Snapshot", path: "src" }] }]],
-  ["search: 6 text queries", () => ["batch_search", { cwd: repo, queries: [
-    text("resolveHostKind", { path: "src" }),
-    text("buildWorkspaceSnapshot", { path: "src" }),
-    text("TOOLS"),
-    text("execBinaryAsync", { path: "src/utils" }),
-    text("tools/list", { path: "test" }),
-    text("node:child_process", { path: "scripts" }),
-  ] }]],
-  ["search: 3 text + 3 regex queries", () => ["batch_search", { cwd: repo, queries: [
-    text("resolveHostKind", { path: "src" }),
-    { type: "regex", pattern: "export (async )?function \\w+Snapshot", path: "src" },
-    text("TOOLS"),
-    { type: "regex", pattern: "process\\.env\\.[A-Z_]+", path: "src/utils" },
-    text("tools/list", { path: "test" }),
-    { type: "regex", pattern: "^import .* from \"node:", path: "scripts" },
-  ] }]],
-  ["search: glob + git status", () => ["batch_search", { cwd: repo, queries: [{ type: "glob", pattern: "src/**/*.ts" }, { type: "git", pattern: "status --short" }] }]],
+  [
+    "search: 1 text query, one folder",
+    () => ["batch_search", { cwd: repo, queries: [text("resolveHostKind", { path: "src" })] }],
+  ],
+  [
+    "search: 1 text query, whole repo",
+    () => ["batch_search", { cwd: repo, queries: [text("resolveHostKind")] }],
+  ],
+  [
+    "search: 1 case-insensitive text query",
+    () => [
+      "batch_search",
+      { cwd: repo, queries: [text("resolvehostkind", { caseSensitive: false })] },
+    ],
+  ],
+  [
+    "search: 1 regex query, one folder",
+    () => [
+      "batch_search",
+      {
+        cwd: repo,
+        queries: [{ type: "regex", pattern: "export (async )?function \\w+Snapshot", path: "src" }],
+      },
+    ],
+  ],
+  [
+    "search: 6 text queries",
+    () => [
+      "batch_search",
+      {
+        cwd: repo,
+        queries: [
+          text("resolveHostKind", { path: "src" }),
+          text("buildWorkspaceSnapshot", { path: "src" }),
+          text("TOOLS"),
+          text("execBinaryAsync", { path: "src/utils" }),
+          text("tools/list", { path: "test" }),
+          text("node:child_process", { path: "scripts" }),
+        ],
+      },
+    ],
+  ],
+  [
+    "search: 3 text + 3 regex queries",
+    () => [
+      "batch_search",
+      {
+        cwd: repo,
+        queries: [
+          text("resolveHostKind", { path: "src" }),
+          { type: "regex", pattern: "export (async )?function \\w+Snapshot", path: "src" },
+          text("TOOLS"),
+          { type: "regex", pattern: "process\\.env\\.[A-Z_]+", path: "src/utils" },
+          text("tools/list", { path: "test" }),
+          { type: "regex", pattern: '^import .* from "node:', path: "scripts" },
+        ],
+      },
+    ],
+  ],
+  [
+    "search: glob + git status",
+    () => [
+      "batch_search",
+      {
+        cwd: repo,
+        queries: [
+          { type: "glob", pattern: "src/**/*.ts" },
+          { type: "git", pattern: "status --short" },
+        ],
+      },
+    ],
+  ],
   ["outline: 3 largest source files", () => ["quick_outline", { cwd: repo, paths: bigFiles }]],
-  ["read: outline + 3 line ranges", () => ["read_slices", { cwd: repo, outlines: [bigFiles[0]], lineRanges: bigFiles.map((p) => `${p}:100-160`) }]],
-  ["edit: 2 hunks in one file", (i) => ["apply_edits", { cwd: scratch, edits: [{ path: "edit.ts", hunks: i % 2 === 0
-    ? [{ target: "const a = 1;", replacement: "const a = 2;" }, { target: "const z = 1;", replacement: "const z = 2;" }]
-    : [{ target: "const a = 2;", replacement: "const a = 1;" }, { target: "const z = 2;", replacement: "const z = 1;" }] }] }]],
-  ["checks: 2 shell commands", () => ["run_checks", { cwd: scratch, commands: [{ name: "echo", command: "echo ok" }, { name: "true", command: "true" }] }]],
+  [
+    "read: outline + 3 line ranges",
+    () => [
+      "read_slices",
+      { cwd: repo, outlines: [bigFiles[0]], lineRanges: bigFiles.map((p) => `${p}:100-160`) },
+    ],
+  ],
+  [
+    "edit: 2 hunks in one file",
+    (i) => [
+      "apply_edits",
+      {
+        cwd: scratch,
+        edits: [
+          {
+            path: "edit.ts",
+            hunks:
+              i % 2 === 0
+                ? [
+                    { target: "const a = 1;", replacement: "const a = 2;" },
+                    { target: "const z = 1;", replacement: "const z = 2;" },
+                  ]
+                : [
+                    { target: "const a = 2;", replacement: "const a = 1;" },
+                    { target: "const z = 2;", replacement: "const z = 1;" },
+                  ],
+          },
+        ],
+      },
+    ],
+  ],
+  [
+    "checks: 2 shell commands",
+    () => [
+      "run_checks",
+      {
+        cwd: scratch,
+        commands: [
+          { name: "echo", command: "echo ok" },
+          { name: "true", command: "true" },
+        ],
+      },
+    ],
+  ],
 ];
 
 const scenarios = allScenarios.filter(([label]) => label.includes(opts.only));
 
-const initialize = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "bench-compare", version: "1" } };
+const initialize = {
+  protocolVersion: "2025-06-18",
+  capabilities: {},
+  clientInfo: { name: "bench-compare", version: "1" },
+};
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function measure(spec) {
@@ -209,7 +322,16 @@ async function measure(spec) {
   await pause(300);
   const idleRssMb = rssMb(client.pid);
 
-  const row = { name: spec.name, command: spec.cmd.join(" "), startMs, schemaBytes, idleRssMb, startPeakRssMb: idleStart.peakRssMb, startCpuMs: idleStart.cpuUserMs + idleStart.cpuSysMs, scenarios: {} };
+  const row = {
+    name: spec.name,
+    command: spec.cmd.join(" "),
+    startMs,
+    schemaBytes,
+    idleRssMb,
+    startPeakRssMb: idleStart.peakRssMb,
+    startCpuMs: idleStart.cpuUserMs + idleStart.cpuSysMs,
+    scenarios: {},
+  };
   const callsStarted = performance.now();
   for (const [label, make] of scenarios) {
     const times = [];
@@ -220,7 +342,11 @@ async function measure(spec) {
       times.push(res.took);
       bytes = res.bytes;
     }
-    row.scenarios[label] = { firstMs: times[0], medianMs: median(times.slice(Math.min(5, times.length - 1))), bytes };
+    row.scenarios[label] = {
+      firstMs: times[0],
+      medianMs: median(times.slice(Math.min(5, times.length - 1))),
+      bytes,
+    };
   }
   row.callsWallMs = performance.now() - callsStarted;
   row.calls = scenarios.length * opts.rounds;
@@ -235,7 +361,9 @@ function combine(passRows) {
   const merge = (values) => {
     if (typeof values[0] === "number") return median(values);
     if (values[0] && typeof values[0] === "object") {
-      return Object.fromEntries(Object.keys(values[0]).map((key) => [key, merge(values.map((v) => v[key]))]));
+      return Object.fromEntries(
+        Object.keys(values[0]).map((key) => [key, merge(values.map((v) => v[key]))]),
+      );
     }
     return values[0];
   };
@@ -247,13 +375,29 @@ for (let pass = 0; pass < opts.passes; pass++) {
   for (let k = 0; k < opts.specs.length; k++) {
     const index = (k + pass) % opts.specs.length;
     passes[index].push(await measure(opts.specs[index]));
-    process.stderr.write(`done: ${opts.specs[index].name}${opts.passes > 1 ? ` (pass ${pass + 1}/${opts.passes})` : ""}\n`);
+    process.stderr.write(
+      `done: ${opts.specs[index].name}${opts.passes > 1 ? ` (pass ${pass + 1}/${opts.passes})` : ""}\n`,
+    );
   }
 }
 const results = passes.map(combine);
 await fs.rm(scratch, { recursive: true, force: true });
 
-if (opts.json) await fs.writeFile(opts.json, JSON.stringify({ repo, rounds: opts.rounds, passes: opts.passes, platform: `${process.platform} ${process.arch}`, results }, null, 1));
+if (opts.json)
+  await fs.writeFile(
+    opts.json,
+    JSON.stringify(
+      {
+        repo,
+        rounds: opts.rounds,
+        passes: opts.passes,
+        platform: `${process.platform} ${process.arch}`,
+        results,
+      },
+      null,
+      1,
+    ),
+  );
 
 const f1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : "n/a");
 const f0 = (x) => (Number.isFinite(x) ? x.toFixed(0) : "n/a");
@@ -261,7 +405,10 @@ const rows = [
   ["Start + handshake (ms)", (r) => f1(r.startMs)],
   ...scenarios.map(([label]) => [`${label} (ms)`, (r) => f1(r.scenarios[label].medianMs)]),
   [`All ${results[0].calls} calls, wall time (s)`, (r) => (r.callsWallMs / 1000).toFixed(2)],
-  ["CPU time, user + system, incl. child processes (s)", (r) => ((r.cpuUserMs + r.cpuSysMs) / 1000).toFixed(2)],
+  [
+    "CPU time, user + system, incl. child processes (s)",
+    (r) => ((r.cpuUserMs + r.cpuSysMs) / 1000).toFixed(2),
+  ],
   ["CPU time per call (ms)", (r) => f1((r.cpuUserMs + r.cpuSysMs) / r.calls)],
   ["CPU time of a start + handshake (ms)", (r) => f0(r.startCpuMs)],
   ["Memory after a start + handshake, peak (MB)", (r) => f0(r.startPeakRssMb)],
@@ -276,5 +423,6 @@ if (opts.markdown) {
 } else {
   const width = Math.max(...rows.map(([label]) => label.length)) + 2;
   console.log("".padEnd(width) + results.map((r) => r.name.padStart(22)).join(""));
-  for (const [label, get] of rows) console.log(label.padEnd(width) + results.map((r) => get(r).padStart(22)).join(""));
+  for (const [label, get] of rows)
+    console.log(label.padEnd(width) + results.map((r) => get(r).padStart(22)).join(""));
 }

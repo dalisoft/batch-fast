@@ -14,11 +14,11 @@
 // BATCH_FAST_TOOLS=<list> (tool subset, read by the server).
 import {
   BUN_ISOLATION_ARGS,
-  MCP_SERVER_PATH,
   buildSnapshot,
   bunCommand,
   bunServerEnv,
   loadHostRules,
+  MCP_SERVER_PATH,
 } from "./shared.mjs";
 
 export const SERVER_NAME = "batch-fast";

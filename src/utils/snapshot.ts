@@ -1,4 +1,4 @@
-import { promises as fs, type Dirent } from "node:fs";
+import { type Dirent, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
@@ -122,10 +122,7 @@ async function resolveNestedRepoInfo(
  * root-relative). Returns null for an untracked/ignored directory entry that is the workspace
  * itself or one of its ancestors, i.e. git reports the whole workspace as untracked.
  */
-export function toWorkspaceRelativeStatusLine(
-  line: string,
-  nestingDepth: number,
-): string | null {
+export function toWorkspaceRelativeStatusLine(line: string, nestingDepth: number): string | null {
   if (nestingDepth <= 0 || line.length < 4) return line;
   let containsWorkspace = false;
   const strip = (p: string): string => {
@@ -143,9 +140,7 @@ export function toWorkspaceRelativeStatusLine(
   const code = line.slice(0, 2);
   const rawBody = line.slice(3);
   const isRenameOrCopy = code[0] === "R" || code[0] === "C";
-  const rest = isRenameOrCopy
-    ? rawBody.split(" -> ").map(strip).join(" -> ")
-    : strip(rawBody);
+  const rest = isRenameOrCopy ? rawBody.split(" -> ").map(strip).join(" -> ") : strip(rawBody);
   if (containsWorkspace && (code === "??" || code === "!!")) return null;
   return `${line.slice(0, 3)}${rest}`;
 }
@@ -194,11 +189,12 @@ async function getGitSummary(
     }),
     // Nested only: does HEAD contain the workspace directory at all? (single tree lookup)
     isNested
-      ? gitExec(
-          "git",
-          [...HARDENED_GIT_BASE_ARGS, "rev-parse", "--verify", "--quiet", "HEAD:./"],
-          { cwd: workspaceDir, timeoutMs, maxOutputBytes: 256, env: gitEnv },
-        )
+      ? gitExec("git", [...HARDENED_GIT_BASE_ARGS, "rev-parse", "--verify", "--quiet", "HEAD:./"], {
+          cwd: workspaceDir,
+          timeoutMs,
+          maxOutputBytes: 256,
+          env: gitEnv,
+        })
       : null,
   ]);
 
@@ -421,9 +417,7 @@ const SNAPSHOT_HOME_ROOT_SKIP_DIRS = new Set([
   "system",
 ]);
 
-const DEFAULT_IGNORE_DIRS_LOWER = new Set(
-  [...DEFAULT_IGNORE_DIRS].map((d) => d.toLowerCase()),
-);
+const DEFAULT_IGNORE_DIRS_LOWER = new Set([...DEFAULT_IGNORE_DIRS].map((d) => d.toLowerCase()));
 
 const SNAPSHOT_COLLAPSE_DIRS_LOWER = new Set(
   [...SNAPSHOT_COLLAPSE_DIRS].map((d) => d.toLowerCase()),
@@ -450,8 +444,7 @@ function isSystemUserParentPath(p: string): boolean {
 function normalizePathForCompare(p: string): string {
   const resolved = path.resolve(p);
   const root = path.parse(resolved).root;
-  const trimmed =
-    resolved.length > root.length ? resolved.replace(/[\\/]+$/, "") : resolved;
+  const trimmed = resolved.length > root.length ? resolved.replace(/[\\/]+$/, "") : resolved;
   return process.platform === "win32" || process.platform === "darwin"
     ? trimmed.toLowerCase()
     : trimmed;
@@ -475,9 +468,7 @@ export async function isHomeOrSystemRoot(
   if (isSystemUserParentPath(resolved)) return true;
 
   const isFullAbsPath = (p: string): boolean =>
-    process.platform === "win32"
-      ? /^(?:[A-Za-z]:[\\/]|\\\\[^\\])/.test(p)
-      : path.isAbsolute(p);
+    process.platform === "win32" ? /^(?:[A-Za-z]:[\\/]|\\\\[^\\])/.test(p) : path.isAbsolute(p);
   const driveHome =
     process.platform === "win32" &&
     typeof env.HOMEDRIVE === "string" &&
@@ -626,28 +617,18 @@ async function getTwoLevelTree(
   deadlineMs: number,
 ): Promise<string | null> {
   if (!topRes.ok) {
-    return topRes.timedOut
-      ? "Layout (2 levels):\n  ... (scan timed out)"
-      : null;
+    return topRes.timedOut ? "Layout (2 levels):\n  ... (scan timed out)" : null;
   }
   const topEntries = topRes.value;
 
   const filteredTop = topEntries
     .filter(
-      (e) =>
-        !shouldSkipSnapshotEntry(
-          e.name,
-          e.isDirectory(),
-          e.isSymbolicLink(),
-          isHomeRoot,
-        ),
+      (e) => !shouldSkipSnapshotEntry(e.name, e.isDirectory(), e.isSymbolicLink(), isHomeRoot),
     )
     .sort((a, b) => {
       if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1;
-      const aCollapse =
-        a.isDirectory() && SNAPSHOT_COLLAPSE_DIRS_LOWER.has(a.name.toLowerCase());
-      const bCollapse =
-        b.isDirectory() && SNAPSHOT_COLLAPSE_DIRS_LOWER.has(b.name.toLowerCase());
+      const aCollapse = a.isDirectory() && SNAPSHOT_COLLAPSE_DIRS_LOWER.has(a.name.toLowerCase());
+      const bCollapse = b.isDirectory() && SNAPSHOT_COLLAPSE_DIRS_LOWER.has(b.name.toLowerCase());
       if (aCollapse !== bCollapse) return aCollapse ? 1 : -1;
       return a.name.localeCompare(b.name);
     });
@@ -662,11 +643,7 @@ async function getTwoLevelTree(
   // a 1-level listing avoids 20+ slow OS/NTFS directory scans and scan timeouts on startup.
   if (isHomeRoot) {
     for (const entry of shownTop) {
-      lines.push(
-        entry.isDirectory()
-          ? `  ${entry.name}/`
-          : `  ${shortEntryName(entry.name)}`,
-      );
+      lines.push(entry.isDirectory() ? `  ${entry.name}/` : `  ${shortEntryName(entry.name)}`);
     }
     if (filteredTop.length > maxTop) {
       lines.push(`  ... (+${filteredTop.length - maxTop} more top-level entries)`);
@@ -824,14 +801,8 @@ async function detectManifestsInDir(
           pkg.scripts && typeof pkg.scripts === "object" && !Array.isArray(pkg.scripts)
             ? Object.keys(pkg.scripts as Record<string, unknown>).slice(0, 12)
             : [];
-        const label = pkgName
-          ? `${prefix}package.json (${pkgName})`
-          : `${prefix}package.json`;
-        hints.push(
-          scriptNames.length > 0
-            ? `${label} scripts: ${scriptNames.join(", ")}`
-            : label,
-        );
+        const label = pkgName ? `${prefix}package.json (${pkgName})` : `${prefix}package.json`;
+        hints.push(scriptNames.length > 0 ? `${label} scripts: ${scriptNames.join(", ")}` : label);
       } catch {
         // not present
       }
@@ -852,11 +823,7 @@ async function detectManifestsInDir(
               if (targets.length >= 10) break;
             }
           }
-          hints.push(
-            targets.length > 0
-              ? `${name} targets: ${targets.join(", ")}`
-              : name,
-          );
+          hints.push(targets.length > 0 ? `${name} targets: ${targets.join(", ")}` : name);
           break;
         } catch {
           // not present
@@ -871,9 +838,7 @@ async function detectManifestsInDir(
         const raw = await fs.readFile(path.join(dirPath, "pom.xml"), "utf8");
         const stripped = raw.replace(/<parent>[\s\S]*?<\/parent>/i, "");
         const m = /<artifactId>\s*([^<\s]+)\s*<\/artifactId>/i.exec(stripped);
-        hints.push(
-          m?.[1] ? `${prefix}pom.xml (${m[1]}, maven)` : `${prefix}pom.xml (maven)`,
-        );
+        hints.push(m?.[1] ? `${prefix}pom.xml (${m[1]}, maven)` : `${prefix}pom.xml (maven)`);
       } catch {
         // not present
       }
@@ -920,9 +885,7 @@ async function detectManifestsInDir(
       try {
         const raw = await fs.readFile(path.join(dirPath, "Cargo.toml"), "utf8");
         const isWorkspace = /\[workspace\]/.test(raw);
-        hints.push(
-          isWorkspace ? `${prefix}Cargo.toml (workspace)` : `${prefix}Cargo.toml`,
-        );
+        hints.push(isWorkspace ? `${prefix}Cargo.toml (workspace)` : `${prefix}Cargo.toml`);
       } catch {
         // not present
       }
@@ -996,14 +959,13 @@ async function getProjectManifestSummary(
   subHints.sort();
   const allHints = [...rootHints, ...subHints];
   if (allHints.length === 0) return null;
-  return `Project:\n${allHints.slice(0, 6).map((h) => `  - ${h}`).join("\n")}`;
+  return `Project:\n${allHints
+    .slice(0, 6)
+    .map((h) => `  - ${h}`)
+    .join("\n")}`;
 }
 
-function fitSectionToChars(
-  section: string,
-  budget: number,
-  marker: string,
-): string {
+function fitSectionToChars(section: string, budget: number, marker: string): string {
   if (!Number.isFinite(budget) || budget <= 0) return "";
   const limit = Math.trunc(budget);
   if (limit <= 0) return "";
@@ -1020,11 +982,7 @@ function fitSectionToChars(
   return `${trimmed}\n${marker}`;
 }
 
-function fitSectionToBytes(
-  section: string,
-  budgetBytes: number,
-  marker: string,
-): string {
+function fitSectionToBytes(section: string, budgetBytes: number, marker: string): string {
   if (!Number.isFinite(budgetBytes) || budgetBytes <= 0) return "";
   const limit = Math.trunc(budgetBytes);
   if (limit <= 0) return "";
@@ -1040,9 +998,7 @@ function fitSectionToBytes(
     trimmed = trimmed.slice(0, lastNl);
   }
   const result = `${trimmed}\n${marker}`;
-  return Buffer.byteLength(result, "utf8") <= limit
-    ? result
-    : sliceUtf8Bytes(result, limit);
+  return Buffer.byteLength(result, "utf8") <= limit ? result : sliceUtf8Bytes(result, limit);
 }
 
 export async function buildWorkspaceSnapshot(
@@ -1071,10 +1027,7 @@ export async function buildWorkspaceSnapshot(
   const gitPromise = getGitSummary(workspaceDir, gitTimeoutMs, options.gitExec);
   const [isHomeRoot, topRes] = await Promise.all([
     isHomeOrSystemRoot(workspaceDir, scanDeadline),
-    raceWithDeadline(
-      fs.readdir(workspaceDir, { withFileTypes: true }),
-      scanDeadline,
-    ),
+    raceWithDeadline(fs.readdir(workspaceDir, { withFileTypes: true }), scanDeadline),
   ]);
 
   const [gitSummary, treeSummary, projectSummary] = await Promise.all([
@@ -1084,8 +1037,8 @@ export async function buildWorkspaceSnapshot(
   ]);
 
   const header = `[batch-fast startup snapshot] Workspace: ${workspaceDir}`;
-  const sections = [header, gitSummary, projectSummary, treeSummary].filter(
-    (s): s is string => Boolean(s),
+  const sections = [header, gitSummary, projectSummary, treeSummary].filter((s): s is string =>
+    Boolean(s),
   );
 
   if (sections.length <= 1) return null;
@@ -1108,8 +1061,7 @@ export async function buildWorkspaceSnapshot(
   // Allocate per-section UTF-8 byte budgets so a large dirty git status or CJK paths
   // cannot erase Project or Layout while keeping total output <= maxBytes and <= maxChars.
   const remainingAfterHeader = maxBytes - headerBytes;
-  const nonEmptyCount =
-    (gitSummary ? 1 : 0) + (projectSummary ? 1 : 0) + (treeSummary ? 1 : 0);
+  const nonEmptyCount = (gitSummary ? 1 : 0) + (projectSummary ? 1 : 0) + (treeSummary ? 1 : 0);
   const availableForBodies = remainingAfterHeader - nonEmptyCount; // reserve \n separators
 
   let projectPart = "";
@@ -1136,11 +1088,7 @@ export async function buildWorkspaceSnapshot(
     const gitCap = treeSummary
       ? Math.min(gitBytes, Math.max(100, Math.floor(budgetLeft * 0.48)))
       : budgetLeft;
-    gitPart = fitSectionToBytes(
-      gitSummary,
-      Math.min(budgetLeft, gitCap),
-      "  ... [git capped]",
-    );
+    gitPart = fitSectionToBytes(gitSummary, Math.min(budgetLeft, gitCap), "  ... [git capped]");
     budgetLeft -= Buffer.byteLength(gitPart, "utf8");
   }
 
@@ -1149,9 +1097,7 @@ export async function buildWorkspaceSnapshot(
     budgetLeft -= Buffer.byteLength(treePart, "utf8");
   }
 
-  let assembled = [header, gitPart, projectPart, treePart]
-    .filter(Boolean)
-    .join("\n");
+  let assembled = [header, gitPart, projectPart, treePart].filter(Boolean).join("\n");
   if (assembled.length > maxChars) {
     assembled = fitSectionToChars(assembled, maxChars, suffix);
   }

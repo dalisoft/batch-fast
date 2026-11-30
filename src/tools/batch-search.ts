@@ -1,22 +1,20 @@
 import { isUtf8 } from "node:buffer";
-import { closeSync, fstatSync, openSync, promises as fs, readSync } from "node:fs";
+import { closeSync, promises as fs, fstatSync, openSync, readSync } from "node:fs";
 import path from "node:path";
 import {
+  type CorruptedItem,
   formatCorruptedArrayError,
   isPlainObject,
   parseMaybeJsonArray,
   TOOL_VALIDATION_EXAMPLES,
   withValidationExample,
-  type CorruptedItem,
 } from "../utils/arg-validation.js";
 import {
+  type ExecResult,
   execBinaryAsync,
   isRipgrepAvailable,
   withNonInteractiveGitEnv,
-  type ExecResult,
 } from "../utils/exec-utils.js";
-import { rankFuzzyPaths } from "../utils/fuzzy-match.js";
-import { listSearchableFiles, type SearchableFilesResult } from "../utils/ignore-walk.js";
 import {
   DEFAULT_IGNORE_DIRS,
   globToRegExp,
@@ -25,6 +23,8 @@ import {
   toPosixPath,
   walkFiles,
 } from "../utils/fs-utils.js";
+import { rankFuzzyPaths } from "../utils/fuzzy-match.js";
+import { listSearchableFiles, type SearchableFilesResult } from "../utils/ignore-walk.js";
 import {
   computeWaterFillBudgets,
   DEFAULT_INLINE_MAX_BYTES,
@@ -146,9 +146,7 @@ const GIT_NO_INDEX_FLAG = "--no-index";
 const GIT_NO_INDEX_MIN_PREFIX = "--no-i".length;
 
 function isGitNoIndexFlag(flagName: string): boolean {
-  return (
-    flagName.length >= GIT_NO_INDEX_MIN_PREFIX && GIT_NO_INDEX_FLAG.startsWith(flagName)
-  );
+  return flagName.length >= GIT_NO_INDEX_MIN_PREFIX && GIT_NO_INDEX_FLAG.startsWith(flagName);
 }
 
 const ALLOWED_BRANCH_BOOL_FLAGS = new Set([
@@ -165,22 +163,11 @@ const ALLOWED_BRANCH_BOOL_FLAGS = new Set([
   "--quiet",
 ]);
 
-const ALLOWED_BRANCH_EQ_ONLY_OPTIONAL_FLAGS = new Set([
-  "--abbrev",
-  "--color",
-  "--column",
-]);
+const ALLOWED_BRANCH_EQ_ONLY_OPTIONAL_FLAGS = new Set(["--abbrev", "--color", "--column"]);
 
-const ALLOWED_BRANCH_COMMIT_OPTIONAL_FLAGS = new Set([
-  "--merged",
-  "--no-merged",
-]);
+const ALLOWED_BRANCH_COMMIT_OPTIONAL_FLAGS = new Set(["--merged", "--no-merged"]);
 
-const ALLOWED_BRANCH_COMMIT_VALUE_FLAGS = new Set([
-  "--contains",
-  "--no-contains",
-  "--points-at",
-]);
+const ALLOWED_BRANCH_COMMIT_VALUE_FLAGS = new Set(["--contains", "--no-contains", "--points-at"]);
 
 const ALLOWED_BRANCH_VALUE_FLAGS = new Set([
   "--contains",
@@ -200,21 +187,11 @@ const ALLOWED_TAG_BOOL_FLAGS = new Set([
   "--no-column",
 ]);
 
-const ALLOWED_TAG_EQ_ONLY_OPTIONAL_FLAGS = new Set([
-  "--color",
-  "--column",
-]);
+const ALLOWED_TAG_EQ_ONLY_OPTIONAL_FLAGS = new Set(["--color", "--column"]);
 
-const ALLOWED_TAG_COMMIT_OPTIONAL_FLAGS = new Set([
-  "--merged",
-  "--no-merged",
-]);
+const ALLOWED_TAG_COMMIT_OPTIONAL_FLAGS = new Set(["--merged", "--no-merged"]);
 
-const ALLOWED_TAG_COMMIT_VALUE_FLAGS = new Set([
-  "--contains",
-  "--no-contains",
-  "--points-at",
-]);
+const ALLOWED_TAG_COMMIT_VALUE_FLAGS = new Set(["--contains", "--no-contains", "--points-at"]);
 
 const ALLOWED_TAG_VALUE_FLAGS = new Set([
   "--contains",
@@ -285,9 +262,7 @@ export function validateReadonlyGitArgs(pattern: string): string[] {
 
   const subcmd = tokens[0]!;
   if (subcmd.startsWith("-")) {
-    throw new Error(
-      `Git query must start with a read-only subcommand (got '${subcmd}')`,
-    );
+    throw new Error(`Git query must start with a read-only subcommand (got '${subcmd}')`);
   }
   if (!READONLY_GIT_SUBCOMMANDS.has(subcmd)) {
     throw new Error(
@@ -354,9 +329,7 @@ export function validateReadonlyGitArgs(pattern: string): string[] {
       if (expectNonFlagCommit) {
         expectNonFlagCommit = false;
         if (arg.startsWith("-")) {
-          throw new Error(
-            `Expected commit ref after commit filter flag (got '${arg}')`,
-          );
+          throw new Error(`Expected commit ref after commit filter flag (got '${arg}')`);
         }
         continue;
       }
@@ -425,9 +398,7 @@ export function validateReadonlyGitArgs(pattern: string): string[] {
       if (expectNonFlagCommit) {
         expectNonFlagCommit = false;
         if (arg.startsWith("-")) {
-          throw new Error(
-            `Expected commit ref after commit filter flag (got '${arg}')`,
-          );
+          throw new Error(`Expected commit ref after commit filter flag (got '${arg}')`);
         }
         continue;
       }
@@ -505,9 +476,7 @@ export function validateReadonlyGitArgs(pattern: string): string[] {
           (remoteSubcmd === "show" && arg === "-n") ||
           (remoteSubcmd === "get-url" && (arg === "--push" || arg === "--all"));
         if (!okFlag) {
-          throw new Error(
-            `Flag '${arg}' is not allowed for read-only git remote ${remoteSubcmd}`,
-          );
+          throw new Error(`Flag '${arg}' is not allowed for read-only git remote ${remoteSubcmd}`);
         }
       } else if (
         arg.includes("://") ||
@@ -577,7 +546,8 @@ function resolveFileTypeGlobs(fileType?: string): string[] | null {
 
 function fileTypeMatcher(fileType?: string): (file: string) => boolean {
   const matchers = (resolveFileTypeGlobs(fileType) ?? []).map(globToRegExp);
-  return (file) => matchers.length === 0 || matchers.some((matcher) => matcher.test(path.basename(file)));
+  return (file) =>
+    matchers.length === 0 || matchers.some((matcher) => matcher.test(path.basename(file)));
 }
 
 interface SearchLine {
@@ -676,7 +646,12 @@ async function runTextOrRegexWithRg(
   searchRoot: string,
   baseCwd: string,
   budget: QueryBudgetContext,
-): Promise<{ files: FileMatches[]; totalMatches: number; truncated: boolean; budgetExceeded?: boolean }> {
+): Promise<{
+  files: FileMatches[];
+  totalMatches: number;
+  truncated: boolean;
+  budgetExceeded?: boolean;
+}> {
   const maxResults = clampInt(query.maxResults, 1, 200, 40);
   const contextLines = clampInt(query.contextLines, 0, MAX_CONTEXT_LINES, 0);
   const summary = query.outputMode === "count" || query.outputMode === "files_with_matches";
@@ -749,15 +724,13 @@ async function runTextOrRegexWithRg(
         : relNative
     : searchRoot;
   const rootSegments = isInsideBaseCwd
-    ? (relRoot ? relRoot.split("/") : [])
+    ? relRoot
+      ? relRoot.split("/")
+      : []
     : toPosixPath(searchRoot).split("/").filter(Boolean);
-  const positiveGlob =
-    query.glob && !query.glob.startsWith("!") ? query.glob : null;
+  const positiveGlob = query.glob && !query.glob.startsWith("!") ? query.glob : null;
   for (const dir of RG_DEFAULT_EXCLUDED_DIRS) {
-    if (
-      !rootSegments.includes(dir) &&
-      !(positiveGlob && globTargetsDir(positiveGlob, dir))
-    ) {
+    if (!rootSegments.includes(dir) && !(positiveGlob && globTargetsDir(positiveGlob, dir))) {
       args.push(`--glob=!**/${dir}/**`);
     }
   }
@@ -841,7 +814,11 @@ async function runTextOrRegexWithRg(
         pos = nul + 1;
       }
       if (!rawFile || !matchesType(rawFile)) continue;
-      files.push({ file: relativeFile(baseCwd, rawFile), lines: [], count: Number.isFinite(count) ? count : 0 });
+      files.push({
+        file: relativeFile(baseCwd, rawFile),
+        lines: [],
+        count: Number.isFinite(count) ? count : 0,
+      });
     }
     files.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
     return {
@@ -891,7 +868,9 @@ async function runTextOrRegexWithRg(
       if (ev.type !== "match" && ev.type !== "context" && ev.type !== "end") continue;
       const rawFile =
         ev.data?.path?.text ??
-        (ev.data?.path?.bytes ? Buffer.from(ev.data.path.bytes, "base64").toString("utf8") : undefined);
+        (ev.data?.path?.bytes
+          ? Buffer.from(ev.data.path.bytes, "base64").toString("utf8")
+          : undefined);
       if (ev.type === "end") {
         if (stats && rawFile) {
           stats.endedFiles.add(relativeFile(baseCwd, rawFile));
@@ -974,7 +953,6 @@ async function runTextOrRegexWithRg(
     }
   };
 
-
   if (isFileTarget) {
     // Single-file searches have no multi-file thread ordering nondeterminism;
     // skip the counting pass to avoid spawning rg twice.
@@ -1020,11 +998,7 @@ async function runTextOrRegexWithRg(
       // while (a complete answer is still used); only briefly when other queries were running
       if (attempt.timedOut && attemptBudgetMs > RG_SINGLE_PASS_TIMEOUT_MS) {
         markSlowRgRoot(slowRootKey, ranAlone() ? RG_SLOW_ROOT_TTL_MS : BUSY_ROOT_TTL_MS);
-      } else if (
-        !cutShort(attempt) &&
-        attempt.durationMs > RG_SINGLE_PASS_SLOW_MS &&
-        ranAlone()
-      ) {
+      } else if (!cutShort(attempt) && attempt.durationMs > RG_SINGLE_PASS_SLOW_MS && ranAlone()) {
         markSlowRgRoot(slowRootKey, RG_SLOW_ROOT_TTL_MS);
       }
       const stats: JsonPassStats = {
@@ -1174,10 +1148,7 @@ async function runTextOrRegexWithRg(
       if (line.isMatch) {
         if (kept === budget) {
           truncated = true;
-          if (
-            lastKeptMatchLine !== -1 &&
-            line.lineNumber <= lastKeptMatchLine + contextLines
-          ) {
+          if (lastKeptMatchLine !== -1 && line.lineNumber <= lastKeptMatchLine + contextLines) {
             lines.push({ lineNumber: line.lineNumber, text: line.text, isMatch: false });
           }
           continue;
@@ -1211,18 +1182,15 @@ function* multilineMatches(content: string, regex: RegExp): Generator<RegExpMatc
     if (start === content.length && (content.length === 0 || content.endsWith("\n"))) break;
     if (match[0] === "") {
       // Match rg's CRLF boundaries and omit empty matches adjacent to the prior match.
-      if (start === previousEnd || (content[start - 1] === "\r" && content[start] === "\n")) continue;
+      if (start === previousEnd || (content[start - 1] === "\r" && content[start] === "\n"))
+        continue;
     }
     previousEnd = start + match[0].length;
     yield match;
   }
 }
 
-function multilineMatchLines(
-  content: string,
-  regex: RegExp,
-  limit: number,
-): MatchedLineInfo[] {
+function multilineMatchLines(content: string, regex: RegExp, limit: number): MatchedLineInfo[] {
   const results: MatchedLineInfo[] = [];
   let line = 0;
   let lineStart = 0;
@@ -1242,9 +1210,7 @@ function multilineMatchLines(
       if (results.at(-1)?.lineIndex !== line) {
         const rawLineEnd = nextBreak === -1 ? content.length : nextBreak;
         const lineEnd =
-          rawLineEnd > lineStart && content[rawLineEnd - 1] === "\r"
-            ? rawLineEnd - 1
-            : rawLineEnd;
+          rawLineEnd > lineStart && content[rawLineEnd - 1] === "\r" ? rawLineEnd - 1 : rawLineEnd;
         const lineLen = lineEnd - lineStart;
         const matchStart = Math.max(0, Math.min(start - lineStart, lineLen));
         const matchEnd = Math.max(matchStart, Math.min(rawEnd - lineStart, lineLen));
@@ -1422,7 +1388,12 @@ async function runTextOrRegexWithNode(
   baseCwd: string,
   budget: QueryBudgetContext,
   inProcess?: InProcessFiles,
-): Promise<{ files: FileMatches[]; totalMatches: number; truncated: boolean; budgetExceeded?: boolean }> {
+): Promise<{
+  files: FileMatches[];
+  totalMatches: number;
+  truncated: boolean;
+  budgetExceeded?: boolean;
+}> {
   const maxResults = clampInt(query.maxResults, 1, 200, 40);
   const contextLines = clampInt(query.contextLines, 0, MAX_CONTEXT_LINES, 0);
   const flags = (query.caseSensitive === false ? "i" : "") + (query.multiline ? "gmsu" : "");
@@ -1476,26 +1447,26 @@ async function runTextOrRegexWithNode(
   let targetFiles: Array<{ abs: string; rel: string }>;
   let discoveryBudgetExceeded = false;
   if (stat.isFile()) {
-    const relPosix =
-      toPosixPath(path.relative(baseCwd, searchRoot)) || path.basename(searchRoot);
+    const relPosix = toPosixPath(path.relative(baseCwd, searchRoot)) || path.basename(searchRoot);
     targetFiles = globMatchesFile(relPosix)
       ? [{ abs: searchRoot, rel: relativeFile(baseCwd, searchRoot) }]
       : [];
   } else {
-    const includeHidden = Boolean(
-      rawGlob && !globNegated && patternTargetsHidden(rawGlob),
-    );
+    const includeHidden = Boolean(rawGlob && !globNegated && patternTargetsHidden(rawGlob));
     let ignoreDirs: Set<string> | undefined;
     if (rawGlob && !globNegated) {
-      const targeted = [...DEFAULT_IGNORE_DIRS].filter((dir) =>
-        globTargetsDir(rawGlob, dir),
-      );
+      const targeted = [...DEFAULT_IGNORE_DIRS].filter((dir) => globTargetsDir(rawGlob, dir));
       if (targeted.length > 0) {
         ignoreDirs = new Set(DEFAULT_IGNORE_DIRS);
         for (const dir of targeted) ignoreDirs.delete(dir);
       }
     }
-    let walked: { files: string[]; truncated: boolean; timedOut?: boolean; dirsTruncated?: boolean };
+    let walked: {
+      files: string[];
+      truncated: boolean;
+      timedOut?: boolean;
+      dirsTruncated?: boolean;
+    };
     if (inProcess) {
       walked = { files: inProcess.files, truncated: false };
     } else {
@@ -1566,10 +1537,7 @@ async function runTextOrRegexWithNode(
     query.type === "regex" && /\(\?<?[=!]|\(\?[a-z]*-[a-z]*m/.test(query.pattern);
   if (query.type === "regex" && !query.multiline && !regexUnsafeForWholeFile) {
     try {
-      wholeFileRegex = new RegExp(
-        regex.source,
-        `${query.caseSensitive === false ? "i" : ""}m`,
-      );
+      wholeFileRegex = new RegExp(regex.source, `${query.caseSensitive === false ? "i" : ""}m`);
     } catch {
       wholeFileRegex = null;
     }
@@ -1588,7 +1556,11 @@ async function runTextOrRegexWithNode(
     const lineMap = new Map<number, SearchLine>();
     // A line ends before its line feed, and before the carriage return in front of that
     const decodeLine = (start: number, end: number): string =>
-      buf.toString("utf8", start, end < buf.length && end > start && buf[end - 1] === 0x0d ? end - 1 : end);
+      buf.toString(
+        "utf8",
+        start,
+        end < buf.length && end > start && buf[end - 1] === 0x0d ? end - 1 : end,
+      );
     for (const match of keptMatches) {
       const ln = match.lineIndex + 1;
       const matchLineStart = match.byteStart ?? 0;
@@ -1767,138 +1739,150 @@ async function runTextOrRegexWithNode(
     }
     const batch = targetFiles.slice(i, i + batchSize);
     const results = await Promise.all(
-      batch.map(async ({ abs: absFile, rel: relFile }): Promise<{ relFile: string; lines: string[]; bytes?: Buffer; matchedLines: MatchedLineInfo[]; count: number; fileTruncated: boolean } | null> => {
-        try {
-          let cached: InProcessFile | null | undefined;
-          if (inProcess) {
-            cached = inProcess.cache.files.get(absFile);
-            if (cached === undefined) cached = readInProcessFile(inProcess.cache, absFile);
-          } else {
-            const st = await fs.stat(absFile);
-            cached = st.size > 2 * 1024 * 1024 ? null : { buf: await fs.readFile(absFile) };
-          }
-          if (!cached) return null;
-          const buf = cached.buf;
-          if (inProcess) {
-            inProcessBytes += buf.length;
-            inProcess.bytesSearched = inProcessBytes;
-            if (inProcessBytes > inProcess.maxBytes) {
-              throw new InProcessBail("too much text to read in-process", "large");
+      batch.map(
+        async ({
+          abs: absFile,
+          rel: relFile,
+        }): Promise<{
+          relFile: string;
+          lines: string[];
+          bytes?: Buffer;
+          matchedLines: MatchedLineInfo[];
+          count: number;
+          fileTruncated: boolean;
+        } | null> => {
+          try {
+            let cached: InProcessFile | null | undefined;
+            if (inProcess) {
+              cached = inProcess.cache.files.get(absFile);
+              if (cached === undefined) cached = readInProcessFile(inProcess.cache, absFile);
+            } else {
+              const st = await fs.stat(absFile);
+              cached = st.size > 2 * 1024 * 1024 ? null : { buf: await fs.readFile(absFile) };
             }
-            verifyLikeRipgrep(buf);
-          } else if (isLikelyBinary(buf)) {
-            return null;
-          }
-          if (patternBuf && buf.indexOf(patternBuf) === -1) return null;
-          const latin1 =
-            caseFold || canLatin1CaseInsensitivePrecheck ? buf.toString("latin1") : null;
-          if (caseFold) {
-            // No match under ripgrep's case folding: nothing to report. A match in a file
-            // with one of the two specially folded letters is left to ripgrep.
-            if (!caseFold.regex.test(latin1!)) return null;
-            if (caseFold.special && (buf.includes("\u017f") || buf.includes("\u212a"))) {
-              throw new InProcessBail("a matching file has letters with a special case folding");
+            if (!cached) return null;
+            const buf = cached.buf;
+            if (inProcess) {
+              inProcessBytes += buf.length;
+              inProcess.bytesSearched = inProcessBytes;
+              if (inProcessBytes > inProcess.maxBytes) {
+                throw new InProcessBail("too much text to read in-process", "large");
+              }
+              verifyLikeRipgrep(buf);
+            } else if (isLikelyBinary(buf)) {
+              return null;
             }
-          } else if (canLatin1CaseInsensitivePrecheck && !regex.test(latin1!)) {
-            return null;
-          }
-          if (byteLiteral || byteFoldRegex) {
-            const found = matchLinesInBytes(buf, latin1);
-            if (found.matchedLines.length === 0) return null;
+            if (patternBuf && buf.indexOf(patternBuf) === -1) return null;
+            const latin1 =
+              caseFold || canLatin1CaseInsensitivePrecheck ? buf.toString("latin1") : null;
+            if (caseFold) {
+              // No match under ripgrep's case folding: nothing to report. A match in a file
+              // with one of the two specially folded letters is left to ripgrep.
+              if (!caseFold.regex.test(latin1!)) return null;
+              if (caseFold.special && (buf.includes("\u017f") || buf.includes("\u212a"))) {
+                throw new InProcessBail("a matching file has letters with a special case folding");
+              }
+            } else if (canLatin1CaseInsensitivePrecheck && !regex.test(latin1!)) {
+              return null;
+            }
+            if (byteLiteral || byteFoldRegex) {
+              const found = matchLinesInBytes(buf, latin1);
+              if (found.matchedLines.length === 0) return null;
+              if (inProcess) verifyMatchedLikeRipgrep(buf);
+              return {
+                relFile,
+                lines: [],
+                bytes: summary ? undefined : buf,
+                matchedLines: found.matchedLines,
+                count: found.matchedLines.length,
+                fileTruncated: found.fileTruncated,
+              };
+            }
+
+            const content = (cached.text ??= buf.toString("utf8"));
+            if (
+              canTextCaseInsensitivePrecheck &&
+              !canLatin1CaseInsensitivePrecheck &&
+              !regex.test(content)
+            ) {
+              return null;
+            }
+            if (wholeFileRegex && (!regexHasDollar || buf.indexOf(0x0d) === -1)) {
+              if (!wholeFileRegex.test(content)) return null;
+            }
+
+            let lines: string[] = [];
+            let matchedLines: MatchedLineInfo[] = [];
+            let count = 0;
+            let fileTruncated = false;
+            if (query.multiline && summary) {
+              for (const _match of multilineMatches(content, regex)) {
+                count++;
+                if (query.outputMode === "files_with_matches") break;
+              }
+            } else if (query.multiline) {
+              matchedLines = multilineMatchLines(content, regex, maxResults + 1);
+              count = matchedLines.length;
+              if (count > 0) {
+                lines = content.split(/\r?\n/);
+                if (lines.length > 0 && lines.at(-1) === "") lines.pop();
+              }
+            } else {
+              if (!cached.lines) {
+                cached.lines = content.split(/\r?\n/);
+                if (cached.lines.length > 0 && cached.lines.at(-1) === "") cached.lines.pop();
+              }
+              lines = cached.lines;
+              for (let idx = 0; idx < lines.length; idx++) {
+                const line = lines[idx]!;
+                let hitIndex = -1;
+                let hitLength = 0;
+                if (literal !== null) {
+                  hitIndex = line.indexOf(literal);
+                  if (summary && hitIndex !== -1) hitIndex = 0;
+                  else hitLength = literal.length;
+                } else if (summary) {
+                  if (regex.test(line)) hitIndex = 0;
+                } else {
+                  const m = regex.exec(line);
+                  if (m) {
+                    hitIndex = m.index;
+                    hitLength = m[0].length;
+                  }
+                }
+                if (hitIndex !== -1) {
+                  if (!summary && matchedLines.length >= perFileCap) {
+                    fileTruncated = true;
+                    break;
+                  }
+                  matchedLines.push({
+                    lineIndex: idx,
+                    matchStart: hitIndex,
+                    matchEnd: hitIndex + hitLength,
+                  });
+                  if (query.outputMode === "files_with_matches") break;
+                }
+              }
+              count = matchedLines.length;
+            }
+            if (!count) return null;
             if (inProcess) verifyMatchedLikeRipgrep(buf);
             return {
               relFile,
-              lines: [],
-              bytes: summary ? undefined : buf,
-              matchedLines: found.matchedLines,
-              count: found.matchedLines.length,
-              fileTruncated: found.fileTruncated,
+              lines: summary ? [] : lines,
+              matchedLines,
+              count,
+              fileTruncated,
             };
-          }
-
-          const content = (cached.text ??= buf.toString("utf8"));
-          if (
-            canTextCaseInsensitivePrecheck &&
-            !canLatin1CaseInsensitivePrecheck &&
-            !regex.test(content)
-          ) {
+          } catch (err) {
+            if (inProcess) {
+              // ripgrep reports an unreadable file as an error of the search
+              throw err instanceof InProcessBail ? err : new InProcessBail("cannot read a file");
+            }
             return null;
           }
-          if (wholeFileRegex && (!regexHasDollar || buf.indexOf(0x0d) === -1)) {
-            if (!wholeFileRegex.test(content)) return null;
-          }
-
-          let lines: string[] = [];
-          let matchedLines: MatchedLineInfo[] = [];
-          let count = 0;
-          let fileTruncated = false;
-          if (query.multiline && summary) {
-            for (const _match of multilineMatches(content, regex)) {
-              count++;
-              if (query.outputMode === "files_with_matches") break;
-            }
-          } else if (query.multiline) {
-            matchedLines = multilineMatchLines(content, regex, maxResults + 1);
-            count = matchedLines.length;
-            if (count > 0) {
-              lines = content.split(/\r?\n/);
-              if (lines.length > 0 && lines.at(-1) === "") lines.pop();
-            }
-          } else {
-            if (!cached.lines) {
-              cached.lines = content.split(/\r?\n/);
-              if (cached.lines.length > 0 && cached.lines.at(-1) === "") cached.lines.pop();
-            }
-            lines = cached.lines;
-            for (let idx = 0; idx < lines.length; idx++) {
-              const line = lines[idx]!;
-              let hitIndex = -1;
-              let hitLength = 0;
-              if (literal !== null) {
-                hitIndex = line.indexOf(literal);
-                if (summary && hitIndex !== -1) hitIndex = 0;
-                else hitLength = literal.length;
-              } else if (summary) {
-                if (regex.test(line)) hitIndex = 0;
-              } else {
-                const m = regex.exec(line);
-                if (m) {
-                  hitIndex = m.index;
-                  hitLength = m[0].length;
-                }
-              }
-              if (hitIndex !== -1) {
-                if (!summary && matchedLines.length >= perFileCap) {
-                  fileTruncated = true;
-                  break;
-                }
-                matchedLines.push({
-                  lineIndex: idx,
-                  matchStart: hitIndex,
-                  matchEnd: hitIndex + hitLength,
-                });
-                if (query.outputMode === "files_with_matches") break;
-              }
-            }
-            count = matchedLines.length;
-          }
-          if (!count) return null;
-          if (inProcess) verifyMatchedLikeRipgrep(buf);
-          return {
-            relFile,
-            lines: summary ? [] : lines,
-            matchedLines,
-            count,
-            fileTruncated,
-          };
-        } catch (err) {
-          if (inProcess) {
-            // ripgrep reports an unreadable file as an error of the search
-            throw err instanceof InProcessBail ? err : new InProcessBail("cannot read a file");
-          }
-          return null;
-        }
-      }),
+        },
+      ),
     );
 
     for (const item of results) {
@@ -2010,10 +1994,12 @@ async function formatGlobWalkResult(
   if (sortBy === "mtime") {
     const mtimes = new Map<string, number>();
     for (let i = 0; i < sortedFiles.length; i += 32) {
-      await Promise.all(sortedFiles.slice(i, i + 32).map(async (file) => {
-        const stat = await fs.lstat(path.join(searchRoot, file)).catch(() => undefined);
-        mtimes.set(file, stat?.mtimeMs ?? -Infinity);
-      }));
+      await Promise.all(
+        sortedFiles.slice(i, i + 32).map(async (file) => {
+          const stat = await fs.lstat(path.join(searchRoot, file)).catch(() => undefined);
+          mtimes.set(file, stat?.mtimeMs ?? -Infinity);
+        }),
+      );
     }
     sortedFiles.sort((a, b) => mtimes.get(b)! - mtimes.get(a)! || (a < b ? -1 : a > b ? 1 : 0));
   }
@@ -2040,11 +2026,8 @@ async function formatGlobWalkResult(
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
     .slice(0, 6)
     .map(([dir, cnt]) => `${dir} (${cnt})`);
-  const totalLabel = walked.truncated
-    ? `${walked.files.length}+`
-    : String(walked.files.length);
-  const dirSummary =
-    topDirs.length > 0 ? `; omitted dirs: ${topDirs.join(", ")}` : "";
+  const totalLabel = walked.truncated ? `${walked.files.length}+` : String(walked.files.length);
+  const dirSummary = topDirs.length > 0 ? `; omitted dirs: ${topDirs.join(", ")}` : "";
   const budgetNote =
     walked.timedOut || walked.dirsTruncated
       ? "; scan budget reached — narrow 'path' or 'glob'"
@@ -2073,9 +2056,7 @@ async function runGlobQuery(
     if (matched) return rel;
     const fallback = buildGlobFallbackPlan(pattern);
     if (fallback) {
-      return fallback.match(rel, base)
-        ? `${fallback.matchedNote}\n${rel}`
-        : fallback.emptyMessage;
+      return fallback.match(rel, base) ? `${fallback.matchedNote}\n${rel}` : fallback.emptyMessage;
     }
     return "(no files matched)";
   }
@@ -2183,9 +2164,10 @@ async function runFuzzyQuery(
   }
   const body = matches.map((match) => match.path).join("\n");
   const budgetNote = budgetHit ? "; scan budget reached — narrow 'path'" : "";
-  const footer = walked.truncated || totalMatched > maxResults
-    ? `\n... [truncated; showing ${matches.length} files${budgetNote}]`
-    : "";
+  const footer =
+    walked.truncated || totalMatched > maxResults
+      ? `\n... [truncated; showing ${matches.length} files${budgetNote}]`
+      : "";
   return body + footer;
 }
 
@@ -2336,8 +2318,7 @@ function formatLineSnippet(line: SearchLine, maxChars = MAX_SEARCH_LINE_CHARS): 
 
   const len = text.length;
   const mStart = clampInt(line.matchStart, 0, len);
-  const mEnd =
-    line.matchEnd !== undefined ? clampInt(line.matchEnd, mStart, len) : mStart;
+  const mEnd = line.matchEnd !== undefined ? clampInt(line.matchEnd, mStart, len) : mStart;
 
   // Keep existing prefix truncation whenever the matched span fits inside [0, maxChars]
   const prefix = sliceSafeChars(text, maxChars);
@@ -2350,10 +2331,7 @@ function formatLineSnippet(line: SearchLine, maxChars = MAX_SEARCH_LINE_CHARS): 
   const lead =
     matchLen >= maxChars
       ? Math.min(Math.floor(maxChars * 0.1), mStart)
-      : Math.min(
-          Math.min(80, Math.floor(maxChars * 0.35)),
-          Math.floor((maxChars - matchLen) / 2),
-        );
+      : Math.min(Math.min(80, Math.floor(maxChars * 0.35)), Math.floor((maxChars - matchLen) / 2));
 
   let winStart = Math.max(0, mStart - lead);
   let winEnd = Math.min(len, winStart + maxChars);
@@ -2379,11 +2357,7 @@ function formatLineSnippet(line: SearchLine, maxChars = MAX_SEARCH_LINE_CHARS): 
   return `${leadEllipsis}${text.slice(winStart, winEnd)}${trailEllipsis}`;
 }
 
-function formatFileMatches(
-  files: FileMatches[],
-  totalMatches: number,
-  truncated: boolean,
-): string {
+function formatFileMatches(files: FileMatches[], totalMatches: number, truncated: boolean): string {
   if (files.length === 0) {
     return "(no matches)";
   }
@@ -2452,11 +2426,7 @@ function buildTruncatedNotice(
   return `\n... [truncated: showed ${shownMatches} of ${totalLabel} matches ${filesLabel}]`;
 }
 
-function fitShrunkMatchLine(
-  line: SearchLine,
-  maxChars: number,
-  maxBytes: number,
-): string | null {
+function fitShrunkMatchLine(line: SearchLine, maxChars: number, maxBytes: number): string | null {
   const prefix = `  ${line.lineNumber}: `;
   const prefixBytes = Buffer.byteLength(prefix, "utf8");
   const availChars = maxChars - prefix.length;
@@ -2494,15 +2464,8 @@ function formatBudgetedContentSection(params: {
   charBudget: number;
   byteBudget: number;
 }): string | null {
-  const {
-    header,
-    files,
-    totalMatches,
-    maxResultsTruncated,
-    contextLines,
-    charBudget,
-    byteBudget,
-  } = params;
+  const { header, files, totalMatches, maxResultsTruncated, contextLines, charBudget, byteBudget } =
+    params;
 
   const headerCost = measureCost(header);
   if (charBudget <= headerCost.chars + 40 || byteBudget <= headerCost.bytes + 40) {
@@ -2610,9 +2573,7 @@ function formatBudgetedContentSection(params: {
     );
     const minOmittedNotice =
       totalFiles > 1
-        ? measureCost(
-            `\n... [+${totalFiles} more files; use outputMode: "files_with_matches"]`,
-          )
+        ? measureCost(`\n... [+${totalFiles} more files; use outputMode: "files_with_matches"]`)
         : { chars: 0, bytes: 0 };
     const bodyChars = Math.max(0, charBudget - headerCost.chars - worstTruncNotice.chars);
     const bodyBytes = Math.max(0, byteBudget - headerCost.bytes - worstTruncNotice.bytes);
@@ -2836,10 +2797,9 @@ function formatBudgetedContentSection(params: {
   for (let f = 0; f < shownFiles; f++) {
     const st = states[f]!;
     parts.push(`\n${st.file}`);
-    const chosenLines = [
-      ...st.matchEntries.slice(0, st.shownMatches),
-      ...st.selectedContexts,
-    ].sort((a, b) => a.lineNumber - b.lineNumber);
+    const chosenLines = [...st.matchEntries.slice(0, st.shownMatches), ...st.selectedContexts].sort(
+      (a, b) => a.lineNumber - b.lineNumber,
+    );
     for (const line of chosenLines) {
       parts.push(`\n${line.formatted}`);
     }
@@ -2879,10 +2839,7 @@ function formatBudgetedContentSection(params: {
 
     const allItems = unshown.map((st) => `${st.file} (${st.matchEntries.length})`);
     const allLine = `\n... [more files: ${allItems.join(", ")}]`;
-    if (
-      allLine.length <= remChars &&
-      Buffer.byteLength(allLine, "utf8") <= remBytes
-    ) {
+    if (allLine.length <= remChars && Buffer.byteLength(allLine, "utf8") <= remBytes) {
       omittedFilesLine = allLine;
     } else {
       const named: string[] = [];
@@ -2896,10 +2853,7 @@ function formatBudgetedContentSection(params: {
             ? `, +${leftAfter} more ${leftAfter === 1 ? "file" : "files"}; use outputMode: "files_with_matches"]`
             : "]";
         const candidate = `\n... [more files: ${list}${suffix}`;
-        if (
-          candidate.length <= remChars &&
-          Buffer.byteLength(candidate, "utf8") <= remBytes
-        ) {
+        if (candidate.length <= remChars && Buffer.byteLength(candidate, "utf8") <= remBytes) {
           named.push(item);
           bestLine = candidate;
         } else {
@@ -2911,10 +2865,7 @@ function formatBudgetedContentSection(params: {
       } else {
         const fallback = `\n... [+${unshown.length} more ${unshown.length === 1 ? "file" : "files"}; use outputMode: "files_with_matches"]`;
         const shortFallback = `\n... [+${unshown.length} more ${unshown.length === 1 ? "file" : "files"}]`;
-        if (
-          fallback.length <= remChars &&
-          Buffer.byteLength(fallback, "utf8") <= remBytes
-        ) {
+        if (fallback.length <= remChars && Buffer.byteLength(fallback, "utf8") <= remBytes) {
           omittedFilesLine = fallback;
         } else if (
           shortFallback.length <= remChars &&
@@ -3301,7 +3252,10 @@ function qualifySymbols(symbols: readonly SymbolEntry[]): QualifiedSymbol[] {
       name = receiver[2]!;
     } else if (sym.kind === "impl") {
       // `impl<T> Display for Point<T>` outlines as "Display for Point<T>": the type is the last word
-      const words = name.replace(/<[^<>]*>/g, "").trim().split(/\s+/);
+      const words = name
+        .replace(/<[^<>]*>/g, "")
+        .trim()
+        .split(/\s+/);
       name = words[words.length - 1] || name;
     }
     // Other names with spaces (test titles, routes) are not identifiers; keep them whole
@@ -3643,26 +3597,20 @@ async function executeSingleQuery(
     }
     if (query.multiline !== undefined && typeof query.multiline !== "boolean") {
       throw new Error(
-        withValidationExample(
-          "multiline must be a boolean",
-          TOOL_VALIDATION_EXAMPLES.batch_search,
-        ),
+        withValidationExample("multiline must be a boolean", TOOL_VALIDATION_EXAMPLES.batch_search),
       );
     }
-    if (query.outputMode !== undefined && !["content", "files_with_matches", "count"].includes(query.outputMode)) {
+    if (
+      query.outputMode !== undefined &&
+      !["content", "files_with_matches", "count"].includes(query.outputMode)
+    ) {
       throw new Error(
-        withValidationExample(
-          "Invalid outputMode",
-          TOOL_VALIDATION_EXAMPLES.batch_search,
-        ),
+        withValidationExample("Invalid outputMode", TOOL_VALIDATION_EXAMPLES.batch_search),
       );
     }
     if (query.sortBy !== undefined && !["path", "mtime"].includes(query.sortBy)) {
       throw new Error(
-        withValidationExample(
-          "Invalid sortBy",
-          TOOL_VALIDATION_EXAMPLES.batch_search,
-        ),
+        withValidationExample("Invalid sortBy", TOOL_VALIDATION_EXAMPLES.batch_search),
       );
     }
     const searchRoot = query.path ? resolvePath(query.path, baseCwd) : baseCwd;
@@ -3701,14 +3649,25 @@ async function executeSingleQuery(
 
     if (query.type === "text" || query.type === "regex") {
       const res = await searchTextOrRegex(query, searchRoot, baseCwd, useRg, budget);
-      const budgetNote = res.budgetExceeded ? "; scan budget reached — narrow 'path' or 'glob'" : "";
+      const budgetNote = res.budgetExceeded
+        ? "; scan budget reached — narrow 'path' or 'glob'"
+        : "";
       if (query.outputMode === "count" || query.outputMode === "files_with_matches") {
-        const body = res.files.map(({ file, count }) => query.outputMode === "count"
-          ? `${file}: ${count} ${query.multiline ? "matches" : "matching lines"}`
-          : file).join("\n") || (res.budgetExceeded ? "(no matches before scan budget reached — narrow 'path' or 'glob')" : "(no matches)");
-        const footer = res.truncated && res.files.length > 0
-          ? `\n... [truncated; showing ${res.files.length} files${budgetNote}]`
-          : "";
+        const body =
+          res.files
+            .map(({ file, count }) =>
+              query.outputMode === "count"
+                ? `${file}: ${count} ${query.multiline ? "matches" : "matching lines"}`
+                : file,
+            )
+            .join("\n") ||
+          (res.budgetExceeded
+            ? "(no matches before scan budget reached — narrow 'path' or 'glob')"
+            : "(no matches)");
+        const footer =
+          res.truncated && res.files.length > 0
+            ? `\n... [truncated; showing ${res.files.length} files${budgetNote}]`
+            : "";
         return { header, text: `${header}\n${body}${footer}` };
       }
       const formattedBody =
@@ -3741,7 +3700,10 @@ async function executeSingleQuery(
       ),
     );
   } catch (err) {
-    return { header, text: `${header}\nERROR: ${err instanceof Error ? err.message : String(err)}` };
+    return {
+      header,
+      text: `${header}\nERROR: ${err instanceof Error ? err.message : String(err)}`,
+    };
   } finally {
     activeQueries -= 1;
   }
@@ -3840,8 +3802,7 @@ export async function runBatchSearch(
   const needsTextSearch = queries.some(
     (q) => q.type === "text" || q.type === "regex" || q.type === "def" || q.type === "refs",
   );
-  const useRg =
-    needsTextSearch && !options.forceNodeFallback && (await isRipgrepAvailable());
+  const useRg = needsTextSearch && !options.forceNodeFallback && (await isRipgrepAvailable());
 
   const callTimeoutMs =
     options.callTimeoutMs !== undefined &&
@@ -4013,10 +3974,7 @@ export async function runBatchSearch(
           true,
         );
         const withFooter = `${reducedText}${footer}`;
-        if (
-          withFooter.length <= maxChars &&
-          Buffer.byteLength(withFooter, "utf8") <= maxBytes
-        ) {
+        if (withFooter.length <= maxChars && Buffer.byteLength(withFooter, "utf8") <= maxBytes) {
           return { text: withFooter, isError: false };
         }
       }
@@ -4035,9 +3993,7 @@ function patternTargetsHidden(pattern: string): boolean {
 }
 
 function globTargetsDir(glob: string, dir: string): boolean {
-  const normalized = glob
-    .replace(/\\/g, "/")
-    .replace(/(^|[,{])(?:\.\/)+/g, "$1");
+  const normalized = glob.replace(/\\/g, "/").replace(/(^|[,{])(?:\.\/)+/g, "$1");
   const escaped = dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(?:^|[/,{])${escaped}(?:$|[/},])`).test(normalized);
 }

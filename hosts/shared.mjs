@@ -3,10 +3,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const PACKAGE_ROOT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-);
+export const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const MCP_SERVER_PATH = path.join(PACKAGE_ROOT, "dist", "mcp-server.mjs");
 export const SESSION_START_PATH = path.join(PACKAGE_ROOT, "dist", "session-start.mjs");
 /**
