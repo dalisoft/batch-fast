@@ -1,0 +1,28 @@
+# File and directory names; identifiers are checked by Biome.
+ls:
+  .dir: kebab-case | regex:\.[a-z]+
+  .ts: kebab-case
+  .test.ts: kebab-case
+  .mjs: kebab-case
+  .js: kebab-case
+  .json: kebab-case | regex:mcp_config
+  .yml: kebab-case
+  .toml: kebab-case
+  .sh: kebab-case
+  .ps1: kebab-case
+  .svg: kebab-case
+  .png: kebab-case
+  .gif: kebab-case
+  .md: kebab-case | SCREAMING_SNAKE_CASE
+  .zh-CN.md: SCREAMING_SNAKE_CASE
+  .zh-TW.md: SCREAMING_SNAKE_CASE
+
+ignore:
+  - .git
+  - node_modules
+  - dist
+  - bin-dist
+  - .tmp
+  - .rumdl_cache
+  - .claude
+  - coverage

@@ -1,0 +1,44 @@
+# Git hooks; installed by `bun install` (root "prepare" script). Skip once with `LEFTHOOK=0 git commit ...`.
+
+skip_lfs: true
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: Biome Check
+      glob: "*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,css}"
+      run: bun run biome check {staged_files} --write
+      stage_fixed: true
+
+    - name: Markdown Lint
+      glob: "*.md"
+      run: bun run rumdl check {staged_files} --fix
+      stage_fixed: true
+
+    - name: File names
+      run: bun run ls-lint
+
+    - name: Typecheck
+      glob: "*.ts"
+      run: bun run typecheck
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: Biome Check
+      glob: "*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,css}"
+      run: bun run biome check {push_files}
+
+    - name: Markdown Lint
+      glob: "*.md"
+      run: bun run rumdl check {push_files}
+
+    - name: File names
+      run: bun run ls-lint
+
+    - name: Typecheck
+      glob: "*.ts"
+      run: bun run typecheck
+
+    - name: Test
+      run: bun run test
