@@ -117,8 +117,20 @@ if (
   process.exit(0);
 }
 
+function resolveRange(latestTag) {
+  if (latestTag) return `${latestTag}..HEAD`;
+  for (const ref of ['origin/main', 'main', 'v0.3.3']) {
+    const check = spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], {
+      cwd: rootDir,
+      encoding: 'utf8'
+    });
+    if (check.status === 0) return `${ref}..HEAD`;
+  }
+  return 'HEAD';
+}
+
 const latestTag = getLatestTag(channelArg);
-const range = latestTag ? `${latestTag}..HEAD` : 'v0.3.3..HEAD';
+const range = resolveRange(latestTag);
 const rawLog = git(['log', range, '--pretty=format:%h%x1f%s%x1f%b%x1e']);
 const commits = rawLog
   .split('\x1e')
