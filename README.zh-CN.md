@@ -207,9 +207,26 @@ MCP，同时把小文件与已知行段直接路由给本地白名单内置 `rea
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-zh-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="assets/architecture-zh-light.svg" />
-    <img alt="agy-fast 混合执行架构图" src="assets/architecture-zh-light.svg" width="100%" />
+    <img alt="batch-fast 混合执行架构图" src="assets/architecture-zh-light.svg" width="100%" />
   </picture>
 </p>
+
+<details>
+<summary>可选启用 <code>EXPERIMENTAL_BATCH_TUNING=1</code> 架构（单轮原子 <code>patternEdits</code> 流水线）</summary>
+
+设置 `EXPERIMENTAL_BATCH_TUNING=1` 后，`apply_edits` 在 `≤1280 B` Schema
+预算内暴露 `patternEdits`，并复用同一套内存文件筛选、`expectedMatches`
+守卫、两阶段原子落盘与内联 `verify` 流水线：
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-experimental-zh-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/architecture-experimental-zh-light.svg" />
+    <img alt="batch-fast EXPERIMENTAL_BATCH_TUNING=1 架构图" src="assets/architecture-experimental-zh-light.svg" width="100%" />
+  </picture>
+</p>
+
+</details>
 
 ### 插件组成
 

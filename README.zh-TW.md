@@ -207,9 +207,26 @@ MCP，同時把小檔案與已知行段直接路由給本機白名單內建 `rea
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-zh-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="assets/architecture-zh-light.svg" />
-    <img alt="agy-fast 混合執行架構圖" src="assets/architecture-zh-light.svg" width="100%" />
+    <img alt="batch-fast 混合執行架構圖" src="assets/architecture-zh-light.svg" width="100%" />
   </picture>
 </p>
+
+<details>
+<summary>可選啟用 <code>EXPERIMENTAL_BATCH_TUNING=1</code> 架構（單輪原子 <code>patternEdits</code> 管線）</summary>
+
+設定 `EXPERIMENTAL_BATCH_TUNING=1` 後，`apply_edits` 在 `≤1280 B` Schema
+預算內暴露 `patternEdits`，並共用同一套記憶體檔案篩選、`expectedMatches`
+守衛、兩階段原子寫入與內聯 `verify` 管線：
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-experimental-zh-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/architecture-experimental-zh-light.svg" />
+    <img alt="batch-fast EXPERIMENTAL_BATCH_TUNING=1 架構圖" src="assets/architecture-experimental-zh-light.svg" width="100%" />
+  </picture>
+</p>
+
+</details>
 
 ### 外掛組成
 

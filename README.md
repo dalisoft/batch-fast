@@ -216,9 +216,27 @@ inline, zero remote check):
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="assets/architecture-light.svg" />
-    <img alt="agy-fast Hybrid Execution Architecture" src="assets/architecture-light.svg" width="100%" />
+    <img alt="batch-fast Hybrid Execution Architecture" src="assets/architecture-light.svg" width="100%" />
   </picture>
 </p>
+
+<details>
+<summary>Opt-in <code>EXPERIMENTAL_BATCH_TUNING=1</code> architecture (1-turn atomic <code>patternEdits</code> pipeline)</summary>
+
+When `EXPERIMENTAL_BATCH_TUNING=1` is set on the MCP server, `apply_edits`
+exposes `patternEdits` inside the `≤1280 B` schema budget and routes matches
+through the same in-memory discovery, `expectedMatches` guard, Phase 1/2 atomic
+writer, and inline `verify` pipeline:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-experimental-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/architecture-experimental-light.svg" />
+    <img alt="batch-fast EXPERIMENTAL_BATCH_TUNING=1 Architecture" src="assets/architecture-experimental-light.svg" width="100%" />
+  </picture>
+</p>
+
+</details>
 
 ### Plugin Components
 
