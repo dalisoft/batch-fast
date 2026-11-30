@@ -37,9 +37,5 @@ enabled = true
 order = "asc"
 
 [per-file-ignores]
-"rules/AGENTS.md" = [ "MD013" ]
-"**/AGENTS.md" = [ "MD013" ]
-"CHANGELOG.md" = [ "MD013", "MD024", "MD060" ]
-"README.md" = [ "MD013" ]
 "README.zh-CN.md" = [ "MD013", "MD036" ]
 "README.zh-TW.md" = [ "MD013", "MD036" ]
