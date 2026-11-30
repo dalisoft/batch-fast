@@ -144,10 +144,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json plugin.json src/mcp-server-core.ts CHANGELOG.md dist/
-          git commit -m "chore(release): ${NEXT_TAG} [skip ci]"
+          LEFTHOOK=0 git commit -m "chore(release): ${NEXT_TAG} [skip ci]"
           git tag -a "${NEXT_TAG}" -m "Release ${NEXT_TAG}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
-          git push origin "${NEXT_TAG}"
+          LEFTHOOK=0 git push origin "HEAD:${GITHUB_REF_NAME}"
+          LEFTHOOK=0 git push origin "${NEXT_TAG}"
           ARGS=(release create "${NEXT_TAG}" --repo "${GITHUB_REPOSITORY}" --verify-tag --title "${NEXT_TAG}" --notes-file /tmp/release-notes.md)
           if [ "${CHANNEL}" = "beta" ]; then
             ARGS+=(--prerelease)

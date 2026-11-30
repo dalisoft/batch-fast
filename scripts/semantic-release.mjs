@@ -218,8 +218,12 @@ await fs.writeFile(changelogPath, updatedChangelog, 'utf8');
 
 const buildRes = spawnSync('bun', ['run', 'build'], {
   cwd: rootDir,
-  stdio: 'inherit'
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'inherit']
 });
+if (buildRes.stdout) {
+  process.stderr.write(buildRes.stdout);
+}
 if (buildRes.status !== 0) {
   process.exit(buildRes.status ?? 1);
 }
