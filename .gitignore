@@ -6,3 +6,4 @@ coverage/
 bin-dist/
 *.bun-build
 rules/*.local.md
+.rumdl_cache/
