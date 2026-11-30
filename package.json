@@ -51,6 +51,7 @@
   "scripts": {
     "build": "bun scripts/build.mjs",
     "build:bin": "bun scripts/build-bin.mjs",
+    "build:demo": "bun scripts/build-demo-svg.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "biome check . && rumdl check . && ls-lint",
     "lint:fix": "biome check --write . && rumdl check --fix .",
