@@ -3459,4 +3459,118 @@ describe('apply_edits', () => {
       await fs.rm(driftDir, { force: true, recursive: true });
     }
   });
+
+  it('requires EXPERIMENTAL_BATCH_TUNING=1 for patternEdits and supports atomic glob/regex/expectedMatches + verify', async () => {
+    const expDir = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-fast-exp-'));
+    const prevEnv = process.env.EXPERIMENTAL_BATCH_TUNING;
+    try {
+      await fs.mkdir(path.join(expDir, 'src'), { recursive: true });
+      await fs.writeFile(
+        path.join(expDir, 'src', 'a.ts'),
+        'export const a = oldFn(1);\n',
+        'utf8'
+      );
+      await fs.writeFile(
+        path.join(expDir, 'src', 'b.ts'),
+        'export const b = oldFn(2);\n',
+        'utf8'
+      );
+      await fs.writeFile(
+        path.join(expDir, 'README.md'),
+        'keep oldFn(0) untouched\n',
+        'utf8'
+      );
+      await fs.writeFile(
+        path.join(expDir, 'src', 'bin.dat'),
+        Buffer.from([0x00, 0x01, 0x02, 0x03])
+      );
+
+      // 1. Disabled by default
+      delete process.env.EXPERIMENTAL_BATCH_TUNING;
+      const disabledRes = await runApplyEdits({
+        cwd: expDir,
+        patternEdits: [
+          { glob: 'src/*.ts', pattern: 'oldFn', replacement: 'newFn' }
+        ]
+      });
+      assert.equal(disabledRes.isError, true);
+      assert.match(disabledRes.text, /EXPERIMENTAL_BATCH_TUNING=1/);
+
+      // 2. Enabled: expectedMatches mismatch aborts atomically with 0 files modified
+      process.env.EXPERIMENTAL_BATCH_TUNING = '1';
+      const mismatchRes = await runApplyEdits({
+        cwd: expDir,
+        patternEdits: [
+          {
+            expectedMatches: 5,
+            glob: 'src/*.ts',
+            pattern: 'oldFn',
+            replacement: 'newFn'
+          }
+        ]
+      });
+      assert.equal(mismatchRes.isError, true);
+      assert.match(mismatchRes.text, /expectedMatches=5, found 2/);
+      assert.match(
+        await fs.readFile(path.join(expDir, 'src', 'a.ts'), 'utf8'),
+        /oldFn/
+      );
+
+      // 3. Enabled: dryRun + diff
+      const dryRes = await runApplyEdits({
+        cwd: expDir,
+        diff: true,
+        dryRun: true,
+        patternEdits: [
+          {
+            expectedMatches: 2,
+            glob: 'src/*.ts',
+            pattern: 'oldFn\\((\\d+)\\)',
+            regex: true,
+            replacement: 'newFn($1)'
+          }
+        ]
+      });
+      assert.equal(dryRes.isError, false, dryRes.text);
+      assert.match(dryRes.text, /Dry run validated 2 file/i);
+      assert.match(dryRes.text, /newFn\(1\)/);
+      assert.match(
+        await fs.readFile(path.join(expDir, 'src', 'a.ts'), 'utf8'),
+        /oldFn\(1\)/
+      );
+
+      // 4. Enabled: apply + inline verify
+      const applyRes = await runApplyEdits({
+        cwd: expDir,
+        patternEdits: [
+          {
+            expectedMatches: 2,
+            glob: 'src/*.ts',
+            pattern: 'oldFn',
+            replacement: 'newFn'
+          }
+        ],
+        verify: 'node -e "console.log(\'verified-ok\')"'
+      });
+      assert.equal(applyRes.isError, false, applyRes.text);
+      assert.match(applyRes.text, /Applied edits to 2 file\(s\)/);
+      assert.match(applyRes.text, /verified-ok/);
+      assert.match(
+        await fs.readFile(path.join(expDir, 'src', 'a.ts'), 'utf8'),
+        /newFn\(1\)/
+      );
+      assert.match(
+        await fs.readFile(path.join(expDir, 'src', 'b.ts'), 'utf8'),
+        /newFn\(2\)/
+      );
+      assert.match(
+        await fs.readFile(path.join(expDir, 'README.md'), 'utf8'),
+        /oldFn\(0\)/
+      );
+    } finally {
+      if (prevEnv === undefined) delete process.env.EXPERIMENTAL_BATCH_TUNING;
+      else process.env.EXPERIMENTAL_BATCH_TUNING = prevEnv;
+      await fs.rm(expDir, { force: true, recursive: true });
+    }
+  });
 });

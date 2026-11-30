@@ -6,7 +6,10 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { createAgyFastServer } from '../src/mcp-server-core.js';
+import {
+  createAgyFastServer,
+  getCoreToolDefinitions
+} from '../src/mcp-server-core.js';
 import { MAX_FRAME_BYTES, McpStdioServer } from '../src/protocol/mcp.js';
 
 const MCP_SERVER_SCRIPT = path.resolve(process.cwd(), 'dist', 'mcp-server.mjs');
@@ -2431,6 +2434,41 @@ describe('MCP Stdio Server end-to-end', () => {
       }
     } finally {
       await fs.rm(fakeHome, { force: true, recursive: true });
+    }
+  });
+
+  it('exposes patternEdits in apply_edits schema only when EXPERIMENTAL_BATCH_TUNING=1 and stays <= 1280B', () => {
+    const prev = process.env.EXPERIMENTAL_BATCH_TUNING;
+    try {
+      delete process.env.EXPERIMENTAL_BATCH_TUNING;
+      const defaultDef = getCoreToolDefinitions().find(
+        (t) => t.name === 'apply_edits'
+      );
+      assert.ok(defaultDef);
+      assert.equal(
+        'patternEdits' in
+          (defaultDef.inputSchema.properties as Record<string, unknown>),
+        false
+      );
+
+      process.env.EXPERIMENTAL_BATCH_TUNING = '1';
+      const expDef = getCoreToolDefinitions().find(
+        (t) => t.name === 'apply_edits'
+      );
+      assert.ok(expDef);
+      assert.equal(
+        'patternEdits' in
+          (expDef.inputSchema.properties as Record<string, unknown>),
+        true
+      );
+      const serializedBytes = Buffer.byteLength(JSON.stringify(expDef), 'utf8');
+      assert.ok(
+        serializedBytes <= 1280,
+        `Expected apply_edits with patternEdits <= 1280B, got ${serializedBytes}B`
+      );
+    } finally {
+      if (prev === undefined) delete process.env.EXPERIMENTAL_BATCH_TUNING;
+      else process.env.EXPERIMENTAL_BATCH_TUNING = prev;
     }
   });
 });
