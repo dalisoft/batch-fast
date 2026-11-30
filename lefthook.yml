@@ -7,7 +7,7 @@ pre-commit:
   jobs:
     - name: Biome Check
       glob: "*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,css}"
-      run: bun run biome check {staged_files} --write
+      run: bun run biome check --no-errors-on-unmatched {staged_files} --write
       stage_fixed: true
 
     - name: Markdown Lint
@@ -27,7 +27,7 @@ pre-push:
   jobs:
     - name: Biome Check
       glob: "*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,css}"
-      run: bun run biome check {push_files}
+      run: bun run biome check --no-errors-on-unmatched {push_files}
 
     - name: Markdown Lint
       glob: "*.md"
