@@ -85,20 +85,26 @@ as standard `mcpServers`, read by Pi's MCP adapter extension)
 
 ```bash
 # Interactive agent checklist
-curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.sh | sh
+curl -fsSL \
+  https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.sh | sh
 
 # Non-interactive with explicit agents (or --no-agent for binary only)
-curl -fsSL https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.sh | sh -s -- --agent claude,antigravity,codex,opencode
+curl -fsSL \
+  https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.sh \
+  | sh -s -- --agent claude,antigravity,codex,opencode
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
 # Interactive agent checklist
-irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 | iex
+irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1 `
+  | iex
 
 # Non-interactive with explicit agents (or -NoAgent for binary only)
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1))) -Agent claude,antigravity,codex,opencode
+& ([scriptblock]::Create((irm `
+  https://raw.githubusercontent.com/dalisoft/batch-fast/agy-port/install.ps1)))`
+  -Agent claude,antigravity,codex,opencode
 ```
 
 **Any OS (Antigravity Plugin + `SessionStart` Hook via Bun / `bunx`):**
@@ -158,7 +164,8 @@ node scripts/install.mjs install --host pi              # Pi (pi.dev)
 node scripts/install.mjs install --host opencode        # OpenCode V2
 node scripts/install.mjs install --host claude-code     # Claude Code
 node scripts/install.mjs install --host claude-desktop  # Claude Desktop
-node scripts/install.mjs install --host codex           # Codex CLI / ChatGPT Desktop
+# Codex CLI / ChatGPT Desktop
+node scripts/install.mjs install --host codex
 node scripts/install.mjs install                        # Google Antigravity
 ```
 
@@ -169,12 +176,14 @@ Antigravity automatically discovers plugins placed in
 
 ```bash
 # macOS / Linux
-git clone https://github.com/dalisoft/batch-fast.git ~/.gemini/config/plugins/agy-fast
+git clone https://github.com/dalisoft/batch-fast.git \
+  ~/.gemini/config/plugins/agy-fast
 ```
 
 ```powershell
 # Windows (PowerShell)
-git clone https://github.com/dalisoft/batch-fast.git "$env:USERPROFILE\.gemini\config\plugins\agy-fast"
+git clone https://github.com/dalisoft/batch-fast.git `
+  "$env:USERPROFILE\.gemini\config\plugins\agy-fast"
 ```
 
 #### Native Antigravity CLI (`agy`)
@@ -198,8 +207,10 @@ node scripts/install.mjs install --project /path/to/your-repo
 Paste this prompt into Antigravity:
 
 ```text
-Clone https://github.com/dalisoft/batch-fast.git to ~/.gemini/config/plugins/agy-fast,
-and run `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`, and enable the agy-fast plugin.
+Clone https://github.com/dalisoft/batch-fast.git to
+~/.gemini/config/plugins/agy-fast, and run
+`node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`, and enable
+the agy-fast plugin.
 ```
 
 </details>
@@ -379,10 +390,13 @@ bun dist/benchmark.mjs analyze --local
 bun dist/benchmark.mjs analyze --local --recent 10
 
 # Slice sessions since install time and compare With vs. Without batch-fast
-bun dist/benchmark.mjs analyze --local --since 2026-11-19T12:51:00+08:00 --split-usage
+bun dist/benchmark.mjs analyze --local \
+  --since 2026-11-19T12:51:00+08:00 --split-usage
 
 # Compare two task runs (before vs. after)
-bun dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after ./run-after/transcript.jsonl
+bun dist/benchmark.mjs compare \
+  --before ./run-before/transcript.jsonl \
+  --after ./run-after/transcript.jsonl
 ```
 
 ## The 5 MCP Tools
@@ -510,8 +524,21 @@ bun dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after ./
 ```json
 {
   "edits": [
-    { "path": "src/a.ts", "hunks": [{ "target": "oldCall()", "replacement": "newCall()" }] },
-    { "path": "src/b.ts", "hunks": [{ "target": "v1", "replacement": "v2", "startLine": 10, "endLine": 25 }] }
+    {
+      "path": "src/a.ts",
+      "hunks": [{ "target": "oldCall()", "replacement": "newCall()" }]
+    },
+    {
+      "path": "src/b.ts",
+      "hunks": [
+        {
+          "target": "v1",
+          "replacement": "v2",
+          "startLine": 10,
+          "endLine": 25
+        }
+      ]
+    }
   ],
   "bestEffort": true,
   "verify": "bun run typecheck"
@@ -672,7 +699,8 @@ No — Rule 3 uses **tiered image hygiene** rather than a blanket ban:
 ---
 trigger: always_on
 ---
-Override Rule 3: Always allow direct image reads in the main session for UI/design review.
+Override Rule 3: Always allow direct image reads in the main session for
+UI/design review.
 ```
 
 ### Which AI agents and operating systems are supported?
@@ -764,8 +792,9 @@ bun install
 bun run typecheck   # Strict TypeScript check
 bun run build       # Bundle src/*.ts -> dist/*.mjs with Bun.build
 bun run build:bin   # Compile standalone single-binary executable -> bin-dist/
-bun run test        # Run unit, MCP protocol, hook, benchmark, and installer tests
-bun run bench:stress # 11-scenario stress & performance benchmark (+ --real-repo=<path> scenario 12)
+bun run test        # Unit, MCP protocol, hook, benchmark & installer tests
+# 11-scenario stress & performance benchmark (+ --real-repo=<path> scenario 12)
+bun run bench:stress
 bun run validate    # Run `agy plugin validate --strict .`
 ```
 
