@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [0.1.0-agy] - 2026-11-30
+
+### Added
+
+- feat(release): build and attach Bun canary --aot --trim binaries per OS (`916f0e1`)
+
+### Fixed & Improved
+
+- fix(test): raise bun test timeout to 30s for slower Windows CI runners (`93c618b`)
+
+---
+
 ## [0.0.1-agy] - 2026-11-30
 
 ### Added
