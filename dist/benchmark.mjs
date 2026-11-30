@@ -1,7 +1,6 @@
 #!/usr/bin/env bun
 // batch-fast Offline Transcript Benchmark CLI
 
-
 // src/benchmark.ts
 import { promises as fs2 } from "node:fs";
 import os from "node:os";
@@ -11,18 +10,20 @@ import path2 from "node:path";
 import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-var BLOCKING_TOOLS = /* @__PURE__ */ new Set([
+var BLOCKING_TOOLS = new Set([
   "ask_question",
   "swarm_wait",
   "schedule",
   "manage_subagents",
   "wait_for_subagents"
 ]);
-var UI_PROGRESS_TOOLS = /* @__PURE__ */ new Set(["update_focus", "update_steps"]);
+var UI_PROGRESS_TOOLS = new Set(["update_focus", "update_steps"]);
 var NETWORK_DISCONNECT_ERROR_RE = /broken pipe|stream (?:was )?interrupted|tls handshake timeout|oauth2\.googleapis\.com\/token[^\n]*eof|stream reading error|connection reset by peer|\beconnreset\b|context deadline exceeded|i\/o timeout|socket hang up|use of closed network connection|\b(?:http2|http\/2)[^\n]*(?:goaway|rst_stream)|(?:stream|connection|http|api|network|request|response|transport|proxy|tls|read|write|client|server)[^\n]*(?:unexpected eof|:\s*eof\b)/i;
 function serializeErrorField(value) {
-  if (typeof value === "string") return value;
-  if (value === void 0 || value === null) return "";
+  if (typeof value === "string")
+    return value;
+  if (value === undefined || value === null)
+    return "";
   try {
     return JSON.stringify(value);
   } catch {
@@ -35,9 +36,9 @@ function hasNetworkDisconnectError(error, content) {
   const target = hasMeaningfulError ? errStr : serializeErrorField(content);
   return target.length > 0 && NETWORK_DISCONNECT_ERROR_RE.test(target);
 }
-var PLAN_MODE_TOOLS = /* @__PURE__ */ new Set(["enter_plan_mode", "exit_plan_mode"]);
+var PLAN_MODE_TOOLS = new Set(["enter_plan_mode", "exit_plan_mode"]);
 var PLAN_MODE_NOTICE_RE = /\[plan review(?: due)?\]|Plan mode is (?:on|off):/i;
-var READONLY_SIMPLE_CMDS = /* @__PURE__ */ new Set([
+var READONLY_SIMPLE_CMDS = new Set([
   "rg",
   "grep",
   "egrep",
@@ -59,7 +60,7 @@ var READONLY_SIMPLE_CMDS = /* @__PURE__ */ new Set([
   "test-path"
 ]);
 var NULL_REDIRECT_TARGET_RE = /^(?:\/dev\/null|nul|\$null)$/i;
-var BENIGN_GLUE_CMDS = /* @__PURE__ */ new Set([
+var BENIGN_GLUE_CMDS = new Set([
   "cd",
   "true",
   ":",
@@ -80,7 +81,7 @@ var BENIGN_GLUE_CMDS = /* @__PURE__ */ new Set([
   "less",
   "more"
 ]);
-var FIND_MUTATING_ARGS = /* @__PURE__ */ new Set([
+var FIND_MUTATING_ARGS = new Set([
   "-delete",
   "-exec",
   "-execdir",
@@ -91,8 +92,8 @@ var FIND_MUTATING_ARGS = /* @__PURE__ */ new Set([
   "-fprintf",
   "-fls"
 ]);
-var FD_MUTATING_ARGS = /* @__PURE__ */ new Set(["-x", "--exec", "-X", "--exec-batch"]);
-var GIT_GLOBAL_VALUE_FLAGS = /* @__PURE__ */ new Set([
+var FD_MUTATING_ARGS = new Set(["-x", "--exec", "-X", "--exec-batch"]);
+var GIT_GLOBAL_VALUE_FLAGS = new Set([
   "-C",
   "-c",
   "--git-dir",
@@ -101,7 +102,7 @@ var GIT_GLOBAL_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "--super-prefix",
   "--config-env"
 ]);
-var GIT_GLOBAL_BOOL_FLAGS = /* @__PURE__ */ new Set([
+var GIT_GLOBAL_BOOL_FLAGS = new Set([
   "--no-pager",
   "-P",
   "--paginate",
@@ -114,7 +115,7 @@ var GIT_GLOBAL_BOOL_FLAGS = /* @__PURE__ */ new Set([
   "--icase-pathspecs",
   "--no-optional-locks"
 ]);
-var GIT_ALWAYS_READONLY_SUBCMDS = /* @__PURE__ */ new Set([
+var GIT_ALWAYS_READONLY_SUBCMDS = new Set([
   "status",
   "diff",
   "log",
@@ -134,7 +135,7 @@ var GIT_ALWAYS_READONLY_SUBCMDS = /* @__PURE__ */ new Set([
   "merge-base",
   "check-ignore"
 ]);
-var GIT_BRANCH_VALUE_FLAGS = /* @__PURE__ */ new Set([
+var GIT_BRANCH_VALUE_FLAGS = new Set([
   "--contains",
   "--no-contains",
   "--merged",
@@ -151,52 +152,54 @@ var KNOWN_SYSTEM_BIN_PREFIXES = [
 ];
 var BATCH_FAST_TOOL_RE = /(?:^|[_:./-])(batch_search|apply_edits|read_slices|quick_outline|run_checks)$/;
 function parseTimeMs(iso) {
-  if (!iso) return null;
+  if (!iso)
+    return null;
   const ms = Date.parse(iso);
   return Number.isFinite(ms) ? ms : null;
 }
 function unwrapJsonString(val) {
-  if (typeof val !== "string") return "";
+  if (typeof val !== "string")
+    return "";
   const trimmed = val.trim();
   if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
     try {
       const parsed = JSON.parse(trimmed);
-      if (typeof parsed === "string") return parsed;
-    } catch {
-    }
+      if (typeof parsed === "string")
+        return parsed;
+    } catch {}
   }
   if (trimmed.startsWith('"') && /<truncated \d+ bytes>/.test(trimmed)) {
     let inner = trimmed.slice(1);
-    if (inner.endsWith('"')) inner = inner.slice(0, -1);
+    if (inner.endsWith('"'))
+      inner = inner.slice(0, -1);
     const withoutMarkers = inner.replace(/\r?\n?<truncated \d+ bytes>\r?\n?/g, " ");
-    return withoutMarkers.replace(
-      /\\(?:u([0-9a-fA-F]{4})|(["\\/bfnrt]))/g,
-      (_m, hex, ch) => {
-        if (hex !== void 0) {
-          return String.fromCharCode(Number.parseInt(hex, 16));
-        }
-        switch (ch) {
-          case "n":
-            return "\n";
-          case "r":
-            return "\r";
-          case "t":
-            return "	";
-          case "b":
-            return "\b";
-          case "f":
-            return "\f";
-          default:
-            return ch ?? "";
-        }
+    return withoutMarkers.replace(/\\(?:u([0-9a-fA-F]{4})|(["\\/bfnrt]))/g, (_m, hex, ch) => {
+      if (hex !== undefined) {
+        return String.fromCharCode(Number.parseInt(hex, 16));
       }
-    );
+      switch (ch) {
+        case "n":
+          return `
+`;
+        case "r":
+          return "\r";
+        case "t":
+          return "\t";
+        case "b":
+          return "\b";
+        case "f":
+          return "\f";
+        default:
+          return ch ?? "";
+      }
+    });
   }
   return val;
 }
 function getCallArgs(call) {
   const raw = call.args ?? call.arguments;
-  if (!raw) return void 0;
+  if (!raw)
+    return;
   if (typeof raw === "string") {
     try {
       const parsed = JSON.parse(raw);
@@ -204,22 +207,24 @@ function getCallArgs(call) {
         return parsed;
       }
     } catch {
-      return void 0;
+      return;
     }
-    return void 0;
+    return;
   }
   if (typeof raw === "object" && !Array.isArray(raw)) {
     return raw;
   }
-  return void 0;
+  return;
 }
 function getCommandString(args) {
-  if (!args) return "";
+  if (!args)
+    return "";
   const val = args.CommandLine ?? args.commandLine ?? args.command ?? args.cmd ?? "";
   return unwrapJsonString(val);
 }
 function getTargetPath(args) {
-  if (!args) return "";
+  if (!args)
+    return "";
   const val = args.Path ?? args.path ?? args.TargetFile ?? args.targetFile ?? args.file_path ?? args.filePath ?? "";
   return unwrapJsonString(val);
 }
@@ -249,7 +254,8 @@ function parseSafeShellSegments(cmd) {
           value += cmd[i];
           i += 1;
         }
-        if (i < len) i += 1;
+        if (i < len)
+          i += 1;
         continue;
       }
       if (ch === '"') {
@@ -260,7 +266,8 @@ function parseSafeShellSegments(cmd) {
           const inner = cmd[i];
           if (inner === "\\" && i + 1 < len) {
             const nxt = cmd[i + 1];
-            if (nxt === "\n") {
+            if (nxt === `
+`) {
               i += 2;
               continue;
             }
@@ -276,17 +283,20 @@ function parseSafeShellSegments(cmd) {
           value += inner;
           i += 1;
         }
-        if (i < len) i += 1;
+        if (i < len)
+          i += 1;
         continue;
       }
       if (ch === "\\") {
         if (i + 1 < len) {
           const nxt = cmd[i + 1];
-          if (nxt === "\n") {
+          if (nxt === `
+`) {
             i += 2;
             continue;
           }
-          if (nxt === "\r" && cmd[i + 2] === "\n") {
+          if (nxt === "\r" && cmd[i + 2] === `
+`) {
             i += 3;
             continue;
           }
@@ -303,7 +313,8 @@ function parseSafeShellSegments(cmd) {
       if (ch === "`" || ch === "$" && cmd[i + 1] === "(") {
         return null;
       }
-      if (ch === " " || ch === "	" || ch === "\r" || ch === "\n" || ch === "|" || ch === "&" || ch === ";" || ch === "<" || ch === ">" || ch === "(" || ch === ")") {
+      if (ch === " " || ch === "\t" || ch === "\r" || ch === `
+` || ch === "|" || ch === "&" || ch === ";" || ch === "<" || ch === ">" || ch === "(" || ch === ")") {
         break;
       }
       if (ch === "=" && !quoted && !isEnvAssign && /^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) {
@@ -317,19 +328,24 @@ function parseSafeShellSegments(cmd) {
   };
   while (i < len) {
     const ch = cmd[i];
-    if (ch === " " || ch === "	") {
+    if (ch === " " || ch === "\t") {
       i += 1;
       continue;
     }
-    if (ch === "\\" && (cmd[i + 1] === "\n" || cmd[i + 1] === "\r" && cmd[i + 2] === "\n")) {
+    if (ch === "\\" && (cmd[i + 1] === `
+` || cmd[i + 1] === "\r" && cmd[i + 2] === `
+`)) {
       i += cmd[i + 1] === "\r" ? 3 : 2;
       continue;
     }
     if (ch === "#") {
-      while (i < len && cmd[i] !== "\n") i += 1;
+      while (i < len && cmd[i] !== `
+`)
+        i += 1;
       continue;
     }
-    if (ch === "\n" || ch === "\r" || ch === ";") {
+    if (ch === `
+` || ch === "\r" || ch === ";") {
       pushSegment();
       i += 1;
       continue;
@@ -347,9 +363,11 @@ function parseSafeShellSegments(cmd) {
       }
       if (cmd[i + 1] === ">") {
         i += cmd[i + 2] === ">" ? 3 : 2;
-        while (i < len && (cmd[i] === " " || cmd[i] === "	")) i += 1;
+        while (i < len && (cmd[i] === " " || cmd[i] === "\t"))
+          i += 1;
         const target = readWord();
-        if (!target || !NULL_REDIRECT_TARGET_RE.test(target.value)) return null;
+        if (!target || !NULL_REDIRECT_TARGET_RE.test(target.value))
+          return null;
         continue;
       }
       return null;
@@ -363,8 +381,7 @@ function parseSafeShellSegments(cmd) {
       i += 1;
       hasFdPrefix = true;
     }
-    if (hasFdPrefix && (cmd[i] === ">" || cmd[i] === "<")) {
-    } else {
+    if (hasFdPrefix && (cmd[i] === ">" || cmd[i] === "<")) {} else {
       i = savedPos;
     }
     const op = cmd[i];
@@ -372,24 +389,31 @@ function parseSafeShellSegments(cmd) {
       i += 1;
       if (cmd[i] === "&") {
         i += 1;
-        while (i < len && (cmd[i] === " " || cmd[i] === "	")) i += 1;
-        const target2 = readWord();
-        if (!target2 || !/^(?:\d+|-)$/.test(target2.value)) return null;
+        while (i < len && (cmd[i] === " " || cmd[i] === "\t"))
+          i += 1;
+        const target = readWord();
+        if (!target || !/^(?:\d+|-)$/.test(target.value))
+          return null;
         continue;
       }
-      if (cmd[i] === ">" || cmd[i] === "|") i += 1;
-      while (i < len && (cmd[i] === " " || cmd[i] === "	")) i += 1;
+      if (cmd[i] === ">" || cmd[i] === "|")
+        i += 1;
+      while (i < len && (cmd[i] === " " || cmd[i] === "\t"))
+        i += 1;
       const target = readWord();
-      if (!target || !NULL_REDIRECT_TARGET_RE.test(target.value)) return null;
+      if (!target || !NULL_REDIRECT_TARGET_RE.test(target.value))
+        return null;
       continue;
     }
     if (op === "<") {
       if (cmd[i + 1] === "<") {
         if (cmd[i + 2] === "<") {
           i += 3;
-          while (i < len && (cmd[i] === " " || cmd[i] === "	")) i += 1;
+          while (i < len && (cmd[i] === " " || cmd[i] === "\t"))
+            i += 1;
           const word = readWord();
-          if (!word) return null;
+          if (!word)
+            return null;
           continue;
         }
         return null;
@@ -398,14 +422,18 @@ function parseSafeShellSegments(cmd) {
         return null;
       }
       i += 1;
-      if (cmd[i] === "&") i += 1;
-      while (i < len && (cmd[i] === " " || cmd[i] === "	")) i += 1;
+      if (cmd[i] === "&")
+        i += 1;
+      while (i < len && (cmd[i] === " " || cmd[i] === "\t"))
+        i += 1;
       const target = readWord();
-      if (!target) return null;
+      if (!target)
+        return null;
       continue;
     }
     const tok = readWord();
-    if (!tok) return null;
+    if (!tok)
+      return null;
     if (tok.value.length > 0 || tok.quoted) {
       current.push(tok);
     }
@@ -417,44 +445,53 @@ function normalizeCommandName(raw) {
   for (const prefix of KNOWN_SYSTEM_BIN_PREFIXES) {
     if (raw.startsWith(prefix)) {
       const rest = raw.slice(prefix.length);
-      if (rest && !rest.includes("/")) return rest;
+      if (rest && !rest.includes("/"))
+        return rest;
     }
   }
   return raw;
 }
 function isSedMutating(args) {
-  for (let i = 0; i < args.length; i++) {
+  for (let i = 0;i < args.length; i++) {
     const a = args[i];
-    if (a === "--") break;
-    if (a === "--in-place" || a.startsWith("--in-place=")) return true;
+    if (a === "--")
+      break;
+    if (a === "--in-place" || a.startsWith("--in-place="))
+      return true;
     if (a === "-e" || a === "-f" || a === "--expression" || a === "--file") {
       i += 1;
       continue;
     }
     if (a.startsWith("-") && !a.startsWith("--") && a.length > 1) {
-      for (let j = 1; j < a.length; j++) {
+      for (let j = 1;j < a.length; j++) {
         const flag = a[j];
-        if (flag === "e" || flag === "f") break;
-        if (flag === "i") return true;
+        if (flag === "e" || flag === "f")
+          break;
+        if (flag === "i")
+          return true;
       }
     }
   }
   return false;
 }
 function isAwkMutating(args) {
-  for (let i = 0; i < args.length; i++) {
+  for (let i = 0;i < args.length; i++) {
     const a = args[i];
-    if (a === "--") break;
-    if (a === "-i" && args[i + 1] === "inplace") return true;
-    if (a === "-iinplace" || a === "--include=inplace") return true;
-    if (a === "--include" && args[i + 1] === "inplace") return true;
+    if (a === "--")
+      break;
+    if (a === "-i" && args[i + 1] === "inplace")
+      return true;
+    if (a === "-iinplace" || a === "--include=inplace")
+      return true;
+    if (a === "--include" && args[i + 1] === "inplace")
+      return true;
   }
   return false;
 }
 function isReadonlyGitBranch(args) {
   let explicitList = false;
   let positionalCount = 0;
-  for (let i = 0; i < args.length; i++) {
+  for (let i = 0;i < args.length; i++) {
     const a = args[i];
     if (a === "--") {
       positionalCount += args.length - i - 1;
@@ -484,8 +521,10 @@ function isReadonlyGitBranch(args) {
       continue;
     }
     if (a.startsWith("-") && a.length > 1) {
-      if (/[dDmMcCfu]/.test(a.slice(1))) return false;
-      if (a.slice(1).includes("l")) explicitList = true;
+      if (/[dDmMcCfu]/.test(a.slice(1)))
+        return false;
+      if (a.slice(1).includes("l"))
+        explicitList = true;
       continue;
     }
     positionalCount += 1;
@@ -494,8 +533,10 @@ function isReadonlyGitBranch(args) {
 }
 function isReadonlyGitRemote(args) {
   for (const a of args) {
-    if (a === "-v" || a === "--verbose") continue;
-    if (a === "show" || a === "get-url") return true;
+    if (a === "-v" || a === "--verbose")
+      continue;
+    if (a === "show" || a === "get-url")
+      return true;
     return false;
   }
   return true;
@@ -503,7 +544,7 @@ function isReadonlyGitRemote(args) {
 function isReadonlyGitTag(args) {
   let explicitList = false;
   let positionalCount = 0;
-  for (let i = 0; i < args.length; i++) {
+  for (let i = 0;i < args.length; i++) {
     const a = args[i];
     if (a === "--") {
       positionalCount += args.length - i - 1;
@@ -530,8 +571,10 @@ function isReadonlyGitTag(args) {
         explicitList = true;
         continue;
       }
-      if (/[dasufmF]/.test(a.slice(1))) return false;
-      if (/[lv]/.test(a.slice(1))) explicitList = true;
+      if (/[dasufmF]/.test(a.slice(1)))
+        return false;
+      if (/[lv]/.test(a.slice(1)))
+        explicitList = true;
       continue;
     }
     if (a.startsWith("--")) {
@@ -549,7 +592,8 @@ function isReadonlyGit(args) {
   let idx = 0;
   while (idx < args.length) {
     const a = args[idx];
-    if (!a.startsWith("-")) break;
+    if (!a.startsWith("-"))
+      break;
     if (GIT_GLOBAL_BOOL_FLAGS.has(a)) {
       idx += 1;
       continue;
@@ -565,7 +609,8 @@ function isReadonlyGit(args) {
     return false;
   }
   const subcmd = args[idx];
-  if (!subcmd) return false;
+  if (!subcmd)
+    return false;
   const subArgs = args.slice(idx + 1);
   if (GIT_ALWAYS_READONLY_SUBCMDS.has(subcmd)) {
     if (subArgs.some((a) => a === "--output" || a.startsWith("--output="))) {
@@ -573,9 +618,12 @@ function isReadonlyGit(args) {
     }
     return true;
   }
-  if (subcmd === "branch") return isReadonlyGitBranch(subArgs);
-  if (subcmd === "remote") return isReadonlyGitRemote(subArgs);
-  if (subcmd === "tag") return isReadonlyGitTag(subArgs);
+  if (subcmd === "branch")
+    return isReadonlyGitBranch(subArgs);
+  if (subcmd === "remote")
+    return isReadonlyGitRemote(subArgs);
+  if (subcmd === "tag")
+    return isReadonlyGitTag(subArgs);
   return false;
 }
 function classifyShellSegment(tokens) {
@@ -583,7 +631,8 @@ function classifyShellSegment(tokens) {
   while (idx < tokens.length && tokens[idx].isEnvAssign) {
     idx += 1;
   }
-  if (idx >= tokens.length) return "benign_glue";
+  if (idx >= tokens.length)
+    return "benign_glue";
   if (normalizeCommandName(tokens[idx].value) === "env") {
     idx += 1;
     while (idx < tokens.length) {
@@ -604,10 +653,12 @@ function classifyShellSegment(tokens) {
         idx += 1;
         continue;
       }
-      if (t.value.startsWith("-")) return "other";
+      if (t.value.startsWith("-"))
+        return "other";
       break;
     }
-    if (idx >= tokens.length) return "other";
+    if (idx >= tokens.length)
+      return "other";
   }
   const cmdName = normalizeCommandName(tokens[idx].value);
   const lowerCmd = cmdName.toLowerCase();
@@ -619,9 +670,7 @@ function classifyShellSegment(tokens) {
     return args.some((a) => FIND_MUTATING_ARGS.has(a)) ? "other" : "readonly_search";
   }
   if (cmdName === "fd") {
-    return args.some(
-      (a) => FD_MUTATING_ARGS.has(a) || a.startsWith("--exec=") || a.startsWith("--exec-batch=")
-    ) ? "other" : "readonly_search";
+    return args.some((a) => FD_MUTATING_ARGS.has(a) || a.startsWith("--exec=") || a.startsWith("--exec-batch=")) ? "other" : "readonly_search";
   }
   if (cmdName === "sed") {
     return isSedMutating(args) ? "other" : "readonly_search";
@@ -638,20 +687,25 @@ function classifyShellSegment(tokens) {
   return "other";
 }
 function isReadonlySearchShell(cmd) {
-  if (!cmd.trim()) return false;
+  if (!cmd.trim())
+    return false;
   const segments = parseSafeShellSegments(cmd);
-  if (!segments || segments.length === 0) return false;
+  if (!segments || segments.length === 0)
+    return false;
   let hasReadonlySearch = false;
   for (const seg of segments) {
     const kind = classifyShellSegment(seg);
-    if (kind === "other") return false;
-    if (kind === "readonly_search") hasReadonlySearch = true;
+    if (kind === "other")
+      return false;
+    if (kind === "readonly_search")
+      hasReadonlySearch = true;
   }
   return hasReadonlySearch;
 }
 function parseTranscriptJsonlLine(rawLine) {
   const trimmed = rawLine.trim();
-  if (!trimmed) return { kind: "empty" };
+  if (!trimmed)
+    return { kind: "empty" };
   try {
     const parsed = JSON.parse(trimmed);
     if (isPlainRecord(parsed)) {
@@ -680,8 +734,7 @@ async function parseTranscriptJsonlFileDetailed(filePath) {
       }
     }
   } finally {
-    stream.on("error", () => {
-    });
+    stream.on("error", () => {});
     rl.close();
     stream.destroy();
   }
@@ -705,10 +758,11 @@ function splitUnquotedShellSegments(cmd) {
   const out = [];
   let start = 0;
   let quote = null;
-  for (let i = 0; i < cmd.length; i++) {
+  for (let i = 0;i < cmd.length; i++) {
     const ch = cmd[i];
     if (quote === "'") {
-      if (ch === "'") quote = null;
+      if (ch === "'")
+        quote = null;
       continue;
     }
     if (quote === '"') {
@@ -716,7 +770,8 @@ function splitUnquotedShellSegments(cmd) {
         i += 1;
         continue;
       }
-      if (ch === '"') quote = null;
+      if (ch === '"')
+        quote = null;
       continue;
     }
     if (ch === "'" || ch === '"') {
@@ -727,9 +782,11 @@ function splitUnquotedShellSegments(cmd) {
       i += 1;
       continue;
     }
-    if (ch === ";" || ch === "\n" || ch === "|" || ch === "&") {
+    if (ch === ";" || ch === `
+` || ch === "|" || ch === "&") {
       out.push(cmd.slice(start, i));
-      if ((ch === "|" || ch === "&") && cmd[i + 1] === ch) i += 1;
+      if ((ch === "|" || ch === "&") && cmd[i + 1] === ch)
+        i += 1;
       start = i + 1;
     }
   }
@@ -741,22 +798,27 @@ function tokenizeCliSegment(seg) {
   let i = 0;
   const len = seg.length;
   while (i < len) {
-    while (i < len && (seg[i] === " " || seg[i] === "	" || seg[i] === "\r" || seg[i] === "\n")) {
+    while (i < len && (seg[i] === " " || seg[i] === "\t" || seg[i] === "\r" || seg[i] === `
+`)) {
       i++;
     }
-    if (i >= len) break;
+    if (i >= len)
+      break;
     const startsQuoted = seg[i] === "'" || seg[i] === '"';
     let value = "";
     while (i < len) {
       const ch = seg[i];
-      if (ch === " " || ch === "	" || ch === "\r" || ch === "\n") break;
+      if (ch === " " || ch === "\t" || ch === "\r" || ch === `
+`)
+        break;
       if (ch === "'") {
         i++;
         while (i < len && seg[i] !== "'") {
           value += seg[i];
           i++;
         }
-        if (i < len && seg[i] === "'") i++;
+        if (i < len && seg[i] === "'")
+          i++;
         continue;
       }
       if (ch === '"') {
@@ -770,10 +832,11 @@ function tokenizeCliSegment(seg) {
           value += seg[i];
           i++;
         }
-        if (i < len && seg[i] === '"') i++;
+        if (i < len && seg[i] === '"')
+          i++;
         continue;
       }
-      if (ch === "\\" && i + 1 < len && (seg[i + 1] === " " || seg[i + 1] === "	" || seg[i + 1] === '"' || seg[i + 1] === "'" || seg[i + 1] === "\\")) {
+      if (ch === "\\" && i + 1 < len && (seg[i + 1] === " " || seg[i + 1] === "\t" || seg[i + 1] === '"' || seg[i + 1] === "'" || seg[i + 1] === "\\")) {
         value += seg[i + 1];
         i += 2;
         continue;
@@ -797,7 +860,7 @@ var ANY_REDIRECT_TOKEN_RE = /^(?:\d*[<>]|&>)/;
 var ENV_ASSIGN_TOKEN_RE = /^[A-Za-z_][A-Za-z0-9_]*=/;
 function stripShellRedirections(tokens) {
   const out = [];
-  for (let i = 0; i < tokens.length; i++) {
+  for (let i = 0;i < tokens.length; i++) {
     const tok = tokens[i];
     if (!tok.startsQuoted && ANY_REDIRECT_TOKEN_RE.test(tok.value)) {
       if (BARE_REDIRECT_OP_RE.test(tok.value)) {
@@ -810,9 +873,11 @@ function stripShellRedirections(tokens) {
   return out;
 }
 function parseBatchFastCliSegment(seg) {
-  if (!seg.includes("--cli")) return null;
+  if (!seg.includes("--cli"))
+    return null;
   const tokens = tokenizeCliSegment(seg);
-  if (tokens.length < 3) return null;
+  if (tokens.length < 3)
+    return null;
   let idx = 0;
   while (idx < tokens.length) {
     const t = tokens[idx];
@@ -834,7 +899,8 @@ function parseBatchFastCliSegment(seg) {
     }
     break;
   }
-  if (idx >= tokens.length) return null;
+  if (idx >= tokens.length)
+    return null;
   let binBase = stripBinExt(baseNameAnySep(tokens[idx].value)).toLowerCase();
   if (binBase === "npx") {
     idx++;
@@ -850,7 +916,8 @@ function parseBatchFastCliSegment(seg) {
       }
       break;
     }
-    if (idx >= tokens.length) return null;
+    if (idx >= tokens.length)
+      return null;
     binBase = stripBinExt(baseNameAnySep(tokens[idx].value)).toLowerCase();
   }
   let cliFlagIdx = -1;
@@ -859,7 +926,8 @@ function parseBatchFastCliSegment(seg) {
     while (idx < tokens.length && tokens[idx].value.startsWith("--")) {
       idx++;
     }
-    if (idx >= tokens.length) return null;
+    if (idx >= tokens.length)
+      return null;
     const scriptBase = baseNameAnySep(tokens[idx].value).toLowerCase();
     if (scriptBase === "mcp-server.mjs") {
       cliFlagIdx = idx + 1;
@@ -875,21 +943,26 @@ function parseBatchFastCliSegment(seg) {
   } else {
     return null;
   }
-  if (tokens[cliFlagIdx]?.value !== "--cli") return null;
+  if (tokens[cliFlagIdx]?.value !== "--cli")
+    return null;
   const subcmd = tokens[cliFlagIdx + 1]?.value;
-  if (!subcmd) return null;
+  if (!subcmd)
+    return null;
   const canonical = BATCH_FAST_CLI_ALIAS_MAP[subcmd.toLowerCase()];
-  if (!canonical) return null;
+  if (!canonical)
+    return null;
   return {
     tool: canonical,
     args: stripShellRedirections(tokens.slice(cliFlagIdx + 2))
   };
 }
 function extractBatchFastCliInvocation(cmd) {
-  if (!cmd || !cmd.includes("--cli")) return null;
+  if (!cmd || !cmd.includes("--cli"))
+    return null;
   for (const seg of splitUnquotedShellSegments(cmd)) {
     const inv = parseBatchFastCliSegment(seg);
-    if (inv) return inv;
+    if (inv)
+      return inv;
   }
   return null;
 }
@@ -900,15 +973,11 @@ function extractBatchFastToolName(call) {
   const name = call.name ?? "";
   if (name === "call_mcp_tool") {
     const callArgs = getCallArgs(call);
-    const serverName = unwrapJsonString(
-      callArgs?.ServerName ?? callArgs?.serverName ?? callArgs?.server_name ?? ""
-    );
-    const toolName = unwrapJsonString(
-      callArgs?.ToolName ?? callArgs?.toolName ?? callArgs?.tool_name ?? ""
-    );
+    const serverName = unwrapJsonString(callArgs?.ServerName ?? callArgs?.serverName ?? callArgs?.server_name ?? "");
+    const toolName = unwrapJsonString(callArgs?.ToolName ?? callArgs?.toolName ?? callArgs?.tool_name ?? "");
     const isFastServer = !serverName || /(?:^|[_:/-])fast$/i.test(serverName) || /batch-fast/i.test(serverName);
-    const m2 = isFastServer ? BATCH_FAST_TOOL_RE.exec(toolName) : null;
-    return m2?.[1] ?? null;
+    const m = isFastServer ? BATCH_FAST_TOOL_RE.exec(toolName) : null;
+    return m?.[1] ?? null;
   }
   if (name === "run_command") {
     return extractBatchFastCliToolName(getCommandString(getCallArgs(call)));
@@ -919,9 +988,12 @@ function extractBatchFastToolName(call) {
 function sessionHasStartupSnapshot(steps) {
   const identitySteps = fullSessionStepsMap.get(steps) ?? steps;
   for (const step of identitySteps) {
-    if (typeof step.content !== "string") continue;
-    if (!step.content.includes("[batch-fast startup snapshot]")) continue;
-    if (step.type === "SYSTEM_MESSAGE") return true;
+    if (typeof step.content !== "string")
+      continue;
+    if (!step.content.includes("[batch-fast startup snapshot]"))
+      continue;
+    if (step.type === "SYSTEM_MESSAGE")
+      return true;
     if (step.type === "USER_INPUT" && step.content.includes("SessionStart")) {
       return true;
     }
@@ -933,10 +1005,12 @@ function isPlainRecord(val) {
 }
 function extractBatchFastInnerArgs(call) {
   const outer = getCallArgs(call);
-  if (!outer) return null;
-  if ((call.name ?? "") !== "call_mcp_tool") return outer;
+  if (!outer)
+    return null;
+  if ((call.name ?? "") !== "call_mcp_tool")
+    return outer;
   let inner = outer.Arguments ?? outer.arguments;
-  for (let i = 0; i < 2 && typeof inner === "string"; i++) {
+  for (let i = 0;i < 2 && typeof inner === "string"; i++) {
     try {
       inner = JSON.parse(inner);
     } catch {
@@ -947,12 +1021,13 @@ function extractBatchFastInnerArgs(call) {
 }
 function maybeParseJsonValue(val) {
   let cur = val;
-  for (let i = 0; i < 2 && typeof cur === "string"; i++) {
+  for (let i = 0;i < 2 && typeof cur === "string"; i++) {
     const trimmed = cur.trim();
     if (trimmed.startsWith("[") || trimmed.startsWith("{") || trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"') || trimmed === "true" || trimmed === "false" || trimmed === "null") {
       try {
         const parsed = JSON.parse(trimmed);
-        if (parsed === cur) break;
+        if (parsed === cur)
+          break;
         cur = parsed;
         continue;
       } catch {
@@ -965,11 +1040,14 @@ function maybeParseJsonValue(val) {
 }
 function countLineRangeSpecOps(spec) {
   const trimmed = spec.trim();
-  if (!trimmed) return 0;
+  if (!trimmed)
+    return 0;
   const lastColon = trimmed.lastIndexOf(":");
-  if (lastColon <= 0) return 1;
+  if (lastColon <= 0)
+    return 1;
   const rangePart = trimmed.slice(lastColon + 1).trim();
-  if (!/^L?\d+/i.test(rangePart)) return 1;
+  if (!/^L?\d+/i.test(rangePart))
+    return 1;
   const parts = rangePart.split(",").filter((p) => p.trim().length > 0);
   return Math.max(1, parts.length);
 }
@@ -978,14 +1056,16 @@ function countApplyEditsOps(inner, cliVerify) {
   let editOps = 0;
   if (Array.isArray(eds)) {
     for (const item of eds) {
-      if (!isPlainRecord(item)) return 1;
+      if (!isPlainRecord(item))
+        return 1;
       const hunks = maybeParseJsonValue(item.hunks);
       editOps += Array.isArray(hunks) && hunks.length > 0 ? hunks.length : 1;
     }
   }
-  if (editOps === 0) return 1;
+  if (editOps === 0)
+    return 1;
   const dryRun = maybeParseJsonValue(inner.dryRun) === true;
-  const rawVerify = cliVerify !== void 0 ? cliVerify : maybeParseJsonValue(inner.verify);
+  const rawVerify = cliVerify !== undefined ? cliVerify : maybeParseJsonValue(inner.verify);
   const verifyStr = typeof rawVerify === "string" ? unwrapJsonString(rawVerify).trim() : "";
   return editOps + (!dryRun && verifyStr.length > 0 ? 1 : 0);
 }
@@ -994,7 +1074,8 @@ function countReadSlicesOps(inner) {
   const outlines = maybeParseJsonValue(inner.outlines);
   if (Array.isArray(outlines)) {
     for (const item of outlines) {
-      if (typeof item === "string" && item.trim().length > 0) ops += 1;
+      if (typeof item === "string" && item.trim().length > 0)
+        ops += 1;
     }
   } else if (typeof outlines === "string" && outlines.trim().length > 0) {
     ops += 1;
@@ -1013,7 +1094,8 @@ function countReadSlicesOps(inner) {
   const lineRanges = maybeParseJsonValue(inner.lineRanges);
   if (Array.isArray(lineRanges)) {
     for (const item of lineRanges) {
-      if (typeof item === "string") ops += countLineRangeSpecOps(item);
+      if (typeof item === "string")
+        ops += countLineRangeSpecOps(item);
     }
   } else if (typeof lineRanges === "string" && lineRanges.trim().length > 0) {
     ops += countLineRangeSpecOps(lineRanges);
@@ -1021,7 +1103,8 @@ function countReadSlicesOps(inner) {
   return Math.max(1, ops);
 }
 function countMcpLogicalOps(fastTool, inner, corrupted) {
-  if (corrupted || !inner) return 1;
+  if (corrupted || !inner)
+    return 1;
   if (fastTool === "batch_search") {
     const qs = maybeParseJsonValue(inner.queries);
     return Array.isArray(qs) && qs.length > 0 ? qs.length : 1;
@@ -1030,7 +1113,7 @@ function countMcpLogicalOps(fastTool, inner, corrupted) {
     return countApplyEditsOps(inner);
   }
   if (fastTool === "quick_outline") {
-    const raw = inner.paths !== void 0 ? inner.paths : inner.outlines !== void 0 ? inner.outlines : inner.files;
+    const raw = inner.paths !== undefined ? inner.paths : inner.outlines !== undefined ? inner.outlines : inner.files;
     const paths = maybeParseJsonValue(raw);
     return Array.isArray(paths) && paths.length > 0 ? paths.length : 1;
   }
@@ -1073,9 +1156,9 @@ function splitLongFlag(raw, valueFlags) {
       }
     }
   }
-  return { flag: raw, inlineVal: void 0 };
+  return { flag: raw, inlineVal: undefined };
 }
-var CLI_CHECK_VALUE_FLAGS = /* @__PURE__ */ new Set([
+var CLI_CHECK_VALUE_FLAGS = new Set([
   "--cwd",
   "--max-chars",
   "--json",
@@ -1090,7 +1173,7 @@ function inspectCliRunChecks(args) {
   let jsonRaw;
   let positionalCount = 0;
   let afterDoubleDash = false;
-  for (let i = 0; i < args.length; i++) {
+  for (let i = 0;i < args.length; i++) {
     const raw = args[i];
     if (afterDoubleDash) {
       positionalCount++;
@@ -1105,7 +1188,8 @@ function inspectCliRunChecks(args) {
     }
     const { flag, inlineVal } = splitLongFlag(raw, CLI_CHECK_VALUE_FLAGS);
     const takeVal = () => {
-      if (inlineVal !== void 0) return inlineVal;
+      if (inlineVal !== undefined)
+        return inlineVal;
       return args[++i];
     };
     if (flag === "--full") {
@@ -1118,7 +1202,8 @@ function inspectCliRunChecks(args) {
     }
     if (flag === "--output-mode") {
       const val = takeVal()?.trim();
-      if (val === "full" || val === "compact") cliOutputMode = val;
+      if (val === "full" || val === "compact")
+        cliOutputMode = val;
       continue;
     }
     if (flag === "--json") {
@@ -1136,7 +1221,7 @@ function inspectCliRunChecks(args) {
   }
   let jsonOutputMode;
   let jsonCmdCount = null;
-  if (jsonRaw !== void 0) {
+  if (jsonRaw !== undefined) {
     try {
       const parsed = JSON.parse(jsonRaw);
       if (Array.isArray(parsed) && parsed.every((c) => typeof c === "string" || isPlainRecord(c))) {
@@ -1152,8 +1237,7 @@ function inspectCliRunChecks(args) {
           jsonCmdCount = cmds.length;
         }
       }
-    } catch {
-    }
+    } catch {}
   }
   const effectiveMode = cliOutputMode ?? jsonOutputMode ?? "compact";
   const commandCount = jsonCmdCount !== null ? jsonCmdCount : positionalCount > 0 ? positionalCount : null;
@@ -1163,7 +1247,7 @@ function inspectCliRunChecks(args) {
     commandCount
   };
 }
-var CLI_SEARCH_QUERY_FLAGS = /* @__PURE__ */ new Set([
+var CLI_SEARCH_QUERY_FLAGS = new Set([
   "--text",
   "-t",
   "--regex",
@@ -1177,7 +1261,7 @@ var CLI_SEARCH_QUERY_FLAGS = /* @__PURE__ */ new Set([
   "--query",
   "-q"
 ]);
-var CLI_SEARCH_VALUE_FLAGS = /* @__PURE__ */ new Set([
+var CLI_SEARCH_VALUE_FLAGS = new Set([
   ...CLI_SEARCH_QUERY_FLAGS,
   "--cwd",
   "--max-chars",
@@ -1196,7 +1280,7 @@ var CLI_SEARCH_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "-C",
   "--max-results"
 ]);
-var CLI_EDIT_VALUE_FLAGS = /* @__PURE__ */ new Set([
+var CLI_EDIT_VALUE_FLAGS = new Set([
   "--cwd",
   "--max-chars",
   "--json",
@@ -1206,7 +1290,7 @@ var CLI_EDIT_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "--verify-timeout",
   "--max-verify-chars"
 ]);
-var CLI_SLICE_VALUE_FLAGS = /* @__PURE__ */ new Set([
+var CLI_SLICE_VALUE_FLAGS = new Set([
   "--cwd",
   "--max-chars",
   "--json",
@@ -1215,7 +1299,7 @@ var CLI_SLICE_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "--outline",
   "-o"
 ]);
-var CLI_OUTLINE_VALUE_FLAGS = /* @__PURE__ */ new Set([
+var CLI_OUTLINE_VALUE_FLAGS = new Set([
   "--cwd",
   "--max-chars",
   "--json",
@@ -1232,7 +1316,7 @@ function countCliLogicalOps(inv, runChecksInfo) {
     let queryCount = 0;
     let jsonRaw;
     let afterDoubleDash = false;
-    for (let i = 0; i < args.length; i++) {
+    for (let i = 0;i < args.length; i++) {
       const raw = args[i];
       if (afterDoubleDash) {
         queryCount++;
@@ -1242,9 +1326,10 @@ function countCliLogicalOps(inv, runChecksInfo) {
         afterDoubleDash = true;
         continue;
       }
-      if (raw === "-h" || raw === "--help") return 1;
+      if (raw === "-h" || raw === "--help")
+        return 1;
       const { flag, inlineVal } = splitLongFlag(raw, CLI_SEARCH_VALUE_FLAGS);
-      const consumeVal = () => inlineVal !== void 0 ? inlineVal : args[++i];
+      const consumeVal = () => inlineVal !== undefined ? inlineVal : args[++i];
       if (flag === "--json") {
         jsonRaw = consumeVal();
         continue;
@@ -1258,10 +1343,11 @@ function countCliLogicalOps(inv, runChecksInfo) {
         consumeVal();
         continue;
       }
-      if (flag.startsWith("-")) continue;
+      if (flag.startsWith("-"))
+        continue;
       queryCount++;
     }
-    if (jsonRaw !== void 0) {
+    if (jsonRaw !== undefined) {
       try {
         const parsed = JSON.parse(jsonRaw);
         if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(isPlainRecord)) {
@@ -1273,8 +1359,7 @@ function countCliLogicalOps(inv, runChecksInfo) {
             return qs.length;
           }
         }
-      } catch {
-      }
+      } catch {}
     }
     return Math.max(1, queryCount);
   }
@@ -1282,7 +1367,7 @@ function countCliLogicalOps(inv, runChecksInfo) {
     let pathCount = 0;
     let jsonRaw;
     let afterDoubleDash = false;
-    for (let i = 0; i < args.length; i++) {
+    for (let i = 0;i < args.length; i++) {
       const raw = args[i];
       if (afterDoubleDash) {
         pathCount++;
@@ -1292,9 +1377,10 @@ function countCliLogicalOps(inv, runChecksInfo) {
         afterDoubleDash = true;
         continue;
       }
-      if (raw === "-h" || raw === "--help") return 1;
+      if (raw === "-h" || raw === "--help")
+        return 1;
       const { flag, inlineVal } = splitLongFlag(raw, CLI_OUTLINE_VALUE_FLAGS);
-      const consumeVal = () => inlineVal !== void 0 ? inlineVal : args[++i];
+      const consumeVal = () => inlineVal !== undefined ? inlineVal : args[++i];
       if (flag === "--json") {
         jsonRaw = consumeVal();
         continue;
@@ -1303,10 +1389,11 @@ function countCliLogicalOps(inv, runChecksInfo) {
         consumeVal();
         continue;
       }
-      if (flag.startsWith("-")) continue;
+      if (flag.startsWith("-"))
+        continue;
       pathCount++;
     }
-    if (jsonRaw !== void 0) {
+    if (jsonRaw !== undefined) {
       try {
         const parsed = JSON.parse(jsonRaw);
         if (Array.isArray(parsed) && parsed.length > 0 && parsed.every((p) => typeof p === "string")) {
@@ -1318,8 +1405,7 @@ function countCliLogicalOps(inv, runChecksInfo) {
             return ps.length;
           }
         }
-      } catch {
-      }
+      } catch {}
     }
     return Math.max(1, pathCount);
   }
@@ -1327,7 +1413,7 @@ function countCliLogicalOps(inv, runChecksInfo) {
     let ops = 0;
     let jsonRaw;
     let afterDoubleDash = false;
-    for (let i = 0; i < args.length; i++) {
+    for (let i = 0;i < args.length; i++) {
       const raw = args[i];
       if (afterDoubleDash) {
         ops += countLineRangeSpecOps(raw);
@@ -1337,9 +1423,10 @@ function countCliLogicalOps(inv, runChecksInfo) {
         afterDoubleDash = true;
         continue;
       }
-      if (raw === "-h" || raw === "--help") return 1;
+      if (raw === "-h" || raw === "--help")
+        return 1;
       const { flag, inlineVal } = splitLongFlag(raw, CLI_SLICE_VALUE_FLAGS);
-      const consumeVal = () => inlineVal !== void 0 ? inlineVal : args[++i];
+      const consumeVal = () => inlineVal !== undefined ? inlineVal : args[++i];
       if (flag === "--json") {
         jsonRaw = consumeVal();
         continue;
@@ -1353,10 +1440,11 @@ function countCliLogicalOps(inv, runChecksInfo) {
         consumeVal();
         continue;
       }
-      if (flag.startsWith("-")) continue;
+      if (flag.startsWith("-"))
+        continue;
       ops += countLineRangeSpecOps(raw);
     }
-    if (jsonRaw !== void 0) {
+    if (jsonRaw !== undefined) {
       try {
         const parsed = JSON.parse(jsonRaw);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -1365,8 +1453,7 @@ function countCliLogicalOps(inv, runChecksInfo) {
         if (isPlainRecord(parsed)) {
           return countReadSlicesOps(parsed);
         }
-      } catch {
-      }
+      } catch {}
     }
     return Math.max(1, ops);
   }
@@ -1375,16 +1462,18 @@ function countCliLogicalOps(inv, runChecksInfo) {
     let cliVerify;
     let cliDryRun = false;
     let afterDoubleDash = false;
-    for (let i = 0; i < args.length; i++) {
+    for (let i = 0;i < args.length; i++) {
       const raw = args[i];
-      if (afterDoubleDash) continue;
+      if (afterDoubleDash)
+        continue;
       if (raw === "--") {
         afterDoubleDash = true;
         continue;
       }
-      if (raw === "-h" || raw === "--help") return 1;
+      if (raw === "-h" || raw === "--help")
+        return 1;
       const { flag, inlineVal } = splitLongFlag(raw, CLI_EDIT_VALUE_FLAGS);
-      const consumeVal = () => inlineVal !== void 0 ? inlineVal : args[++i];
+      const consumeVal = () => inlineVal !== undefined ? inlineVal : args[++i];
       if (flag === "--json") {
         jsonRaw = consumeVal();
         continue;
@@ -1401,23 +1490,16 @@ function countCliLogicalOps(inv, runChecksInfo) {
         consumeVal();
       }
     }
-    if (jsonRaw !== void 0) {
+    if (jsonRaw !== undefined) {
       try {
         const parsed = JSON.parse(jsonRaw);
         if (Array.isArray(parsed)) {
-          return countApplyEditsOps(
-            { edits: parsed, ...cliDryRun ? { dryRun: true } : {} },
-            cliVerify
-          );
+          return countApplyEditsOps({ edits: parsed, ...cliDryRun ? { dryRun: true } : {} }, cliVerify);
         }
         if (isPlainRecord(parsed)) {
-          return countApplyEditsOps(
-            { ...parsed, ...cliDryRun ? { dryRun: true } : {} },
-            cliVerify
-          );
+          return countApplyEditsOps({ ...parsed, ...cliDryRun ? { dryRun: true } : {} }, cliVerify);
         }
-      } catch {
-      }
+      } catch {}
     }
     return 1 + (!cliDryRun && cliVerify && cliVerify.trim().length > 0 ? 1 : 0);
   }
@@ -1429,14 +1511,11 @@ function getCanonicalToolName(call) {
     const cliTool = extractBatchFastCliToolName(getCommandString(getCallArgs(call)));
     return cliTool ? `batch-fast-cli:${cliTool}` : name;
   }
-  if (name !== "call_mcp_tool") return name;
+  if (name !== "call_mcp_tool")
+    return name;
   const callArgs = getCallArgs(call);
-  const serverName = unwrapJsonString(
-    callArgs?.ServerName ?? callArgs?.serverName ?? callArgs?.server_name ?? ""
-  );
-  const toolName = unwrapJsonString(
-    callArgs?.ToolName ?? callArgs?.toolName ?? callArgs?.tool_name ?? ""
-  );
+  const serverName = unwrapJsonString(callArgs?.ServerName ?? callArgs?.serverName ?? callArgs?.server_name ?? "");
+  const toolName = unwrapJsonString(callArgs?.ToolName ?? callArgs?.toolName ?? callArgs?.tool_name ?? "");
   if (toolName) {
     return serverName ? `call_mcp_tool:${serverName}/${toolName}` : `call_mcp_tool:${toolName}`;
   }
@@ -1444,17 +1523,22 @@ function getCanonicalToolName(call) {
 }
 function hasCorruptedBatchFastArgs(call, fastTool) {
   const inner = extractBatchFastInnerArgs(call);
-  if (!inner) return false;
+  if (!inner)
+    return false;
   if (fastTool === "apply_edits") {
     const eds = maybeParseJsonValue(inner.edits);
-    if (typeof eds === "boolean" || eds === null) return true;
+    if (typeof eds === "boolean" || eds === null)
+      return true;
     if (Array.isArray(eds)) {
-      if (eds.length === 0) return true;
+      if (eds.length === 0)
+        return true;
       return eds.some((e) => {
-        if (!isPlainRecord(e)) return true;
-        if (e.hunks !== void 0) {
+        if (!isPlainRecord(e))
+          return true;
+        if (e.hunks !== undefined) {
           const hunks = maybeParseJsonValue(e.hunks);
-          if (!Array.isArray(hunks)) return true;
+          if (!Array.isArray(hunks))
+            return true;
           if (hunks.some((h) => !isPlainRecord(h))) {
             return true;
           }
@@ -1466,30 +1550,38 @@ function hasCorruptedBatchFastArgs(call, fastTool) {
   }
   if (fastTool === "batch_search") {
     const qs = maybeParseJsonValue(inner.queries);
-    if (typeof qs === "boolean" || qs === null) return true;
+    if (typeof qs === "boolean" || qs === null)
+      return true;
     return Array.isArray(qs) && qs.some((q) => !isPlainRecord(q));
   }
   if (fastTool === "read_slices") {
     const outlines = maybeParseJsonValue(inner.outlines);
-    if (typeof outlines === "boolean" || outlines === null) return true;
+    if (typeof outlines === "boolean" || outlines === null)
+      return true;
     if (Array.isArray(outlines) && outlines.some((p) => typeof p !== "string")) {
       return true;
     }
     const lineRanges = maybeParseJsonValue(inner.lineRanges);
-    if (typeof lineRanges === "boolean" || lineRanges === null) return true;
+    if (typeof lineRanges === "boolean" || lineRanges === null)
+      return true;
     if (Array.isArray(lineRanges) && lineRanges.some((lr) => typeof lr !== "string" || lr.trim().length === 0)) {
       return true;
     }
     const slices = maybeParseJsonValue(inner.slices);
-    if (typeof slices === "boolean" || slices === null) return true;
+    if (typeof slices === "boolean" || slices === null)
+      return true;
     if (Array.isArray(slices)) {
       return slices.some((s) => {
-        if (typeof s === "string") return s.trim().length === 0;
-        if (!isPlainRecord(s)) return true;
-        if (s.ranges !== void 0) {
+        if (typeof s === "string")
+          return s.trim().length === 0;
+        if (!isPlainRecord(s))
+          return true;
+        if (s.ranges !== undefined) {
           const ranges = maybeParseJsonValue(s.ranges);
-          if (!Array.isArray(ranges)) return true;
-          if (ranges.some((r) => typeof r === "boolean" || r === null)) return true;
+          if (!Array.isArray(ranges))
+            return true;
+          if (ranges.some((r) => typeof r === "boolean" || r === null))
+            return true;
         }
         return false;
       });
@@ -1497,19 +1589,21 @@ function hasCorruptedBatchFastArgs(call, fastTool) {
     return false;
   }
   if (fastTool === "quick_outline") {
-    const raw = inner.paths !== void 0 ? inner.paths : inner.outlines !== void 0 ? inner.outlines : inner.files;
+    const raw = inner.paths !== undefined ? inner.paths : inner.outlines !== undefined ? inner.outlines : inner.files;
     const paths = maybeParseJsonValue(raw);
-    if (typeof paths === "boolean" || paths === null) return true;
+    if (typeof paths === "boolean" || paths === null)
+      return true;
     return Array.isArray(paths) && paths.some((p) => typeof p !== "string");
   }
   if (fastTool === "run_checks") {
     const cmds = maybeParseJsonValue(inner.commands);
-    if (typeof cmds === "boolean" || cmds === null) return true;
+    if (typeof cmds === "boolean" || cmds === null)
+      return true;
     return Array.isArray(cmds) && cmds.some((c) => typeof c !== "string" && !isPlainRecord(c));
   }
   return false;
 }
-var fullSessionStepsMap = /* @__PURE__ */ new WeakMap();
+var fullSessionStepsMap = new WeakMap;
 var SUBAGENT_MESSAGE_SENDER_RE = /\[Message\]\s[^\r\n]*\bsender=([^\s\]]+)/;
 function classifySessionKind(steps) {
   const identitySteps = fullSessionStepsMap.get(steps) ?? steps;
@@ -1541,9 +1635,12 @@ function classifySessionKind(steps) {
       }
     }
   }
-  if (hasUserRequest) return "main";
-  if (hasSwarmWorkerTool) return "swarm";
-  if (hasSubagentSignal) return "subagent";
+  if (hasUserRequest)
+    return "main";
+  if (hasSwarmWorkerTool)
+    return "swarm";
+  if (hasSubagentSignal)
+    return "subagent";
   return "main";
 }
 function sessionUsesBatchFast(steps) {
@@ -1552,19 +1649,24 @@ function sessionUsesBatchFast(steps) {
       continue;
     }
     for (const call of step.tool_calls) {
-      if (extractBatchFastToolName(call) !== null) return true;
+      if (extractBatchFastToolName(call) !== null)
+        return true;
     }
   }
   return false;
 }
 function filterStepsByTime(steps, sinceMs, untilMs) {
-  if (sinceMs === void 0 && untilMs === void 0) return steps;
+  if (sinceMs === undefined && untilMs === undefined)
+    return steps;
   const out = [];
   for (const step of steps) {
     const ms = parseTimeMs(step.created_at);
-    if (ms === null) continue;
-    if (sinceMs !== void 0 && ms < sinceMs) continue;
-    if (untilMs !== void 0 && ms > untilMs) continue;
+    if (ms === null)
+      continue;
+    if (sinceMs !== undefined && ms < sinceMs)
+      continue;
+    if (untilMs !== undefined && ms > untilMs)
+      continue;
     out.push(step);
   }
   fullSessionStepsMap.set(out, fullSessionStepsMap.get(steps) ?? steps);
@@ -1583,8 +1685,10 @@ function stripHostMetadataPrefix(resText) {
 function isHostSpillBody(body) {
   const headLines = body.split(/\r?\n/, 3);
   const firstLine = headLines[0] ?? "";
-  if (HOST_SPILL_FIRST_LINE_RE.test(firstLine)) return true;
-  if (HOST_SPILL_MULTILINE_HEAD_RE.test(firstLine) && headLines.join("\n").includes("output.txt")) {
+  if (HOST_SPILL_FIRST_LINE_RE.test(firstLine))
+    return true;
+  if (HOST_SPILL_MULTILINE_HEAD_RE.test(firstLine) && headLines.join(`
+`).includes("output.txt")) {
     return true;
   }
   return false;
@@ -1601,20 +1705,22 @@ function pairToolCallResult(plannerStep, call, callIdx, totalCalls, genericSteps
   const callId = getToolCallId(call);
   if (callId !== null) {
     const byId = genericById.get(callId);
-    if (byId) return byId;
-    if (anyGenericHasToolCallId) return void 0;
+    if (byId)
+      return byId;
+    if (anyGenericHasToolCallId)
+      return;
   }
   const plannerIdx = plannerStep.step_index;
   if (typeof plannerIdx === "number" && Number.isInteger(plannerIdx)) {
     if (genericByIndex.size > 0) {
       return genericByIndex.get(plannerIdx + 1 + callIdx);
     }
-    return void 0;
+    return;
   }
-  if (plannerIdx === void 0 && genericByIndex.size === 0 && genericSteps.length === totalCalls) {
+  if (plannerIdx === undefined && genericByIndex.size === 0 && genericSteps.length === totalCalls) {
     return genericSteps[callIdx];
   }
-  return void 0;
+  return;
 }
 function analyzeTranscriptSessions(sessions) {
   let validSessions = 0;
@@ -1698,7 +1804,8 @@ function analyzeTranscriptSessions(sessions) {
     maxConsecutiveMisses: 0
   };
   for (const steps of sessions) {
-    if (steps.length === 0) continue;
+    if (steps.length === 0)
+      continue;
     let hasPlanner = false;
     let sessionFastCalls = 0;
     let sessionMediaCount = 0;
@@ -1726,7 +1833,7 @@ function analyzeTranscriptSessions(sessions) {
       }
       missStreak = 0;
     };
-    for (let i = 0; i < steps.length; i++) {
+    for (let i = 0;i < steps.length; i++) {
       const step = steps[i];
       if (Array.isArray(step.media) && step.media.length > 0) {
         sessionMediaCount += step.media.length;
@@ -1761,19 +1868,22 @@ function analyzeTranscriptSessions(sessions) {
         }
         continue;
       }
-      if (step.type !== "PLANNER_RESPONSE") continue;
+      if (step.type !== "PLANNER_RESPONSE")
+        continue;
       hasPlanner = true;
       llmTurns += 1;
       const tPlanner = parseTimeMs(step.created_at);
       if (prevPlannerMs !== null && tPlanner !== null && !prevTurnHadUserInputBetween) {
-        const gapSec = (tPlanner - prevPlannerMs) / 1e3;
+        const gapSec = (tPlanner - prevPlannerMs) / 1000;
         if (gapSec >= 0 && gapSec <= 3600) {
           turnGapsTotal += 1;
-          if (gapSec > 60) turnGapsOver60s += 1;
+          if (gapSec > 60)
+            turnGapsOver60s += 1;
         }
       }
       prevTurnHadUserInputBetween = false;
-      if (tPlanner !== null) prevPlannerMs = tPlanner;
+      if (tPlanner !== null)
+        prevPlannerMs = tPlanner;
       const outTok = Number(step.output_tokens ?? 0);
       if (Number.isFinite(outTok) && outTok > 0) {
         totalOutputTokens += outTok;
@@ -1785,18 +1895,16 @@ function analyzeTranscriptSessions(sessions) {
       const ctxTok = safeInTok + safeCacheTok;
       const curModel = typeof step.model === "string" && step.model.trim() ? step.model.trim() : null;
       const calls = Array.isArray(step.tool_calls) ? step.tool_calls : [];
-      const hasBlockingTool = calls.some(
-        (c) => typeof c.name === "string" && BLOCKING_TOOLS.has(c.name)
-      );
-      const hasPlanModeTool = calls.some(
-        (c) => typeof c.name === "string" && PLAN_MODE_TOOLS.has(c.name)
-      );
+      const hasBlockingTool = calls.some((c) => typeof c.name === "string" && BLOCKING_TOOLS.has(c.name));
+      const hasPlanModeTool = calls.some((c) => typeof c.name === "string" && PLAN_MODE_TOOLS.has(c.name));
       if (ctxTok > 0) {
         contextSum += ctxTok;
         contextCount += 1;
-        if (ctxTok >= 15e4) over150kCount += 1;
-        if (ctxTok >= 3e5) over300kCount += 1;
-        if (sessionMediaCount > 0 && ctxTok >= 18e4) {
+        if (ctxTok >= 150000)
+          over150kCount += 1;
+        if (ctxTok >= 300000)
+          over300kCount += 1;
+        if (sessionMediaCount > 0 && ctxTok >= 180000) {
           multimodalHighCtxTurns += 1;
           if (sessionToolMediaCount > 0) {
             multimodalHighCtxToolTurns += 1;
@@ -1809,7 +1917,7 @@ function analyzeTranscriptSessions(sessions) {
           cacheHitCount += 1;
         }
         if (prevCacheCtxTok !== null) {
-          const isCompacted = prevCacheCtxTok >= 3e4 && ctxTok < prevCacheCtxTok * 0.78;
+          const isCompacted = prevCacheCtxTok >= 30000 && ctxTok < prevCacheCtxTok * 0.78;
           if (isCompacted) {
             flushMissStreak();
             cacheMissAttribution.compactionResets += 1;
@@ -1822,7 +1930,7 @@ function analyzeTranscriptSessions(sessions) {
               if (missStreak > cacheMissAttribution.maxConsecutiveMisses) {
                 cacheMissAttribution.maxConsecutiveMisses = missStreak;
               }
-              const rawGapSec = prevCachePlannerMs !== null && tPlanner !== null ? (tPlanner - prevCachePlannerMs) / 1e3 : null;
+              const rawGapSec = prevCachePlannerMs !== null && tPlanner !== null ? (tPlanner - prevCachePlannerMs) / 1000 : null;
               const validGapSec = rawGapSec !== null && rawGapSec >= 0 ? rawGapSec : null;
               if (prevCacheHadPlanSwitch || betweenCachePlanNotice) {
                 cacheMissAttribution.planModeSwitch += 1;
@@ -1897,11 +2005,11 @@ function analyzeTranscriptSessions(sessions) {
         } else {
           prevSingleToolName = null;
         }
-        const editedFilesThisTurn = /* @__PURE__ */ new Map();
-        const agyToolsThisTurn = /* @__PURE__ */ new Map();
+        const editedFilesThisTurn = new Map;
+        const agyToolsThisTurn = new Map;
         let mcpCallsThisTurn = 0;
         let runCmdCallsThisTurn = 0;
-        for (let callIdx = 0; callIdx < calls.length; callIdx++) {
+        for (let callIdx = 0;callIdx < calls.length; callIdx++) {
           const call = calls[callIdx];
           const name = call.name ?? "";
           const callArgs = getCallArgs(call);
@@ -1912,26 +2020,26 @@ function analyzeTranscriptSessions(sessions) {
             if (p) {
               const cnt = (editedFilesThisTurn.get(p) ?? 0) + 1;
               editedFilesThisTurn.set(p, cnt);
-              if (cnt > 1) redundantSameTurnEditFileCalls += 1;
+              if (cnt > 1)
+                redundantSameTurnEditFileCalls += 1;
             }
           } else if (name === "run_command") {
             const cmd = getCommandString(callArgs);
             const cliInv = extractBatchFastCliInvocation(cmd);
-            if (cliInv && batchFastToolCalls[cliInv.tool] !== void 0) {
+            if (cliInv && batchFastToolCalls[cliInv.tool] !== undefined) {
               const cliFastTool = cliInv.tool;
               batchFastToolCalls[cliFastTool] = (batchFastToolCalls[cliFastTool] ?? 0) + 1;
               agyCliCalls += 1;
               sessionFastCalls += 1;
               mcpCallsThisTurn += 1;
-              agyToolsThisTurn.set(
-                cliFastTool,
-                (agyToolsThisTurn.get(cliFastTool) ?? 0) + 1
-              );
+              agyToolsThisTurn.set(cliFastTool, (agyToolsThisTurn.get(cliFastTool) ?? 0) + 1);
               agyCallsThisTurn.push({ callIdx, call, fastTool: cliFastTool });
-              const rcInfo = cliFastTool === "run_checks" ? inspectCliRunChecks(cliInv.args) : void 0;
+              const rcInfo = cliFastTool === "run_checks" ? inspectCliRunChecks(cliInv.args) : undefined;
               if (rcInfo) {
-                if (rcInfo.isFullMode) runChecksFullModeCalls += 1;
-                if (rcInfo.isSingleCommand) runChecksSingleCommandCalls += 1;
+                if (rcInfo.isFullMode)
+                  runChecksFullModeCalls += 1;
+                if (rcInfo.isSingleCommand)
+                  runChecksSingleCommandCalls += 1;
               }
               const cliOps = countCliLogicalOps(cliInv, rcInfo);
               batchFastLogicalOps += cliOps;
@@ -1946,7 +2054,7 @@ function analyzeTranscriptSessions(sessions) {
             }
           } else {
             const fastTool = extractBatchFastToolName(call);
-            if (fastTool && batchFastToolCalls[fastTool] !== void 0) {
+            if (fastTool && batchFastToolCalls[fastTool] !== undefined) {
               batchFastToolCalls[fastTool] = (batchFastToolCalls[fastTool] ?? 0) + 1;
               if (name === "call_mcp_tool") {
                 agyLazyCalls += 1;
@@ -1965,8 +2073,10 @@ function analyzeTranscriptSessions(sessions) {
               const inner = extractBatchFastInnerArgs(call);
               if (fastTool === "run_checks") {
                 const rcInfo = inspectMcpRunChecks(inner, corrupted);
-                if (rcInfo.isFullMode) runChecksFullModeCalls += 1;
-                if (rcInfo.isSingleCommand) runChecksSingleCommandCalls += 1;
+                if (rcInfo.isFullMode)
+                  runChecksFullModeCalls += 1;
+                if (rcInfo.isSingleCommand)
+                  runChecksSingleCommandCalls += 1;
               }
               const ops = countMcpLogicalOps(fastTool, inner, corrupted);
               batchFastLogicalOps += ops;
@@ -1991,7 +2101,8 @@ function analyzeTranscriptSessions(sessions) {
             multiDiffMcpTurns += 1;
           }
         }
-        if (runCmdCallsThisTurn >= 2) multiRunCommandTurns += 1;
+        if (runCmdCallsThisTurn >= 2)
+          multiRunCommandTurns += 1;
       } else {
         prevSingleToolName = null;
       }
@@ -2000,10 +2111,12 @@ function analyzeTranscriptSessions(sessions) {
       const genericSteps = [];
       let nextPlannerMs = null;
       let sawErrorBeforeNextPlanner = false;
-      for (let j = i + 1; j < steps.length; j++) {
+      for (let j = i + 1;j < steps.length; j++) {
         const nxt = steps[j];
-        if (nxt.type === "USER_INPUT") break;
-        if (nxt.type === "SYSTEM_MESSAGE" && calls.length === 0) break;
+        if (nxt.type === "USER_INPUT")
+          break;
+        if (nxt.type === "SYSTEM_MESSAGE" && calls.length === 0)
+          break;
         if (nxt.type === "ERROR_MESSAGE") {
           sawErrorBeforeNextPlanner = true;
           continue;
@@ -2015,21 +2128,21 @@ function analyzeTranscriptSessions(sessions) {
         if (nxt.type === "GENERIC") {
           genericSteps.push(nxt);
           const gt = parseTimeMs(nxt.created_at);
-          if (gt !== null) genericTimes.push(gt);
+          if (gt !== null)
+            genericTimes.push(gt);
         }
       }
-      const hasUiProgressCall = calls.some(
-        (c) => typeof c.name === "string" && UI_PROGRESS_TOOLS.has(c.name)
-      );
-      const uiProgressGenerics = /* @__PURE__ */ new Set();
+      const hasUiProgressCall = calls.some((c) => typeof c.name === "string" && UI_PROGRESS_TOOLS.has(c.name));
+      const uiProgressGenerics = new Set;
       if (agyCallsThisTurn.length > 0 || hasUiProgressCall && genericSteps.length > 0) {
-        const callIds = /* @__PURE__ */ new Set();
+        const callIds = new Set;
         for (const c of calls) {
           const cid = getToolCallId(c);
-          if (cid !== null) callIds.add(cid);
+          if (cid !== null)
+            callIds.add(cid);
         }
-        const genericById = /* @__PURE__ */ new Map();
-        const genericByIndex = /* @__PURE__ */ new Map();
+        const genericById = new Map;
+        const genericByIndex = new Map;
         let anyGenericHasExplicitCallId = false;
         let anyGenericMatchesCallId = false;
         for (const gs of genericSteps) {
@@ -2038,8 +2151,10 @@ function analyzeTranscriptSessions(sessions) {
           }
           const gid = getToolCallId(gs);
           if (gid !== null) {
-            if (!genericById.has(gid)) genericById.set(gid, gs);
-            if (callIds.has(gid)) anyGenericMatchesCallId = true;
+            if (!genericById.has(gid))
+              genericById.set(gid, gs);
+            if (callIds.has(gid))
+              anyGenericMatchesCallId = true;
           }
           if (typeof gs.step_index === "number" && Number.isInteger(gs.step_index)) {
             if (!genericByIndex.has(gs.step_index)) {
@@ -2049,33 +2164,17 @@ function analyzeTranscriptSessions(sessions) {
         }
         const anyGenericHasToolCallId = anyGenericHasExplicitCallId || anyGenericMatchesCallId;
         if (hasUiProgressCall && genericSteps.length > 0) {
-          for (let callIdx = 0; callIdx < calls.length; callIdx++) {
+          for (let callIdx = 0;callIdx < calls.length; callIdx++) {
             const call = calls[callIdx];
-            if (!UI_PROGRESS_TOOLS.has(call.name ?? "")) continue;
-            const resStep = pairToolCallResult(
-              step,
-              call,
-              callIdx,
-              calls.length,
-              genericSteps,
-              genericById,
-              genericByIndex,
-              anyGenericHasToolCallId
-            );
-            if (resStep) uiProgressGenerics.add(resStep);
+            if (!UI_PROGRESS_TOOLS.has(call.name ?? ""))
+              continue;
+            const resStep = pairToolCallResult(step, call, callIdx, calls.length, genericSteps, genericById, genericByIndex, anyGenericHasToolCallId);
+            if (resStep)
+              uiProgressGenerics.add(resStep);
           }
         }
         for (const { callIdx, call, fastTool } of agyCallsThisTurn) {
-          const resStep = pairToolCallResult(
-            step,
-            call,
-            callIdx,
-            calls.length,
-            genericSteps,
-            genericById,
-            genericByIndex,
-            anyGenericHasToolCallId
-          );
+          const resStep = pairToolCallResult(step, call, callIdx, calls.length, genericSteps, genericById, genericByIndex, anyGenericHasToolCallId);
           if (!resStep) {
             agyUnpairedResultCalls += 1;
             continue;
@@ -2085,9 +2184,7 @@ function analyzeTranscriptSessions(sessions) {
           let cliExitCode = null;
           let body = rawBody;
           if ((call.name ?? "") === "run_command") {
-            const exitMatch = /^Command exited with code (\d+)\.\s*(?:\r?\n)+(?:Command output:\r?\n)?/.exec(
-              rawBody
-            );
+            const exitMatch = /^Command exited with code (\d+)\.\s*(?:\r?\n)+(?:Command output:\r?\n)?/.exec(rawBody);
             if (exitMatch) {
               cliExitCode = Number.parseInt(exitMatch[1], 10);
               body = rawBody.slice(exitMatch[0].length);
@@ -2120,28 +2217,34 @@ function analyzeTranscriptSessions(sessions) {
         if (genericTimes.length > 0) {
           const execGenericTimes = [];
           for (const gs of genericSteps) {
-            if (uiProgressGenerics.has(gs)) continue;
+            if (uiProgressGenerics.has(gs))
+              continue;
             const gt = parseTimeMs(gs.created_at);
-            if (gt !== null) execGenericTimes.push(gt);
+            if (gt !== null)
+              execGenericTimes.push(gt);
           }
           const startAnchorTimes = execGenericTimes.length > 0 ? execGenericTimes : genericTimes;
           let firstGeneric = startAnchorTimes[0];
-          for (let k = 1; k < startAnchorTimes.length; k++) {
+          for (let k = 1;k < startAnchorTimes.length; k++) {
             const gt = startAnchorTimes[k];
-            if (gt < firstGeneric) firstGeneric = gt;
+            if (gt < firstGeneric)
+              firstGeneric = gt;
           }
           let lastGeneric = genericTimes[0];
-          for (let k = 1; k < genericTimes.length; k++) {
+          for (let k = 1;k < genericTimes.length; k++) {
             const gt = genericTimes[k];
-            if (gt > lastGeneric) lastGeneric = gt;
+            if (gt > lastGeneric)
+              lastGeneric = gt;
           }
-          const llmSec = Math.max(0, (firstGeneric - tPlanner) / 1e3);
-          const spreadSec = Math.max(0, (lastGeneric - firstGeneric) / 1e3);
-          const execSec = nextPlannerMs !== null ? Math.max(0, (nextPlannerMs - lastGeneric) / 1e3) : 0;
-          const sseDurSec = Math.max(0, (lastGeneric - tPlanner) / 1e3);
+          const llmSec = Math.max(0, (firstGeneric - tPlanner) / 1000);
+          const spreadSec = Math.max(0, (lastGeneric - firstGeneric) / 1000);
+          const execSec = nextPlannerMs !== null ? Math.max(0, (nextPlannerMs - lastGeneric) / 1000) : 0;
+          const sseDurSec = Math.max(0, (lastGeneric - tPlanner) / 1000);
           if (sseDurSec <= 600) {
-            if (sseDurSec >= 60) longSse60sTurns += 1;
-            if (sseDurSec >= 120) longSse120sTurns += 1;
+            if (sseDurSec >= 60)
+              longSse60sTurns += 1;
+            if (sseDurSec >= 120)
+              longSse120sTurns += 1;
           }
           if (llmSec <= 600) {
             llmTimeSec += llmSec;
@@ -2159,10 +2262,12 @@ function analyzeTranscriptSessions(sessions) {
             turnActiveSec += execSec;
           }
         } else if (nextPlannerMs !== null && !sawErrorBeforeNextPlanner && step.status !== "ERROR" && calls.length === 0 && genericSteps.length === 0) {
-          const spanSec = Math.max(0, (nextPlannerMs - tPlanner) / 1e3);
+          const spanSec = Math.max(0, (nextPlannerMs - tPlanner) / 1000);
           if (spanSec <= 600) {
-            if (spanSec >= 60) longSse60sTurns += 1;
-            if (spanSec >= 120) longSse120sTurns += 1;
+            if (spanSec >= 60)
+              longSse60sTurns += 1;
+            if (spanSec >= 120)
+              longSse120sTurns += 1;
             llmTimeSec += spanSec;
             activeTimeSec += spanSec;
             turnActiveSec += spanSec;
@@ -2182,12 +2287,15 @@ function analyzeTranscriptSessions(sessions) {
       mediaLoadedCount += sessionMediaCount;
       userMediaCount += sessionUserMediaCount;
       toolMediaCount += sessionToolMediaCount;
-      if (sessionFastCalls > 0) sessionsWithBatchFast += 1;
-      if (sessionHasStartupSnapshot(steps)) sessionsWithSnapshot += 1;
+      if (sessionFastCalls > 0)
+        sessionsWithBatchFast += 1;
+      if (sessionHasStartupSnapshot(steps))
+        sessionsWithSnapshot += 1;
       const sessionKind = classifySessionKind(steps);
       if (sessionKind === "swarm") {
         swarmWorkerSessions += 1;
-        if (sessionFastCalls > 0) swarmWorkerSessionsWithBatchFast += 1;
+        if (sessionFastCalls > 0)
+          swarmWorkerSessionsWithBatchFast += 1;
       } else if (sessionKind === "subagent") {
         subagentSessions += 1;
       } else {
@@ -2265,8 +2373,8 @@ function round2(n) {
 function pct(ratio) {
   return `${(ratio * 100).toFixed(1)}%`;
 }
-var ALWAYS_SKIP_DIRS = /* @__PURE__ */ new Set(["chunks", "node_modules", ".git"]);
-var BRAIN_SKIP_DIRS = /* @__PURE__ */ new Set([
+var ALWAYS_SKIP_DIRS = new Set(["chunks", "node_modules", ".git"]);
+var BRAIN_SKIP_DIRS = new Set([
   "scratch",
   "swarm",
   "media",
@@ -2275,15 +2383,15 @@ var BRAIN_SKIP_DIRS = /* @__PURE__ */ new Set([
   "browser_sandbox",
   "browser_evidence"
 ]);
-var SYSTEM_GENERATED_SKIP_DIRS = /* @__PURE__ */ new Set(["steps", "messages", "tasks"]);
+var SYSTEM_GENERATED_SKIP_DIRS = new Set(["steps", "messages", "tasks"]);
 function isBrainPath(target) {
   const parts = target.split(/[\\/]+/);
   return parts.includes(".system_generated") || parts.includes("brain");
 }
 async function collectTranscriptFiles(inputs) {
   const found = [];
-  const seenRealFiles = /* @__PURE__ */ new Set();
-  const visitedRealDirs = /* @__PURE__ */ new Set();
+  const seenRealFiles = new Set;
+  const visitedRealDirs = new Set;
   async function recordFile(filePath) {
     let key;
     try {
@@ -2291,12 +2399,14 @@ async function collectTranscriptFiles(inputs) {
     } catch {
       key = path.resolve(filePath);
     }
-    if (seenRealFiles.has(key)) return;
+    if (seenRealFiles.has(key))
+      return;
     seenRealFiles.add(key);
     found.push(filePath);
   }
   async function walk(target, depth = 0, inBrainLayout = false) {
-    if (depth > 10) return;
+    if (depth > 10)
+      return;
     let stat;
     try {
       stat = await fs.stat(target);
@@ -2304,17 +2414,20 @@ async function collectTranscriptFiles(inputs) {
       return;
     }
     if (stat.isFile()) {
-      if (target.endsWith(".jsonl")) await recordFile(target);
+      if (target.endsWith(".jsonl"))
+        await recordFile(target);
       return;
     }
-    if (!stat.isDirectory()) return;
+    if (!stat.isDirectory())
+      return;
     let realDir;
     try {
       realDir = await fs.realpath(target);
     } catch {
       realDir = path.resolve(target);
     }
-    if (visitedRealDirs.has(realDir)) return;
+    if (visitedRealDirs.has(realDir))
+      return;
     visitedRealDirs.add(realDir);
     let entries;
     try {
@@ -2348,16 +2461,11 @@ async function collectTranscriptFiles(inputs) {
             isDir: linkStat.isDirectory(),
             isFile: linkStat.isFile()
           });
-        } catch {
-        }
+        } catch {}
       }
     }
-    const dirNames = new Set(
-      resolvedEntries.filter((e) => e.isDir).map((e) => e.name)
-    );
-    const fileNames = new Set(
-      resolvedEntries.filter((e) => e.isFile).map((e) => e.name)
-    );
+    const dirNames = new Set(resolvedEntries.filter((e) => e.isDir).map((e) => e.name));
+    const fileNames = new Set(resolvedEntries.filter((e) => e.isFile).map((e) => e.name));
     const isSystemGeneratedDir = path.basename(target) === ".system_generated";
     const hasSystemGeneratedChild = dirNames.has(".system_generated");
     const brainContext = inBrainLayout || isSystemGeneratedDir || hasSystemGeneratedChild || isBrainPath(target);
@@ -2370,8 +2478,10 @@ async function collectTranscriptFiles(inputs) {
     }
     for (const entry of resolvedEntries) {
       if (entry.isDir) {
-        if (ALWAYS_SKIP_DIRS.has(entry.name)) continue;
-        if (brainContext && BRAIN_SKIP_DIRS.has(entry.name)) continue;
+        if (ALWAYS_SKIP_DIRS.has(entry.name))
+          continue;
+        if (brainContext && BRAIN_SKIP_DIRS.has(entry.name))
+          continue;
         if (hasSystemGeneratedChild && entry.name !== ".system_generated") {
           continue;
         }
@@ -2395,13 +2505,15 @@ function formatReadErrorReason(err) {
   if (err && typeof err === "object") {
     const code = "code" in err && typeof err.code === "string" ? err.code : "";
     const msg = err instanceof Error ? err.message : String(err);
-    if (code && !msg.includes(code)) return `${code}: ${msg}`;
+    if (code && !msg.includes(code))
+      return `${code}: ${msg}`;
     return msg;
   }
   return String(err);
 }
 function normalizeReadConcurrency(concurrency) {
-  if (concurrency === void 0) return DEFAULT_TRANSCRIPT_READ_CONCURRENCY;
+  if (concurrency === undefined)
+    return DEFAULT_TRANSCRIPT_READ_CONCURRENCY;
   if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
     throw new RangeError("concurrency must be a positive integer");
   }
@@ -2410,21 +2522,19 @@ function normalizeReadConcurrency(concurrency) {
 async function sortFilesByRecentMtime(files, onSkipped) {
   const withMtime = [];
   const batchSize = 64;
-  for (let i = 0; i < files.length; i += batchSize) {
+  for (let i = 0;i < files.length; i += batchSize) {
     const slice = files.slice(i, i + batchSize);
-    const results = await Promise.all(
-      slice.map(async (file) => {
-        try {
-          const stat = await fs.stat(file);
-          return { ok: true, file, mtimeMs: stat.mtimeMs };
-        } catch (err) {
-          return {
-            ok: false,
-            skipped: { path: file, reason: formatReadErrorReason(err) }
-          };
-        }
-      })
-    );
+    const results = await Promise.all(slice.map(async (file) => {
+      try {
+        const stat = await fs.stat(file);
+        return { ok: true, file, mtimeMs: stat.mtimeMs };
+      } catch (err) {
+        return {
+          ok: false,
+          skipped: { path: file, reason: formatReadErrorReason(err) }
+        };
+      }
+    }));
     for (const item of results) {
       if (item.ok) {
         withMtime.push({ file: item.file, mtimeMs: item.mtimeMs });
@@ -2433,9 +2543,7 @@ async function sortFilesByRecentMtime(files, onSkipped) {
       }
     }
   }
-  withMtime.sort(
-    (a, b) => b.mtimeMs - a.mtimeMs || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0)
-  );
+  withMtime.sort((a, b) => b.mtimeMs - a.mtimeMs || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
   return withMtime.map((x) => x.file);
 }
 async function loadSingleTranscriptFile(file, sinceMs, untilMs) {
@@ -2482,61 +2590,53 @@ async function loadSessionsFromFiles(orderedFiles, options = {}) {
       sessions.push(outcome.steps);
     }
   };
-  if (recent !== void 0) {
+  if (recent !== undefined) {
     let cursor = 0;
     while (cursor < orderedFiles.length && sessions.length < recent) {
       const remaining = recent - sessions.length;
-      const batchLen = Math.min(
-        concurrency,
-        remaining,
-        orderedFiles.length - cursor
-      );
+      const batchLen = Math.min(concurrency, remaining, orderedFiles.length - cursor);
       const batch = orderedFiles.slice(cursor, cursor + batchLen);
       cursor += batchLen;
-      const outcomes2 = await Promise.all(
-        batch.map((file) => loadSingleTranscriptFile(file, sinceMs, untilMs))
-      );
-      for (const outcome of outcomes2) {
+      const outcomes = await Promise.all(batch.map((file) => loadSingleTranscriptFile(file, sinceMs, untilMs)));
+      for (const outcome of outcomes) {
         recordOutcome(outcome);
-        if (sessions.length >= recent) break;
+        if (sessions.length >= recent)
+          break;
       }
     }
     return sessions;
   }
-  if (orderedFiles.length === 0) return sessions;
+  if (orderedFiles.length === 0)
+    return sessions;
   const outcomes = new Array(orderedFiles.length);
   let nextIdx = 0;
   const workerCount = Math.min(concurrency, orderedFiles.length);
-  await Promise.all(
-    Array.from({ length: workerCount }, async () => {
-      while (true) {
-        const idx = nextIdx++;
-        if (idx >= orderedFiles.length) break;
-        outcomes[idx] = await loadSingleTranscriptFile(
-          orderedFiles[idx],
-          sinceMs,
-          untilMs
-        );
-      }
-    })
-  );
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (true) {
+      const idx = nextIdx++;
+      if (idx >= orderedFiles.length)
+        break;
+      outcomes[idx] = await loadSingleTranscriptFile(orderedFiles[idx], sinceMs, untilMs);
+    }
+  }));
   for (const outcome of outcomes) {
-    if (outcome) recordOutcome(outcome);
+    if (outcome)
+      recordOutcome(outcome);
   }
   return sessions;
 }
 async function loadFilteredSessions(inputs, options = {}) {
   const { recent, sinceMs, untilMs, skippedFiles, onSkippedFile } = options;
-  if (recent !== void 0 && (!Number.isSafeInteger(recent) || recent < 1)) {
+  if (recent !== undefined && (!Number.isSafeInteger(recent) || recent < 1)) {
     throw new RangeError("recent must be a positive integer");
   }
-  if (sinceMs !== void 0 && !Number.isFinite(sinceMs)) {
+  if (sinceMs !== undefined && !Number.isFinite(sinceMs)) {
     throw new RangeError("sinceMs must be a valid finite timestamp");
   }
-  if (untilMs !== void 0 && !Number.isFinite(untilMs)) {
+  if (untilMs !== undefined && !Number.isFinite(untilMs)) {
     throw new RangeError("untilMs must be a valid finite timestamp");
   }
-  if (sinceMs !== void 0 && untilMs !== void 0 && sinceMs > untilMs) {
+  if (sinceMs !== undefined && untilMs !== undefined && sinceMs > untilMs) {
     throw new RangeError("sinceMs must be less than or equal to untilMs");
   }
   normalizeReadConcurrency(options.concurrency);
@@ -2545,7 +2645,7 @@ async function loadFilteredSessions(inputs, options = {}) {
     skippedFiles?.push(skipped);
     onSkippedFile?.(skipped);
   };
-  const orderedFiles = recent !== void 0 ? await sortFilesByRecentMtime(files, recordSkipped) : files;
+  const orderedFiles = recent !== undefined ? await sortFilesByRecentMtime(files, recordSkipped) : files;
   return loadSessionsFromFiles(orderedFiles, options);
 }
 async function analyzePaths(inputs, options = {}) {
@@ -2594,7 +2694,8 @@ async function analyzePathsByUsage(inputs, options = {}) {
 }
 function formatRunChecksHygieneCell(m) {
   const rc = m.batchFastToolCalls.run_checks ?? 0;
-  if (rc === 0) return "-";
+  if (rc === 0)
+    return "-";
   return `${m.runChecksFullModeCalls}/${rc} (${pct(m.runChecksFullModeCalls / rc)}) / ${m.runChecksSingleCommandCalls}/${rc} (${pct(m.runChecksSingleCommandCalls / rc)})`;
 }
 function formatLogicalOpsCell(m) {
@@ -2650,29 +2751,30 @@ function formatMetricsMarkdown(m) {
     ] : [],
     `| Parallel batching leaks (same-MCP (diff-MCP) / multi-run_command) | ${m.multiSameMcpTurns} (${m.multiDiffMcpTurns}) / ${m.multiRunCommandTurns} |`,
     `| Multimodal >=180k turns (media loaded) | ${multimodalCell} |`
-  ].join("\n");
+  ].join(`
+`);
 }
 function formatCacheMissRows(a) {
   const rows = [];
   if (a.total > 0 || a.compactionResets > 0 || a.contextDilutionTurns > 0) {
     const extras = [];
-    if (a.modelSwitch > 0) extras.push(`model:${a.modelSwitch}`);
-    if (a.compactionResets > 0) extras.push(`compact:${a.compactionResets}`);
-    if (a.contextDilutionTurns > 0) extras.push(`dilute:${a.contextDilutionTurns}`);
+    if (a.modelSwitch > 0)
+      extras.push(`model:${a.modelSwitch}`);
+    if (a.compactionResets > 0)
+      extras.push(`compact:${a.compactionResets}`);
+    if (a.contextDilutionTurns > 0)
+      extras.push(`dilute:${a.contextDilutionTurns}`);
     const extraSuffix = extras.length > 0 ? `; ${extras.join(", ")}` : "";
-    rows.push(
-      `| Prompt Cache misses (active>=60s / idle>=60s / plan / err / async<60s / fast-other) | ${a.total} (${a.activeSlowGap} / ${a.idleOrWaitGap} / ${a.planModeSwitch} / ${a.errorRetry} / ${a.asyncWakeupFast} / ${a.fastReplicaOrPrefixMiss}${extraSuffix}) |`
-    );
+    rows.push(`| Prompt Cache misses (active>=60s / idle>=60s / plan / err / async<60s / fast-other) | ${a.total} (${a.activeSlowGap} / ${a.idleOrWaitGap} / ${a.planModeSwitch} / ${a.errorRetry} / ${a.asyncWakeupFast} / ${a.fastReplicaOrPrefixMiss}${extraSuffix}) |`);
   }
   if (a.sustainedCollapseRuns > 0) {
-    rows.push(
-      `| Sustained cache collapse (>=3 consecutive misses) | ${a.sustainedCollapseRuns} runs (${a.sustainedCollapseTurns} turns, max streak: ${a.maxConsecutiveMisses}) |`
-    );
+    rows.push(`| Sustained cache collapse (>=3 consecutive misses) | ${a.sustainedCollapseRuns} runs (${a.sustainedCollapseTurns} turns, max streak: ${a.maxConsecutiveMisses}) |`);
   }
   return rows;
 }
 function formatDelta(before, after) {
-  if (before === 0) return after === 0 ? "0.0%" : "n/a";
+  if (before === 0)
+    return after === 0 ? "0.0%" : "n/a";
   const d = (after - before) / before * 100;
   return `${d >= 0 ? "+" : ""}${d.toFixed(1)}%`;
 }
@@ -2722,7 +2824,8 @@ function formatCompareMarkdown(before, after) {
     before.agyCliCalls > 0 || after.agyCliCalls > 0 ? `| batch-fast dispatch (eager / lazy / cli) | ${before.agyEagerCalls} / ${before.agyLazyCalls} / ${before.agyCliCalls} | ${after.agyEagerCalls} / ${after.agyLazyCalls} / ${after.agyCliCalls} | - |` : `| batch-fast dispatch (eager / lazy) | ${before.agyEagerCalls} / ${before.agyLazyCalls} | ${after.agyEagerCalls} / ${after.agyLazyCalls} | - |`,
     `| Parallel leaks (same-MCP (diff-MCP) / multi-run_command) | ${before.multiSameMcpTurns} (${before.multiDiffMcpTurns}) / ${before.multiRunCommandTurns} | ${after.multiSameMcpTurns} (${after.multiDiffMcpTurns}) / ${after.multiRunCommandTurns} | - |`,
     `| Multimodal >=180k turns | ${fmtCmpMultimodal(before)} | ${fmtCmpMultimodal(after)} | ${formatDelta(before.multimodalHighCtxTurns, after.multimodalHighCtxTurns)} |`
-  ].join("\n");
+  ].join(`
+`);
 }
 function formatUsageSplitMarkdown(split) {
   const { overall, withoutBatchFast: wo, withBatchFast: wf } = split;
@@ -2792,28 +2895,16 @@ function formatUsageSplitMarkdown(split) {
     const mo = mainSplit.overall;
     const mwo = mainSplit.withoutBatchFast;
     const mwf = mainSplit.withBatchFast;
-    lines.push(
-      "",
-      "## Main Sessions Only (Apples-to-Apples)",
-      "",
-      "| Metric | Overall | Without batch-fast | With batch-fast | With vs Without |",
-      "| :--- | ---: | ---: | ---: | ---: |",
-      `| Sessions | ${mo.sessions} | ${mwo.sessions} | ${mwf.sessions} | - |`,
-      `| LLM turns | ${mo.llmTurns} | ${mwo.llmTurns} | ${mwf.llmTurns} | - |`,
-      `| Logical ops (batch-fast avg packing) | ${formatLogicalOpsCell(mo)} | ${mwo.totalLogicalOps} | ${formatLogicalOpsCell(mwf)} | - |`,
-      `| LLM turns / 10 logical ops | ${mo.turnsPer10LogicalOps.toFixed(2)} | ${mwo.turnsPer10LogicalOps.toFixed(2)} | ${mwf.turnsPer10LogicalOps.toFixed(2)} | ${formatDelta(mwo.turnsPer10LogicalOps, mwf.turnsPer10LogicalOps)} |`,
-      `| Effective throughput (tok/s) | ${mo.effectiveTps.toFixed(1)} | ${mwo.effectiveTps.toFixed(1)} | ${mwf.effectiveTps.toFixed(1)} | ${formatDelta(mwo.effectiveTps, mwf.effectiveTps)} |`,
-      `| Average context (tokens) | ${mo.avgContextTokens.toLocaleString("en-US")} | ${mwo.avgContextTokens.toLocaleString("en-US")} | ${mwf.avgContextTokens.toLocaleString("en-US")} | ${formatDelta(mwo.avgContextTokens, mwf.avgContextTokens)} |`,
-      `| Prompt Cache hit rate | ${pct(mo.avgCacheHitRate)} | ${pct(mwo.avgCacheHitRate)} | ${pct(mwf.avgCacheHitRate)} | ${formatDelta(mwo.avgCacheHitRate, mwf.avgCacheHitRate)} |`,
-      `| Turn gaps > 60s | ${pct(mo.over60sGapRatio)} | ${pct(mwo.over60sGapRatio)} | ${pct(mwf.over60sGapRatio)} | ${formatDelta(mwo.over60sGapRatio, mwf.over60sGapRatio)} |`
-    );
+    lines.push("", "## Main Sessions Only (Apples-to-Apples)", "", "| Metric | Overall | Without batch-fast | With batch-fast | With vs Without |", "| :--- | ---: | ---: | ---: | ---: |", `| Sessions | ${mo.sessions} | ${mwo.sessions} | ${mwf.sessions} | - |`, `| LLM turns | ${mo.llmTurns} | ${mwo.llmTurns} | ${mwf.llmTurns} | - |`, `| Logical ops (batch-fast avg packing) | ${formatLogicalOpsCell(mo)} | ${mwo.totalLogicalOps} | ${formatLogicalOpsCell(mwf)} | - |`, `| LLM turns / 10 logical ops | ${mo.turnsPer10LogicalOps.toFixed(2)} | ${mwo.turnsPer10LogicalOps.toFixed(2)} | ${mwf.turnsPer10LogicalOps.toFixed(2)} | ${formatDelta(mwo.turnsPer10LogicalOps, mwf.turnsPer10LogicalOps)} |`, `| Effective throughput (tok/s) | ${mo.effectiveTps.toFixed(1)} | ${mwo.effectiveTps.toFixed(1)} | ${mwf.effectiveTps.toFixed(1)} | ${formatDelta(mwo.effectiveTps, mwf.effectiveTps)} |`, `| Average context (tokens) | ${mo.avgContextTokens.toLocaleString("en-US")} | ${mwo.avgContextTokens.toLocaleString("en-US")} | ${mwf.avgContextTokens.toLocaleString("en-US")} | ${formatDelta(mwo.avgContextTokens, mwf.avgContextTokens)} |`, `| Prompt Cache hit rate | ${pct(mo.avgCacheHitRate)} | ${pct(mwo.avgCacheHitRate)} | ${pct(mwf.avgCacheHitRate)} | ${formatDelta(mwo.avgCacheHitRate, mwf.avgCacheHitRate)} |`, `| Turn gaps > 60s | ${pct(mo.over60sGapRatio)} | ${pct(mwo.over60sGapRatio)} | ${pct(mwf.over60sGapRatio)} | ${formatDelta(mwo.over60sGapRatio, mwf.over60sGapRatio)} |`);
   }
-  return lines.join("\n");
+  return lines.join(`
+`);
 }
 
 // src/benchmark.ts
 function warnSkippedFiles(skippedFiles) {
-  if (skippedFiles.length === 0) return;
+  if (skippedFiles.length === 0)
+    return;
   const maxShown = 10;
   const lines = [
     `Warning: skipped ${skippedFiles.length} unreadable/corrupted transcript file(s):`
@@ -2824,7 +2915,8 @@ function warnSkippedFiles(skippedFiles) {
   if (skippedFiles.length > maxShown) {
     lines.push(`  ... and ${skippedFiles.length - maxShown} more`);
   }
-  process.stderr.write(`${lines.join("\n")}
+  process.stderr.write(`${lines.join(`
+`)}
 `);
 }
 async function assertPathsExist(paths) {
@@ -2840,14 +2932,17 @@ async function assertPathsExist(paths) {
   return true;
 }
 function parsePositiveInt(raw) {
-  if (!/^\d+$/.test(raw)) return null;
+  if (!/^\d+$/.test(raw))
+    return null;
   const n = Number(raw);
-  if (!Number.isSafeInteger(n) || n < 1) return null;
+  if (!Number.isSafeInteger(n) || n < 1)
+    return null;
   return n;
 }
 function parseIsoTimestamp(raw, endOfDayIfDateOnly = false) {
   const trimmed = raw.trim();
-  if (!trimmed || !/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(trimmed)) return null;
+  if (!trimmed || !/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(trimmed))
+    return null;
   const normalized = endOfDayIfDateOnly && /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? `${trimmed}T23:59:59.999Z` : trimmed;
   const ms = Date.parse(normalized);
   return Number.isFinite(ms) ? ms : null;
@@ -2857,12 +2952,13 @@ function getHomeDir(env = process.env) {
 }
 async function discoverLocalBrainDirs(env = process.env) {
   const home = getHomeDir(env);
-  const seen = /* @__PURE__ */ new Set();
+  const seen = new Set;
   const dirs = [];
   const addDir = (p) => {
     const resolved = path2.resolve(p);
     const key = process.platform === "win32" || process.platform === "darwin" ? resolved.toLowerCase() : resolved;
-    if (seen.has(key)) return;
+    if (seen.has(key))
+      return;
     seen.add(key);
     dirs.push(resolved);
   };
@@ -2872,27 +2968,19 @@ async function discoverLocalBrainDirs(env = process.env) {
   const addIfExistingDir = async (p) => {
     try {
       const st = await fs2.stat(p);
-      if (st.isDirectory()) addDir(p);
-    } catch {
-    }
+      if (st.isDirectory())
+        addDir(p);
+    } catch {}
   };
-  const t3ProvidersDir = path2.join(
-    home,
-    ".t3",
-    "userdata",
-    "providers",
-    "antigravity"
-  );
+  const t3ProvidersDir = path2.join(home, ".t3", "userdata", "providers", "antigravity");
   try {
     const entries = await fs2.readdir(t3ProvidersDir, { withFileTypes: true });
     for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      await addIfExistingDir(
-        path2.join(t3ProvidersDir, entry.name, "antigravity-acp", "brain")
-      );
+      if (!entry.isDirectory())
+        continue;
+      await addIfExistingDir(path2.join(t3ProvidersDir, entry.name, "antigravity-acp", "brain"));
     }
-  } catch {
-  }
+  } catch {}
   const envGeminiHome = env.GEMINI_HOME?.trim();
   if (envGeminiHome) {
     await addIfExistingDir(path2.join(envGeminiHome, "antigravity", "brain"));
@@ -2907,22 +2995,22 @@ async function discoverLocalBrainDirs(env = process.env) {
   return dirs;
 }
 function printUsage() {
-  process.stdout.write(
-    [
-      "Usage:",
-      "  bun dist/benchmark.mjs analyze <path...> [--recent <N>] [--since <ISO>] [--until <ISO>] [--split-usage] [--json]",
-      "  bun dist/benchmark.mjs analyze --local [--recent <N>] [--since <ISO>] [--until <ISO>] [--split-usage] [--json]",
-      "  bun dist/benchmark.mjs compare --before <path> --after <path> [--json]",
-      "",
-      "Options:",
-      "  --local        Scan local Antigravity brain dirs (Desktop 2.0, CLI, IDE, and ACP)",
-      "  --recent <N>   Analyze only the N most recently modified transcripts",
-      "  --since <ISO>  Include only steps at or after an ISO-8601 timestamp (e.g. 2026-11-19T12:51:00+08:00)",
-      "  --until <ISO>  Include only steps at or before an ISO-8601 timestamp",
-      "  --split-usage  Split metrics into sessions with vs. without batch-fast tool calls",
-      "  --json         Output raw JSON metrics"
-    ].join("\n") + "\n"
-  );
+  process.stdout.write([
+    "Usage:",
+    "  bun dist/benchmark.mjs analyze <path...> [--recent <N>] [--since <ISO>] [--until <ISO>] [--split-usage] [--json]",
+    "  bun dist/benchmark.mjs analyze --local [--recent <N>] [--since <ISO>] [--until <ISO>] [--split-usage] [--json]",
+    "  bun dist/benchmark.mjs compare --before <path> --after <path> [--json]",
+    "",
+    "Options:",
+    "  --local        Scan local Antigravity brain dirs (Desktop 2.0, CLI, IDE, and ACP)",
+    "  --recent <N>   Analyze only the N most recently modified transcripts",
+    "  --since <ISO>  Include only steps at or after an ISO-8601 timestamp (e.g. 2026-11-19T12:51:00+08:00)",
+    "  --until <ISO>  Include only steps at or before an ISO-8601 timestamp",
+    "  --split-usage  Split metrics into sessions with vs. without batch-fast tool calls",
+    "  --json         Output raw JSON metrics"
+  ].join(`
+`) + `
+`);
 }
 async function main(argv) {
   const args = argv.slice(2);
@@ -2940,7 +3028,7 @@ async function main(argv) {
     let splitUsage = false;
     let asJson = false;
     let afterDoubleDash = false;
-    for (let i = 1; i < args.length; i++) {
+    for (let i = 1;i < args.length; i++) {
       const a = args[i];
       if (!afterDoubleDash && a === "--") {
         afterDoubleDash = true;
@@ -2960,9 +3048,10 @@ async function main(argv) {
       }
       if (!afterDoubleDash && (a === "--recent" || a.startsWith("--recent="))) {
         const raw = a === "--recent" ? args[++i] : a.slice("--recent=".length);
-        const parsed = raw !== void 0 ? parsePositiveInt(raw) : null;
+        const parsed = raw !== undefined ? parsePositiveInt(raw) : null;
         if (parsed === null) {
-          process.stderr.write("Error: --recent must be a positive integer\n");
+          process.stderr.write(`Error: --recent must be a positive integer
+`);
           process.exitCode = 1;
           return;
         }
@@ -2971,9 +3060,10 @@ async function main(argv) {
       }
       if (!afterDoubleDash && (a === "--since" || a.startsWith("--since="))) {
         const raw = a === "--since" ? args[++i] : a.slice("--since=".length);
-        const parsed = raw !== void 0 ? parseIsoTimestamp(raw) : null;
+        const parsed = raw !== undefined ? parseIsoTimestamp(raw) : null;
         if (parsed === null) {
-          process.stderr.write("Error: --since must be a valid ISO-8601 date or timestamp\n");
+          process.stderr.write(`Error: --since must be a valid ISO-8601 date or timestamp
+`);
           process.exitCode = 1;
           return;
         }
@@ -2982,9 +3072,10 @@ async function main(argv) {
       }
       if (!afterDoubleDash && (a === "--until" || a.startsWith("--until="))) {
         const raw = a === "--until" ? args[++i] : a.slice("--until=".length);
-        const parsed = raw !== void 0 ? parseIsoTimestamp(raw, true) : null;
+        const parsed = raw !== undefined ? parseIsoTimestamp(raw, true) : null;
         if (parsed === null) {
-          process.stderr.write("Error: --until must be a valid ISO-8601 date or timestamp\n");
+          process.stderr.write(`Error: --until must be a valid ISO-8601 date or timestamp
+`);
           process.exitCode = 1;
           return;
         }
@@ -3005,8 +3096,9 @@ async function main(argv) {
       process.exitCode = 1;
       return;
     }
-    if (sinceMs !== void 0 && untilMs !== void 0 && sinceMs > untilMs) {
-      process.stderr.write("Error: --since must be earlier than or equal to --until\n");
+    if (sinceMs !== undefined && untilMs !== undefined && sinceMs > untilMs) {
+      process.stderr.write(`Error: --since must be earlier than or equal to --until
+`);
       process.exitCode = 1;
       return;
     }
@@ -3016,40 +3108,40 @@ async function main(argv) {
     }
     const skippedFiles = [];
     const opts = { skippedFiles };
-    if (recent !== void 0) opts.recent = recent;
-    if (sinceMs !== void 0) opts.sinceMs = sinceMs;
-    if (untilMs !== void 0) opts.untilMs = untilMs;
+    if (recent !== undefined)
+      opts.recent = recent;
+    if (sinceMs !== undefined)
+      opts.sinceMs = sinceMs;
+    if (untilMs !== undefined)
+      opts.untilMs = untilMs;
     if (splitUsage) {
       const split = await analyzePathsByUsage(targets, opts);
       warnSkippedFiles(skippedFiles);
-      process.stdout.write(
-        asJson ? `${JSON.stringify(split, null, 2)}
+      process.stdout.write(asJson ? `${JSON.stringify(split, null, 2)}
 ` : `${formatUsageSplitMarkdown(split)}
-`
-      );
+`);
       return;
     }
     const metrics = await analyzePaths(targets, opts);
     warnSkippedFiles(skippedFiles);
-    process.stdout.write(
-      asJson ? `${JSON.stringify(metrics, null, 2)}
+    process.stdout.write(asJson ? `${JSON.stringify(metrics, null, 2)}
 ` : `${formatMetricsMarkdown(metrics)}
-`
-    );
+`);
     return;
   }
   if (cmd === "compare") {
     let beforePath = "";
     let afterPath = "";
     let asJson = false;
-    for (let i = 1; i < args.length; i++) {
+    for (let i = 1;i < args.length; i++) {
       const a = args[i];
       if (a === "--json") {
         asJson = true;
       } else if (a === "--before" || a.startsWith("--before=")) {
         const val = a === "--before" ? args[++i] : a.slice("--before=".length);
         if (!val || a === "--before" && val.startsWith("-")) {
-          process.stderr.write("Error: --before requires a path\n");
+          process.stderr.write(`Error: --before requires a path
+`);
           process.exitCode = 1;
           return;
         }
@@ -3057,7 +3149,8 @@ async function main(argv) {
       } else if (a === "--after" || a.startsWith("--after=")) {
         const val = a === "--after" ? args[++i] : a.slice("--after=".length);
         if (!val || a === "--after" && val.startsWith("-")) {
-          process.stderr.write("Error: --after requires a path\n");
+          process.stderr.write(`Error: --after requires a path
+`);
           process.exitCode = 1;
           return;
         }
@@ -3085,14 +3178,12 @@ async function main(argv) {
       analyzePaths([afterPath], { skippedFiles: afterSkipped })
     ]);
     warnSkippedFiles([...beforeSkipped, ...afterSkipped]);
-    process.stdout.write(
-      asJson ? `${JSON.stringify({ before, after }, null, 2)}
+    process.stdout.write(asJson ? `${JSON.stringify({ before, after }, null, 2)}
 ` : `${formatCompareMarkdown(before, after)}
-`
-    );
+`);
     return;
   }
   printUsage();
   process.exitCode = 1;
 }
-void main(process.argv);
+main(process.argv);
