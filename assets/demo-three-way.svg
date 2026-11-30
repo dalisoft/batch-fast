@@ -3,151 +3,161 @@
 <desc id="desc">48.2s total · 6 LLM turns | 14.1s total · 2 LLM turns | 14.1s total · 2 LLM turns · 5 agents</desc>
 <style>
 .bar{transform-box:fill-box;transform-origin:left center}
-@keyframes a1{0%{opacity:0}2.500{opacity:1}3.991{opacity:0}100%{opacity:0}}.a1{animation:a1 16s steps(1,end) infinite}
-@keyframes a2{0%{opacity:0}3.991{opacity:1}5.482{opacity:0}100%{opacity:0}}.a2{animation:a2 16s steps(1,end) infinite}
-@keyframes a3{0%{opacity:0}5.482{opacity:1}6.974{opacity:0}100%{opacity:0}}.a3{animation:a3 16s steps(1,end) infinite}
-@keyframes a4{0%{opacity:0}6.974{opacity:1}8.465{opacity:0}100%{opacity:0}}.a4{animation:a4 16s steps(1,end) infinite}
-@keyframes a5{0%{opacity:0}8.465{opacity:1}9.956{opacity:0}100%{opacity:0}}.a5{animation:a5 16s steps(1,end) infinite}
-@keyframes a6{0%{opacity:0}9.956{opacity:1}11.447{opacity:0}100%{opacity:0}}.a6{animation:a6 16s steps(1,end) infinite}
-@keyframes a7{0%{opacity:0}11.447{opacity:1}12.938{opacity:0}100%{opacity:0}}.a7{animation:a7 16s steps(1,end) infinite}
-@keyframes a8{0%{opacity:0}12.938{opacity:1}14.429{opacity:0}100%{opacity:0}}.a8{animation:a8 16s steps(1,end) infinite}
-@keyframes a9{0%{opacity:0}14.429{opacity:1}15.921{opacity:0}100%{opacity:0}}.a9{animation:a9 16s steps(1,end) infinite}
-@keyframes a10{0%{opacity:0}15.921{opacity:1}17.412{opacity:0}100%{opacity:0}}.a10{animation:a10 16s steps(1,end) infinite}
-@keyframes a11{0%{opacity:0}17.412{opacity:1}18.903{opacity:0}100%{opacity:0}}.a11{animation:a11 16s steps(1,end) infinite}
-@keyframes a12{0%{opacity:0}18.903{opacity:1}20.394{opacity:0}100%{opacity:0}}.a12{animation:a12 16s steps(1,end) infinite}
-@keyframes a13{0%{opacity:0}20.394{opacity:1}21.885{opacity:0}100%{opacity:0}}.a13{animation:a13 16s steps(1,end) infinite}
-@keyframes a14{0%{opacity:0}21.885{opacity:1}23.377{opacity:0}100%{opacity:0}}.a14{animation:a14 16s steps(1,end) infinite}
-@keyframes a15{0%{opacity:0}23.377{opacity:1}24.868{opacity:0}100%{opacity:0}}.a15{animation:a15 16s steps(1,end) infinite}
-@keyframes a16{0%{opacity:0}24.868{opacity:1}26.359{opacity:0}100%{opacity:0}}.a16{animation:a16 16s steps(1,end) infinite}
-@keyframes a17{0%{opacity:0}26.359{opacity:1}27.850{opacity:0}100%{opacity:0}}.a17{animation:a17 16s steps(1,end) infinite}
-@keyframes a18{0%{opacity:0}27.850{opacity:1}29.341{opacity:0}100%{opacity:0}}.a18{animation:a18 16s steps(1,end) infinite}
-@keyframes a19{0%{opacity:0}29.341{opacity:1}30.832{opacity:0}100%{opacity:0}}.a19{animation:a19 16s steps(1,end) infinite}
-@keyframes a20{0%{opacity:0}30.832{opacity:1}32.324{opacity:0}100%{opacity:0}}.a20{animation:a20 16s steps(1,end) infinite}
-@keyframes a21{0%{opacity:0}32.324{opacity:1}33.815{opacity:0}100%{opacity:0}}.a21{animation:a21 16s steps(1,end) infinite}
-@keyframes a22{0%{opacity:0}33.815{opacity:1}35.306{opacity:0}100%{opacity:0}}.a22{animation:a22 16s steps(1,end) infinite}
-@keyframes a23{0%{opacity:0}35.306{opacity:1}36.797{opacity:0}100%{opacity:0}}.a23{animation:a23 16s steps(1,end) infinite}
-@keyframes a24{0%{opacity:0}36.797{opacity:1}38.288{opacity:0}100%{opacity:0}}.a24{animation:a24 16s steps(1,end) infinite}
-@keyframes a25{0%{opacity:0}38.288{opacity:1}39.780{opacity:0}100%{opacity:0}}.a25{animation:a25 16s steps(1,end) infinite}
-@keyframes a26{0%{opacity:0}39.780{opacity:1}41.271{opacity:0}100%{opacity:0}}.a26{animation:a26 16s steps(1,end) infinite}
-@keyframes a27{0%{opacity:0}41.271{opacity:1}42.762{opacity:0}100%{opacity:0}}.a27{animation:a27 16s steps(1,end) infinite}
-@keyframes a28{0%{opacity:0}42.762{opacity:1}44.253{opacity:0}100%{opacity:0}}.a28{animation:a28 16s steps(1,end) infinite}
-@keyframes a29{0%{opacity:0}44.253{opacity:1}45.744{opacity:0}100%{opacity:0}}.a29{animation:a29 16s steps(1,end) infinite}
-@keyframes a30{0%{opacity:0}45.744{opacity:1}47.235{opacity:0}100%{opacity:0}}.a30{animation:a30 16s steps(1,end) infinite}
-@keyframes a31{0%{opacity:0}47.235{opacity:1}48.727{opacity:0}100%{opacity:0}}.a31{animation:a31 16s steps(1,end) infinite}
-@keyframes a32{0%{opacity:0}48.727{opacity:1}50.218{opacity:0}100%{opacity:0}}.a32{animation:a32 16s steps(1,end) infinite}
-@keyframes a33{0%{opacity:0}50.218{opacity:1}51.709{opacity:0}100%{opacity:0}}.a33{animation:a33 16s steps(1,end) infinite}
-@keyframes a34{0%{opacity:0}51.709{opacity:1}53.200{opacity:0}100%{opacity:0}}.a34{animation:a34 16s steps(1,end) infinite}
-@keyframes a35{0%{opacity:0}53.200{opacity:1}54.691{opacity:0}100%{opacity:0}}.a35{animation:a35 16s steps(1,end) infinite}
-@keyframes a36{0%{opacity:0}54.691{opacity:1}56.183{opacity:0}100%{opacity:0}}.a36{animation:a36 16s steps(1,end) infinite}
-@keyframes a37{0%{opacity:0}56.183{opacity:1}57.674{opacity:0}100%{opacity:0}}.a37{animation:a37 16s steps(1,end) infinite}
-@keyframes a38{0%{opacity:0}57.674{opacity:1}59.165{opacity:0}100%{opacity:0}}.a38{animation:a38 16s steps(1,end) infinite}
-@keyframes a39{0%{opacity:0}59.165{opacity:1}60.656{opacity:0}100%{opacity:0}}.a39{animation:a39 16s steps(1,end) infinite}
-@keyframes a40{0%{opacity:0}60.656{opacity:1}62.147{opacity:0}100%{opacity:0}}.a40{animation:a40 16s steps(1,end) infinite}
-@keyframes a41{0%{opacity:0}62.147{opacity:1}63.638{opacity:0}100%{opacity:0}}.a41{animation:a41 16s steps(1,end) infinite}
-@keyframes a42{0%{opacity:0}63.638{opacity:1}65.130{opacity:0}100%{opacity:0}}.a42{animation:a42 16s steps(1,end) infinite}
-@keyframes a43{0%{opacity:0}65.130{opacity:1}66.621{opacity:0}100%{opacity:0}}.a43{animation:a43 16s steps(1,end) infinite}
-@keyframes a44{0%{opacity:0}66.621{opacity:1}68.112{opacity:0}100%{opacity:0}}.a44{animation:a44 16s steps(1,end) infinite}
-@keyframes a45{0%{opacity:0}68.112{opacity:1}69.603{opacity:0}100%{opacity:0}}.a45{animation:a45 16s steps(1,end) infinite}
-@keyframes a46{0%{opacity:0}69.603{opacity:1}71.094{opacity:0}100%{opacity:0}}.a46{animation:a46 16s steps(1,end) infinite}
-@keyframes a47{0%{opacity:0}71.094{opacity:1}72.586{opacity:0}100%{opacity:0}}.a47{animation:a47 16s steps(1,end) infinite}
-@keyframes a48{0%{opacity:0}72.586{opacity:1}74.077{opacity:0}100%{opacity:0}}.a48{animation:a48 16s steps(1,end) infinite}
-@keyframes a49{0%{opacity:0}74.077{opacity:1}74.375{opacity:0}100%{opacity:0}}.a49{animation:a49 16s steps(1,end) infinite}
-@keyframes a50{0%{opacity:0}74.375{opacity:1}100%{opacity:1}}.a50{animation:a50 16s steps(1,end) infinite}
-@keyframes a51{0%{opacity:0}2.500{opacity:1}14.728{opacity:0}100%{opacity:0}}.a51{animation:a51 16s steps(1,end) infinite}
-@keyframes a52{0%{opacity:0}14.728{opacity:1}26.061{opacity:0}100%{opacity:0}}.a52{animation:a52 16s steps(1,end) infinite}
-@keyframes a53{0%{opacity:0}26.061{opacity:1}39.332{opacity:0}100%{opacity:0}}.a53{animation:a53 16s steps(1,end) infinite}
-@keyframes a54{0%{opacity:0}39.332{opacity:1}50.367{opacity:0}100%{opacity:0}}.a54{animation:a54 16s steps(1,end) infinite}
-@keyframes a55{0%{opacity:0}50.367{opacity:1}59.761{opacity:0}100%{opacity:0}}.a55{animation:a55 16s steps(1,end) infinite}
-@keyframes a56{0%{opacity:0}59.761{opacity:1}100%{opacity:1}}.a56{animation:a56 16s steps(1,end) infinite}
-@keyframes a57{0%{transform:scaleX(0);opacity:0}2.500{transform:scaleX(0);opacity:1}74.375{transform:scaleX(1);opacity:1}74.425{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:1}}.a57{animation:a57 16s linear infinite}
-@keyframes a58{0%{opacity:0.32}2.500{opacity:0.32}4.000{opacity:1}100%{opacity:1}}.a58{animation:a58 16s linear infinite}
-@keyframes a59{0%{opacity:0}2.500{opacity:1}14.728{opacity:0}100%{opacity:0}}.a59{animation:a59 16s steps(1,end) infinite}
-@keyframes a60{0%{opacity:0}14.728{opacity:1}100%{opacity:1}}.a60{animation:a60 16s steps(1,end) infinite}
-@keyframes a61{0%{transform:scaleX(0);opacity:0}2.500{transform:scaleX(0);opacity:1}14.728{transform:scaleX(1);opacity:1}14.778{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a61{animation:a61 16s linear infinite}
-@keyframes a62{0%{opacity:0.32}14.728{opacity:0.32}16.228{opacity:1}100%{opacity:1}}.a62{animation:a62 16s linear infinite}
-@keyframes a63{0%{opacity:0}14.728{opacity:1}26.061{opacity:0}100%{opacity:0}}.a63{animation:a63 16s steps(1,end) infinite}
-@keyframes a64{0%{opacity:0}26.061{opacity:1}100%{opacity:1}}.a64{animation:a64 16s steps(1,end) infinite}
-@keyframes a65{0%{transform:scaleX(0);opacity:0}14.728{transform:scaleX(0);opacity:1}26.061{transform:scaleX(1);opacity:1}26.111{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a65{animation:a65 16s linear infinite}
-@keyframes a66{0%{opacity:0.32}26.061{opacity:0.32}27.561{opacity:1}100%{opacity:1}}.a66{animation:a66 16s linear infinite}
-@keyframes a67{0%{opacity:0}26.061{opacity:1}39.332{opacity:0}100%{opacity:0}}.a67{animation:a67 16s steps(1,end) infinite}
-@keyframes a68{0%{opacity:0}39.332{opacity:1}100%{opacity:1}}.a68{animation:a68 16s steps(1,end) infinite}
-@keyframes a69{0%{transform:scaleX(0);opacity:0}26.061{transform:scaleX(0);opacity:1}39.332{transform:scaleX(1);opacity:1}39.382{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a69{animation:a69 16s linear infinite}
-@keyframes a70{0%{opacity:0.32}39.332{opacity:0.32}40.832{opacity:1}100%{opacity:1}}.a70{animation:a70 16s linear infinite}
-@keyframes a71{0%{opacity:0}39.332{opacity:1}50.367{opacity:0}100%{opacity:0}}.a71{animation:a71 16s steps(1,end) infinite}
-@keyframes a72{0%{opacity:0}50.367{opacity:1}100%{opacity:1}}.a72{animation:a72 16s steps(1,end) infinite}
-@keyframes a73{0%{transform:scaleX(0);opacity:0}39.332{transform:scaleX(0);opacity:1}50.367{transform:scaleX(1);opacity:1}50.417{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a73{animation:a73 16s linear infinite}
-@keyframes a74{0%{opacity:0.32}50.367{opacity:0.32}51.867{opacity:1}100%{opacity:1}}.a74{animation:a74 16s linear infinite}
-@keyframes a75{0%{opacity:0}50.367{opacity:1}59.761{opacity:0}100%{opacity:0}}.a75{animation:a75 16s steps(1,end) infinite}
-@keyframes a76{0%{opacity:0}59.761{opacity:1}100%{opacity:1}}.a76{animation:a76 16s steps(1,end) infinite}
-@keyframes a77{0%{transform:scaleX(0);opacity:0}50.367{transform:scaleX(0);opacity:1}59.761{transform:scaleX(1);opacity:1}59.811{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a77{animation:a77 16s linear infinite}
-@keyframes a78{0%{opacity:0.32}59.761{opacity:0.32}61.261{opacity:1}100%{opacity:1}}.a78{animation:a78 16s linear infinite}
-@keyframes a79{0%{opacity:0}59.761{opacity:1}74.375{opacity:0}100%{opacity:0}}.a79{animation:a79 16s steps(1,end) infinite}
-@keyframes a80{0%{opacity:0}74.375{opacity:1}100%{opacity:1}}.a80{animation:a80 16s steps(1,end) infinite}
-@keyframes a81{0%{transform:scaleX(0);opacity:0}59.761{transform:scaleX(0);opacity:1}74.375{transform:scaleX(1);opacity:1}74.425{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a81{animation:a81 16s linear infinite}
-@keyframes a82{0%{opacity:0}2.500{opacity:1}74.375{opacity:0}100%{opacity:0}}.a82{animation:a82 16s steps(1,end) infinite}
-@keyframes a83{0%{opacity:0}74.375{opacity:1}100%{opacity:1}}.a83{animation:a83 16s steps(1,end) infinite}
-@keyframes a84{0%{opacity:0}2.500{opacity:1}3.991{opacity:0}100%{opacity:0}}.a84{animation:a84 16s steps(1,end) infinite}
-@keyframes a85{0%{opacity:0}3.991{opacity:1}5.482{opacity:0}100%{opacity:0}}.a85{animation:a85 16s steps(1,end) infinite}
-@keyframes a86{0%{opacity:0}5.482{opacity:1}6.974{opacity:0}100%{opacity:0}}.a86{animation:a86 16s steps(1,end) infinite}
-@keyframes a87{0%{opacity:0}6.974{opacity:1}8.465{opacity:0}100%{opacity:0}}.a87{animation:a87 16s steps(1,end) infinite}
-@keyframes a88{0%{opacity:0}8.465{opacity:1}9.956{opacity:0}100%{opacity:0}}.a88{animation:a88 16s steps(1,end) infinite}
-@keyframes a89{0%{opacity:0}9.956{opacity:1}11.447{opacity:0}100%{opacity:0}}.a89{animation:a89 16s steps(1,end) infinite}
-@keyframes a90{0%{opacity:0}11.447{opacity:1}12.938{opacity:0}100%{opacity:0}}.a90{animation:a90 16s steps(1,end) infinite}
-@keyframes a91{0%{opacity:0}12.938{opacity:1}14.429{opacity:0}100%{opacity:0}}.a91{animation:a91 16s steps(1,end) infinite}
-@keyframes a92{0%{opacity:0}14.429{opacity:1}15.921{opacity:0}100%{opacity:0}}.a92{animation:a92 16s steps(1,end) infinite}
-@keyframes a93{0%{opacity:0}15.921{opacity:1}17.412{opacity:0}100%{opacity:0}}.a93{animation:a93 16s steps(1,end) infinite}
-@keyframes a94{0%{opacity:0}17.412{opacity:1}18.903{opacity:0}100%{opacity:0}}.a94{animation:a94 16s steps(1,end) infinite}
-@keyframes a95{0%{opacity:0}18.903{opacity:1}20.394{opacity:0}100%{opacity:0}}.a95{animation:a95 16s steps(1,end) infinite}
-@keyframes a96{0%{opacity:0}20.394{opacity:1}21.885{opacity:0}100%{opacity:0}}.a96{animation:a96 16s steps(1,end) infinite}
-@keyframes a97{0%{opacity:0}21.885{opacity:1}23.377{opacity:0}100%{opacity:0}}.a97{animation:a97 16s steps(1,end) infinite}
-@keyframes a98{0%{opacity:0}23.377{opacity:1}23.526{opacity:0}100%{opacity:0}}.a98{animation:a98 16s steps(1,end) infinite}
-@keyframes a99{0%{opacity:0}23.526{opacity:1}100%{opacity:1}}.a99{animation:a99 16s steps(1,end) infinite}
-@keyframes a100{0%{opacity:0}2.500{opacity:1}12.491{opacity:0}100%{opacity:0}}.a100{animation:a100 16s steps(1,end) infinite}
-@keyframes a101{0%{opacity:0}12.491{opacity:1}100%{opacity:1}}.a101{animation:a101 16s steps(1,end) infinite}
-@keyframes a102{0%{transform:scaleX(0);opacity:0}2.500{transform:scaleX(0);opacity:1}23.526{transform:scaleX(1);opacity:1}23.576{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:1}}.a102{animation:a102 16s linear infinite}
-@keyframes a103{0%{opacity:0.35}2.500{opacity:0.35}4.000{opacity:1}100%{opacity:1}}.a103{animation:a103 16s linear infinite}
-@keyframes a104{0%{opacity:0.32}2.500{opacity:0.32}4.000{opacity:1}100%{opacity:1}}.a104{animation:a104 16s linear infinite}
-@keyframes a105{0%{opacity:0}2.500{opacity:1}12.491{opacity:0}100%{opacity:0}}.a105{animation:a105 16s steps(1,end) infinite}
-@keyframes a106{0%{opacity:0}12.491{opacity:1}100%{opacity:1}}.a106{animation:a106 16s steps(1,end) infinite}
-@keyframes a107{0%{transform:scaleX(0);opacity:0}2.500{transform:scaleX(0);opacity:1}12.491{transform:scaleX(1);opacity:1}12.541{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a107{animation:a107 16s linear infinite}
-@keyframes a108{0%{opacity:0.32}12.491{opacity:0.32}13.991{opacity:1}100%{opacity:1}}.a108{animation:a108 16s linear infinite}
-@keyframes a109{0%{opacity:0}12.491{opacity:1}23.526{opacity:0}100%{opacity:0}}.a109{animation:a109 16s steps(1,end) infinite}
-@keyframes a110{0%{opacity:0}23.526{opacity:1}100%{opacity:1}}.a110{animation:a110 16s steps(1,end) infinite}
-@keyframes a111{0%{transform:scaleX(0);opacity:0}12.491{transform:scaleX(0);opacity:1}23.526{transform:scaleX(1);opacity:1}23.576{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a111{animation:a111 16s linear infinite}
-@keyframes a112{0%{opacity:0}23.526{opacity:0}25.026{opacity:1}100%{opacity:1}}.a112{animation:a112 16s linear infinite}
-@keyframes a113{0%{opacity:0}2.500{opacity:1}23.526{opacity:0}100%{opacity:0}}.a113{animation:a113 16s steps(1,end) infinite}
-@keyframes a114{0%{opacity:0}23.526{opacity:1}100%{opacity:1}}.a114{animation:a114 16s steps(1,end) infinite}
-@keyframes a115{0%{opacity:0}2.500{opacity:1}3.991{opacity:0}100%{opacity:0}}.a115{animation:a115 16s steps(1,end) infinite}
-@keyframes a116{0%{opacity:0}3.991{opacity:1}5.482{opacity:0}100%{opacity:0}}.a116{animation:a116 16s steps(1,end) infinite}
-@keyframes a117{0%{opacity:0}5.482{opacity:1}6.974{opacity:0}100%{opacity:0}}.a117{animation:a117 16s steps(1,end) infinite}
-@keyframes a118{0%{opacity:0}6.974{opacity:1}8.465{opacity:0}100%{opacity:0}}.a118{animation:a118 16s steps(1,end) infinite}
-@keyframes a119{0%{opacity:0}8.465{opacity:1}9.956{opacity:0}100%{opacity:0}}.a119{animation:a119 16s steps(1,end) infinite}
-@keyframes a120{0%{opacity:0}9.956{opacity:1}11.447{opacity:0}100%{opacity:0}}.a120{animation:a120 16s steps(1,end) infinite}
-@keyframes a121{0%{opacity:0}11.447{opacity:1}12.938{opacity:0}100%{opacity:0}}.a121{animation:a121 16s steps(1,end) infinite}
-@keyframes a122{0%{opacity:0}12.938{opacity:1}14.429{opacity:0}100%{opacity:0}}.a122{animation:a122 16s steps(1,end) infinite}
-@keyframes a123{0%{opacity:0}14.429{opacity:1}15.921{opacity:0}100%{opacity:0}}.a123{animation:a123 16s steps(1,end) infinite}
-@keyframes a124{0%{opacity:0}15.921{opacity:1}17.412{opacity:0}100%{opacity:0}}.a124{animation:a124 16s steps(1,end) infinite}
-@keyframes a125{0%{opacity:0}17.412{opacity:1}18.903{opacity:0}100%{opacity:0}}.a125{animation:a125 16s steps(1,end) infinite}
-@keyframes a126{0%{opacity:0}18.903{opacity:1}20.394{opacity:0}100%{opacity:0}}.a126{animation:a126 16s steps(1,end) infinite}
-@keyframes a127{0%{opacity:0}20.394{opacity:1}21.885{opacity:0}100%{opacity:0}}.a127{animation:a127 16s steps(1,end) infinite}
-@keyframes a128{0%{opacity:0}21.885{opacity:1}23.377{opacity:0}100%{opacity:0}}.a128{animation:a128 16s steps(1,end) infinite}
-@keyframes a129{0%{opacity:0}23.377{opacity:1}23.526{opacity:0}100%{opacity:0}}.a129{animation:a129 16s steps(1,end) infinite}
-@keyframes a130{0%{opacity:0}23.526{opacity:1}100%{opacity:1}}.a130{animation:a130 16s steps(1,end) infinite}
-@keyframes a131{0%{opacity:0}2.500{opacity:1}12.491{opacity:0}100%{opacity:0}}.a131{animation:a131 16s steps(1,end) infinite}
-@keyframes a132{0%{opacity:0}12.491{opacity:1}100%{opacity:1}}.a132{animation:a132 16s steps(1,end) infinite}
-@keyframes a133{0%{transform:scaleX(0);opacity:0}2.500{transform:scaleX(0);opacity:1}23.526{transform:scaleX(1);opacity:1}23.576{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:1}}.a133{animation:a133 16s linear infinite}
-@keyframes a134{0%{opacity:0.35}2.500{opacity:0.35}4.000{opacity:1}100%{opacity:1}}.a134{animation:a134 16s linear infinite}
-@keyframes a135{0%{opacity:0.32}2.500{opacity:0.32}4.000{opacity:1}100%{opacity:1}}.a135{animation:a135 16s linear infinite}
-@keyframes a136{0%{opacity:0}2.500{opacity:1}12.491{opacity:0}100%{opacity:0}}.a136{animation:a136 16s steps(1,end) infinite}
-@keyframes a137{0%{opacity:0}12.491{opacity:1}100%{opacity:1}}.a137{animation:a137 16s steps(1,end) infinite}
-@keyframes a138{0%{transform:scaleX(0);opacity:0}2.500{transform:scaleX(0);opacity:1}12.491{transform:scaleX(1);opacity:1}12.541{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a138{animation:a138 16s linear infinite}
-@keyframes a139{0%{opacity:0.32}12.491{opacity:0.32}13.991{opacity:1}100%{opacity:1}}.a139{animation:a139 16s linear infinite}
-@keyframes a140{0%{opacity:0}12.491{opacity:1}23.526{opacity:0}100%{opacity:0}}.a140{animation:a140 16s steps(1,end) infinite}
-@keyframes a141{0%{opacity:0}23.526{opacity:1}100%{opacity:1}}.a141{animation:a141 16s steps(1,end) infinite}
-@keyframes a142{0%{transform:scaleX(0);opacity:0}12.491{transform:scaleX(0);opacity:1}23.526{transform:scaleX(1);opacity:1}23.576{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a142{animation:a142 16s linear infinite}
-@keyframes a143{0%{opacity:0}23.526{opacity:0}25.026{opacity:1}100%{opacity:1}}.a143{animation:a143 16s linear infinite}
-@keyframes a144{0%{opacity:0}2.500{opacity:1}23.526{opacity:0}100%{opacity:0}}.a144{animation:a144 16s steps(1,end) infinite}
-@keyframes a145{0%{opacity:0}23.526{opacity:1}100%{opacity:1}}.a145{animation:a145 16s steps(1,end) infinite}
+@keyframes a1{0%{opacity:0}2.500%{opacity:1}3.991%{opacity:0}100%{opacity:0}}.a1{animation:a1 16s steps(1,end) infinite}
+@keyframes a2{0%{opacity:0}3.991%{opacity:1}5.482%{opacity:0}100%{opacity:0}}.a2{animation:a2 16s steps(1,end) infinite}
+@keyframes a3{0%{opacity:0}5.482%{opacity:1}6.974%{opacity:0}100%{opacity:0}}.a3{animation:a3 16s steps(1,end) infinite}
+@keyframes a4{0%{opacity:0}6.974%{opacity:1}8.465%{opacity:0}100%{opacity:0}}.a4{animation:a4 16s steps(1,end) infinite}
+@keyframes a5{0%{opacity:0}8.465%{opacity:1}9.956%{opacity:0}100%{opacity:0}}.a5{animation:a5 16s steps(1,end) infinite}
+@keyframes a6{0%{opacity:0}9.956%{opacity:1}11.447%{opacity:0}100%{opacity:0}}.a6{animation:a6 16s steps(1,end) infinite}
+@keyframes a7{0%{opacity:0}11.447%{opacity:1}12.938%{opacity:0}100%{opacity:0}}.a7{animation:a7 16s steps(1,end) infinite}
+@keyframes a8{0%{opacity:0}12.938%{opacity:1}14.429%{opacity:0}100%{opacity:0}}.a8{animation:a8 16s steps(1,end) infinite}
+@keyframes a9{0%{opacity:0}14.429%{opacity:1}15.921%{opacity:0}100%{opacity:0}}.a9{animation:a9 16s steps(1,end) infinite}
+@keyframes a10{0%{opacity:0}15.921%{opacity:1}17.412%{opacity:0}100%{opacity:0}}.a10{animation:a10 16s steps(1,end) infinite}
+@keyframes a11{0%{opacity:0}17.412%{opacity:1}18.903%{opacity:0}100%{opacity:0}}.a11{animation:a11 16s steps(1,end) infinite}
+@keyframes a12{0%{opacity:0}18.903%{opacity:1}20.394%{opacity:0}100%{opacity:0}}.a12{animation:a12 16s steps(1,end) infinite}
+@keyframes a13{0%{opacity:0}20.394%{opacity:1}21.885%{opacity:0}100%{opacity:0}}.a13{animation:a13 16s steps(1,end) infinite}
+@keyframes a14{0%{opacity:0}21.885%{opacity:1}23.377%{opacity:0}100%{opacity:0}}.a14{animation:a14 16s steps(1,end) infinite}
+@keyframes a15{0%{opacity:0}23.377%{opacity:1}24.868%{opacity:0}100%{opacity:0}}.a15{animation:a15 16s steps(1,end) infinite}
+@keyframes a16{0%{opacity:0}24.868%{opacity:1}26.359%{opacity:0}100%{opacity:0}}.a16{animation:a16 16s steps(1,end) infinite}
+@keyframes a17{0%{opacity:0}26.359%{opacity:1}27.850%{opacity:0}100%{opacity:0}}.a17{animation:a17 16s steps(1,end) infinite}
+@keyframes a18{0%{opacity:0}27.850%{opacity:1}29.341%{opacity:0}100%{opacity:0}}.a18{animation:a18 16s steps(1,end) infinite}
+@keyframes a19{0%{opacity:0}29.341%{opacity:1}30.832%{opacity:0}100%{opacity:0}}.a19{animation:a19 16s steps(1,end) infinite}
+@keyframes a20{0%{opacity:0}30.832%{opacity:1}32.324%{opacity:0}100%{opacity:0}}.a20{animation:a20 16s steps(1,end) infinite}
+@keyframes a21{0%{opacity:0}32.324%{opacity:1}33.815%{opacity:0}100%{opacity:0}}.a21{animation:a21 16s steps(1,end) infinite}
+@keyframes a22{0%{opacity:0}33.815%{opacity:1}35.306%{opacity:0}100%{opacity:0}}.a22{animation:a22 16s steps(1,end) infinite}
+@keyframes a23{0%{opacity:0}35.306%{opacity:1}36.797%{opacity:0}100%{opacity:0}}.a23{animation:a23 16s steps(1,end) infinite}
+@keyframes a24{0%{opacity:0}36.797%{opacity:1}38.288%{opacity:0}100%{opacity:0}}.a24{animation:a24 16s steps(1,end) infinite}
+@keyframes a25{0%{opacity:0}38.288%{opacity:1}39.780%{opacity:0}100%{opacity:0}}.a25{animation:a25 16s steps(1,end) infinite}
+@keyframes a26{0%{opacity:0}39.780%{opacity:1}41.271%{opacity:0}100%{opacity:0}}.a26{animation:a26 16s steps(1,end) infinite}
+@keyframes a27{0%{opacity:0}41.271%{opacity:1}42.762%{opacity:0}100%{opacity:0}}.a27{animation:a27 16s steps(1,end) infinite}
+@keyframes a28{0%{opacity:0}42.762%{opacity:1}44.253%{opacity:0}100%{opacity:0}}.a28{animation:a28 16s steps(1,end) infinite}
+@keyframes a29{0%{opacity:0}44.253%{opacity:1}45.744%{opacity:0}100%{opacity:0}}.a29{animation:a29 16s steps(1,end) infinite}
+@keyframes a30{0%{opacity:0}45.744%{opacity:1}47.235%{opacity:0}100%{opacity:0}}.a30{animation:a30 16s steps(1,end) infinite}
+@keyframes a31{0%{opacity:0}47.235%{opacity:1}48.727%{opacity:0}100%{opacity:0}}.a31{animation:a31 16s steps(1,end) infinite}
+@keyframes a32{0%{opacity:0}48.727%{opacity:1}50.218%{opacity:0}100%{opacity:0}}.a32{animation:a32 16s steps(1,end) infinite}
+@keyframes a33{0%{opacity:0}50.218%{opacity:1}51.709%{opacity:0}100%{opacity:0}}.a33{animation:a33 16s steps(1,end) infinite}
+@keyframes a34{0%{opacity:0}51.709%{opacity:1}53.200%{opacity:0}100%{opacity:0}}.a34{animation:a34 16s steps(1,end) infinite}
+@keyframes a35{0%{opacity:0}53.200%{opacity:1}54.691%{opacity:0}100%{opacity:0}}.a35{animation:a35 16s steps(1,end) infinite}
+@keyframes a36{0%{opacity:0}54.691%{opacity:1}56.183%{opacity:0}100%{opacity:0}}.a36{animation:a36 16s steps(1,end) infinite}
+@keyframes a37{0%{opacity:0}56.183%{opacity:1}57.674%{opacity:0}100%{opacity:0}}.a37{animation:a37 16s steps(1,end) infinite}
+@keyframes a38{0%{opacity:0}57.674%{opacity:1}59.165%{opacity:0}100%{opacity:0}}.a38{animation:a38 16s steps(1,end) infinite}
+@keyframes a39{0%{opacity:0}59.165%{opacity:1}60.656%{opacity:0}100%{opacity:0}}.a39{animation:a39 16s steps(1,end) infinite}
+@keyframes a40{0%{opacity:0}60.656%{opacity:1}62.147%{opacity:0}100%{opacity:0}}.a40{animation:a40 16s steps(1,end) infinite}
+@keyframes a41{0%{opacity:0}62.147%{opacity:1}63.638%{opacity:0}100%{opacity:0}}.a41{animation:a41 16s steps(1,end) infinite}
+@keyframes a42{0%{opacity:0}63.638%{opacity:1}65.130%{opacity:0}100%{opacity:0}}.a42{animation:a42 16s steps(1,end) infinite}
+@keyframes a43{0%{opacity:0}65.130%{opacity:1}66.621%{opacity:0}100%{opacity:0}}.a43{animation:a43 16s steps(1,end) infinite}
+@keyframes a44{0%{opacity:0}66.621%{opacity:1}68.112%{opacity:0}100%{opacity:0}}.a44{animation:a44 16s steps(1,end) infinite}
+@keyframes a45{0%{opacity:0}68.112%{opacity:1}69.603%{opacity:0}100%{opacity:0}}.a45{animation:a45 16s steps(1,end) infinite}
+@keyframes a46{0%{opacity:0}69.603%{opacity:1}71.094%{opacity:0}100%{opacity:0}}.a46{animation:a46 16s steps(1,end) infinite}
+@keyframes a47{0%{opacity:0}71.094%{opacity:1}72.586%{opacity:0}100%{opacity:0}}.a47{animation:a47 16s steps(1,end) infinite}
+@keyframes a48{0%{opacity:0}72.586%{opacity:1}74.077%{opacity:0}100%{opacity:0}}.a48{animation:a48 16s steps(1,end) infinite}
+@keyframes a49{0%{opacity:0}74.077%{opacity:1}74.375%{opacity:0}100%{opacity:0}}.a49{animation:a49 16s steps(1,end) infinite}
+@keyframes a50{0%{opacity:0}74.375%{opacity:1}100%{opacity:1}}.a50{animation:a50 16s steps(1,end) infinite}
+@keyframes a51{0%{opacity:0}2.500%{opacity:1}14.728%{opacity:0}100%{opacity:0}}.a51{animation:a51 16s steps(1,end) infinite}
+@keyframes a52{0%{opacity:0}14.728%{opacity:1}26.061%{opacity:0}100%{opacity:0}}.a52{animation:a52 16s steps(1,end) infinite}
+@keyframes a53{0%{opacity:0}26.061%{opacity:1}39.332%{opacity:0}100%{opacity:0}}.a53{animation:a53 16s steps(1,end) infinite}
+@keyframes a54{0%{opacity:0}39.332%{opacity:1}50.367%{opacity:0}100%{opacity:0}}.a54{animation:a54 16s steps(1,end) infinite}
+@keyframes a55{0%{opacity:0}50.367%{opacity:1}59.761%{opacity:0}100%{opacity:0}}.a55{animation:a55 16s steps(1,end) infinite}
+@keyframes a56{0%{opacity:0}59.761%{opacity:1}100%{opacity:1}}.a56{animation:a56 16s steps(1,end) infinite}
+@keyframes a57{0%{transform:scaleX(0);opacity:0}2.500%{transform:scaleX(0);opacity:1}74.375%{transform:scaleX(1);opacity:1}74.425%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:1}}.a57{animation:a57 16s linear infinite}
+@keyframes a58{0%{opacity:0.32}2.500%{opacity:0.32}4.000%{opacity:1}100%{opacity:1}}.a58{animation:a58 16s linear infinite}
+@keyframes a59{0%{opacity:0}2.500%{opacity:1}14.728%{opacity:0}100%{opacity:0}}.a59{animation:a59 16s steps(1,end) infinite}
+@keyframes a60{0%{opacity:0}2.500%{opacity:1}14.728%{opacity:0}100%{opacity:0}}.a60{animation:a60 16s steps(1,end) infinite}
+@keyframes a61{0%{opacity:0}14.728%{opacity:1}100%{opacity:1}}.a61{animation:a61 16s steps(1,end) infinite}
+@keyframes a62{0%{transform:scaleX(0);opacity:0}2.500%{transform:scaleX(0);opacity:1}14.728%{transform:scaleX(1);opacity:1}14.778%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a62{animation:a62 16s linear infinite}
+@keyframes a63{0%{opacity:0.32}14.728%{opacity:0.32}16.228%{opacity:1}100%{opacity:1}}.a63{animation:a63 16s linear infinite}
+@keyframes a64{0%{opacity:0}14.728%{opacity:1}26.061%{opacity:0}100%{opacity:0}}.a64{animation:a64 16s steps(1,end) infinite}
+@keyframes a65{0%{opacity:0}14.728%{opacity:1}26.061%{opacity:0}100%{opacity:0}}.a65{animation:a65 16s steps(1,end) infinite}
+@keyframes a66{0%{opacity:0}26.061%{opacity:1}100%{opacity:1}}.a66{animation:a66 16s steps(1,end) infinite}
+@keyframes a67{0%{transform:scaleX(0);opacity:0}14.728%{transform:scaleX(0);opacity:1}26.061%{transform:scaleX(1);opacity:1}26.111%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a67{animation:a67 16s linear infinite}
+@keyframes a68{0%{opacity:0.32}26.061%{opacity:0.32}27.561%{opacity:1}100%{opacity:1}}.a68{animation:a68 16s linear infinite}
+@keyframes a69{0%{opacity:0}26.061%{opacity:1}39.332%{opacity:0}100%{opacity:0}}.a69{animation:a69 16s steps(1,end) infinite}
+@keyframes a70{0%{opacity:0}26.061%{opacity:1}39.332%{opacity:0}100%{opacity:0}}.a70{animation:a70 16s steps(1,end) infinite}
+@keyframes a71{0%{opacity:0}39.332%{opacity:1}100%{opacity:1}}.a71{animation:a71 16s steps(1,end) infinite}
+@keyframes a72{0%{transform:scaleX(0);opacity:0}26.061%{transform:scaleX(0);opacity:1}39.332%{transform:scaleX(1);opacity:1}39.382%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a72{animation:a72 16s linear infinite}
+@keyframes a73{0%{opacity:0.32}39.332%{opacity:0.32}40.832%{opacity:1}100%{opacity:1}}.a73{animation:a73 16s linear infinite}
+@keyframes a74{0%{opacity:0}39.332%{opacity:1}50.367%{opacity:0}100%{opacity:0}}.a74{animation:a74 16s steps(1,end) infinite}
+@keyframes a75{0%{opacity:0}39.332%{opacity:1}50.367%{opacity:0}100%{opacity:0}}.a75{animation:a75 16s steps(1,end) infinite}
+@keyframes a76{0%{opacity:0}50.367%{opacity:1}100%{opacity:1}}.a76{animation:a76 16s steps(1,end) infinite}
+@keyframes a77{0%{transform:scaleX(0);opacity:0}39.332%{transform:scaleX(0);opacity:1}50.367%{transform:scaleX(1);opacity:1}50.417%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a77{animation:a77 16s linear infinite}
+@keyframes a78{0%{opacity:0.32}50.367%{opacity:0.32}51.867%{opacity:1}100%{opacity:1}}.a78{animation:a78 16s linear infinite}
+@keyframes a79{0%{opacity:0}50.367%{opacity:1}59.761%{opacity:0}100%{opacity:0}}.a79{animation:a79 16s steps(1,end) infinite}
+@keyframes a80{0%{opacity:0}50.367%{opacity:1}59.761%{opacity:0}100%{opacity:0}}.a80{animation:a80 16s steps(1,end) infinite}
+@keyframes a81{0%{opacity:0}59.761%{opacity:1}100%{opacity:1}}.a81{animation:a81 16s steps(1,end) infinite}
+@keyframes a82{0%{transform:scaleX(0);opacity:0}50.367%{transform:scaleX(0);opacity:1}59.761%{transform:scaleX(1);opacity:1}59.811%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a82{animation:a82 16s linear infinite}
+@keyframes a83{0%{opacity:0.32}59.761%{opacity:0.32}61.261%{opacity:1}100%{opacity:1}}.a83{animation:a83 16s linear infinite}
+@keyframes a84{0%{opacity:0}59.761%{opacity:1}74.375%{opacity:0}100%{opacity:0}}.a84{animation:a84 16s steps(1,end) infinite}
+@keyframes a85{0%{opacity:0}59.761%{opacity:1}74.375%{opacity:0}100%{opacity:0}}.a85{animation:a85 16s steps(1,end) infinite}
+@keyframes a86{0%{opacity:0}74.375%{opacity:1}100%{opacity:1}}.a86{animation:a86 16s steps(1,end) infinite}
+@keyframes a87{0%{transform:scaleX(0);opacity:0}59.761%{transform:scaleX(0);opacity:1}74.375%{transform:scaleX(1);opacity:1}74.425%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a87{animation:a87 16s linear infinite}
+@keyframes a88{0%{opacity:0}2.500%{opacity:1}74.375%{opacity:0}100%{opacity:0}}.a88{animation:a88 16s steps(1,end) infinite}
+@keyframes a89{0%{opacity:0}74.375%{opacity:1}100%{opacity:1}}.a89{animation:a89 16s steps(1,end) infinite}
+@keyframes a90{0%{opacity:0}2.500%{opacity:1}3.991%{opacity:0}100%{opacity:0}}.a90{animation:a90 16s steps(1,end) infinite}
+@keyframes a91{0%{opacity:0}3.991%{opacity:1}5.482%{opacity:0}100%{opacity:0}}.a91{animation:a91 16s steps(1,end) infinite}
+@keyframes a92{0%{opacity:0}5.482%{opacity:1}6.974%{opacity:0}100%{opacity:0}}.a92{animation:a92 16s steps(1,end) infinite}
+@keyframes a93{0%{opacity:0}6.974%{opacity:1}8.465%{opacity:0}100%{opacity:0}}.a93{animation:a93 16s steps(1,end) infinite}
+@keyframes a94{0%{opacity:0}8.465%{opacity:1}9.956%{opacity:0}100%{opacity:0}}.a94{animation:a94 16s steps(1,end) infinite}
+@keyframes a95{0%{opacity:0}9.956%{opacity:1}11.447%{opacity:0}100%{opacity:0}}.a95{animation:a95 16s steps(1,end) infinite}
+@keyframes a96{0%{opacity:0}11.447%{opacity:1}12.938%{opacity:0}100%{opacity:0}}.a96{animation:a96 16s steps(1,end) infinite}
+@keyframes a97{0%{opacity:0}12.938%{opacity:1}14.429%{opacity:0}100%{opacity:0}}.a97{animation:a97 16s steps(1,end) infinite}
+@keyframes a98{0%{opacity:0}14.429%{opacity:1}15.921%{opacity:0}100%{opacity:0}}.a98{animation:a98 16s steps(1,end) infinite}
+@keyframes a99{0%{opacity:0}15.921%{opacity:1}17.412%{opacity:0}100%{opacity:0}}.a99{animation:a99 16s steps(1,end) infinite}
+@keyframes a100{0%{opacity:0}17.412%{opacity:1}18.903%{opacity:0}100%{opacity:0}}.a100{animation:a100 16s steps(1,end) infinite}
+@keyframes a101{0%{opacity:0}18.903%{opacity:1}20.394%{opacity:0}100%{opacity:0}}.a101{animation:a101 16s steps(1,end) infinite}
+@keyframes a102{0%{opacity:0}20.394%{opacity:1}21.885%{opacity:0}100%{opacity:0}}.a102{animation:a102 16s steps(1,end) infinite}
+@keyframes a103{0%{opacity:0}21.885%{opacity:1}23.377%{opacity:0}100%{opacity:0}}.a103{animation:a103 16s steps(1,end) infinite}
+@keyframes a104{0%{opacity:0}23.377%{opacity:1}23.526%{opacity:0}100%{opacity:0}}.a104{animation:a104 16s steps(1,end) infinite}
+@keyframes a105{0%{opacity:0}23.526%{opacity:1}100%{opacity:1}}.a105{animation:a105 16s steps(1,end) infinite}
+@keyframes a106{0%{opacity:0}2.500%{opacity:1}12.491%{opacity:0}100%{opacity:0}}.a106{animation:a106 16s steps(1,end) infinite}
+@keyframes a107{0%{opacity:0}12.491%{opacity:1}100%{opacity:1}}.a107{animation:a107 16s steps(1,end) infinite}
+@keyframes a108{0%{transform:scaleX(0);opacity:0}2.500%{transform:scaleX(0);opacity:1}23.526%{transform:scaleX(1);opacity:1}23.576%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:1}}.a108{animation:a108 16s linear infinite}
+@keyframes a109{0%{opacity:0.35}2.500%{opacity:0.35}4.000%{opacity:1}100%{opacity:1}}.a109{animation:a109 16s linear infinite}
+@keyframes a110{0%{opacity:0.32}2.500%{opacity:0.32}4.000%{opacity:1}100%{opacity:1}}.a110{animation:a110 16s linear infinite}
+@keyframes a111{0%{opacity:0}2.500%{opacity:1}12.491%{opacity:0}100%{opacity:0}}.a111{animation:a111 16s steps(1,end) infinite}
+@keyframes a112{0%{opacity:0}2.500%{opacity:1}12.491%{opacity:0}100%{opacity:0}}.a112{animation:a112 16s steps(1,end) infinite}
+@keyframes a113{0%{opacity:0}12.491%{opacity:1}100%{opacity:1}}.a113{animation:a113 16s steps(1,end) infinite}
+@keyframes a114{0%{transform:scaleX(0);opacity:0}2.500%{transform:scaleX(0);opacity:1}12.491%{transform:scaleX(1);opacity:1}12.541%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a114{animation:a114 16s linear infinite}
+@keyframes a115{0%{opacity:0.32}12.491%{opacity:0.32}13.991%{opacity:1}100%{opacity:1}}.a115{animation:a115 16s linear infinite}
+@keyframes a116{0%{opacity:0}12.491%{opacity:1}23.526%{opacity:0}100%{opacity:0}}.a116{animation:a116 16s steps(1,end) infinite}
+@keyframes a117{0%{opacity:0}12.491%{opacity:1}23.526%{opacity:0}100%{opacity:0}}.a117{animation:a117 16s steps(1,end) infinite}
+@keyframes a118{0%{opacity:0}23.526%{opacity:1}100%{opacity:1}}.a118{animation:a118 16s steps(1,end) infinite}
+@keyframes a119{0%{transform:scaleX(0);opacity:0}12.491%{transform:scaleX(0);opacity:1}23.526%{transform:scaleX(1);opacity:1}23.576%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a119{animation:a119 16s linear infinite}
+@keyframes a120{0%{opacity:0}23.526%{opacity:0}25.026%{opacity:1}100%{opacity:1}}.a120{animation:a120 16s linear infinite}
+@keyframes a121{0%{opacity:0}2.500%{opacity:1}23.526%{opacity:0}100%{opacity:0}}.a121{animation:a121 16s steps(1,end) infinite}
+@keyframes a122{0%{opacity:0}23.526%{opacity:1}100%{opacity:1}}.a122{animation:a122 16s steps(1,end) infinite}
+@keyframes a123{0%{opacity:0}2.500%{opacity:1}3.991%{opacity:0}100%{opacity:0}}.a123{animation:a123 16s steps(1,end) infinite}
+@keyframes a124{0%{opacity:0}3.991%{opacity:1}5.482%{opacity:0}100%{opacity:0}}.a124{animation:a124 16s steps(1,end) infinite}
+@keyframes a125{0%{opacity:0}5.482%{opacity:1}6.974%{opacity:0}100%{opacity:0}}.a125{animation:a125 16s steps(1,end) infinite}
+@keyframes a126{0%{opacity:0}6.974%{opacity:1}8.465%{opacity:0}100%{opacity:0}}.a126{animation:a126 16s steps(1,end) infinite}
+@keyframes a127{0%{opacity:0}8.465%{opacity:1}9.956%{opacity:0}100%{opacity:0}}.a127{animation:a127 16s steps(1,end) infinite}
+@keyframes a128{0%{opacity:0}9.956%{opacity:1}11.447%{opacity:0}100%{opacity:0}}.a128{animation:a128 16s steps(1,end) infinite}
+@keyframes a129{0%{opacity:0}11.447%{opacity:1}12.938%{opacity:0}100%{opacity:0}}.a129{animation:a129 16s steps(1,end) infinite}
+@keyframes a130{0%{opacity:0}12.938%{opacity:1}14.429%{opacity:0}100%{opacity:0}}.a130{animation:a130 16s steps(1,end) infinite}
+@keyframes a131{0%{opacity:0}14.429%{opacity:1}15.921%{opacity:0}100%{opacity:0}}.a131{animation:a131 16s steps(1,end) infinite}
+@keyframes a132{0%{opacity:0}15.921%{opacity:1}17.412%{opacity:0}100%{opacity:0}}.a132{animation:a132 16s steps(1,end) infinite}
+@keyframes a133{0%{opacity:0}17.412%{opacity:1}18.903%{opacity:0}100%{opacity:0}}.a133{animation:a133 16s steps(1,end) infinite}
+@keyframes a134{0%{opacity:0}18.903%{opacity:1}20.394%{opacity:0}100%{opacity:0}}.a134{animation:a134 16s steps(1,end) infinite}
+@keyframes a135{0%{opacity:0}20.394%{opacity:1}21.885%{opacity:0}100%{opacity:0}}.a135{animation:a135 16s steps(1,end) infinite}
+@keyframes a136{0%{opacity:0}21.885%{opacity:1}23.377%{opacity:0}100%{opacity:0}}.a136{animation:a136 16s steps(1,end) infinite}
+@keyframes a137{0%{opacity:0}23.377%{opacity:1}23.526%{opacity:0}100%{opacity:0}}.a137{animation:a137 16s steps(1,end) infinite}
+@keyframes a138{0%{opacity:0}23.526%{opacity:1}100%{opacity:1}}.a138{animation:a138 16s steps(1,end) infinite}
+@keyframes a139{0%{opacity:0}2.500%{opacity:1}12.491%{opacity:0}100%{opacity:0}}.a139{animation:a139 16s steps(1,end) infinite}
+@keyframes a140{0%{opacity:0}12.491%{opacity:1}100%{opacity:1}}.a140{animation:a140 16s steps(1,end) infinite}
+@keyframes a141{0%{transform:scaleX(0);opacity:0}2.500%{transform:scaleX(0);opacity:1}23.526%{transform:scaleX(1);opacity:1}23.576%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:1}}.a141{animation:a141 16s linear infinite}
+@keyframes a142{0%{opacity:0.35}2.500%{opacity:0.35}4.000%{opacity:1}100%{opacity:1}}.a142{animation:a142 16s linear infinite}
+@keyframes a143{0%{opacity:0.32}2.500%{opacity:0.32}4.000%{opacity:1}100%{opacity:1}}.a143{animation:a143 16s linear infinite}
+@keyframes a144{0%{opacity:0}2.500%{opacity:1}12.491%{opacity:0}100%{opacity:0}}.a144{animation:a144 16s steps(1,end) infinite}
+@keyframes a145{0%{opacity:0}2.500%{opacity:1}12.491%{opacity:0}100%{opacity:0}}.a145{animation:a145 16s steps(1,end) infinite}
+@keyframes a146{0%{opacity:0}12.491%{opacity:1}100%{opacity:1}}.a146{animation:a146 16s steps(1,end) infinite}
+@keyframes a147{0%{transform:scaleX(0);opacity:0}2.500%{transform:scaleX(0);opacity:1}12.491%{transform:scaleX(1);opacity:1}12.541%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a147{animation:a147 16s linear infinite}
+@keyframes a148{0%{opacity:0.32}12.491%{opacity:0.32}13.991%{opacity:1}100%{opacity:1}}.a148{animation:a148 16s linear infinite}
+@keyframes a149{0%{opacity:0}12.491%{opacity:1}23.526%{opacity:0}100%{opacity:0}}.a149{animation:a149 16s steps(1,end) infinite}
+@keyframes a150{0%{opacity:0}12.491%{opacity:1}23.526%{opacity:0}100%{opacity:0}}.a150{animation:a150 16s steps(1,end) infinite}
+@keyframes a151{0%{opacity:0}23.526%{opacity:1}100%{opacity:1}}.a151{animation:a151 16s steps(1,end) infinite}
+@keyframes a152{0%{transform:scaleX(0);opacity:0}12.491%{transform:scaleX(0);opacity:1}23.526%{transform:scaleX(1);opacity:1}23.576%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}.a152{animation:a152 16s linear infinite}
+@keyframes a153{0%{opacity:0}23.526%{opacity:0}25.026%{opacity:1}100%{opacity:1}}.a153{animation:a153 16s linear infinite}
+@keyframes a154{0%{opacity:0}2.500%{opacity:1}23.526%{opacity:0}100%{opacity:0}}.a154{animation:a154 16s steps(1,end) infinite}
+@keyframes a155{0%{opacity:0}23.526%{opacity:1}100%{opacity:1}}.a155{animation:a155 16s steps(1,end) infinite}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
 <rect width="1200" height="664" rx="18" fill="#0a0f1d"/>
@@ -222,127 +232,135 @@
 <rect x="34" y="142" width="348" height="3" rx="1.5" fill="#f0596b" class="bar a57"/>
 <g class="a58">
 <rect x="34" y="156" width="348" height="50" rx="9" fill="#131d33" stroke="#24324d"/>
-<rect x="34" y="156" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.06" stroke="#f5b84a" stroke-width="1.5" class="a59" opacity="0"/>
+<g class="a59" opacity="0"><rect x="31" y="153" width="354" height="56" rx="12" fill="none" stroke="#f5b84a" stroke-opacity="0.25" stroke-width="4"/><rect x="34" y="156" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.1" stroke="#f5b84a" stroke-width="2"/></g>
 <rect x="44" y="166" width="24" height="18" rx="5" fill="#f0596b" fill-opacity="0.18"/>
 <text x="56" y="179" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#f0596b" text-anchor="middle">T1</text>
 <text x="76" y="180" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#e6edf7" text-anchor="start">run_command</text>
 <text x="46" y="197" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">ls &amp;&amp; git status</text>
 <g><rect x="295.0" y="184" width="77.0" height="18" rx="9" fill="#f0596b" fill-opacity="0.14" stroke="#f0596b" stroke-opacity="0.45"/><text x="333.5" y="196.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f0596b" text-anchor="middle">cold start</text></g>
-<text x="372" y="179" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a60">8.2s</text>
-<rect x="44" y="200" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a61" opacity="0"/>
+<g opacity="0" class="a60"><rect x="288.7" y="184" width="83.3" height="18" rx="9" fill="#131d33"/><rect x="288.7" y="184" width="83.3" height="18" rx="9" fill="#f5b84a" fill-opacity="0.14" stroke="#f5b84a" stroke-opacity="0.45"/><text x="330.35" y="196.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f5b84a" text-anchor="middle">cold start…</text></g>
+<text x="372" y="179" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a61">8.2s</text>
+<rect x="44" y="200" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a62" opacity="0"/>
 </g>
-<g class="a62">
+<g class="a63">
 <rect x="34" y="214" width="348" height="50" rx="9" fill="#131d33" stroke="#24324d"/>
-<rect x="34" y="214" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.06" stroke="#f5b84a" stroke-width="1.5" class="a63" opacity="0"/>
+<g class="a64" opacity="0"><rect x="31" y="211" width="354" height="56" rx="12" fill="none" stroke="#f5b84a" stroke-opacity="0.25" stroke-width="4"/><rect x="34" y="214" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.1" stroke="#f5b84a" stroke-width="2"/></g>
 <rect x="44" y="224" width="24" height="18" rx="5" fill="#f0596b" fill-opacity="0.18"/>
 <text x="56" y="237" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#f0596b" text-anchor="middle">T2</text>
 <text x="76" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#e6edf7" text-anchor="start">run_command</text>
 <text x="46" y="255" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">rg routeHandler src/</text>
 <g><rect x="276.1" y="242" width="95.9" height="18" rx="9" fill="#f0596b" fill-opacity="0.14" stroke="#f0596b" stroke-opacity="0.45"/><text x="324.05" y="254.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f0596b" text-anchor="middle">serial search</text></g>
-<text x="372" y="237" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a64">7.6s</text>
-<rect x="44" y="258" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a65" opacity="0"/>
+<g opacity="0" class="a65"><rect x="269.8" y="242" width="102.2" height="18" rx="9" fill="#131d33"/><rect x="269.8" y="242" width="102.2" height="18" rx="9" fill="#f5b84a" fill-opacity="0.14" stroke="#f5b84a" stroke-opacity="0.45"/><text x="320.9" y="254.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f5b84a" text-anchor="middle">serial search…</text></g>
+<text x="372" y="237" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a66">7.6s</text>
+<rect x="44" y="258" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a67" opacity="0"/>
 </g>
-<g class="a66">
+<g class="a68">
 <rect x="34" y="272" width="348" height="50" rx="9" fill="#131d33" stroke="#24324d"/>
-<rect x="34" y="272" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.06" stroke="#f5b84a" stroke-width="1.5" class="a67" opacity="0"/>
+<g class="a69" opacity="0"><rect x="31" y="269" width="354" height="56" rx="12" fill="none" stroke="#f5b84a" stroke-opacity="0.25" stroke-width="4"/><rect x="34" y="272" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.1" stroke="#f5b84a" stroke-width="2"/></g>
 <rect x="44" y="282" width="24" height="18" rx="5" fill="#f0596b" fill-opacity="0.18"/>
 <text x="56" y="295" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#f0596b" text-anchor="middle">T3</text>
 <text x="76" y="296" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#e6edf7" text-anchor="start">read_file</text>
 <text x="46" y="313" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">src/server.ts (1–800)</text>
 <g><rect x="257.2" y="300" width="114.8" height="18" rx="9" fill="#f0596b" fill-opacity="0.14" stroke="#f0596b" stroke-opacity="0.45"/><text x="314.6" y="312.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f0596b" text-anchor="middle">42 KB blind read</text></g>
-<text x="372" y="295" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a68">8.9s</text>
-<rect x="44" y="316" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a69" opacity="0"/>
+<g opacity="0" class="a70"><rect x="250.9" y="300" width="121.1" height="18" rx="9" fill="#131d33"/><rect x="250.9" y="300" width="121.1" height="18" rx="9" fill="#f5b84a" fill-opacity="0.14" stroke="#f5b84a" stroke-opacity="0.45"/><text x="311.45000000000005" y="312.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f5b84a" text-anchor="middle">42 KB blind read…</text></g>
+<text x="372" y="295" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a71">8.9s</text>
+<rect x="44" y="316" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a72" opacity="0"/>
 </g>
-<g class="a70">
+<g class="a73">
 <rect x="34" y="330" width="348" height="50" rx="9" fill="#131d33" stroke="#24324d"/>
-<rect x="34" y="330" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.06" stroke="#f5b84a" stroke-width="1.5" class="a71" opacity="0"/>
+<g class="a74" opacity="0"><rect x="31" y="327" width="354" height="56" rx="12" fill="none" stroke="#f5b84a" stroke-opacity="0.25" stroke-width="4"/><rect x="34" y="330" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.1" stroke="#f5b84a" stroke-width="2"/></g>
 <rect x="44" y="340" width="24" height="18" rx="5" fill="#f0596b" fill-opacity="0.18"/>
 <text x="56" y="353" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#f0596b" text-anchor="middle">T4</text>
 <text x="76" y="354" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#e6edf7" text-anchor="start">edit_file ×2</text>
 <text x="46" y="371" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">src/a.ts, src/b.ts</text>
 <g><rect x="295.0" y="358" width="77.0" height="18" rx="9" fill="#f0596b" fill-opacity="0.14" stroke="#f0596b" stroke-opacity="0.45"/><text x="333.5" y="370.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f0596b" text-anchor="middle">fragmented</text></g>
-<text x="372" y="353" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a72">7.4s</text>
-<rect x="44" y="374" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a73" opacity="0"/>
+<g opacity="0" class="a75"><rect x="288.7" y="358" width="83.3" height="18" rx="9" fill="#131d33"/><rect x="288.7" y="358" width="83.3" height="18" rx="9" fill="#f5b84a" fill-opacity="0.14" stroke="#f5b84a" stroke-opacity="0.45"/><text x="330.35" y="370.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f5b84a" text-anchor="middle">fragmented…</text></g>
+<text x="372" y="353" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a76">7.4s</text>
+<rect x="44" y="374" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a77" opacity="0"/>
 </g>
-<g class="a74">
+<g class="a78">
 <rect x="34" y="388" width="348" height="50" rx="9" fill="#131d33" stroke="#24324d"/>
-<rect x="34" y="388" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.06" stroke="#f5b84a" stroke-width="1.5" class="a75" opacity="0"/>
+<g class="a79" opacity="0"><rect x="31" y="385" width="354" height="56" rx="12" fill="none" stroke="#f5b84a" stroke-opacity="0.25" stroke-width="4"/><rect x="34" y="388" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.1" stroke="#f5b84a" stroke-width="2"/></g>
 <rect x="44" y="398" width="24" height="18" rx="5" fill="#f0596b" fill-opacity="0.18"/>
 <text x="56" y="411" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#f0596b" text-anchor="middle">T5</text>
 <text x="76" y="412" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#e6edf7" text-anchor="start">edit_file</text>
 <text x="46" y="429" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">src/c.ts</text>
 <g><rect x="301.3" y="416" width="70.7" height="18" rx="9" fill="#f0596b" fill-opacity="0.14" stroke="#f0596b" stroke-opacity="0.45"/><text x="336.65" y="428.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f0596b" text-anchor="middle">TTFT wait</text></g>
-<text x="372" y="411" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a76">6.3s</text>
-<rect x="44" y="432" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a77" opacity="0"/>
+<g opacity="0" class="a80"><rect x="295.0" y="416" width="77.0" height="18" rx="9" fill="#131d33"/><rect x="295.0" y="416" width="77.0" height="18" rx="9" fill="#f5b84a" fill-opacity="0.14" stroke="#f5b84a" stroke-opacity="0.45"/><text x="333.5" y="428.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f5b84a" text-anchor="middle">TTFT wait…</text></g>
+<text x="372" y="411" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a81">6.3s</text>
+<rect x="44" y="432" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a82" opacity="0"/>
 </g>
-<g class="a78">
+<g class="a83">
 <rect x="34" y="446" width="348" height="50" rx="9" fill="#131d33" stroke="#24324d"/>
-<rect x="34" y="446" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.06" stroke="#f5b84a" stroke-width="1.5" class="a79" opacity="0"/>
+<g class="a84" opacity="0"><rect x="31" y="443" width="354" height="56" rx="12" fill="none" stroke="#f5b84a" stroke-opacity="0.25" stroke-width="4"/><rect x="34" y="446" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.1" stroke="#f5b84a" stroke-width="2"/></g>
 <rect x="44" y="456" width="24" height="18" rx="5" fill="#f0596b" fill-opacity="0.18"/>
 <text x="56" y="469" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#f0596b" text-anchor="middle">T6</text>
 <text x="76" y="470" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#e6edf7" text-anchor="start">run_command</text>
 <text x="46" y="487" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">tsc --noEmit &amp;&amp; bun test</text>
 <g><rect x="276.1" y="474" width="95.9" height="18" rx="9" fill="#f0596b" fill-opacity="0.14" stroke="#f0596b" stroke-opacity="0.45"/><text x="324.05" y="486.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f0596b" text-anchor="middle">serial verify</text></g>
-<text x="372" y="469" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a80">9.8s</text>
-<rect x="44" y="490" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a81" opacity="0"/>
+<g opacity="0" class="a85"><rect x="269.8" y="474" width="102.2" height="18" rx="9" fill="#131d33"/><rect x="269.8" y="474" width="102.2" height="18" rx="9" fill="#f5b84a" fill-opacity="0.14" stroke="#f5b84a" stroke-opacity="0.45"/><text x="320.9" y="486.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f5b84a" text-anchor="middle">serial verify…</text></g>
+<text x="372" y="469" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a86">9.8s</text>
+<rect x="44" y="490" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a87" opacity="0"/>
 </g>
 <line x1="20" y1="554" x2="396" y2="554" stroke="#24324d"/>
-<text x="38" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#8a9ab5" text-anchor="start" class="a82">Waiting on per-turn TTFT…</text>
-<text x="38" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="start" class="a83">✓ 48.2s total · 6 LLM turns</text>
+<text x="38" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#8a9ab5" text-anchor="start" class="a88">Waiting on per-turn TTFT…</text>
+<text x="38" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="start" class="a89">✓ 48.2s total · 6 LLM turns</text>
 <rect x="412" y="84" width="376" height="520" rx="14" fill="#0f172a" stroke="#4f8ff7" stroke-opacity="0.35"/>
 <circle cx="430" cy="106" r="4" fill="#ff5f57"/>
 <circle cx="442" cy="106" r="4" fill="#febc2e"/>
 <circle cx="454" cy="106" r="4" fill="#28c840"/>
 <text x="470" y="111" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="700" fill="#e6edf7" text-anchor="start">agy-fast 0.3.3</text>
 <text x="430" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="11.5" font-weight="400" fill="#8a9ab5" text-anchor="start">Node · Antigravity only</text>
-<g class="a84"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">0.0s</text></g>
-<g class="a85"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">1.0s</text></g>
-<g class="a86"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">2.0s</text></g>
-<g class="a87"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">3.0s</text></g>
-<g class="a88"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">4.0s</text></g>
-<g class="a89"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">5.0s</text></g>
-<g class="a90"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">6.0s</text></g>
-<g class="a91"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">7.0s</text></g>
-<g class="a92"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">8.0s</text></g>
-<g class="a93"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">9.0s</text></g>
-<g class="a94"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">10.0s</text></g>
-<g class="a95"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">11.0s</text></g>
-<g class="a96"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">12.0s</text></g>
-<g class="a97"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">13.0s</text></g>
-<g class="a98"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">14.0s</text></g>
-<g class="a99"><rect x="710" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">14.1s</text></g>
-<g class="a100"><rect x="624.4" y="96" width="79.6" height="22" rx="11" fill="#8a9ab5" fill-opacity="0.12" stroke="#8a9ab5" stroke-opacity="0.5"/><text x="664.1999999999999" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="500" fill="#8a9ab5" text-anchor="middle">Turn 1/2</text></g>
-<g class="a101"><rect x="624.4" y="96" width="79.6" height="22" rx="11" fill="#8a9ab5" fill-opacity="0.12" stroke="#8a9ab5" stroke-opacity="0.5"/><text x="664.1999999999999" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="500" fill="#8a9ab5" text-anchor="middle">Turn 2/2</text></g>
+<g class="a90"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">0.0s</text></g>
+<g class="a91"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">1.0s</text></g>
+<g class="a92"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">2.0s</text></g>
+<g class="a93"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">3.0s</text></g>
+<g class="a94"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">4.0s</text></g>
+<g class="a95"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">5.0s</text></g>
+<g class="a96"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">6.0s</text></g>
+<g class="a97"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">7.0s</text></g>
+<g class="a98"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">8.0s</text></g>
+<g class="a99"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">9.0s</text></g>
+<g class="a100"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">10.0s</text></g>
+<g class="a101"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">11.0s</text></g>
+<g class="a102"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">12.0s</text></g>
+<g class="a103"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">13.0s</text></g>
+<g class="a104"><rect x="710" y="96" width="64" height="22" rx="11" fill="#4f8ff7" fill-opacity="0.12" stroke="#4f8ff7" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#4f8ff7" text-anchor="middle">14.0s</text></g>
+<g class="a105"><rect x="710" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="742" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">14.1s</text></g>
+<g class="a106"><rect x="624.4" y="96" width="79.6" height="22" rx="11" fill="#8a9ab5" fill-opacity="0.12" stroke="#8a9ab5" stroke-opacity="0.5"/><text x="664.1999999999999" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="500" fill="#8a9ab5" text-anchor="middle">Turn 1/2</text></g>
+<g class="a107"><rect x="624.4" y="96" width="79.6" height="22" rx="11" fill="#8a9ab5" fill-opacity="0.12" stroke="#8a9ab5" stroke-opacity="0.5"/><text x="664.1999999999999" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="500" fill="#8a9ab5" text-anchor="middle">Turn 2/2</text></g>
 <rect x="426" y="142" width="348" height="3" rx="1.5" fill="#24324d"/>
-<rect x="426" y="142" width="348" height="3" rx="1.5" fill="#4f8ff7" class="bar a102"/>
-<g class="a103"><rect x="426" y="156" width="348" height="46" rx="9" fill="#4f8ff7" fill-opacity="0.08" stroke="#4f8ff7" stroke-opacity="0.4"/>
+<rect x="426" y="142" width="348" height="3" rx="1.5" fill="#4f8ff7" class="bar a108"/>
+<g class="a109"><rect x="426" y="156" width="348" height="46" rx="9" fill="#4f8ff7" fill-opacity="0.08" stroke="#4f8ff7" stroke-opacity="0.4"/>
 <text x="438" y="175" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" font-weight="700" fill="#4f8ff7" text-anchor="start">⚡ SessionStart snapshot</text>
 <text x="438" y="192" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">git + layout + scripts before turn 1</text>
 <g><rect x="649.2" y="163" width="114.8" height="18" rx="9" fill="#4f8ff7" fill-opacity="0.14" stroke="#4f8ff7" stroke-opacity="0.45"/><text x="706.6" y="175.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#4f8ff7" text-anchor="middle">Antigravity only</text></g>
 </g>
-<g class="a104">
+<g class="a110">
 <rect x="426" y="210" width="348" height="50" rx="9" fill="#131d33" stroke="#24324d"/>
-<rect x="426" y="210" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.06" stroke="#f5b84a" stroke-width="1.5" class="a105" opacity="0"/>
+<g class="a111" opacity="0"><rect x="423" y="207" width="354" height="56" rx="12" fill="none" stroke="#f5b84a" stroke-opacity="0.25" stroke-width="4"/><rect x="426" y="210" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.1" stroke="#f5b84a" stroke-width="2"/></g>
 <rect x="436" y="220" width="24" height="18" rx="5" fill="#4f8ff7" fill-opacity="0.18"/>
 <text x="448" y="233" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#4f8ff7" text-anchor="middle">T1</text>
 <text x="468" y="234" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#e6edf7" text-anchor="start">batch_search + quick_outline</text>
 <text x="438" y="251" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">6 queries + server.ts outline</text>
 <g><rect x="680.7" y="238" width="83.3" height="18" rx="9" fill="#4f8ff7" fill-opacity="0.14" stroke="#4f8ff7" stroke-opacity="0.45"/><text x="722.35" y="250.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#4f8ff7" text-anchor="middle">39 ms local</text></g>
-<text x="764" y="233" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a106">6.7s</text>
-<rect x="436" y="254" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a107" opacity="0"/>
+<g opacity="0" class="a112"><rect x="674.4" y="238" width="89.6" height="18" rx="9" fill="#131d33"/><rect x="674.4" y="238" width="89.6" height="18" rx="9" fill="#f5b84a" fill-opacity="0.14" stroke="#f5b84a" stroke-opacity="0.45"/><text x="719.1999999999999" y="250.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f5b84a" text-anchor="middle">39 ms local…</text></g>
+<text x="764" y="233" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a113">6.7s</text>
+<rect x="436" y="254" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a114" opacity="0"/>
 </g>
-<g class="a108">
+<g class="a115">
 <rect x="426" y="268" width="348" height="50" rx="9" fill="#131d33" stroke="#24324d"/>
-<rect x="426" y="268" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.06" stroke="#f5b84a" stroke-width="1.5" class="a109" opacity="0"/>
+<g class="a116" opacity="0"><rect x="423" y="265" width="354" height="56" rx="12" fill="none" stroke="#f5b84a" stroke-opacity="0.25" stroke-width="4"/><rect x="426" y="268" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.1" stroke="#f5b84a" stroke-width="2"/></g>
 <rect x="436" y="278" width="24" height="18" rx="5" fill="#4f8ff7" fill-opacity="0.18"/>
 <text x="448" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#4f8ff7" text-anchor="middle">T2</text>
 <text x="468" y="292" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#e6edf7" text-anchor="start">read_slices + apply_edits</text>
 <text x="438" y="309" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">L140–210 + 3-file edit + verify</text>
 <g><rect x="668.1" y="296" width="95.9" height="18" rx="9" fill="#4f8ff7" fill-opacity="0.14" stroke="#4f8ff7" stroke-opacity="0.45"/><text x="716.05" y="308.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#4f8ff7" text-anchor="middle">7 ms + verify</text></g>
-<text x="764" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a110">7.4s</text>
-<rect x="436" y="312" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a111" opacity="0"/>
+<g opacity="0" class="a117"><rect x="661.8" y="296" width="102.2" height="18" rx="9" fill="#131d33"/><rect x="661.8" y="296" width="102.2" height="18" rx="9" fill="#f5b84a" fill-opacity="0.14" stroke="#f5b84a" stroke-opacity="0.45"/><text x="712.9" y="308.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f5b84a" text-anchor="middle">7 ms + verify…</text></g>
+<text x="764" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a118">7.4s</text>
+<rect x="436" y="312" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a119" opacity="0"/>
 </g>
-<g class="a112">
+<g class="a120">
 <rect x="426" y="334" width="348" height="166" rx="11" fill="#2fcf7a" fill-opacity="0.07" stroke="#2fcf7a" stroke-opacity="0.45"/>
 <circle cx="450" cy="362" r="11" fill="#2fcf7a"/>
 <path d="M444.5 362.5 l3.8 3.8 l7.2 -7.6" fill="none" stroke="#0a0f1d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -360,62 +378,64 @@
 <text x="600" y="484" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="middle">Server: Node · 64 ms start · 162 MB peak</text>
 </g>
 <line x1="412" y1="554" x2="788" y2="554" stroke="#24324d"/>
-<text x="430" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#8a9ab5" text-anchor="start" class="a113">Batching the next step…</text>
-<text x="430" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="start" class="a114">✓ 14.1s total · 2 LLM turns</text>
+<text x="430" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#8a9ab5" text-anchor="start" class="a121">Batching the next step…</text>
+<text x="430" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="start" class="a122">✓ 14.1s total · 2 LLM turns</text>
 <rect x="804" y="84" width="376" height="520" rx="14" fill="#0f172a" stroke="#2fcf7a" stroke-opacity="0.35"/>
 <circle cx="822" cy="106" r="4" fill="#ff5f57"/>
 <circle cx="834" cy="106" r="4" fill="#febc2e"/>
 <circle cx="846" cy="106" r="4" fill="#28c840"/>
 <text x="862" y="111" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="700" fill="#e6edf7" text-anchor="start">batch-fast</text>
 <text x="822" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="11.5" font-weight="400" fill="#8a9ab5" text-anchor="start">Bun · 5 agents</text>
-<g class="a115"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">0.0s</text></g>
-<g class="a116"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">1.0s</text></g>
-<g class="a117"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">2.0s</text></g>
-<g class="a118"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">3.0s</text></g>
-<g class="a119"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">4.0s</text></g>
-<g class="a120"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">5.0s</text></g>
-<g class="a121"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">6.0s</text></g>
-<g class="a122"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">7.0s</text></g>
-<g class="a123"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">8.0s</text></g>
-<g class="a124"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">9.0s</text></g>
-<g class="a125"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">10.0s</text></g>
-<g class="a126"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">11.0s</text></g>
-<g class="a127"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">12.0s</text></g>
-<g class="a128"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">13.0s</text></g>
-<g class="a129"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">14.0s</text></g>
-<g class="a130"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">14.1s</text></g>
-<g class="a131"><rect x="1016.4" y="96" width="79.6" height="22" rx="11" fill="#8a9ab5" fill-opacity="0.12" stroke="#8a9ab5" stroke-opacity="0.5"/><text x="1056.2" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="500" fill="#8a9ab5" text-anchor="middle">Turn 1/2</text></g>
-<g class="a132"><rect x="1016.4" y="96" width="79.6" height="22" rx="11" fill="#8a9ab5" fill-opacity="0.12" stroke="#8a9ab5" stroke-opacity="0.5"/><text x="1056.2" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="500" fill="#8a9ab5" text-anchor="middle">Turn 2/2</text></g>
+<g class="a123"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">0.0s</text></g>
+<g class="a124"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">1.0s</text></g>
+<g class="a125"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">2.0s</text></g>
+<g class="a126"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">3.0s</text></g>
+<g class="a127"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">4.0s</text></g>
+<g class="a128"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">5.0s</text></g>
+<g class="a129"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">6.0s</text></g>
+<g class="a130"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">7.0s</text></g>
+<g class="a131"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">8.0s</text></g>
+<g class="a132"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">9.0s</text></g>
+<g class="a133"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">10.0s</text></g>
+<g class="a134"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">11.0s</text></g>
+<g class="a135"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">12.0s</text></g>
+<g class="a136"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">13.0s</text></g>
+<g class="a137"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">14.0s</text></g>
+<g class="a138"><rect x="1102" y="96" width="64" height="22" rx="11" fill="#2fcf7a" fill-opacity="0.12" stroke="#2fcf7a" stroke-opacity="0.5"/><text x="1134" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="middle">14.1s</text></g>
+<g class="a139"><rect x="1016.4" y="96" width="79.6" height="22" rx="11" fill="#8a9ab5" fill-opacity="0.12" stroke="#8a9ab5" stroke-opacity="0.5"/><text x="1056.2" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="500" fill="#8a9ab5" text-anchor="middle">Turn 1/2</text></g>
+<g class="a140"><rect x="1016.4" y="96" width="79.6" height="22" rx="11" fill="#8a9ab5" fill-opacity="0.12" stroke="#8a9ab5" stroke-opacity="0.5"/><text x="1056.2" y="111" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="500" fill="#8a9ab5" text-anchor="middle">Turn 2/2</text></g>
 <rect x="818" y="142" width="348" height="3" rx="1.5" fill="#24324d"/>
-<rect x="818" y="142" width="348" height="3" rx="1.5" fill="#2fcf7a" class="bar a133"/>
-<g class="a134"><rect x="818" y="156" width="348" height="46" rx="9" fill="#2fcf7a" fill-opacity="0.08" stroke="#2fcf7a" stroke-opacity="0.4"/>
+<rect x="818" y="142" width="348" height="3" rx="1.5" fill="#2fcf7a" class="bar a141"/>
+<g class="a142"><rect x="818" y="156" width="348" height="46" rx="9" fill="#2fcf7a" fill-opacity="0.08" stroke="#2fcf7a" stroke-opacity="0.4"/>
 <text x="830" y="175" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="12.5" font-weight="700" fill="#2fcf7a" text-anchor="start">⚡ SessionStart snapshot</text>
 <text x="830" y="192" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">git + layout + scripts before turn 1</text>
 <g><rect x="1072.7" y="163" width="83.3" height="18" rx="9" fill="#2fcf7a" fill-opacity="0.14" stroke="#2fcf7a" stroke-opacity="0.45"/><text x="1114.3500000000001" y="175.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#2fcf7a" text-anchor="middle">every agent</text></g>
 </g>
-<g class="a135">
+<g class="a143">
 <rect x="818" y="210" width="348" height="50" rx="9" fill="#131d33" stroke="#24324d"/>
-<rect x="818" y="210" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.06" stroke="#f5b84a" stroke-width="1.5" class="a136" opacity="0"/>
+<g class="a144" opacity="0"><rect x="815" y="207" width="354" height="56" rx="12" fill="none" stroke="#f5b84a" stroke-opacity="0.25" stroke-width="4"/><rect x="818" y="210" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.1" stroke="#f5b84a" stroke-width="2"/></g>
 <rect x="828" y="220" width="24" height="18" rx="5" fill="#2fcf7a" fill-opacity="0.18"/>
 <text x="840" y="233" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#2fcf7a" text-anchor="middle">T1</text>
 <text x="860" y="234" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#e6edf7" text-anchor="start">batch_search + quick_outline</text>
 <text x="830" y="251" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">6 queries + server.ts outline</text>
 <g><rect x="1072.7" y="238" width="83.3" height="18" rx="9" fill="#2fcf7a" fill-opacity="0.14" stroke="#2fcf7a" stroke-opacity="0.45"/><text x="1114.3500000000001" y="250.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#2fcf7a" text-anchor="middle">11 ms local</text></g>
-<text x="1156" y="233" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a137">6.7s</text>
-<rect x="828" y="254" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a138" opacity="0"/>
+<g opacity="0" class="a145"><rect x="1066.4" y="238" width="89.6" height="18" rx="9" fill="#131d33"/><rect x="1066.4" y="238" width="89.6" height="18" rx="9" fill="#f5b84a" fill-opacity="0.14" stroke="#f5b84a" stroke-opacity="0.45"/><text x="1111.2" y="250.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f5b84a" text-anchor="middle">11 ms local…</text></g>
+<text x="1156" y="233" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a146">6.7s</text>
+<rect x="828" y="254" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a147" opacity="0"/>
 </g>
-<g class="a139">
+<g class="a148">
 <rect x="818" y="268" width="348" height="50" rx="9" fill="#131d33" stroke="#24324d"/>
-<rect x="818" y="268" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.06" stroke="#f5b84a" stroke-width="1.5" class="a140" opacity="0"/>
+<g class="a149" opacity="0"><rect x="815" y="265" width="354" height="56" rx="12" fill="none" stroke="#f5b84a" stroke-opacity="0.25" stroke-width="4"/><rect x="818" y="268" width="348" height="50" rx="9" fill="#f5b84a" fill-opacity="0.1" stroke="#f5b84a" stroke-width="2"/></g>
 <rect x="828" y="278" width="24" height="18" rx="5" fill="#2fcf7a" fill-opacity="0.18"/>
 <text x="840" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#2fcf7a" text-anchor="middle">T2</text>
 <text x="860" y="292" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#e6edf7" text-anchor="start">read_slices + apply_edits</text>
 <text x="830" y="309" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="start">L140–210 + 3-file edit + verify</text>
 <g><rect x="1060.1" y="296" width="95.9" height="18" rx="9" fill="#2fcf7a" fill-opacity="0.14" stroke="#2fcf7a" stroke-opacity="0.45"/><text x="1108.05" y="308.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#2fcf7a" text-anchor="middle">3 ms + verify</text></g>
-<text x="1156" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a141">7.4s</text>
-<rect x="828" y="312" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a142" opacity="0"/>
+<g opacity="0" class="a150"><rect x="1053.8" y="296" width="102.2" height="18" rx="9" fill="#131d33"/><rect x="1053.8" y="296" width="102.2" height="18" rx="9" fill="#f5b84a" fill-opacity="0.14" stroke="#f5b84a" stroke-opacity="0.45"/><text x="1104.8999999999999" y="308.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="400" fill="#f5b84a" text-anchor="middle">3 ms + verify…</text></g>
+<text x="1156" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#e6edf7" text-anchor="end" class="a151">7.4s</text>
+<rect x="828" y="312" width="328" height="2.5" rx="1.25" fill="#f5b84a" class="bar a152" opacity="0"/>
 </g>
-<g class="a143">
+<g class="a153">
 <rect x="818" y="334" width="348" height="166" rx="11" fill="#2fcf7a" fill-opacity="0.07" stroke="#2fcf7a" stroke-opacity="0.45"/>
 <circle cx="842" cy="362" r="11" fill="#2fcf7a"/>
 <path d="M836.5 362.5 l3.8 3.8 l7.2 -7.6" fill="none" stroke="#0a0f1d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -433,8 +453,8 @@
 <text x="992" y="484" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="11" font-weight="400" fill="#8a9ab5" text-anchor="middle">Also 3.4× faster than baseline · same 8.8 KB cap</text>
 </g>
 <line x1="804" y1="554" x2="1180" y2="554" stroke="#24324d"/>
-<text x="822" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#8a9ab5" text-anchor="start" class="a144">Batching the next step…</text>
-<text x="822" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="start" class="a145">✓ 14.1s total · 2 LLM turns · 5 agents</text>
+<text x="822" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#8a9ab5" text-anchor="start" class="a154">Batching the next step…</text>
+<text x="822" y="584" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="700" fill="#2fcf7a" text-anchor="start" class="a155">✓ 14.1s total · 2 LLM turns · 5 agents</text>
 <text x="600" y="630" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="11.5" font-weight="400" fill="#5b6b86" text-anchor="middle">Turn times: upstream agy-fast medians from real Antigravity sessions (55 sessions, 8,446 turns) · Server numbers: docs/BENCHMARK.md (warm server, macOS arm64)</text>
 <text x="600" y="648" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei', 'Noto Sans CJK SC', sans-serif" font-size="11.5" font-weight="400" fill="#5b6b86" text-anchor="middle">agy-fast and batch-fast batch the same way and take the same turns; batch-fast changes the server and where it runs.</text>
 </svg>

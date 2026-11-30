@@ -235,7 +235,7 @@ class Animator {
       return name;
     }
     const frames = stops
-      .map(([at, css]) => `${typeof at === "string" ? at : `${at}%`}{${css}}`)
+      .map(([at, css]) => `${String(at).endsWith("%") ? at : `${at}%`}{${css}}`)
       .join("");
     this.rules.push(
       `@keyframes ${name}{${frames}}.${name}{animation:${name} ${CYCLE}s ${timing} infinite}`,
@@ -292,10 +292,13 @@ function text(
   return `<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}"${cls ? ` class="${cls}"` : ""}>${esc(value)}</text>`;
 }
 
-function chip(xRight, y, label, color, cls = "") {
+function chip(xRight, y, label, color, cls = "", backing = "") {
   const w = textWidth(label, 10.5) + 14;
   const x = xRight - w;
-  return `<g${cls ? ` class="${cls}"` : ""}><rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="18" rx="9" fill="${color}" fill-opacity="0.14" stroke="${color}" stroke-opacity="0.45"/>${text(x + w / 2, y + 12.5, label, { size: 10.5, fill: color, font: MONO, anchor: "middle" })}</g>`;
+  const under = backing
+    ? `<rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="18" rx="9" fill="${backing}"/>`
+    : "";
+  return `<g${cls ? ` class="${cls}"` : ""}>${under}<rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="18" rx="9" fill="${color}" fill-opacity="0.14" stroke="${color}" stroke-opacity="0.45"/>${text(x + w / 2, y + 12.5, label, { size: 10.5, fill: color, font: MONO, anchor: "middle" })}</g>`;
 }
 
 function pill(xRight, y, label, { color, w, bold = true, cls = "" }) {
@@ -328,14 +331,13 @@ function panel(
   // Turn counter and clock, top right
   const xr = x0 + PANEL_W - 14;
   const clockW = 64;
-  const ends = turns.map((t) => t.end);
   for (let i = 0; i <= Math.floor(total); i++) {
     const label = `${i.toFixed(1)}s`;
     out.push(
       pill(xr, y0 + 12, label, {
         color: accent,
         w: clockW,
-        cls: anim.window(i, i + 1 > total ? total : i + 1),
+        cls: anim.window(i, Math.min(i + 1, total)),
       }),
     );
   }
@@ -394,7 +396,7 @@ function panel(
       `<rect x="${cx}" y="${y}" width="${CARD_W}" height="${h}" rx="9" fill="${COLORS.card}" stroke="${COLORS.border}"/>`,
     );
     out.push(
-      `<rect x="${cx}" y="${y}" width="${CARD_W}" height="${h}" rx="9" fill="${COLORS.amber}" fill-opacity="0.06" stroke="${COLORS.amber}" stroke-width="1.5" class="${anim.window(t.start, t.end)}" opacity="0"/>`,
+      `<g class="${anim.window(t.start, t.end)}" opacity="0"><rect x="${cx - 3}" y="${y - 3}" width="${CARD_W + 6}" height="${h + 6}" rx="12" fill="none" stroke="${COLORS.amber}" stroke-opacity="0.25" stroke-width="4"/><rect x="${cx}" y="${y}" width="${CARD_W}" height="${h}" rx="9" fill="${COLORS.amber}" fill-opacity="0.1" stroke="${COLORS.amber}" stroke-width="2"/></g>`,
     );
     out.push(
       `<rect x="${cx + 10}" y="${y + 10}" width="24" height="18" rx="5" fill="${accent}" fill-opacity="0.18"/>`,
@@ -411,6 +413,17 @@ function panel(
     out.push(text(cx + 42, y + 24, t.tool, { size: 12.5, weight: 700, font: MONO }));
     out.push(text(cx + 12, y + 41, t.detail, { size: 11, fill: COLORS.muted, font: MONO }));
     out.push(chip(cx + CARD_W - 10, y + 28, t.chip, t.chipColor ?? accent));
+    // While the turn runs, its chip turns amber, as in the original demo
+    out.push(
+      chip(
+        cx + CARD_W - 10,
+        y + 28,
+        `${t.chip}…`,
+        COLORS.amber,
+        anim.window(t.start, t.end),
+        COLORS.card,
+      ).replace("<g ", '<g opacity="0" '),
+    );
     out.push(
       text(cx + CARD_W - 10, y + 23, `${(t.end - t.start).toFixed(1)}s`, {
         size: 12,
