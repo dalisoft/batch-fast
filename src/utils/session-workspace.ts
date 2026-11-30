@@ -1,7 +1,7 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { isHomeOrSystemRoot } from "./snapshot.js";
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { isHomeOrSystemRoot } from './snapshot.js';
 
 export interface SessionWorkspacePayload {
   cwd?: unknown;
@@ -12,7 +12,7 @@ export interface SessionWorkspacePayload {
 }
 
 export function isFullAbsolutePath(dirPath: string): boolean {
-  return process.platform === "win32"
+  return process.platform === 'win32'
     ? /^(?:[A-Za-z]:[\\/]|\\\\[^\\])/.test(dirPath)
     : path.isAbsolute(dirPath);
 }
@@ -20,7 +20,7 @@ export function isFullAbsolutePath(dirPath: string): boolean {
 export function canonicalizeDirSync(dirPath: string): string {
   const resolved = path.resolve(dirPath);
   try {
-    return typeof fs.realpathSync.native === "function"
+    return typeof fs.realpathSync.native === 'function'
       ? fs.realpathSync.native(resolved)
       : fs.realpathSync(resolved);
   } catch {
@@ -30,20 +30,20 @@ export function canonicalizeDirSync(dirPath: string): string {
 
 export function isSameOrSubdir(candidate: string, root: string): boolean {
   const caseInsensitive =
-    process.platform === "win32" || process.platform === "darwin";
+    process.platform === 'win32' || process.platform === 'darwin';
   const normCandidate = caseInsensitive ? candidate.toLowerCase() : candidate;
   const normRoot = caseInsensitive ? root.toLowerCase() : root;
   const rel = path.relative(normRoot, normCandidate);
   return (
-    rel === "" ||
-    (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel))
+    rel === '' ||
+    (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel))
   );
 }
 
 export function isInstalledPluginPath(dirPath: string): boolean {
-  const posix = dirPath.replace(/\\/g, "/");
+  const posix = dirPath.replace(/\\/g, '/');
   return /(?:^|\/)(?:\.gemini\/(?:config\/|antigravity[^/]*\/)?plugins|\.agents\/plugins)\/[^/]+(?:\/|$)/i.test(
-    posix,
+    posix
   );
 }
 
@@ -67,14 +67,18 @@ export function detectPluginInstallDir(
   candidateDir: string,
   scriptPluginRoot: string,
   env: NodeJS.ProcessEnv = process.env,
-  options: DetectPluginInstallOptions = {},
+  options: DetectPluginInstallOptions = {}
 ): string | null {
   const allowLinkedDevCheckout = options.allowLinkedDevCheckout === true;
   const resolvedCandidate = path.resolve(candidateDir);
   const canonCandidate = canonicalizeDirSync(resolvedCandidate);
 
-  for (const envRoot of [env.PLUGIN_ROOT, env.AGY_PLUGIN_ROOT, env.CLAUDE_PLUGIN_ROOT]) {
-    if (typeof envRoot === "string" && envRoot.trim()) {
+  for (const envRoot of [
+    env.PLUGIN_ROOT,
+    env.AGY_PLUGIN_ROOT,
+    env.CLAUDE_PLUGIN_ROOT
+  ]) {
+    if (typeof envRoot === 'string' && envRoot.trim()) {
       const trimmedEnvRoot = envRoot.trim();
       const resolvedEnvRoot = path.resolve(trimmedEnvRoot);
       const canonEnvRoot = canonicalizeDirSync(resolvedEnvRoot);
@@ -83,7 +87,7 @@ export function detectPluginInstallDir(
           return trimmedEnvRoot;
         }
         const isDevCheckout = fs.existsSync(
-          path.join(canonEnvRoot, "src", "mcp-server.ts"),
+          path.join(canonEnvRoot, 'src', 'mcp-server.ts')
         );
         if (
           !isDevCheckout ||
@@ -100,8 +104,8 @@ export function detectPluginInstallDir(
   const canonScriptRoot = canonicalizeDirSync(resolvedScriptRoot);
   if (isSameOrSubdir(canonCandidate, canonScriptRoot)) {
     const isRuntimeOnlyInstall =
-      fs.existsSync(path.join(canonScriptRoot, "plugin.json")) &&
-      !fs.existsSync(path.join(canonScriptRoot, "src", "mcp-server.ts"));
+      fs.existsSync(path.join(canonScriptRoot, 'plugin.json')) &&
+      !fs.existsSync(path.join(canonScriptRoot, 'src', 'mcp-server.ts'));
     if (
       isInstalledPluginPath(resolvedCandidate) ||
       isInstalledPluginPath(canonScriptRoot) ||
@@ -118,22 +122,29 @@ export function isPluginInstallDir(
   candidateDir: string,
   scriptPluginRoot: string,
   env: NodeJS.ProcessEnv = process.env,
-  options: DetectPluginInstallOptions = {},
+  options: DetectPluginInstallOptions = {}
 ): boolean {
-  return detectPluginInstallDir(candidateDir, scriptPluginRoot, env, options) !== null;
+  return (
+    detectPluginInstallDir(candidateDir, scriptPluginRoot, env, options) !==
+    null
+  );
 }
 
 function resolveHomeFromEnv(env: NodeJS.ProcessEnv): string {
   const driveHome =
-    process.platform === "win32" &&
-    typeof env.HOMEDRIVE === "string" &&
-    typeof env.HOMEPATH === "string" &&
+    process.platform === 'win32' &&
+    typeof env.HOMEDRIVE === 'string' &&
+    typeof env.HOMEPATH === 'string' &&
     env.HOMEDRIVE.trim() &&
     env.HOMEPATH.trim()
       ? `${env.HOMEDRIVE.trim()}${env.HOMEPATH.trim()}`
-      : "";
+      : '';
   for (const cand of [env.HOME, env.USERPROFILE, driveHome]) {
-    if (typeof cand === "string" && cand.trim() && isFullAbsolutePath(cand.trim())) {
+    if (
+      typeof cand === 'string' &&
+      cand.trim() &&
+      isFullAbsolutePath(cand.trim())
+    ) {
       return path.resolve(cand.trim());
     }
   }
@@ -145,14 +156,14 @@ function resolveHomeFromEnv(env: NodeJS.ProcessEnv): string {
   } catch {
     // Ignore missing OS home directory
   }
-  return "";
+  return '';
 }
 
 function expandLeadingTilde(rawPath: string, env: NodeJS.ProcessEnv): string {
-  if (rawPath === "~") {
+  if (rawPath === '~') {
     return resolveHomeFromEnv(env) || rawPath;
   }
-  if (rawPath.startsWith("~/") || rawPath.startsWith("~\\")) {
+  if (rawPath.startsWith('~/') || rawPath.startsWith('~\\')) {
     const home = resolveHomeFromEnv(env);
     return home ? path.join(home, rawPath.slice(2)) : rawPath;
   }
@@ -167,18 +178,20 @@ function isExistingDirectorySync(dirPath: string): boolean {
   }
 }
 
-function collectExplicitWorkspaceCandidates(payload: SessionWorkspacePayload): string[] {
+function collectExplicitWorkspaceCandidates(
+  payload: SessionWorkspacePayload
+): string[] {
   const lists = [
     payload.workspacePaths,
     payload.workspace_paths,
     payload.workspaceRoots,
-    payload.workspace_roots,
+    payload.workspace_roots
   ];
   const out: string[] = [];
   for (const list of lists) {
     if (!Array.isArray(list)) continue;
     for (const item of list) {
-      if (typeof item === "string" && item.trim()) {
+      if (typeof item === 'string' && item.trim()) {
         out.push(item.trim());
       }
     }
@@ -200,7 +213,7 @@ function collectExplicitWorkspaceCandidates(payload: SessionWorkspacePayload): s
 export async function resolveSessionWorkspaceDir(
   payload: SessionWorkspacePayload,
   scriptPluginRoot: string,
-  env: NodeJS.ProcessEnv = process.env,
+  env: NodeJS.ProcessEnv = process.env
 ): Promise<string> {
   const rawExplicit = collectExplicitWorkspaceCandidates(payload);
   const validExplicitRoots: string[] = [];
@@ -213,14 +226,16 @@ export async function resolveSessionWorkspaceDir(
     }
   }
 
-  let primaryWorkspace = "";
+  let primaryWorkspace = '';
   let primaryIsHomeOrRoot = false;
   let nonHomeExplicitRoots: string[] = [];
   if (validExplicitRoots.length > 0) {
     const homeFlags = await Promise.all(
-      validExplicitRoots.map((root) => isHomeOrSystemRoot(root, undefined, env)),
+      validExplicitRoots.map((root) => isHomeOrSystemRoot(root, undefined, env))
     );
-    nonHomeExplicitRoots = validExplicitRoots.filter((_, idx) => !homeFlags[idx]);
+    nonHomeExplicitRoots = validExplicitRoots.filter(
+      (_, idx) => !homeFlags[idx]
+    );
     if (nonHomeExplicitRoots.length > 0) {
       primaryWorkspace = nonHomeExplicitRoots[0]!;
       primaryIsHomeOrRoot = false;
@@ -230,20 +245,20 @@ export async function resolveSessionWorkspaceDir(
     }
   }
 
-  const rawCwd = typeof payload.cwd === "string" ? payload.cwd.trim() : "";
-  const expandedCwd = rawCwd ? expandLeadingTilde(rawCwd, env) : "";
+  const rawCwd = typeof payload.cwd === 'string' ? payload.cwd.trim() : '';
+  const expandedCwd = rawCwd ? expandLeadingTilde(rawCwd, env) : '';
   const resolvedCwd =
     expandedCwd && isFullAbsolutePath(expandedCwd)
       ? path.resolve(expandedCwd)
-      : "";
+      : '';
   const validCwd =
     resolvedCwd &&
     isExistingDirectorySync(resolvedCwd) &&
     !isPluginInstallDir(resolvedCwd, scriptPluginRoot, env, {
-      allowLinkedDevCheckout: true,
+      allowLinkedDevCheckout: true
     })
       ? resolvedCwd
-      : "";
+      : '';
 
   if (primaryWorkspace && validCwd) {
     if (await isHomeOrSystemRoot(validCwd, undefined, env)) {

@@ -1,5 +1,5 @@
-import type { Readable, Writable } from "node:stream";
-import { fileURLToPath } from "node:url";
+import type { Readable, Writable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 
 export interface McpToolDefinition {
   name: string;
@@ -22,7 +22,7 @@ export interface McpToolResult {
 }
 
 export type McpToolHandler = (
-  args: Record<string, unknown>,
+  args: Record<string, unknown>
 ) => Promise<McpToolResult>;
 
 export interface RegisteredTool {
@@ -38,25 +38,25 @@ interface JsonRpcRequest {
 }
 
 interface JsonRpcResponse {
-  jsonrpc: "2.0";
+  jsonrpc: '2.0';
   id: string | number | null;
   result?: unknown;
   error?: { code: number; message: string; data?: unknown };
 }
 
 interface JsonRpcOutgoingRequest {
-  jsonrpc: "2.0";
+  jsonrpc: '2.0';
   id: string;
   method: string;
 }
 
 const SUPPORTED_PROTOCOL_VERSIONS = new Set([
-  "2025-11-25",
-  "2025-06-18",
-  "2025-03-26",
-  "2024-11-05",
+  '2025-11-25',
+  '2025-06-18',
+  '2025-03-26',
+  '2024-11-05'
 ]);
-const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
+const DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 
 const ROOTS_REQUEST_TIMEOUT_MS = 1000;
 const MAX_KNOWN_ROOTS_IDS = 64;
@@ -72,20 +72,29 @@ export class McpStdioServer {
   private readonly onWorkspaceRoots?: (paths: string[]) => void;
   private readonly shouldRequestRoots?: (
     toolName: string,
-    args: Record<string, unknown>,
+    args: Record<string, unknown>
   ) => boolean;
   private readonly onInitialize?: (info: {
     clientInfo?: McpClientInfo;
     protocolVersion: string;
   }) => void;
-  private sendToClient?: (request: JsonRpcOutgoingRequest, useContentLength: boolean) => void;
+  private sendToClient?: (
+    request: JsonRpcOutgoingRequest,
+    useContentLength: boolean
+  ) => void;
   private clientSupportsRoots = false;
   private rootsDirty = false;
   private rootsRequestCount = 0;
   private lastAppliedRootsSeq = 0;
-  private readonly pendingRoots = new Map<string, { seq: number; timer: NodeJS.Timeout }>();
+  private readonly pendingRoots = new Map<
+    string,
+    { seq: number; timer: NodeJS.Timeout }
+  >();
   private readonly knownRootsIds = new Map<string, number>();
-  private readonly rootsWaiters = new Set<{ minSeq: number; resolve: () => void }>();
+  private readonly rootsWaiters = new Set<{
+    minSeq: number;
+    resolve: () => void;
+  }>();
   private activeOutgoingQueue: Array<() => void> | null = null;
   private initWriteInFlight = 0;
   private postInitOutgoingQueue: Array<() => void> = [];
@@ -100,7 +109,7 @@ export class McpStdioServer {
     // Optional predicate to skip lazy roots/list when a tool call already specifies an absolute cwd.
     shouldRequestRoots?: (
       toolName: string,
-      args: Record<string, unknown>,
+      args: Record<string, unknown>
     ) => boolean;
     // Receives client metadata during MCP initialize before tools/list is served.
     onInitialize?: (info: {
@@ -116,13 +125,13 @@ export class McpStdioServer {
     this.shouldRequestRoots = options.shouldRequestRoots;
     this.onInitialize = options.onInitialize;
     this.rootsTimeoutMs =
-      typeof options.rootsTimeoutMs === "number" &&
+      typeof options.rootsTimeoutMs === 'number' &&
       Number.isFinite(options.rootsTimeoutMs) &&
       options.rootsTimeoutMs > 0
         ? Math.trunc(options.rootsTimeoutMs)
         : ROOTS_REQUEST_TIMEOUT_MS;
     this.maxFrameBytes =
-      typeof options.maxFrameBytes === "number" &&
+      typeof options.maxFrameBytes === 'number' &&
       Number.isFinite(options.maxFrameBytes) &&
       options.maxFrameBytes > 0
         ? Math.trunc(options.maxFrameBytes)
@@ -165,7 +174,10 @@ export class McpStdioServer {
     // first so stdout ordering stays strictly deterministic, without deadlocking
     // an interactive batch that itself contains both initialize and tools/call.
     if (this.activeOutgoingQueue && this.activeOutgoingQueue.length > 0) {
-      const tasks = this.activeOutgoingQueue.splice(0, this.activeOutgoingQueue.length);
+      const tasks = this.activeOutgoingQueue.splice(
+        0,
+        this.activeOutgoingQueue.length
+      );
       if (this.initWriteInFlight > 0) {
         this.postInitOutgoingQueue.push(...tasks);
       } else {
@@ -221,7 +233,7 @@ export class McpStdioServer {
     const send = this.sendToClient;
     const sendTask = () => {
       if (this.stdinEnded) return;
-      send({ jsonrpc: "2.0", id, method: "roots/list" }, useContentLength);
+      send({ id, jsonrpc: '2.0', method: 'roots/list' }, useContentLength);
     };
     if (this.activeOutgoingQueue) {
       this.activeOutgoingQueue.push(sendTask);
@@ -231,14 +243,14 @@ export class McpStdioServer {
   }
 
   private receiveRoots(result: unknown): void {
-    if (!result || typeof result !== "object") return;
+    if (!result || typeof result !== 'object') return;
     const rawRoots = (result as { roots?: unknown }).roots;
     if (!Array.isArray(rawRoots)) return;
     const paths: string[] = [];
     for (const root of rawRoots) {
-      if (!root || typeof root !== "object") continue;
+      if (!root || typeof root !== 'object') continue;
       const uri = (root as { uri?: unknown }).uri;
-      if (typeof uri !== "string" || !/^file:/i.test(uri)) continue;
+      if (typeof uri !== 'string' || !/^file:/i.test(uri)) continue;
       try {
         paths.push(fileURLToPath(uri));
       } catch {
@@ -256,31 +268,31 @@ export class McpStdioServer {
 
   registerTool(
     definition: McpToolDefinitionProvider,
-    handler: McpToolHandler,
+    handler: McpToolHandler
   ): void {
-    const name = typeof definition === "function" ? definition().name : definition.name;
+    const name =
+      typeof definition === 'function' ? definition().name : definition.name;
     this.tools.set(name, { definition, handler });
   }
 
   async handleMessage(
     raw: unknown,
-    useContentLength = false,
+    useContentLength = false
   ): Promise<JsonRpcResponse | null> {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       return {
-        jsonrpc: "2.0",
+        error: { code: -32600, message: 'Invalid Request' },
         id: null,
-        error: { code: -32600, message: "Invalid Request" },
+        jsonrpc: '2.0'
       };
     }
 
     const msg = raw as JsonRpcRequest;
-    const hasId =
-      Object.prototype.hasOwnProperty.call(msg, "id") && msg.id !== undefined;
+    const hasId = Object.hasOwn(msg, 'id') && msg.id !== undefined;
     const id = hasId ? (msg.id ?? null) : null;
-    const method = typeof msg.method === "string" ? msg.method : "";
+    const method = typeof msg.method === 'string' ? msg.method : '';
 
-    if (!method && typeof id === "string" && this.knownRootsIds.has(id)) {
+    if (!method && typeof id === 'string' && this.knownRootsIds.has(id)) {
       const seq = this.knownRootsIds.get(id)!;
       this.knownRootsIds.delete(id);
       const pending = this.pendingRoots.get(id);
@@ -311,9 +323,9 @@ export class McpStdioServer {
 
     if (!method) {
       return {
-        jsonrpc: "2.0",
+        error: { code: -32600, message: 'Invalid Request: missing method' },
         id,
-        error: { code: -32600, message: "Invalid Request: missing method" },
+        jsonrpc: '2.0'
       };
     }
 
@@ -322,7 +334,10 @@ export class McpStdioServer {
     // root so the initialize -> initialized -> tools/list startup handshake stays strictly
     // unidirectional and cannot wedge clients whose roots handler waits on auth/workspace setup.
     if (!hasId) {
-      if (method === "notifications/initialized" || method === "notifications/roots/list_changed") {
+      if (
+        method === 'notifications/initialized' ||
+        method === 'notifications/roots/list_changed'
+      ) {
         if (this.clientSupportsRoots) {
           this.rootsDirty = true;
         }
@@ -330,31 +345,33 @@ export class McpStdioServer {
       return null;
     }
 
-    if (method === "initialize") {
+    if (method === 'initialize') {
       const requested =
-        typeof msg.params?.protocolVersion === "string"
+        typeof msg.params?.protocolVersion === 'string'
           ? msg.params.protocolVersion.trim()
-          : "";
+          : '';
       const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.has(requested)
         ? requested
         : DEFAULT_PROTOCOL_VERSION;
-      const capabilities = msg.params?.capabilities as { roots?: unknown } | undefined;
+      const capabilities = msg.params?.capabilities as
+        | { roots?: unknown }
+        | undefined;
       this.clientSupportsRoots =
         capabilities?.roots !== null &&
-        typeof capabilities?.roots === "object" &&
+        typeof capabilities?.roots === 'object' &&
         !Array.isArray(capabilities?.roots);
       this.rootsDirty = this.clientSupportsRoots;
       const rawClientInfo = msg.params?.clientInfo;
       let clientInfo: McpClientInfo | undefined;
       if (
         rawClientInfo !== null &&
-        typeof rawClientInfo === "object" &&
+        typeof rawClientInfo === 'object' &&
         !Array.isArray(rawClientInfo)
       ) {
         const ci = rawClientInfo as { name?: unknown; version?: unknown };
         clientInfo = {
-          name: typeof ci.name === "string" ? ci.name : undefined,
-          version: typeof ci.version === "string" ? ci.version : undefined,
+          name: typeof ci.name === 'string' ? ci.name : undefined,
+          version: typeof ci.version === 'string' ? ci.version : undefined
         };
       }
       try {
@@ -363,53 +380,52 @@ export class McpStdioServer {
         // Never fail initialize due to optional host-compat inspection
       }
       return {
-        jsonrpc: "2.0",
         id,
+        jsonrpc: '2.0',
         result: {
-          protocolVersion,
           capabilities: {
-            tools: {},
+            tools: {}
           },
+          protocolVersion,
           serverInfo: {
             name: this.serverName,
-            version: this.serverVersion,
-          },
-        },
+            version: this.serverVersion
+          }
+        }
       };
     }
 
-    if (method === "ping") {
-      return { jsonrpc: "2.0", id, result: {} };
+    if (method === 'ping') {
+      return { id, jsonrpc: '2.0', result: {} };
     }
 
-    if (method === "tools/list") {
+    if (method === 'tools/list') {
       const definitions = [...this.tools.values()].map((t) =>
-        typeof t.definition === "function" ? t.definition() : t.definition,
+        typeof t.definition === 'function' ? t.definition() : t.definition
       );
-      return { jsonrpc: "2.0", id, result: { tools: definitions } };
+      return { id, jsonrpc: '2.0', result: { tools: definitions } };
     }
 
-    if (method === "resources/list") {
-      return { jsonrpc: "2.0", id, result: { resources: [] } };
+    if (method === 'resources/list') {
+      return { id, jsonrpc: '2.0', result: { resources: [] } };
     }
 
-    if (method === "resources/templates/list") {
-      return { jsonrpc: "2.0", id, result: { resourceTemplates: [] } };
+    if (method === 'resources/templates/list') {
+      return { id, jsonrpc: '2.0', result: { resourceTemplates: [] } };
     }
 
-    if (method === "prompts/list") {
-      return { jsonrpc: "2.0", id, result: { prompts: [] } };
+    if (method === 'prompts/list') {
+      return { id, jsonrpc: '2.0', result: { prompts: [] } };
     }
 
-    if (method === "tools/call") {
-      const name =
-        typeof msg.params?.name === "string" ? msg.params.name : "";
+    if (method === 'tools/call') {
+      const name = typeof msg.params?.name === 'string' ? msg.params.name : '';
       const tool = this.tools.get(name);
       if (!tool) {
         return {
-          jsonrpc: "2.0",
-          id,
           error: { code: -32602, message: `Unknown tool: ${name}` },
+          id,
+          jsonrpc: '2.0'
         };
       }
 
@@ -417,41 +433,48 @@ export class McpStdioServer {
       let args: Record<string, unknown>;
       if (rawArgs === undefined || rawArgs === null) {
         args = {};
-      } else if (typeof rawArgs === "object" && !Array.isArray(rawArgs)) {
+      } else if (typeof rawArgs === 'object' && !Array.isArray(rawArgs)) {
         args = rawArgs as Record<string, unknown>;
-      } else if (typeof rawArgs === "string" && rawArgs.trim().startsWith("{")) {
+      } else if (
+        typeof rawArgs === 'string' &&
+        rawArgs.trim().startsWith('{')
+      ) {
         try {
           const parsedArgs: unknown = JSON.parse(rawArgs);
-          if (parsedArgs && typeof parsedArgs === "object" && !Array.isArray(parsedArgs)) {
+          if (
+            parsedArgs &&
+            typeof parsedArgs === 'object' &&
+            !Array.isArray(parsedArgs)
+          ) {
             args = parsedArgs as Record<string, unknown>;
           } else {
             return {
-              jsonrpc: "2.0",
-              id,
               error: {
                 code: -32602,
-                message: `Invalid params: 'arguments' for '${name}' must be a JSON object`,
+                message: `Invalid params: 'arguments' for '${name}' must be a JSON object`
               },
+              id,
+              jsonrpc: '2.0'
             };
           }
         } catch {
           return {
-            jsonrpc: "2.0",
-            id,
             error: {
               code: -32602,
-              message: `Invalid params: malformed JSON string in 'arguments' for '${name}'`,
+              message: `Invalid params: malformed JSON string in 'arguments' for '${name}'`
             },
+            id,
+            jsonrpc: '2.0'
           };
         }
       } else {
         return {
-          jsonrpc: "2.0",
-          id,
           error: {
             code: -32602,
-            message: `Invalid params: 'arguments' for '${name}' must be an object (received ${Array.isArray(rawArgs) ? "array" : typeof rawArgs})`,
+            message: `Invalid params: 'arguments' for '${name}' must be an object (received ${Array.isArray(rawArgs) ? 'array' : typeof rawArgs})`
           },
+          id,
+          jsonrpc: '2.0'
         };
       }
 
@@ -459,7 +482,9 @@ export class McpStdioServer {
         const needRoots =
           this.clientSupportsRoots &&
           Boolean(this.onWorkspaceRoots) &&
-          (this.shouldRequestRoots ? this.shouldRequestRoots(name, args) : true);
+          (this.shouldRequestRoots
+            ? this.shouldRequestRoots(name, args)
+            : true);
         if (needRoots) {
           if (this.rootsDirty && !this.stdinEnded) {
             this.rootsDirty = false;
@@ -469,37 +494,37 @@ export class McpStdioServer {
         }
         const res = await tool.handler(args);
         return {
-          jsonrpc: "2.0",
           id,
+          jsonrpc: '2.0',
           result: {
-            content: [{ type: "text", text: res.text }],
-            isError: Boolean(res.isError),
-          },
+            content: [{ text: res.text, type: 'text' }],
+            isError: Boolean(res.isError)
+          }
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         return {
-          jsonrpc: "2.0",
           id,
+          jsonrpc: '2.0',
           result: {
-            content: [{ type: "text", text: `Tool error: ${message}` }],
-            isError: true,
-          },
+            content: [{ text: `Tool error: ${message}`, type: 'text' }],
+            isError: true
+          }
         };
       }
     }
 
     return {
-      jsonrpc: "2.0",
-      id,
       error: { code: -32601, message: `Method not found: ${method}` },
+      id,
+      jsonrpc: '2.0'
     };
   }
 
   listen(
     input: Readable = process.stdin,
     output: Writable = process.stdout,
-    onExit?: () => void,
+    onExit?: () => void
   ): void {
     this.onDrainExit = onExit;
     const maxFrameBytes = this.maxFrameBytes;
@@ -508,11 +533,11 @@ export class McpStdioServer {
 
     const writeResponse = (
       payload: JsonRpcResponse | JsonRpcResponse[] | JsonRpcOutgoingRequest,
-      useContentLength: boolean,
+      useContentLength: boolean
     ): void => {
       const serialized = JSON.stringify(payload);
       if (useContentLength) {
-        const len = Buffer.byteLength(serialized, "utf8");
+        const len = Buffer.byteLength(serialized, 'utf8');
         output.write(`Content-Length: ${len}\r\n\r\n${serialized}`);
       } else {
         output.write(`${serialized}\n`);
@@ -529,18 +554,21 @@ export class McpStdioServer {
       this.onDrainExit?.();
     };
 
-    const dispatchRawJson = (jsonText: string, useContentLength: boolean): void => {
+    const dispatchRawJson = (
+      jsonText: string,
+      useContentLength: boolean
+    ): void => {
       let parsed: unknown;
       try {
         parsed = JSON.parse(jsonText);
       } catch {
         writeResponse(
           {
-            jsonrpc: "2.0",
+            error: { code: -32700, message: 'Parse error' },
             id: null,
-            error: { code: -32700, message: "Parse error" },
+            jsonrpc: '2.0'
           },
-          useContentLength,
+          useContentLength
         );
         return;
       }
@@ -564,11 +592,11 @@ export class McpStdioServer {
         if (parsed.length === 0) {
           writeResponse(
             {
-              jsonrpc: "2.0",
+              error: { code: -32600, message: 'Invalid Request: empty batch' },
               id: null,
-              error: { code: -32600, message: "Invalid Request: empty batch" },
+              jsonrpc: '2.0'
             },
-            useContentLength,
+            useContentLength
           );
           finish();
           return;
@@ -577,7 +605,9 @@ export class McpStdioServer {
         this.activeOutgoingQueue = outgoingForCall;
         let promises: Array<Promise<JsonRpcResponse | null>>;
         try {
-          promises = parsed.map((item) => this.handleMessage(item, useContentLength));
+          promises = parsed.map((item) =>
+            this.handleMessage(item, useContentLength)
+          );
         } finally {
           this.activeOutgoingQueue = prevQueue;
         }
@@ -585,14 +615,14 @@ export class McpStdioServer {
           parsed.some(
             (item) =>
               item !== null &&
-              typeof item === "object" &&
-              (item as JsonRpcRequest).method === "initialize",
+              typeof item === 'object' &&
+              (item as JsonRpcRequest).method === 'initialize'
           ) &&
           !parsed.some(
             (item) =>
               item !== null &&
-              typeof item === "object" &&
-              (item as JsonRpcRequest).method === "tools/call",
+              typeof item === 'object' &&
+              (item as JsonRpcRequest).method === 'tools/call'
           );
         if (isInitOnlyBatch) {
           this.initWriteInFlight += 1;
@@ -600,8 +630,14 @@ export class McpStdioServer {
         const releaseInitFlush = () => {
           if (!isInitOnlyBatch) return;
           this.initWriteInFlight = Math.max(0, this.initWriteInFlight - 1);
-          if (this.initWriteInFlight === 0 && this.postInitOutgoingQueue.length > 0) {
-            const queued = this.postInitOutgoingQueue.splice(0, this.postInitOutgoingQueue.length);
+          if (
+            this.initWriteInFlight === 0 &&
+            this.postInitOutgoingQueue.length > 0
+          ) {
+            const queued = this.postInitOutgoingQueue.splice(
+              0,
+              this.postInitOutgoingQueue.length
+            );
             for (const task of queued) {
               try {
                 task();
@@ -614,7 +650,7 @@ export class McpStdioServer {
         void Promise.all(promises)
           .then((responses) => {
             const nonNull = responses.filter(
-              (r): r is JsonRpcResponse => r !== null,
+              (r): r is JsonRpcResponse => r !== null
             );
             if (nonNull.length > 0) {
               writeResponse(nonNull, useContentLength);
@@ -632,16 +668,22 @@ export class McpStdioServer {
 
       const isSingleInit =
         parsed !== null &&
-        typeof parsed === "object" &&
-        (parsed as JsonRpcRequest).method === "initialize";
+        typeof parsed === 'object' &&
+        (parsed as JsonRpcRequest).method === 'initialize';
       if (isSingleInit) {
         this.initWriteInFlight += 1;
       }
       const releaseSingleInitFlush = () => {
         if (!isSingleInit) return;
         this.initWriteInFlight = Math.max(0, this.initWriteInFlight - 1);
-        if (this.initWriteInFlight === 0 && this.postInitOutgoingQueue.length > 0) {
-          const queued = this.postInitOutgoingQueue.splice(0, this.postInitOutgoingQueue.length);
+        if (
+          this.initWriteInFlight === 0 &&
+          this.postInitOutgoingQueue.length > 0
+        ) {
+          const queued = this.postInitOutgoingQueue.splice(
+            0,
+            this.postInitOutgoingQueue.length
+          );
           for (const task of queued) {
             try {
               task();
@@ -704,24 +746,30 @@ export class McpStdioServer {
         }
 
         // Check for optional Content-Length / Content-Type LSP-style header framing
-        const headerProbe = buffer.subarray(0, 16).toString("latin1").toLowerCase();
+        const headerProbe = buffer
+          .subarray(0, 16)
+          .toString('latin1')
+          .toLowerCase();
         if (
-          headerProbe.startsWith("content-length:") ||
-          headerProbe.startsWith("content-type:")
+          headerProbe.startsWith('content-length:') ||
+          headerProbe.startsWith('content-type:')
         ) {
           const headerScan = buffer
             .subarray(0, Math.min(buffer.length, 16_384))
-            .toString("latin1");
+            .toString('latin1');
           const sepMatch = /\r?\n\r?\n/.exec(headerScan);
           if (!sepMatch) {
             if (buffer.length >= 16_384) {
               writeResponse(
                 {
-                  jsonrpc: "2.0",
+                  error: {
+                    code: -32600,
+                    message: 'Invalid Request: header too large'
+                  },
                   id: null,
-                  error: { code: -32600, message: "Invalid Request: header too large" },
+                  jsonrpc: '2.0'
                 },
-                true,
+                true
               );
               buffer = Buffer.alloc(0);
             }
@@ -731,28 +779,40 @@ export class McpStdioServer {
           const sepLen = sepMatch[0].length;
 
           const headerText = headerScan.slice(0, sepIdx);
-          const clMatches = [...headerText.matchAll(/^content-length:[ \t]*(\d+)[ \t]*\r?$/gim)];
+          const clMatches = [
+            ...headerText.matchAll(/^content-length:[ \t]*(\d+)[ \t]*\r?$/gim)
+          ];
           if (clMatches.length !== 1) {
             writeResponse(
               {
-                jsonrpc: "2.0",
+                error: {
+                  code: -32600,
+                  message: 'Invalid Request: invalid Content-Length header'
+                },
                 id: null,
-                error: { code: -32600, message: "Invalid Request: invalid Content-Length header" },
+                jsonrpc: '2.0'
               },
-              true,
+              true
             );
             buffer = buffer.subarray(sepIdx + sepLen);
             continue;
           }
           const contentLength = Number(clMatches[0]![1]!);
-          if (!Number.isSafeInteger(contentLength) || contentLength < 0 || contentLength > maxFrameBytes) {
+          if (
+            !Number.isSafeInteger(contentLength) ||
+            contentLength < 0 ||
+            contentLength > maxFrameBytes
+          ) {
             writeResponse(
               {
-                jsonrpc: "2.0",
+                error: {
+                  code: -32600,
+                  message: 'Invalid Request: Content-Length out of bounds'
+                },
                 id: null,
-                error: { code: -32600, message: "Invalid Request: Content-Length out of bounds" },
+                jsonrpc: '2.0'
               },
-              true,
+              true
             );
             buffer = Buffer.alloc(0);
             break;
@@ -763,7 +823,7 @@ export class McpStdioServer {
           }
           const bodyText = buffer
             .subarray(bodyStart, bodyStart + contentLength)
-            .toString("utf8");
+            .toString('utf8');
           buffer = buffer.subarray(bodyStart + contentLength);
           dispatchRawJson(bodyText, true);
           continue;
@@ -779,14 +839,15 @@ export class McpStdioServer {
           if (pendingLen > maxFrameBytes) {
             writeResponse(
               {
-                jsonrpc: "2.0",
-                id: null,
                 error: {
                   code: -32600,
-                  message: "Invalid Request: NDJSON message exceeds maximum allowed size",
+                  message:
+                    'Invalid Request: NDJSON message exceeds maximum allowed size'
                 },
+                id: null,
+                jsonrpc: '2.0'
               },
-              false,
+              false
             );
             discardingOversizedLine = true;
             buffer = Buffer.alloc(0);
@@ -801,14 +862,15 @@ export class McpStdioServer {
         if (lineLen > maxFrameBytes) {
           writeResponse(
             {
-              jsonrpc: "2.0",
-              id: null,
               error: {
                 code: -32600,
-                message: "Invalid Request: NDJSON message exceeds maximum allowed size",
+                message:
+                  'Invalid Request: NDJSON message exceeds maximum allowed size'
               },
+              id: null,
+              jsonrpc: '2.0'
             },
-            false,
+            false
           );
           buffer =
             newlineIdx + 1 >= buffer.length
@@ -819,15 +881,16 @@ export class McpStdioServer {
 
         const lineBuf = buffer.subarray(0, newlineIdx);
         buffer = buffer.subarray(newlineIdx + 1);
-        const line = lineBuf.toString("utf8").trim();
+        const line = lineBuf.toString('utf8').trim();
         if (line.length > 0) {
           dispatchRawJson(line, false);
         }
       }
     };
 
-    input.on("data", (chunk: Buffer | string) => {
-      const buf = typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk;
+    input.on('data', (chunk: Buffer | string) => {
+      const buf =
+        typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk;
       buffer = buffer.length === 0 ? buf : Buffer.concat([buffer, buf]);
       drainBuffer();
     });
@@ -836,14 +899,15 @@ export class McpStdioServer {
       if (this.stdinEnded) return;
       const wasDiscarding = discardingOversizedLine;
       discardingOversizedLine = false;
-      const remaining = flushTrailing && !wasDiscarding ? buffer.toString("utf8").trim() : "";
+      const remaining =
+        flushTrailing && !wasDiscarding ? buffer.toString('utf8').trim() : '';
       buffer = Buffer.alloc(0);
       this.stdinEnded = true;
       if (flushTrailing && remaining.length > 0) {
         const lowerRem = remaining.toLowerCase();
         if (
-          !lowerRem.startsWith("content-length:") &&
-          !lowerRem.startsWith("content-type:")
+          !lowerRem.startsWith('content-length:') &&
+          !lowerRem.startsWith('content-type:')
         ) {
           dispatchRawJson(remaining, false);
         }
@@ -854,8 +918,8 @@ export class McpStdioServer {
       }
     };
 
-    input.on("end", () => handleInputClosed(true));
-    input.on("close", () => handleInputClosed(false));
-    input.on("error", () => handleInputClosed(false));
+    input.on('end', () => handleInputClosed(true));
+    input.on('close', () => handleInputClosed(false));
+    input.on('error', () => handleInputClosed(false));
   }
 }

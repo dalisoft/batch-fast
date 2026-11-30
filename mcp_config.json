@@ -1,21 +1,19 @@
 {
   "mcpServers": {
     "fast": {
+      "args": ["${PLUGIN_ROOT}/dist/mcp-server.mjs"],
       "command": "node",
-      "args": [
-        "${PLUGIN_ROOT}/dist/mcp-server.mjs"
-      ],
       "tools": {
-        "batch_search": {
-          "eager": true
-        },
         "apply_edits": {
           "eager": true
         },
-        "read_slices": {
+        "batch_search": {
           "eager": true
         },
         "quick_outline": {
+          "eager": true
+        },
+        "read_slices": {
           "eager": true
         },
         "run_checks": {

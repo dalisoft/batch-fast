@@ -1,38 +1,38 @@
-import { promises as fs, type Dirent } from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { readFileBufferFast } from "./bun-runtime.js";
+import { type Dirent, promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { readFileBufferFast } from './bun-runtime.js';
 
 export const DEFAULT_IGNORE_DIRS = new Set([
-  ".git",
-  ".hg",
-  ".svn",
-  "node_modules",
-  "dist",
-  "build",
-  "out",
-  "target",
-  ".next",
-  ".nuxt",
-  ".svelte-kit",
-  ".cache",
-  ".turbo",
-  "coverage",
-  "__pycache__",
-  ".venv",
-  "venv",
-  ".tox",
-  ".pytest_cache",
-  ".mypy_cache",
-  ".ruff_cache",
-  ".gradle",
-  ".idea",
-  "vendor",
+  '.git',
+  '.hg',
+  '.svn',
+  'node_modules',
+  'dist',
+  'build',
+  'out',
+  'target',
+  '.next',
+  '.nuxt',
+  '.svelte-kit',
+  '.cache',
+  '.turbo',
+  'coverage',
+  '__pycache__',
+  '.venv',
+  'venv',
+  '.tox',
+  '.pytest_cache',
+  '.mypy_cache',
+  '.ruff_cache',
+  '.gradle',
+  '.idea',
+  'vendor'
 ]);
 
 export function expandHome(inputPath: string): string {
-  if (inputPath === "~") return os.homedir();
-  if (inputPath.startsWith("~/") || inputPath.startsWith("~\\")) {
+  if (inputPath === '~') return os.homedir();
+  if (inputPath.startsWith('~/') || inputPath.startsWith('~\\')) {
     return path.join(os.homedir(), inputPath.slice(2));
   }
   return inputPath;
@@ -45,7 +45,7 @@ export function resolvePath(inputPath: string, baseDir?: string): string {
 }
 
 export function toPosixPath(p: string): string {
-  return p.split(path.sep).join("/");
+  return p.split(path.sep).join('/');
 }
 
 export function isLikelyBinary(buf: Buffer): boolean {
@@ -60,7 +60,7 @@ export interface TextFileContent {
   content: string;
   /** UTF-8 BOM-stripped text (same coordinate space as `content`) retaining original line endings. */
   rawContent: string;
-  eol: "\r\n" | "\n";
+  eol: '\r\n' | '\n';
   mixedEol: boolean;
   hasBom: boolean;
   size: number;
@@ -69,26 +69,28 @@ export interface TextFileContent {
 }
 
 export function hasUtf8Bom(buf: Buffer): boolean {
-  return buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
+  return (
+    buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf
+  );
 }
 
-export function detectUtf16Bom(buf: Buffer): "UTF-16 LE" | "UTF-16 BE" | null {
+export function detectUtf16Bom(buf: Buffer): 'UTF-16 LE' | 'UTF-16 BE' | null {
   if (buf.length < 2) return null;
   if (buf[0] === 0xff && buf[1] === 0xfe) {
     // Distinguish UTF-32 LE BOM (FF FE 00 00) from UTF-16 LE (FF FE ...)
     if (buf.length >= 4 && buf[2] === 0x00 && buf[3] === 0x00) {
       return null;
     }
-    return "UTF-16 LE";
+    return 'UTF-16 LE';
   }
   if (buf[0] === 0xfe && buf[1] === 0xff) {
-    return "UTF-16 BE";
+    return 'UTF-16 BE';
   }
   return null;
 }
 export async function readTextFile(
   filePath: string,
-  maxBytes = 10 * 1024 * 1024,
+  maxBytes = 10 * 1024 * 1024
 ): Promise<TextFileContent> {
   const stat = await fs.stat(filePath);
   if (!stat.isFile()) {
@@ -96,40 +98,40 @@ export async function readTextFile(
   }
   if (stat.size > maxBytes) {
     throw new Error(
-      `File exceeds maximum size (${stat.size} bytes > ${maxBytes} bytes): ${filePath}`,
+      `File exceeds maximum size (${stat.size} bytes > ${maxBytes} bytes): ${filePath}`
     );
   }
   const buf = await readFileBufferFast(filePath);
   const utf16Bom = detectUtf16Bom(buf);
   if (utf16Bom) {
     throw new Error(
-      `UTF-16 encoded file is not supported (convert to UTF-8 first): ${filePath} [${utf16Bom}]`,
+      `UTF-16 encoded file is not supported (convert to UTF-8 first): ${filePath} [${utf16Bom}]`
     );
   }
   if (isLikelyBinary(buf)) {
     throw new Error(`Binary file cannot be read as text: ${filePath}`);
   }
   const hasBom = hasUtf8Bom(buf);
-  const rawContent = (hasBom ? buf.subarray(3) : buf).toString("utf8");
+  const rawContent = (hasBom ? buf.subarray(3) : buf).toString('utf8');
   let crlfCount = 0;
   let lfOnlyCount = 0;
   for (let i = 0; i < rawContent.length; i++) {
-    if (rawContent[i] === "\n") {
-      if (i > 0 && rawContent[i - 1] === "\r") crlfCount++;
+    if (rawContent[i] === '\n') {
+      if (i > 0 && rawContent[i - 1] === '\r') crlfCount++;
       else lfOnlyCount++;
     }
   }
-  const eol: "\r\n" | "\n" = crlfCount > lfOnlyCount ? "\r\n" : "\n";
+  const eol: '\r\n' | '\n' = crlfCount > lfOnlyCount ? '\r\n' : '\n';
   const mixedEol = crlfCount > 0 && lfOnlyCount > 0;
   return {
     content: rawContent,
-    rawContent,
     eol,
-    mixedEol,
     hasBom,
-    size: stat.size,
+    mixedEol,
     mode: stat.mode & 0o7777,
     rawBuffer: buf,
+    rawContent,
+    size: stat.size
   };
 }
 
@@ -140,70 +142,74 @@ export async function readTextFile(
 export function globToRegExp(pattern: string): RegExp {
   const normalized = pattern
     .trim()
-    .replace(/\\/g, "/")
-    .replace(/^\.\//, "")
-    .replace(/\*{3,}/g, "**")
-    .replace(/(?:\*\*\/)+/g, "**/");
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/\*{3,}/g, '**')
+    .replace(/(?:\*\*\/)+/g, '**/');
   const re = `^${compileGlobBody(normalized)}$`;
   try {
     return new RegExp(re);
   } catch (err) {
     throw new Error(
-      `Invalid glob pattern '${pattern}': ${err instanceof Error ? err.message : String(err)}`,
+      `Invalid glob pattern '${pattern}': ${err instanceof Error ? err.message : String(err)}`
     );
   }
 }
 
 function compileGlobBody(normalized: string): string {
-  let re = "";
+  let re = '';
   let i = 0;
 
   while (i < normalized.length) {
     const ch = normalized[i]!;
-    if (ch === "*") {
-      if (normalized[i + 1] === "*") {
-        if (normalized[i + 2] === "/") {
-          re += "(?:.*/)?";
+    if (ch === '*') {
+      if (normalized[i + 1] === '*') {
+        if (normalized[i + 2] === '/') {
+          re += '(?:.*/)?';
           i += 3;
         } else {
-          re += ".*";
+          re += '.*';
           i += 2;
         }
       } else {
-        re += "[^/]*";
+        re += '[^/]*';
         i += 1;
       }
-    } else if (ch === "?") {
-      re += "[^/]";
+    } else if (ch === '?') {
+      re += '[^/]';
       i += 1;
-    } else if (ch === "[") {
+    } else if (ch === '[') {
       const close = findClosingBracket(normalized, i);
       if (close === -1) {
-        re += "\\[";
+        re += '\\[';
         i += 1;
       } else {
         let inner = normalized.slice(i + 1, close);
-        const negated = inner.startsWith("!") || inner.startsWith("^");
+        const negated = inner.startsWith('!') || inner.startsWith('^');
         if (negated) inner = inner.slice(1);
-        inner = inner.replace(/\\/g, "\\\\").replace(/\]/g, "\\]");
-        re += negated ? `(?!/)[${"^"}${inner}]` : `[${inner}]`;
+        inner = inner.replace(/\\/g, '\\\\').replace(/\]/g, '\\]');
+        re += negated ? `(?!/)[${'^'}${inner}]` : `[${inner}]`;
         i = close + 1;
       }
-    } else if (ch === "{") {
+    } else if (ch === '{') {
       const close = findMatchingBrace(normalized, i);
       if (close === -1) {
-        re += "\\{";
+        re += '\\{';
         i += 1;
       } else {
         const parts = splitBraceAlternatives(normalized.slice(i + 1, close));
         const sub = parts
-          .map((part) => compileGlobBody(part.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/)+/g, "**/")))
-          .join("|");
+          .map((part) =>
+            compileGlobBody(
+              part.replace(/\*{3,}/g, '**').replace(/(?:\*\*\/)+/g, '**/')
+            )
+          )
+          .join('|');
         re += `(?:${sub})`;
         i = close + 1;
       }
-    } else if (".+^$()|\\".includes(ch)) {
-      re += "\\" + ch;
+    } else if ('.+^$()|\\'.includes(ch)) {
+      re += '\\' + ch;
       i += 1;
     } else {
       re += ch;
@@ -216,10 +222,10 @@ function compileGlobBody(normalized: string): string {
 
 function findClosingBracket(str: string, openIdx: number): number {
   let i = openIdx + 1;
-  if (i < str.length && (str[i] === "!" || str[i] === "^")) i++;
-  if (i < str.length && str[i] === "]") i++; // leading `]` is a literal member of the class
+  if (i < str.length && (str[i] === '!' || str[i] === '^')) i++;
+  if (i < str.length && str[i] === ']') i++; // leading `]` is a literal member of the class
   for (; i < str.length; i++) {
-    if (str[i] === "]") return i;
+    if (str[i] === ']') return i;
   }
   return -1;
 }
@@ -227,15 +233,15 @@ function findClosingBracket(str: string, openIdx: number): number {
 function findMatchingBrace(str: string, openIdx: number): number {
   let depth = 0;
   for (let i = openIdx; i < str.length; i++) {
-    if (str[i] === "[") {
+    if (str[i] === '[') {
       const close = findClosingBracket(str, i);
       if (close !== -1) {
         i = close;
         continue;
       }
     }
-    if (str[i] === "{") depth++;
-    else if (str[i] === "}") {
+    if (str[i] === '{') depth++;
+    else if (str[i] === '}') {
       depth--;
       if (depth === 0) return i;
     }
@@ -249,16 +255,16 @@ function splitBraceAlternatives(inner: string): string[] {
   let start = 0;
   for (let i = 0; i < inner.length; i++) {
     const ch = inner[i];
-    if (ch === "[") {
+    if (ch === '[') {
       const close = findClosingBracket(inner, i);
       if (close !== -1) {
         i = close;
         continue;
       }
     }
-    if (ch === "{") depth++;
-    else if (ch === "}") depth--;
-    else if (ch === "," && depth === 0) {
+    if (ch === '{') depth++;
+    else if (ch === '}') depth--;
+    else if (ch === ',' && depth === 0) {
       parts.push(inner.slice(start, i));
       start = i + 1;
     }
@@ -288,7 +294,7 @@ export interface WalkResult {
 
 export async function walkFiles(
   rootDir: string,
-  options: WalkOptions = {},
+  options: WalkOptions = {}
 ): Promise<WalkResult> {
   const maxFiles = Math.max(0, Math.trunc(options.maxFiles ?? 5000));
   const maxDepth = options.maxDepth ?? 32;
@@ -341,11 +347,11 @@ export async function walkFiles(
     }
     return true;
   };
-  const stoppedStatus = (): "dirs_limit" | "timed_out" | "stopped" => {
-    if (filesTruncated) return "stopped";
-    if (timedOut) return "timed_out";
-    if (dirsTruncated) return "dirs_limit";
-    return "stopped";
+  const stoppedStatus = (): 'dirs_limit' | 'timed_out' | 'stopped' => {
+    if (filesTruncated) return 'stopped';
+    if (timedOut) return 'timed_out';
+    if (dirsTruncated) return 'dirs_limit';
+    return 'stopped';
   };
   // Taper sibling prefetch width as remaining maxDirs budget shrinks so later
   // siblings do not consume directory quota ahead of earlier siblings' subtrees
@@ -355,7 +361,7 @@ export async function walkFiles(
     const remaining = maxDirs - visitedDirs - waitQueue.length;
     return Math.min(
       DEFAULT_BATCH_SIZE,
-      Math.max(1, Math.floor(remaining / DEFAULT_BATCH_SIZE)),
+      Math.max(1, Math.floor(remaining / DEFAULT_BATCH_SIZE))
     );
   };
   const timeoutTimer =
@@ -370,27 +376,27 @@ export async function walkFiles(
   timeoutTimer?.unref();
 
   type ReadDirOutcome =
-    | { status: "scanned"; entries: Dirent[] }
-    | { status: "error" }
-    | { status: "dirs_limit" }
-    | { status: "timed_out" }
-    | { status: "stopped" };
+    | { status: 'scanned'; entries: Dirent[] }
+    | { status: 'error' }
+    | { status: 'dirs_limit' }
+    | { status: 'timed_out' }
+    | { status: 'stopped' };
 
   const readDirBounded = async (dir: string): Promise<ReadDirOutcome> => {
     if (!canStartRead()) return { status: stoppedStatus() };
     if (maxDirs !== null && visitedDirs >= maxDirs) {
-      return { status: "dirs_limit" };
+      return { status: 'dirs_limit' };
     }
     while (activeReaddirs >= MAX_CONCURRENT_READDIRS) {
       await new Promise<void>((resolve) => waitQueue.push(resolve));
       if (!canStartRead()) return { status: stoppedStatus() };
       if (maxDirs !== null && visitedDirs >= maxDirs) {
-        return { status: "dirs_limit" };
+        return { status: 'dirs_limit' };
       }
     }
     if (!canStartRead()) return { status: stoppedStatus() };
     if (maxDirs !== null && visitedDirs >= maxDirs) {
-      return { status: "dirs_limit" };
+      return { status: 'dirs_limit' };
     }
     visitedDirs++;
     if (maxDirs !== null && visitedDirs >= maxDirs) {
@@ -399,9 +405,9 @@ export async function walkFiles(
     activeReaddirs++;
     try {
       const entries = await fs.readdir(dir, { withFileTypes: true });
-      return { status: "scanned", entries };
+      return { entries, status: 'scanned' };
     } catch {
-      return { status: "error" };
+      return { status: 'error' };
     } finally {
       activeReaddirs--;
       if (truncated || (maxDirs !== null && visitedDirs >= maxDirs)) {
@@ -414,18 +420,21 @@ export async function walkFiles(
   };
 
   interface DirScanResult {
-    status: "scanned" | "error" | "dirs_limit" | "timed_out" | "stopped";
+    status: 'scanned' | 'error' | 'dirs_limit' | 'timed_out' | 'stopped';
     localFiles: string[];
     subdirs: Array<{ abs: string; rel: string }>;
   }
 
-  const scanDir = async (dir: string, relDir: string): Promise<DirScanResult> => {
+  const scanDir = async (
+    dir: string,
+    relDir: string
+  ): Promise<DirScanResult> => {
     const readRes = await readDirBounded(dir);
-    if (readRes.status !== "scanned") {
-      return { status: readRes.status, localFiles: [], subdirs: [] };
+    if (readRes.status !== 'scanned') {
+      return { localFiles: [], status: readRes.status, subdirs: [] };
     }
     if (filesTruncated) {
-      return { status: "stopped", localFiles: [], subdirs: [] };
+      return { localFiles: [], status: 'stopped', subdirs: [] };
     }
     const entries = readRes.entries;
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -434,8 +443,8 @@ export async function walkFiles(
     const subdirs: Array<{ abs: string; rel: string }> = [];
     for (const entry of entries) {
       const name = entry.name;
-      if (!includeHidden && name.startsWith(".")) {
-        if (!(entry.isDirectory() && name === ".agents")) {
+      if (!includeHidden && name.startsWith('.')) {
+        if (!(entry.isDirectory() && name === '.agents')) {
           continue;
         }
       }
@@ -448,7 +457,7 @@ export async function walkFiles(
         localFiles.push(relPosix);
       }
     }
-    return { status: "scanned", localFiles, subdirs };
+    return { localFiles, status: 'scanned', subdirs };
   };
 
   // Prefetch sibling directories concurrently in bounded batches while emitting
@@ -461,7 +470,7 @@ export async function walkFiles(
     dir: string,
     relDir: string,
     depth: number,
-    prefetched?: Promise<DirScanResult>,
+    prefetched?: Promise<DirScanResult>
   ): Promise<boolean> {
     if (depth > maxDepth) return true;
     if (!prefetched) {
@@ -473,20 +482,20 @@ export async function walkFiles(
       }
     }
     const res = await (prefetched ?? scanDir(dir, relDir));
-    if (res.status === "dirs_limit") {
+    if (res.status === 'dirs_limit') {
       dirsTruncated = true;
       markTruncated();
       return false;
     }
-    if (res.status === "timed_out") {
+    if (res.status === 'timed_out') {
       timedOut = true;
       markTruncated();
       return false;
     }
-    if (res.status === "stopped") {
+    if (res.status === 'stopped') {
       return false;
     }
-    if (res.status === "error") {
+    if (res.status === 'error') {
       return true;
     }
 
@@ -520,7 +529,7 @@ export async function walkFiles(
             slice[j]!.abs,
             slice[j]!.rel,
             depth + 1,
-            prefetches[j],
+            prefetches[j]
           );
           if (!completed) return false;
           completedInSlice = j + 1;
@@ -540,7 +549,7 @@ export async function walkFiles(
   }
 
   try {
-    await visit(rootDir, "", 0);
+    await visit(rootDir, '', 0);
   } finally {
     if (timeoutTimer) clearTimeout(timeoutTimer);
   }
@@ -548,6 +557,6 @@ export async function walkFiles(
     files,
     truncated,
     ...(timedOut ? { timedOut: true } : {}),
-    ...(dirsTruncated ? { dirsTruncated: true } : {}),
+    ...(dirsTruncated ? { dirsTruncated: true } : {})
   };
 }

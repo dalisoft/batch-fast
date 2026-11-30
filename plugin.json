@@ -1,16 +1,11 @@
 {
-  "name": "agy-fast",
-  "displayName": "batch-fast",
-  "version": "0.3.3",
-  "description": "Multi-agent fork of agy-fast: zero-dependency batched local MCP tools and session snapshots for Pi, OpenCode, Claude, Codex, and Antigravity.",
-  "logo": "assets/logo.svg",
   "author": {
     "name": "inkwhite",
     "url": "https://github.com/INK-Q"
   },
+  "description": "Multi-agent fork of agy-fast: zero-dependency batched local MCP tools and session snapshots for Pi, OpenCode, Claude, Codex, and Antigravity.",
+  "displayName": "batch-fast",
   "homepage": "https://github.com/dalisoft/batch-fast",
-  "repository": "https://github.com/dalisoft/batch-fast",
-  "license": "MIT",
   "keywords": [
     "performance",
     "latency",
@@ -20,9 +15,14 @@
     "mcp",
     "productivity"
   ],
+  "license": "MIT",
+  "logo": "assets/logo.svg",
+  "name": "agy-fast",
+  "repository": "https://github.com/dalisoft/batch-fast",
   "suggestedPrompts": [
     "Search for all route handlers across the codebase and summarize their symbols",
     "Apply related edits across multiple files and run typecheck in one call",
     "Run typecheck, lint, and tests concurrently with compact output"
-  ]
+  ],
+  "version": "0.3.3"
 }

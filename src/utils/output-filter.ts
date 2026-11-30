@@ -4,7 +4,7 @@ const ANSI_REGEX =
   /\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[@-Z\\-_])/g;
 
 export function stripAnsi(text: string): string {
-  return text.replace(ANSI_REGEX, "");
+  return text.replace(ANSI_REGEX, '');
 }
 
 // eslint-disable-next-line no-control-regex
@@ -17,33 +17,33 @@ const LEADING_CLEAR_TO_EOL_RE = /^(?:\x1B\[0?K)+/;
  * (`\x1b[2K`, `\x1b[K`, `\x1b[0K`) so cleared spinner frames never leak into output.
  */
 export function normalizeTerminalOutput(raw: string): string {
-  const rawLines = raw.replace(/\r\n/g, "\n").split("\n");
+  const rawLines = raw.replace(/\r\n/g, '\n').split('\n');
   const normalizedLines: string[] = [];
 
   for (const rawLine of rawLines) {
     if (rawLine.length === 0) {
-      normalizedLines.push("");
+      normalizedLines.push('');
       continue;
     }
 
     const hadLineErase = LINE_ERASE_CSI_RE.test(rawLine);
     let working = rawLine;
-    const lastFullErase = working.lastIndexOf("\x1B[2K");
+    const lastFullErase = working.lastIndexOf('\x1B[2K');
     if (lastFullErase !== -1) {
       working = working.slice(lastFullErase + 4);
     }
 
-    if (!working.includes("\r") && !hadLineErase) {
+    if (!working.includes('\r') && !hadLineErase) {
       normalizedLines.push(stripAnsi(working));
       continue;
     }
 
-    let currentFrame = "";
-    const crFrames = working.split("\r");
+    let currentFrame = '';
+    const crFrames = working.split('\r');
     for (let idx = 0; idx < crFrames.length; idx++) {
       let seg = crFrames[idx]!;
       if (idx > 0 && LEADING_CLEAR_TO_EOL_RE.test(seg)) {
-        seg = seg.replace(LEADING_CLEAR_TO_EOL_RE, "");
+        seg = seg.replace(LEADING_CLEAR_TO_EOL_RE, '');
         currentFrame = stripAnsi(seg);
         continue;
       }
@@ -60,7 +60,7 @@ export function normalizeTerminalOutput(raw: string): string {
     normalizedLines.push(currentFrame);
   }
 
-  return normalizedLines.join("\n").trimEnd();
+  return normalizedLines.join('\n').trimEnd();
 }
 
 /**
@@ -71,13 +71,13 @@ export function normalizeTerminalOutput(raw: string): string {
  */
 export const DEFAULT_INLINE_MAX_BYTES = 8_800;
 
-export type TruncateMode = "head" | "head-tail";
+export type TruncateMode = 'head' | 'head-tail';
 
 export function sliceUtf8Bytes(text: string, maxBytes: number): string {
-  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return "";
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return '';
   const limit = Math.trunc(maxBytes);
-  if (limit <= 0) return "";
-  if (Buffer.byteLength(text, "utf8") <= limit) return text;
+  if (limit <= 0) return '';
+  if (Buffer.byteLength(text, 'utf8') <= limit) return text;
   let bytes = 0;
   let endIndex = 0;
   for (let i = 0; i < text.length; ) {
@@ -93,10 +93,10 @@ export function sliceUtf8Bytes(text: string, maxBytes: number): string {
 }
 
 export function sliceUtf8BytesTail(text: string, maxBytes: number): string {
-  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return "";
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return '';
   const limit = Math.trunc(maxBytes);
-  if (limit <= 0) return "";
-  if (Buffer.byteLength(text, "utf8") <= limit) return text;
+  if (limit <= 0) return '';
+  if (Buffer.byteLength(text, 'utf8') <= limit) return text;
   let bytes = 0;
   let startIndex = text.length;
   for (let i = text.length; i > 0; ) {
@@ -126,12 +126,12 @@ export function sliceUtf8BytesTail(text: string, maxBytes: number): string {
 
 export function truncateHeadTailWithByteNotice(
   text: string,
-  maxBytes: number,
+  maxBytes: number
 ): string {
-  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return "";
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return '';
   const limit = Math.trunc(maxBytes);
-  if (limit <= 0) return "";
-  const totalBytes = Buffer.byteLength(text, "utf8");
+  if (limit <= 0) return '';
+  const totalBytes = Buffer.byteLength(text, 'utf8');
   if (totalBytes <= limit) return text;
 
   if (limit < 120) {
@@ -140,7 +140,7 @@ export function truncateHeadTailWithByteNotice(
 
   const maxMarkerBytes = Buffer.byteLength(
     `\n... [truncated: folded ${totalBytes} middle bytes; total ${totalBytes} bytes] ...\n`,
-    "utf8",
+    'utf8'
   );
   const contentBytes = limit - maxMarkerBytes;
   if (contentBytes < 40) {
@@ -151,38 +151,38 @@ export function truncateHeadTailWithByteNotice(
   const tailBudget = Math.max(24, contentBytes - headBudget);
 
   let head = sliceUtf8Bytes(text, headBudget);
-  const lastNewline = head.lastIndexOf("\n");
+  const lastNewline = head.lastIndexOf('\n');
   if (
     lastNewline > 0 &&
-    Buffer.byteLength(head.slice(0, lastNewline), "utf8") > headBudget * 0.5
+    Buffer.byteLength(head.slice(0, lastNewline), 'utf8') > headBudget * 0.5
   ) {
     head = head.slice(0, lastNewline);
   }
 
   let tail = sliceUtf8BytesTail(text, tailBudget);
-  const firstNewline = tail.indexOf("\n");
+  const firstNewline = tail.indexOf('\n');
   if (
     firstNewline !== -1 &&
-    Buffer.byteLength(tail.slice(firstNewline + 1), "utf8") > tailBudget * 0.5
+    Buffer.byteLength(tail.slice(firstNewline + 1), 'utf8') > tailBudget * 0.5
   ) {
     tail = tail.slice(firstNewline + 1);
   }
 
-  const headBytes = Buffer.byteLength(head, "utf8");
-  const tailBytes = Buffer.byteLength(tail, "utf8");
+  const headBytes = Buffer.byteLength(head, 'utf8');
+  const tailBytes = Buffer.byteLength(tail, 'utf8');
   const omittedBytes = Math.max(1, totalBytes - headBytes - tailBytes);
   const marker = `\n... [truncated: folded ${omittedBytes} middle bytes; total ${totalBytes} bytes] ...\n`;
   const result = `${head}${marker}${tail}`;
-  return Buffer.byteLength(result, "utf8") <= limit
+  return Buffer.byteLength(result, 'utf8') <= limit
     ? result
     : truncateWithByteNotice(result, limit);
 }
 
 export function truncateWithByteNotice(text: string, maxBytes: number): string {
-  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return "";
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return '';
   const limit = Math.trunc(maxBytes);
-  if (limit <= 0) return "";
-  const totalBytes = Buffer.byteLength(text, "utf8");
+  if (limit <= 0) return '';
+  const totalBytes = Buffer.byteLength(text, 'utf8');
   if (totalBytes <= limit) return text;
 
   if (limit < 56) {
@@ -192,28 +192,31 @@ export function truncateWithByteNotice(text: string, maxBytes: number): string {
 
   const maxNoticeBytes = Buffer.byteLength(
     `\n... [truncated: showed ${totalBytes} of ${totalBytes} bytes]`,
-    "utf8",
+    'utf8'
   );
   const cutoffBytes = Math.max(0, limit - maxNoticeBytes);
   if (cutoffBytes < 8) {
     return `${sliceUtf8Bytes(text, limit - 3)}...`;
   }
   let slice = sliceUtf8Bytes(text, cutoffBytes);
-  const lastNewline = slice.lastIndexOf("\n");
-  if (lastNewline > 0 && Buffer.byteLength(slice.slice(0, lastNewline), "utf8") > cutoffBytes * 0.6) {
+  const lastNewline = slice.lastIndexOf('\n');
+  if (
+    lastNewline > 0 &&
+    Buffer.byteLength(slice.slice(0, lastNewline), 'utf8') > cutoffBytes * 0.6
+  ) {
     slice = slice.slice(0, lastNewline);
   }
-  const shownBytes = Buffer.byteLength(slice, "utf8");
+  const shownBytes = Buffer.byteLength(slice, 'utf8');
   const result = `${slice}\n... [truncated: showed ${shownBytes} of ${totalBytes} bytes]`;
-  return Buffer.byteLength(result, "utf8") <= limit
+  return Buffer.byteLength(result, 'utf8') <= limit
     ? result
     : sliceUtf8Bytes(result, limit);
 }
 
 export function sliceSafeChars(text: string, maxChars: number): string {
-  if (!Number.isFinite(maxChars) || maxChars <= 0) return "";
+  if (!Number.isFinite(maxChars) || maxChars <= 0) return '';
   const limit = Math.trunc(maxChars);
-  if (limit <= 0) return "";
+  if (limit <= 0) return '';
   if (text.length <= limit) return text;
   let end = limit;
   const lastCode = text.charCodeAt(end - 1);
@@ -224,9 +227,9 @@ export function sliceSafeChars(text: string, maxChars: number): string {
 }
 
 export function sliceSafeCharsTail(text: string, maxChars: number): string {
-  if (!Number.isFinite(maxChars) || maxChars <= 0) return "";
+  if (!Number.isFinite(maxChars) || maxChars <= 0) return '';
   const limit = Math.trunc(maxChars);
-  if (limit <= 0) return "";
+  if (limit <= 0) return '';
   if (text.length <= limit) return text;
   let start = text.length - limit;
   if (start < text.length) {
@@ -240,11 +243,11 @@ export function sliceSafeCharsTail(text: string, maxChars: number): string {
 
 export function truncateHeadTailWithNotice(
   text: string,
-  maxChars: number,
+  maxChars: number
 ): string {
-  if (!Number.isFinite(maxChars) || maxChars <= 0) return "";
+  if (!Number.isFinite(maxChars) || maxChars <= 0) return '';
   const limit = Math.trunc(maxChars);
-  if (limit <= 0) return "";
+  if (limit <= 0) return '';
   if (text.length <= limit) return text;
 
   if (limit < 120) {
@@ -263,14 +266,17 @@ export function truncateHeadTailWithNotice(
   const tailBudget = Math.max(24, contentBudget - headBudget);
 
   let head = sliceSafeChars(text, headBudget);
-  const lastNewline = head.lastIndexOf("\n");
+  const lastNewline = head.lastIndexOf('\n');
   if (lastNewline > headBudget * 0.5) {
     head = head.slice(0, lastNewline);
   }
 
   let tail = sliceSafeCharsTail(text, tailBudget);
-  const firstNewline = tail.indexOf("\n");
-  if (firstNewline !== -1 && tail.length - (firstNewline + 1) > tailBudget * 0.5) {
+  const firstNewline = tail.indexOf('\n');
+  if (
+    firstNewline !== -1 &&
+    tail.length - (firstNewline + 1) > tailBudget * 0.5
+  ) {
     tail = tail.slice(firstNewline + 1);
   }
 
@@ -281,9 +287,9 @@ export function truncateHeadTailWithNotice(
 }
 
 export function truncateWithNotice(text: string, maxChars: number): string {
-  if (!Number.isFinite(maxChars) || maxChars <= 0) return "";
+  if (!Number.isFinite(maxChars) || maxChars <= 0) return '';
   const limit = Math.trunc(maxChars);
-  if (limit <= 0) return "";
+  if (limit <= 0) return '';
   if (text.length <= limit) return text;
 
   if (limit < 48) {
@@ -291,13 +297,14 @@ export function truncateWithNotice(text: string, maxChars: number): string {
     return `${sliceSafeChars(text, limit - 3)}...`;
   }
 
-  const maxNoticeLen = `\n... [truncated: showed ${text.length} of ${text.length} chars]`.length;
+  const maxNoticeLen =
+    `\n... [truncated: showed ${text.length} of ${text.length} chars]`.length;
   const cutoff = Math.max(0, limit - maxNoticeLen);
   if (cutoff < 8) {
     return `${sliceSafeChars(text, limit - 3)}...`;
   }
   let slice = sliceSafeChars(text, cutoff);
-  const lastNewline = slice.lastIndexOf("\n");
+  const lastNewline = slice.lastIndexOf('\n');
   if (lastNewline > cutoff * 0.6) {
     slice = slice.slice(0, lastNewline);
   }
@@ -312,7 +319,7 @@ export function truncateWithNotice(text: string, maxChars: number): string {
  */
 export function computeWaterFillBudgets(
   sizes: number[],
-  totalBudget: number,
+  totalBudget: number
 ): number[] {
   if (sizes.length === 0) return [];
   const budgets = new Array<number>(sizes.length).fill(0);
@@ -324,7 +331,7 @@ export function computeWaterFillBudgets(
   const order = sizes
     .map((raw, idx) => ({
       idx,
-      size: Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 0,
+      size: Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 0
     }))
     .sort((a, b) => a.size - b.size || a.idx - b.idx);
 
@@ -357,12 +364,15 @@ export function computeWaterFillBudgets(
 export function fitSectionsToBudget(
   sections: string[],
   maxChars: number,
-  separator = "\n\n",
-  truncateMode: TruncateMode = "head",
+  separator = '\n\n',
+  truncateMode: TruncateMode = 'head'
 ): string {
-  if (sections.length === 0 || !Number.isFinite(maxChars) || maxChars <= 0) return "";
+  if (sections.length === 0 || !Number.isFinite(maxChars) || maxChars <= 0)
+    return '';
   const truncateChar =
-    truncateMode === "head-tail" ? truncateHeadTailWithNotice : truncateWithNotice;
+    truncateMode === 'head-tail'
+      ? truncateHeadTailWithNotice
+      : truncateWithNotice;
   const joined = sections.join(separator);
   if (joined.length <= maxChars) return joined;
 
@@ -373,7 +383,7 @@ export function fitSectionsToBudget(
 
   const budgets = computeWaterFillBudgets(
     sections.map((s) => s.length),
-    maxChars - sepTotal,
+    maxChars - sepTotal
   );
 
   const fitted = sections
@@ -391,34 +401,39 @@ export function fitSectionsToByteBudget(
   sections: string[],
   maxChars: number,
   maxBytes?: number,
-  separator = "\n\n",
-  truncateMode: TruncateMode = "head",
+  separator = '\n\n',
+  truncateMode: TruncateMode = 'head'
 ): string {
   const truncateBytes =
-    truncateMode === "head-tail"
+    truncateMode === 'head-tail'
       ? truncateHeadTailWithByteNotice
       : truncateWithByteNotice;
-  const charFitted = fitSectionsToBudget(sections, maxChars, separator, truncateMode);
+  const charFitted = fitSectionsToBudget(
+    sections,
+    maxChars,
+    separator,
+    truncateMode
+  );
   if (maxBytes === undefined) {
     return charFitted;
   }
-  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return "";
-  if (Buffer.byteLength(charFitted, "utf8") <= maxBytes) {
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return '';
+  if (Buffer.byteLength(charFitted, 'utf8') <= maxBytes) {
     return charFitted;
   }
 
-  const sepBytes = Buffer.byteLength(separator, "utf8") * (sections.length - 1);
+  const sepBytes = Buffer.byteLength(separator, 'utf8') * (sections.length - 1);
   if (sepBytes >= maxBytes) {
     return truncateBytes(charFitted, maxBytes);
   }
 
   const byteBudgets = computeWaterFillBudgets(
-    sections.map((s) => Buffer.byteLength(s, "utf8")),
-    maxBytes - sepBytes,
+    sections.map((s) => Buffer.byteLength(s, 'utf8')),
+    maxBytes - sepBytes
   );
 
   const byteFittedSections = sections.map((sec, idx) =>
-    truncateBytes(sec, byteBudgets[idx] ?? 0),
+    truncateBytes(sec, byteBudgets[idx] ?? 0)
   );
   let fitted = byteFittedSections.join(separator);
   if (fitted.length > maxChars) {
@@ -426,10 +441,10 @@ export function fitSectionsToByteBudget(
       byteFittedSections,
       maxChars,
       separator,
-      truncateMode,
+      truncateMode
     );
   }
-  return Buffer.byteLength(fitted, "utf8") <= maxBytes
+  return Buffer.byteLength(fitted, 'utf8') <= maxBytes
     ? fitted
     : truncateBytes(fitted, maxBytes);
 }
@@ -455,10 +470,10 @@ function stripBenignZeroCounts(line: string): string {
     BENIGN_ZERO_COUNT_LEADING_RE,
     (match, offset: number, full: string) => {
       const prefix = full.slice(Math.max(0, offset - 24), offset);
-      return ZERO_INDEXED_ENTITY_RE.test(prefix) ? match : " ";
-    },
+      return ZERO_INDEXED_ENTITY_RE.test(prefix) ? match : ' ';
+    }
   );
-  return afterLeading.replace(BENIGN_ZERO_COUNT_TRAILING_RE, " ");
+  return afterLeading.replace(BENIGN_ZERO_COUNT_TRAILING_RE, ' ');
 }
 
 const ERROR_LINE_PATTERN =
@@ -477,18 +492,20 @@ function isErrorLine(line: string): boolean {
 
 function hasFoldDangerToken(line: string): boolean {
   const cleaned = stripBenignZeroCounts(line);
-  return ERROR_LINE_PATTERN.test(cleaned) || FOLD_DANGER_TOKEN_PATTERN.test(cleaned);
+  return (
+    ERROR_LINE_PATTERN.test(cleaned) || FOLD_DANGER_TOKEN_PATTERN.test(cleaned)
+  );
 }
 
 const JSON_INFO_LOG_PATTERNS: RegExp[] = [
   /^\s*\{"level":(?:10|20|30)\b/,
-  /^\s*\{[^}]*"level"\s*:\s*"(?:trace|debug|info)"/i,
+  /^\s*\{[^}]*"level"\s*:\s*"(?:trace|debug|info)"/i
 ];
 
 const ALWAYS_NOISE_LINE_PATTERNS: RegExp[] = [
   /^\[ERROR\]\s*(?:To see the full stack trace|Re-run Maven using the -X|For more information about the errors|\[Help \d+\]|->\s*\[Help \d+\])/i,
   /^\(node:\d+\)\s*ExperimentalWarning:/,
-  /^\(Use `node --trace-warnings/,
+  /^\(Use `node --trace-warnings/
 ];
 
 function isFailureNoiseLine(line: string): boolean {
@@ -496,7 +513,7 @@ function isFailureNoiseLine(line: string): boolean {
   if (JSON_INFO_LOG_PATTERNS.some((re) => re.test(line))) {
     // Never strip a structured log line if it reports an actual 5xx/error/exception
     return !/"statusCode"\s*:\s*5\d\d|\b(?:error|exception|failed|fatal)\b/i.test(
-      stripBenignZeroCounts(line),
+      stripBenignZeroCounts(line)
     );
   }
   return false;
@@ -543,7 +560,7 @@ const GREEN_BUILD_OR_PASS_PATTERNS: RegExp[] = [
   /^(?:Compiling|Checking|Downloading|Downloaded|Updating|Fresh|Locking|Packaging|Documenting|Finished)\s+\S/,
   /^go:\s+downloading\s+\S/,
   /^>\s+Task\s+:[\w:.-]+\s+(?:UP-TO-DATE|FROM-CACHE|NO-SOURCE|SKIPPED)\s*$/,
-  /^\[INFO\]\s*(?:---\s+\S|Building\s+\S|Compiling\s+\S|Changes detected|Nothing to compile|Copying\s+\d+|Using\s+'[^']+'\s+encoding|Downloading\b|Downloaded\b|Installing\s+\S|Packaging\s+\S|Tests run:\s*\d+,\s*Failures:\s*0,\s*Errors:\s*0\b|Results:|Running\s+\S|Reactor Summary|BUILD SUCCESS|Total time:|Finished at:|-+\s*$|$)/i,
+  /^\[INFO\]\s*(?:---\s+\S|Building\s+\S|Compiling\s+\S|Changes detected|Nothing to compile|Copying\s+\d+|Using\s+'[^']+'\s+encoding|Downloading\b|Downloaded\b|Installing\s+\S|Packaging\s+\S|Tests run:\s*\d+,\s*Failures:\s*0,\s*Errors:\s*0\b|Results:|Running\s+\S|Reactor Summary|BUILD SUCCESS|Total time:|Finished at:|-+\s*$|$)/i
 ];
 
 // Explicit test-runner PASS verdicts whose trailing test description/path may
@@ -554,7 +571,7 @@ const UNAMBIGUOUS_TEST_PASS_PATTERNS: RegExp[] = [
   /^ok\s+\d+\s+-\s+\S/,
   /^ok\t\S/,
   /^test\s+\S+\s+\.\.\.\s+ok\s*$/,
-  /^PASS\s+\S+\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|cs|php|vue|svelte)\b/,
+  /^PASS\s+\S+\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|cs|php|vue|svelte)\b/
 ];
 
 function isUnambiguousTestPassLine(trimmed: string): boolean {
@@ -571,7 +588,7 @@ function isGreenBuildOrPassLine(line: string): boolean {
   if (isUnambiguousTestPassLine(trimmed)) return true;
 
   const prefixMatch = MONOREPO_PREFIX_PATTERN.exec(trimmed);
-  const inner = prefixMatch ? trimmed.slice(prefixMatch[0].length).trim() : "";
+  const inner = prefixMatch ? trimmed.slice(prefixMatch[0].length).trim() : '';
   if (inner && isUnambiguousTestPassLine(inner)) return true;
 
   if (hasFoldDangerToken(trimmed)) return false;
@@ -582,7 +599,7 @@ function isGreenBuildOrPassLine(line: string): boolean {
 
   if (prefixMatch) {
     if (!inner) return false;
-    if (inner === "Done") return true;
+    if (inner === 'Done') return true;
     return GREEN_BUILD_OR_PASS_PATTERNS.some((re) => re.test(inner));
   }
 
@@ -606,7 +623,7 @@ function foldGreenBuildPhaseLines(lines: string[]): {
 } {
   const foldableEnd = Math.max(0, lines.length - PROTECTED_TAIL_LINES);
   if (foldableEnd < MIN_FOLD_RUN_LINES) {
-    return { lines, collapsedLines: 0 };
+    return { collapsedLines: 0, lines };
   }
 
   const out: string[] = [];
@@ -631,7 +648,7 @@ function foldGreenBuildPhaseLines(lines: string[]): {
         lastGreen = i;
         greenCount++;
         i++;
-      } else if (cur.trim() === "") {
+      } else if (cur.trim() === '') {
         i++;
       } else {
         break;
@@ -666,10 +683,13 @@ function foldGreenBuildPhaseLines(lines: string[]): {
     out.push(lines[j]!);
   }
 
-  return { lines: out, collapsedLines };
+  return { collapsedLines, lines: out };
 }
 
-function formatOmittedLinesMarker(omitted: number, markTruncated: boolean): string {
+function formatOmittedLinesMarker(
+  omitted: number,
+  markTruncated: boolean
+): string {
   return markTruncated
     ? `... [truncated: ${omitted} lines omitted] ...`
     : `... (${omitted} lines omitted) ...`;
@@ -679,9 +699,9 @@ function renderSelectedIndices(
   lines: string[],
   indices: number[],
   leadingOmission: boolean,
-  markTruncated = false,
+  markTruncated = false
 ): string {
-  if (indices.length === 0) return "";
+  if (indices.length === 0) return '';
   const out: string[] = [];
   if (leadingOmission && indices[0]! > 0) {
     out.push(formatOmittedLinesMarker(indices[0]!, markTruncated));
@@ -694,7 +714,7 @@ function renderSelectedIndices(
     out.push(lines[idx]!);
     prev = idx;
   }
-  return out.join("\n");
+  return out.join('\n');
 }
 
 function packTailIndices(
@@ -702,10 +722,10 @@ function packTailIndices(
   candidates: number[],
   budget: number,
   leadingOmission: boolean,
-  markTruncated = false,
+  markTruncated = false
 ): { indices: number[]; text: string } {
   if (candidates.length === 0 || budget <= 0) {
-    return { indices: [], text: "" };
+    return { indices: [], text: '' };
   }
 
   const chosenRev: number[] = [];
@@ -720,7 +740,7 @@ function packTailIndices(
       if (nextIdx > idx + 1) {
         const gapMarkerLen = formatOmittedLinesMarker(
           nextIdx - idx - 1,
-          markTruncated,
+          markTruncated
         ).length;
         add = lineLen + 1 + gapMarkerLen + 1;
       } else {
@@ -743,18 +763,18 @@ function packTailIndices(
   const indices = chosenRev.reverse();
   return {
     indices,
-    text: renderSelectedIndices(lines, indices, leadingOmission, markTruncated),
+    text: renderSelectedIndices(lines, indices, leadingOmission, markTruncated)
   };
 }
 
 function compactSingleOversizedErrorLine(
   line: string,
   lineIdx: number,
-  limit: number,
+  limit: number
 ): string {
   const rawPrefix =
-    lineIdx > 0 ? `${formatOmittedLinesMarker(lineIdx, true)}\n` : "";
-  const prefix = limit - rawPrefix.length >= 40 ? rawPrefix : "";
+    lineIdx > 0 ? `${formatOmittedLinesMarker(lineIdx, true)}\n` : '';
+  const prefix = limit - rawPrefix.length >= 40 ? rawPrefix : '';
   const avail = limit - prefix.length;
   if (line.length <= avail) {
     return `${prefix}${line}`;
@@ -770,7 +790,7 @@ function compactSingleOversizedErrorLine(
     const marker = ` ... [truncated: folded ${omitted} chars] ... `;
     return `${prefix}${head}${marker}${tail}`;
   }
-  const joiner = " ... ";
+  const joiner = ' ... ';
   if (avail <= joiner.length + 2) {
     return `${prefix}${sliceSafeCharsTail(line, avail)}`;
   }
@@ -781,11 +801,11 @@ function compactSingleOversizedErrorLine(
 }
 
 function compactLongFailureLines(lines: string[], maxChars: number): string {
-  if (!Number.isFinite(maxChars) || maxChars <= 0) return "";
+  if (!Number.isFinite(maxChars) || maxChars <= 0) return '';
   const limit = Math.trunc(maxChars);
-  if (limit <= 0) return "";
+  if (limit <= 0) return '';
 
-  const fullText = lines.join("\n");
+  const fullText = lines.join('\n');
   if (fullText.length <= limit) return fullText;
 
   // Tiny budget fallback: preserve the end of the failure output (surrogate-safe)
@@ -802,7 +822,9 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
     const line = lines[i]!;
     const trimmed = line.trim();
     const monoMatch = MONOREPO_PREFIX_PATTERN.exec(trimmed);
-    const monoInner = monoMatch ? trimmed.slice(monoMatch[0].length).trim() : "";
+    const monoInner = monoMatch
+      ? trimmed.slice(monoMatch[0].length).trim()
+      : '';
     if (
       isUnambiguousTestPassLine(trimmed) ||
       (monoInner.length > 0 && isUnambiguousTestPassLine(monoInner))
@@ -816,7 +838,9 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
       for (let j = from; j <= to; j++) keepIndices.add(j);
     } else if (
       isErrorLine(line) ||
-      (monoInner.length > 0 && !/\s/.test(monoMatch![0].trimEnd()) && isErrorLine(monoInner))
+      (monoInner.length > 0 &&
+        !/\s/.test(monoMatch![0].trimEnd()) &&
+        isErrorLine(monoInner))
     ) {
       if (firstErrorLineIdx === -1) firstErrorLineIdx = i;
       const from = Math.max(0, i - 1);
@@ -839,7 +863,7 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
     return compactSingleOversizedErrorLine(
       lines[lines.length - 1]!,
       lines.length - 1,
-      limit,
+      limit
     );
   }
 
@@ -848,7 +872,7 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
     lines,
     candidateIndices,
     true,
-    true,
+    true
   );
   if (fullCandidatesText.length <= limit) {
     return fullCandidatesText;
@@ -856,7 +880,10 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
 
   // Check if tail-priority packing alone already preserves the first real error
   const tailOnly = packTailIndices(lines, candidateIndices, limit, true, true);
-  if (tailOnly.indices.length > 0 && tailOnly.indices[0]! <= firstErrorLineIdx) {
+  if (
+    tailOnly.indices.length > 0 &&
+    tailOnly.indices[0]! <= firstErrorLineIdx
+  ) {
     return tailOnly.text;
   }
 
@@ -865,13 +892,14 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
     return compactSingleOversizedErrorLine(
       lines[firstErrorLineIdx]!,
       firstErrorLineIdx,
-      limit,
+      limit
     );
   }
 
   // Early error exists distinct from the tail:
   // Allocate ~28% to the first root-cause/error cluster and ~72% (+ unused head) to tail.
-  const maxSepLen = `\n${formatOmittedLinesMarker(lines.length, true)}\n`.length;
+  const maxSepLen = `\n${formatOmittedLinesMarker(lines.length, true)}\n`
+    .length;
   const usableForSplit = Math.max(0, limit - maxSepLen);
   const headBudget = Math.floor(usableForSplit * 0.28);
 
@@ -882,7 +910,7 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
     const prevIdx = firstErrorLineIdx - 1;
     const leadIfPrev =
       prevIdx > 0 ? formatOmittedLinesMarker(prevIdx, true).length + 1 : 0;
-    const prevLine = prevIdx >= 0 ? lines[prevIdx]! : "";
+    const prevLine = prevIdx >= 0 ? lines[prevIdx]! : '';
     const firstLine = lines[firstErrorLineIdx]!;
     if (
       prevIdx >= 0 &&
@@ -894,7 +922,10 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
 
     for (let pos = firstPosInCandidates; pos < candidateIndices.length; pos++) {
       const idx = candidateIndices[pos]!;
-      if (headIndices.length > 0 && idx > headIndices[headIndices.length - 1]! + 1) {
+      if (
+        headIndices.length > 0 &&
+        idx > headIndices[headIndices.length - 1]! + 1
+      ) {
         break;
       }
       const trial = [...headIndices, idx];
@@ -910,7 +941,9 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
   // When the very first error line alone exceeds headBudget, pack trailing candidates
   // first and donate all unused budget back to head+tail splitting of that oversized line.
   if (headIndices.length === 0) {
-    const remainingCandidates = candidateIndices.filter((idx) => idx > firstErrorLineIdx);
+    const remainingCandidates = candidateIndices.filter(
+      (idx) => idx > firstErrorLineIdx
+    );
     const minHeadReserve = Math.max(40, headBudget);
     const maxTailBudget = Math.max(0, limit - minHeadReserve - maxSepLen);
     const tailPacked = packTailIndices(
@@ -918,20 +951,18 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
       remainingCandidates,
       maxTailBudget,
       false,
-      true,
+      true
     );
     if (tailPacked.indices.length > 0) {
       const omitted = tailPacked.indices[0]! - firstErrorLineIdx - 1;
       const sep =
-        omitted > 0
-          ? `\n${formatOmittedLinesMarker(omitted, true)}\n`
-          : "\n";
+        omitted > 0 ? `\n${formatOmittedLinesMarker(omitted, true)}\n` : '\n';
       const availForFirst = limit - tailPacked.text.length - sep.length;
       if (availForFirst >= 24) {
         const firstRendered = compactSingleOversizedErrorLine(
           lines[firstErrorLineIdx]!,
           firstErrorLineIdx,
-          availForFirst,
+          availForFirst
         );
         const combinedResult = `${firstRendered}${sep}${tailPacked.text}`;
         return combinedResult.length <= limit
@@ -947,7 +978,7 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
       const sep =
         omitted > 0
           ? `\n${formatOmittedLinesMarker(omitted, true)}\n`
-          : "\n... [truncated: folded middle] ...\n";
+          : '\n... [truncated: folded middle] ...\n';
       const avail = limit - sep.length;
       if (avail >= 24) {
         const headShare = Math.max(10, Math.floor(avail * 0.28));
@@ -964,28 +995,28 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
     return compactSingleOversizedErrorLine(
       lines[firstErrorLineIdx]!,
       firstErrorLineIdx,
-      limit,
+      limit
     );
   }
 
   const headText = renderSelectedIndices(lines, headIndices, true, true);
   const headLastIdx = headIndices[headIndices.length - 1]!;
-  const remainingCandidates = candidateIndices.filter((idx) => idx > headLastIdx);
+  const remainingCandidates = candidateIndices.filter(
+    (idx) => idx > headLastIdx
+  );
   const tailBudget = Math.max(0, limit - headText.length - maxSepLen);
   const tailPacked = packTailIndices(
     lines,
     remainingCandidates,
     tailBudget,
     false,
-    true,
+    true
   );
 
   if (tailPacked.indices.length > 0) {
     const omitted = tailPacked.indices[0]! - headLastIdx - 1;
     const sep =
-      omitted > 0
-        ? `\n${formatOmittedLinesMarker(omitted, true)}\n`
-        : "\n";
+      omitted > 0 ? `\n${formatOmittedLinesMarker(omitted, true)}\n` : '\n';
     const combinedResult = `${headText}${sep}${tailPacked.text}`;
     return combinedResult.length <= limit
       ? combinedResult
@@ -996,9 +1027,7 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
     const lastIdx = remainingCandidates[remainingCandidates.length - 1]!;
     const omitted = lastIdx - headLastIdx - 1;
     const sep =
-      omitted > 0
-        ? `\n${formatOmittedLinesMarker(omitted, true)}\n`
-        : "\n";
+      omitted > 0 ? `\n${formatOmittedLinesMarker(omitted, true)}\n` : '\n';
     const availTail = limit - headText.length - sep.length;
     if (availTail > 3) {
       const tailSlice = `...${sliceSafeCharsTail(lines[lastIdx]!, availTail - 3)}`;
@@ -1015,20 +1044,20 @@ function compactLongFailureLines(lines: string[], maxChars: number): string {
 function describeFatalExitCode(exitCode: number | null): string | null {
   switch (exitCode) {
     case 137:
-      return "exit 137 / SIGKILL - possible OOM";
+      return 'exit 137 / SIGKILL - possible OOM';
     case 139:
-      return "exit 139 / SIGSEGV - segmentation fault";
+      return 'exit 139 / SIGSEGV - segmentation fault';
     case 134:
-      return "exit 134 / SIGABRT - process aborted";
+      return 'exit 134 / SIGABRT - process aborted';
     case 0xc0000005:
     case -1073741819:
-      return "exit 0xC0000005 / STATUS_ACCESS_VIOLATION";
+      return 'exit 0xC0000005 / STATUS_ACCESS_VIOLATION';
     case 0xc00000fd:
     case -1073741571:
-      return "exit 0xC00000FD / STATUS_STACK_OVERFLOW";
+      return 'exit 0xC00000FD / STATUS_STACK_OVERFLOW';
     case 0xc0000409:
     case -1073740791:
-      return "exit 0xC0000409 / STATUS_STACK_BUFFER_OVERRUN";
+      return 'exit 0xC0000409 / STATUS_STACK_BUFFER_OVERRUN';
     default:
       return null;
   }
@@ -1036,25 +1065,25 @@ function describeFatalExitCode(exitCode: number | null): string | null {
 
 export function formatExitFailureLabel(
   exitCode: number | null,
-  signal?: NodeJS.Signals | null,
+  signal?: NodeJS.Signals | null
 ): string {
   if (signal) {
     switch (signal) {
-      case "SIGKILL":
-        return "SIGKILL - possible OOM";
-      case "SIGSEGV":
-        return "SIGSEGV - segmentation fault";
-      case "SIGABRT":
-        return "SIGABRT - process aborted";
-      case "SIGTERM":
-        return "SIGTERM";
+      case 'SIGKILL':
+        return 'SIGKILL - possible OOM';
+      case 'SIGSEGV':
+        return 'SIGSEGV - segmentation fault';
+      case 'SIGABRT':
+        return 'SIGABRT - process aborted';
+      case 'SIGTERM':
+        return 'SIGTERM';
       default:
         return String(signal);
     }
   }
   const fatalExit = describeFatalExitCode(exitCode);
   if (fatalExit) return fatalExit;
-  return `exit ${exitCode ?? "err"}`;
+  return `exit ${exitCode ?? 'err'}`;
 }
 
 export interface FormatCompactCommandOutputParams {
@@ -1076,7 +1105,13 @@ export interface CompactCommandOutputMeta {
 }
 
 export interface PreparedCompactCommandOutput {
-  kind: "error" | "timeout" | "pass-empty" | "pass-summary" | "fail-empty" | "fail-lines";
+  kind:
+    | 'error'
+    | 'timeout'
+    | 'pass-empty'
+    | 'pass-summary'
+    | 'fail-empty'
+    | 'fail-lines';
   bodyText: string;
   foldedLines?: string[];
   collapsedLines: number;
@@ -1085,47 +1120,47 @@ export interface PreparedCompactCommandOutput {
 }
 
 export function prepareCompactCommandOutput(
-  params: Omit<FormatCompactCommandOutputParams, "maxChars">,
+  params: Omit<FormatCompactCommandOutputParams, 'maxChars'>
 ): PreparedCompactCommandOutput {
   const out = normalizeTerminalOutput(params.stdout);
   const err = normalizeTerminalOutput(params.stderr);
-  const combined = [out, err].filter(Boolean).join("\n");
+  const combined = [out, err].filter(Boolean).join('\n');
   const rawChars = combined.length;
-  const rawLines = combined ? combined.split("\n").length : 0;
+  const rawLines = combined ? combined.split('\n').length : 0;
 
   if (params.error) {
     return {
-      kind: "error",
       bodyText: `spawn error: ${params.error}`,
       collapsedLines: 0,
-      rawLines,
+      kind: 'error',
       rawChars,
+      rawLines
     };
   }
 
   if (params.timedOut) {
     const tail = getTailLines(combined, 20);
     return {
-      kind: "timeout",
-      bodyText: tail ? `TIMED OUT\n${tail}` : "TIMED OUT (no output)",
+      bodyText: tail ? `TIMED OUT\n${tail}` : 'TIMED OUT (no output)',
       collapsedLines: 0,
-      rawLines,
+      kind: 'timeout',
       rawChars,
+      rawLines
     };
   }
 
   if (params.exitCode === 0) {
     if (!combined) {
       return {
-        kind: "pass-empty",
-        bodyText: "OK",
+        bodyText: 'OK',
         collapsedLines: 0,
-        rawLines: 0,
+        kind: 'pass-empty',
         rawChars: 0,
+        rawLines: 0
       };
     }
     const lines = combined
-      .split("\n")
+      .split('\n')
       .map((l) => l.trim())
       .filter(Boolean);
     const summaryLines = lines.filter((l) => SUMMARY_LINE_PATTERN.test(l));
@@ -1136,131 +1171,134 @@ export function prepareCompactCommandOutput(
           ? lines
           : [lines[lines.length - 1]!];
     return {
-      kind: "pass-summary",
-      bodyText: picked.join(" | "),
+      bodyText: picked.join(' | '),
       collapsedLines: 0,
-      rawLines,
+      kind: 'pass-summary',
       rawChars,
+      rawLines
     };
   }
 
   if (!combined) {
-    const fatalExitLabel = params.signal ? null : describeFatalExitCode(params.exitCode);
+    const fatalExitLabel = params.signal
+      ? null
+      : describeFatalExitCode(params.exitCode);
     const bodyText = params.signal
       ? `Terminated by ${formatExitFailureLabel(params.exitCode, params.signal)}`
       : fatalExitLabel
         ? `Terminated (${fatalExitLabel})`
-        : `Exited with code ${params.exitCode ?? "unknown"}`;
+        : `Exited with code ${params.exitCode ?? 'unknown'}`;
     return {
-      kind: "fail-empty",
       bodyText,
       collapsedLines: 0,
-      rawLines: 0,
+      kind: 'fail-empty',
       rawChars: 0,
+      rawLines: 0
     };
   }
 
-  const splitLines = combined.split("\n");
+  const splitLines = combined.split('\n');
   const filteredLines = splitLines.filter((line) => !isFailureNoiseLine(line));
   const cleanedLines = filteredLines.length > 0 ? filteredLines : splitLines;
 
-  const { lines: foldedLines, collapsedLines } = foldGreenBuildPhaseLines(cleanedLines);
+  const { lines: foldedLines, collapsedLines } =
+    foldGreenBuildPhaseLines(cleanedLines);
   return {
-    kind: "fail-lines",
-    bodyText: foldedLines.join("\n"),
-    foldedLines,
+    bodyText: foldedLines.join('\n'),
     collapsedLines,
-    rawLines,
+    foldedLines,
+    kind: 'fail-lines',
     rawChars,
+    rawLines
   };
 }
 
 export function renderPreparedCompactCommandOutput(
   prepared: PreparedCompactCommandOutput,
-  maxChars: number,
+  maxChars: number
 ): CompactCommandOutputMeta {
-  if (prepared.kind === "error" || prepared.kind === "fail-empty") {
+  if (prepared.kind === 'error' || prepared.kind === 'fail-empty') {
     const text = truncateWithNotice(prepared.bodyText, maxChars);
     return {
-      text,
       collapsedLines: 0,
-      truncated: text !== prepared.bodyText,
-      rawLines: prepared.rawLines,
       rawChars: prepared.rawChars,
+      rawLines: prepared.rawLines,
+      text,
+      truncated: text !== prepared.bodyText
     };
   }
 
-  if (prepared.kind === "timeout") {
+  if (prepared.kind === 'timeout') {
     const text = truncateHeadTailWithNotice(prepared.bodyText, maxChars);
     return {
-      text,
       collapsedLines: 0,
-      truncated: text !== prepared.bodyText || prepared.rawLines > 20,
-      rawLines: prepared.rawLines,
       rawChars: prepared.rawChars,
+      rawLines: prepared.rawLines,
+      text,
+      truncated: text !== prepared.bodyText || prepared.rawLines > 20
     };
   }
 
-  if (prepared.kind === "pass-empty") {
+  if (prepared.kind === 'pass-empty') {
     const text = truncateWithNotice(prepared.bodyText, maxChars);
     return {
-      text,
       collapsedLines: 0,
-      truncated: text !== prepared.bodyText,
-      rawLines: 0,
       rawChars: 0,
+      rawLines: 0,
+      text,
+      truncated: text !== prepared.bodyText
     };
   }
 
-  if (prepared.kind === "pass-summary") {
+  if (prepared.kind === 'pass-summary') {
     const cap = Math.min(maxChars, 320);
     const text = truncateWithNotice(prepared.bodyText, cap);
     return {
-      text,
       collapsedLines: 0,
-      truncated: text !== prepared.bodyText,
-      rawLines: prepared.rawLines,
       rawChars: prepared.rawChars,
+      rawLines: prepared.rawLines,
+      text,
+      truncated: text !== prepared.bodyText
     };
   }
 
   if (prepared.bodyText.length <= maxChars) {
     return {
-      text: prepared.bodyText,
       collapsedLines: prepared.collapsedLines,
-      truncated: false,
-      rawLines: prepared.rawLines,
       rawChars: prepared.rawChars,
+      rawLines: prepared.rawLines,
+      text: prepared.bodyText,
+      truncated: false
     };
   }
 
   const text = compactLongFailureLines(prepared.foldedLines ?? [], maxChars);
   return {
-    text,
     collapsedLines: prepared.collapsedLines,
-    truncated: true,
-    rawLines: prepared.rawLines,
     rawChars: prepared.rawChars,
+    rawLines: prepared.rawLines,
+    text,
+    truncated: true
   };
 }
 
 export function formatCompactCommandOutputWithMeta(
-  params: FormatCompactCommandOutputParams,
+  params: FormatCompactCommandOutputParams
 ): CompactCommandOutputMeta {
   return renderPreparedCompactCommandOutput(
     prepareCompactCommandOutput(params),
-    params.maxChars,
+    params.maxChars
   );
 }
 
 export function formatCompactCommandOutput(
-  params: FormatCompactCommandOutputParams,
+  params: FormatCompactCommandOutputParams
 ): string {
   return formatCompactCommandOutputWithMeta(params).text;
 }
 
 function getTailLines(text: string, count: number): string {
-  if (!text) return "";
-  const lines = text.split("\n");
-  return lines.slice(-count).join("\n");
+  if (!text) return '';
+  const lines = text.split('\n');
+  return lines.slice(-count).join('\n');
 }

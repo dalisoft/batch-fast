@@ -1,13 +1,12 @@
-import fs from "node:fs";
-import { promises as fsp } from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { MCP_CALL_BUDGET_SEC } from "./exec-utils.js";
-import { DEFAULT_INLINE_MAX_BYTES } from "./output-filter.js";
+import fs, { promises as fsp } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { MCP_CALL_BUDGET_SEC } from './exec-utils.js';
+import { DEFAULT_INLINE_MAX_BYTES } from './output-filter.js';
 
-export type HostSurface = "cli" | "desktop" | "ide" | "unknown";
-export type EditsFormatMode = "auto" | "array" | "string";
-export type ResolvedEditsFormat = "array" | "string";
+export type HostSurface = 'cli' | 'desktop' | 'ide' | 'unknown';
+export type EditsFormatMode = 'auto' | 'array' | 'string';
+export type ResolvedEditsFormat = 'array' | 'string';
 
 export interface McpClientInfoSignal {
   name?: unknown;
@@ -31,12 +30,12 @@ export interface HostIdentity {
   surface: HostSurface;
   version: string | null;
   source:
-    | "override"
-    | "mcp:client-info"
-    | "hook:path"
-    | "env:ls-version"
-    | "env:app-data-dir"
-    | "unknown";
+    | 'override'
+    | 'mcp:client-info'
+    | 'hook:path'
+    | 'env:ls-version'
+    | 'env:app-data-dir'
+    | 'unknown';
   rawClientName?: string;
   rawClientVersion?: string;
   modelName?: string;
@@ -59,10 +58,10 @@ export interface ResolvedHostCompat {
   identity: HostIdentity;
   editsFormat: ResolvedEditsFormat;
   editsFormatSource:
-    | "env-override"
-    | "config-override"
-    | "compat-rule"
-    | "token-saving-default";
+    | 'env-override'
+    | 'config-override'
+    | 'compat-rule'
+    | 'token-saving-default';
   callBudgetSec: number;
   inlineMaxBytes: number;
   matchedRuleIds: string[];
@@ -79,19 +78,19 @@ export interface ResolvedHostCompat {
  */
 export const HOST_COMPAT_RULES: readonly HostCompatRule[] = [
   {
-    id: "agy-cli-1.5-call-mcp-tool-empty-edits",
-    surface: "cli",
-    minVersion: "1.5.0",
+    editsFormat: 'string',
+    id: 'agy-cli-1.5-call-mcp-tool-empty-edits',
     // Antigravity CLI >= 1.5.8 supports `"eager": true` in mcp_config.json,
     // which registers typed native mcp_agy-fast_fast_* tools and bypasses
     // lazy call_mcp_tool altogether (keeping token-saving native array edits).
     // Pre-eager CLI 1.5.0-1.5.7 keeps the JSON-string workaround automatically;
     // any lazy/custom setup can still opt in via AGY_FAST_EDITS_FORMAT=string.
-    maxVersionExclusive: "1.5.8",
-    editsFormat: "string",
+    maxVersionExclusive: '1.5.8',
+    minVersion: '1.5.0',
     reason:
-      "Pre-eager Antigravity CLI 1.5.0-1.5.7 loads tools lazily via call_mcp_tool where long native edits arrays can drop to []; JSON array string avoids payload loss",
-  },
+      'Pre-eager Antigravity CLI 1.5.0-1.5.7 loads tools lazily via call_mcp_tool where long native edits arrays can drop to []; JSON array string avoids payload loss',
+    surface: 'cli'
+  }
 ];
 
 interface ParsedHostSemver {
@@ -104,7 +103,7 @@ interface ParsedHostSemver {
 function parseHostSemverParts(raw: string): ParsedHostSemver | null {
   const m =
     /(?:^|[^0-9.])v?(\d+)\.(\d+)\.(\d+)(?:\.\d+)?(?:-([0-9A-Za-z.-]+))?(?:$|[^0-9.])/.exec(
-      raw.trim(),
+      raw.trim()
     );
   if (!m) return null;
   const major = Number.parseInt(m[1]!, 10);
@@ -138,8 +137,8 @@ export function formatHostSemver(tuple: [number, number, number]): string {
 }
 
 function comparePrerelease(a: string, b: string): number {
-  const aParts = a.split(".");
-  const bParts = b.split(".");
+  const aParts = a.split('.');
+  const bParts = b.split('.');
   const len = Math.max(aParts.length, bParts.length);
   for (let i = 0; i < len; i++) {
     const ai = aParts[i];
@@ -175,22 +174,26 @@ export function compareHostSemver(a: string, b: string): number {
 }
 
 export function parseEditsFormatMode(raw: unknown): EditsFormatMode | null {
-  if (typeof raw !== "string") return null;
+  if (typeof raw !== 'string') return null;
   const v = raw.trim().toLowerCase();
-  if (v === "auto" || v === "array" || v === "string") return v;
+  if (v === 'auto' || v === 'array' || v === 'string') return v;
   return null;
 }
 
 export function parseHostOverride(
-  raw: unknown,
+  raw: unknown
 ): { surface: HostSurface; version: string | null } | null {
-  if (typeof raw !== "string") return null;
+  if (typeof raw !== 'string') return null;
   const trimmed = raw.trim().toLowerCase();
   if (!trimmed) return null;
-  const m = /^(cli|desktop|app|antigravity|ide|unknown)(?:[@\-/\s](.+))?$/.exec(trimmed);
+  const m = /^(cli|desktop|app|antigravity|ide|unknown)(?:[@\-/\s](.+))?$/.exec(
+    trimmed
+  );
   if (!m) return null;
   const surface: HostSurface =
-    m[1] === "app" || m[1] === "antigravity" ? "desktop" : (m[1] as HostSurface);
+    m[1] === 'app' || m[1] === 'antigravity'
+      ? 'desktop'
+      : (m[1] as HostSurface);
   if (m[2] !== undefined) {
     const parts = parseHostSemverParts(m[2]);
     if (!parts) return null;
@@ -203,48 +206,50 @@ const EXPLICIT_THIRD_PARTY_CLIENT_RE =
   /^(?:claude(?:[-_\s]|$)|cursor(?:[-_\s]|$)|windsurf(?:[-_\s]|$)|vscode(?:[-_\s]|$)|visual[\s_-]+studio[\s_-]+code|codex(?:[-_\s]|$)|chatgpt(?:[-_\s]|$)|pi(?:[-_\s]|$)|zed(?:[-_\s]|$)|cline(?:[-_\s]|$)|roo[-_\s]?code|continue(?:[-_\s]|$)|opencode(?:[-_\s]|$)|aider(?:[-_\s]|$)|goose(?:[-_\s]|$)|jetbrains(?:[-_\s]|$)|neovim(?:[-_\s]|$)|nvim(?:[-_\s]|$)|emacs(?:[-_\s]|$)|mcp[-_\s]?inspector(?:[-_\s]|$))/i;
 
 function isExplicitThirdPartyClient(rawName: unknown): boolean {
-  if (typeof rawName !== "string") return false;
+  if (typeof rawName !== 'string') return false;
   return EXPLICIT_THIRD_PARTY_CLIENT_RE.test(rawName.trim());
 }
 
 function parseSurfaceFromClientName(rawName: unknown): HostSurface | null {
-  if (typeof rawName !== "string") return null;
+  if (typeof rawName !== 'string') return null;
   const s = rawName.trim().toLowerCase();
-  if (!s || s.startsWith("agy-fast")) return null;
+  if (!s || s.startsWith('agy-fast')) return null;
   if (
     /^(?:google[-_\s]?)?antigravity[-_\s]?cli$/.test(s) ||
     /^agy(?:[-_\s]?cli)?$/.test(s)
   ) {
-    return "cli";
+    return 'cli';
   }
   if (/^(?:google[-_\s]?)?antigravity[-_\s]?ide$/.test(s)) {
-    return "ide";
+    return 'ide';
   }
-  if (/^(?:google[-_\s]?)?antigravity(?:[-_\s]?(?:2\.0|app|desktop))?$/.test(s)) {
-    return "desktop";
+  if (
+    /^(?:google[-_\s]?)?antigravity(?:[-_\s]?(?:2\.0|app|desktop))?$/.test(s)
+  ) {
+    return 'desktop';
   }
   return null;
 }
 
 function parseLsVersion(
-  raw: unknown,
+  raw: unknown
 ): { surface: HostSurface | null; version: string | null } | null {
-  if (typeof raw !== "string") return null;
+  if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
   const parts = parseHostSemverParts(trimmed);
   const version = parts ? formatHostSemverParts(parts) : null;
   if (/^(?:antigravity[-_\s]?)?cli(?:[-_/@\s]|$)/i.test(trimmed)) {
-    return { surface: "cli", version };
+    return { surface: 'cli', version };
   }
   if (/^(?:antigravity[-_\s]?)?ide(?:[-_/@\s]|$)/i.test(trimmed)) {
-    return { surface: "ide", version };
+    return { surface: 'ide', version };
   }
   if (/^(?:antigravity[-_\s]?)?(?:desktop|app)(?:[-_/@\s]|$)/i.test(trimmed)) {
-    return { surface: "desktop", version };
+    return { surface: 'desktop', version };
   }
   if (/^antigravity(?:[-_/@\s]|$)/i.test(trimmed)) {
-    return { surface: "desktop", version };
+    return { surface: 'desktop', version };
   }
   if (version) {
     return { surface: null, version };
@@ -254,30 +259,30 @@ function parseLsVersion(
 
 function parseSurfaceFromPath(
   rawPath: unknown,
-  allowTrailingAppDir = false,
+  allowTrailingAppDir = false
 ): HostSurface | null {
-  if (typeof rawPath !== "string" || !rawPath.trim()) return null;
+  if (typeof rawPath !== 'string' || !rawPath.trim()) return null;
   const segs = rawPath
     .trim()
-    .replace(/\\/g, "/")
-    .split("/")
+    .replace(/\\/g, '/')
+    .split('/')
     .filter(Boolean)
     .map((s) => s.toLowerCase());
   // Highest confidence: official ~/.gemini/<product>/ directory convention
   for (let i = 0; i < segs.length - 1; i++) {
-    if (segs[i] !== ".gemini") continue;
+    if (segs[i] !== '.gemini') continue;
     const next = segs[i + 1];
-    if (next === "antigravity-cli") return "cli";
-    if (next === "antigravity-ide") return "ide";
-    if (next === "antigravity") return "desktop";
+    if (next === 'antigravity-cli') return 'cli';
+    if (next === 'antigravity-ide') return 'ide';
+    if (next === 'antigravity') return 'desktop';
   }
   // Fallback for explicit app-data dirs (ANTIGRAVITY_APP_DATA_DIR only): inspect trailing segment only
   // so arbitrary workspace folders named antigravity / antigravity-cli / antigravity-ide never misfire.
   if (allowTrailingAppDir && segs.length > 0) {
     const tail = segs[segs.length - 1];
-    if (tail === "antigravity-cli") return "cli";
-    if (tail === "antigravity-ide") return "ide";
-    if (tail === "antigravity") return "desktop";
+    if (tail === 'antigravity-cli') return 'cli';
+    if (tail === 'antigravity-ide') return 'ide';
+    if (tail === 'antigravity') return 'desktop';
   }
   return null;
 }
@@ -285,27 +290,29 @@ function parseSurfaceFromPath(
 export function detectHostIdentity(signals: HostSignals = {}): HostIdentity {
   const env = signals.env ?? process.env;
   const rawClientName =
-    typeof signals.clientInfo?.name === "string" && signals.clientInfo.name.trim()
+    typeof signals.clientInfo?.name === 'string' &&
+    signals.clientInfo.name.trim()
       ? signals.clientInfo.name.trim()
       : undefined;
   const rawClientVersion =
-    typeof signals.clientInfo?.version === "string" && signals.clientInfo.version.trim()
+    typeof signals.clientInfo?.version === 'string' &&
+    signals.clientInfo.version.trim()
       ? signals.clientInfo.version.trim()
       : undefined;
   const modelName =
-    typeof signals.modelName === "string" && signals.modelName.trim()
+    typeof signals.modelName === 'string' && signals.modelName.trim()
       ? signals.modelName.trim()
       : undefined;
 
   const override = parseHostOverride(env.AGY_FAST_HOST);
   if (override) {
     return {
-      surface: override.surface,
-      version: override.version,
-      source: "override",
+      modelName,
       rawClientName,
       rawClientVersion,
-      modelName,
+      source: 'override',
+      surface: override.surface,
+      version: override.version
     };
   }
 
@@ -313,41 +320,48 @@ export function detectHostIdentity(signals: HostSignals = {}): HostIdentity {
   // must not inherit ambient ANTIGRAVITY_LS_VERSION / ANTIGRAVITY_APP_DATA_DIR env vars.
   if (isExplicitThirdPartyClient(rawClientName)) {
     return {
-      surface: "unknown",
-      version: null,
-      source: "mcp:client-info",
+      modelName,
       rawClientName,
       rawClientVersion,
-      modelName,
+      source: 'mcp:client-info',
+      surface: 'unknown',
+      version: null
     };
   }
 
   const clientSurface = parseSurfaceFromClientName(rawClientName);
   const clientVerParts =
-    clientSurface && rawClientVersion ? parseHostSemverParts(rawClientVersion) : null;
-  const clientVersion = clientVerParts ? formatHostSemverParts(clientVerParts) : null;
+    clientSurface && rawClientVersion
+      ? parseHostSemverParts(rawClientVersion)
+      : null;
+  const clientVersion = clientVerParts
+    ? formatHostSemverParts(clientVerParts)
+    : null;
 
   const hookSurface =
     parseSurfaceFromPath(signals.transcriptPath) ??
     parseSurfaceFromPath(signals.artifactDirectoryPath);
   const lsInfo = parseLsVersion(env.ANTIGRAVITY_LS_VERSION);
-  const appDataSurface = parseSurfaceFromPath(env.ANTIGRAVITY_APP_DATA_DIR, true);
+  const appDataSurface = parseSurfaceFromPath(
+    env.ANTIGRAVITY_APP_DATA_DIR,
+    true
+  );
 
-  let surface: HostSurface = "unknown";
-  let source: HostIdentity["source"] = "unknown";
+  let surface: HostSurface = 'unknown';
+  let source: HostIdentity['source'] = 'unknown';
 
   if (clientSurface) {
     surface = clientSurface;
-    source = "mcp:client-info";
+    source = 'mcp:client-info';
   } else if (hookSurface) {
     surface = hookSurface;
-    source = "hook:path";
+    source = 'hook:path';
   } else if (lsInfo?.surface) {
     surface = lsInfo.surface;
-    source = "env:ls-version";
+    source = 'env:ls-version';
   } else if (appDataSurface) {
     surface = appDataSurface;
-    source = "env:app-data-dir";
+    source = 'env:app-data-dir';
   }
 
   // Only adopt a version from a source that matches (or does not conflict with) the active surface.
@@ -355,7 +369,7 @@ export function detectHostIdentity(signals: HostSignals = {}): HostIdentity {
   if (clientSurface === surface && clientVersion) {
     version = clientVersion;
   } else if (
-    surface !== "unknown" &&
+    surface !== 'unknown' &&
     lsInfo?.version &&
     (lsInfo.surface === null || lsInfo.surface === surface)
   ) {
@@ -363,16 +377,19 @@ export function detectHostIdentity(signals: HostSignals = {}): HostIdentity {
   }
 
   return {
-    surface,
-    version,
-    source,
+    modelName,
     rawClientName,
     rawClientVersion,
-    modelName,
+    source,
+    surface,
+    version
   };
 }
 
-function ruleMatchesIdentity(rule: HostCompatRule, identity: HostIdentity): boolean {
+function ruleMatchesIdentity(
+  rule: HostCompatRule,
+  identity: HostIdentity
+): boolean {
   if (rule.surface !== identity.surface) return false;
   if (rule.minVersion !== undefined || rule.maxVersionExclusive !== undefined) {
     if (!identity.version) return false;
@@ -394,7 +411,7 @@ function ruleMatchesIdentity(rule: HostCompatRule, identity: HostIdentity): bool
 
 export function resolveHostCompat(
   signals: HostSignals = {},
-  rules: readonly HostCompatRule[] = HOST_COMPAT_RULES,
+  rules: readonly HostCompatRule[] = HOST_COMPAT_RULES
 ): ResolvedHostCompat {
   const env = signals.env ?? process.env;
   const identity = detectHostIdentity(signals);
@@ -417,38 +434,44 @@ export function resolveHostCompat(
   const envMode = parseEditsFormatMode(env.AGY_FAST_EDITS_FORMAT);
   const cfgMode = parseEditsFormatMode(signals.configEditsFormat);
 
-  let editsFormat: ResolvedEditsFormat = "array";
-  let editsFormatSource: ResolvedHostCompat["editsFormatSource"] = "token-saving-default";
+  let editsFormat: ResolvedEditsFormat = 'array';
+  let editsFormatSource: ResolvedHostCompat['editsFormatSource'] =
+    'token-saving-default';
   let reason =
     reasons[0] ??
-    "Defaulting to native array edits for lower output token usage (~2.6-3.3x cheaper than double-escaped JSON strings)";
+    'Defaulting to native array edits for lower output token usage (~2.6-3.3x cheaper than double-escaped JSON strings)';
 
-  if (envMode === "array" || envMode === "string") {
+  if (envMode === 'array' || envMode === 'string') {
     editsFormat = envMode;
-    editsFormatSource = "env-override";
+    editsFormatSource = 'env-override';
     reason = `Forced by AGY_FAST_EDITS_FORMAT=${envMode}`;
-  } else if (envMode !== "auto" && (cfgMode === "array" || cfgMode === "string")) {
+  } else if (
+    envMode !== 'auto' &&
+    (cfgMode === 'array' || cfgMode === 'string')
+  ) {
     editsFormat = cfgMode;
-    editsFormatSource = "config-override";
+    editsFormatSource = 'config-override';
     reason = `Configured in agy-fast config.json (editsFormat=${cfgMode})`;
   } else if (ruleEditsFormat !== undefined) {
     editsFormat = ruleEditsFormat;
-    editsFormatSource = "compat-rule";
+    editsFormatSource = 'compat-rule';
   }
 
   return {
-    identity,
+    callBudgetSec,
     editsFormat,
     editsFormatSource,
-    callBudgetSec,
+    identity,
     inlineMaxBytes,
     matchedRuleIds,
-    reason,
+    reason
   };
 }
 
 export function formatHostLabel(identity: HostIdentity): string {
-  return identity.version ? `${identity.surface}@${identity.version}` : identity.surface;
+  return identity.version
+    ? `${identity.surface}@${identity.version}`
+    : identity.surface;
 }
 
 /**
@@ -456,9 +479,9 @@ export function formatHostLabel(identity: HostIdentity): string {
  * compatibility workaround is active (0 extra bytes/tokens on unaffected hosts).
  */
 export function formatSessionStartCompatNotice(
-  compat: ResolvedHostCompat,
+  compat: ResolvedHostCompat
 ): string | null {
-  if (compat.editsFormat !== "string") return null;
+  if (compat.editsFormat !== 'string') return null;
   const hostLabel = formatHostLabel(compat.identity);
   return `[agy-fast compat] host=${hostLabel} | apply_edits.edits (lazy call_mcp_tool mode): pass as JSON array string (not native array) to avoid call_mcp_tool [] drops.`;
 }
@@ -466,7 +489,8 @@ export function formatSessionStartCompatNotice(
 export function formatHostSummary(compat: ResolvedHostCompat): string {
   const hostLabel = formatHostLabel(compat.identity);
   const detail =
-    compat.editsFormatSource === "compat-rule" && compat.matchedRuleIds.length > 0
+    compat.editsFormatSource === 'compat-rule' &&
+    compat.matchedRuleIds.length > 0
       ? `rule: ${compat.matchedRuleIds[0]}`
       : compat.editsFormatSource;
   return `${hostLabel} -> apply_edits.edits=${compat.editsFormat} (${detail})`;
@@ -475,18 +499,20 @@ export function formatHostSummary(compat: ResolvedHostCompat): string {
 function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   const custom = env.AGY_FAST_CACHE_DIR?.trim();
   const home =
-    process.platform === "win32"
+    process.platform === 'win32'
       ? env.USERPROFILE || env.HOME || os.homedir()
       : env.HOME || env.USERPROFILE || os.homedir();
-  const cacheDir = custom ? path.resolve(custom) : path.join(home, ".gemini", "cache", "agy-fast");
-  return path.join(cacheDir, "config.json");
+  const cacheDir = custom
+    ? path.resolve(custom)
+    : path.join(home, '.gemini', 'cache', 'agy-fast');
+  return path.join(cacheDir, 'config.json');
 }
 
 export function readSavedEditsFormatSync(
-  env: NodeJS.ProcessEnv = process.env,
+  env: NodeJS.ProcessEnv = process.env
 ): EditsFormatMode | undefined {
   try {
-    const raw = fs.readFileSync(getConfigPath(env), "utf8");
+    const raw = fs.readFileSync(getConfigPath(env), 'utf8');
     const parsed = JSON.parse(raw) as { editsFormat?: unknown };
     return parseEditsFormatMode(parsed?.editsFormat) ?? undefined;
   } catch {
@@ -495,10 +521,10 @@ export function readSavedEditsFormatSync(
 }
 
 export async function readSavedEditsFormat(
-  env: NodeJS.ProcessEnv = process.env,
+  env: NodeJS.ProcessEnv = process.env
 ): Promise<EditsFormatMode | undefined> {
   try {
-    const raw = await fsp.readFile(getConfigPath(env), "utf8");
+    const raw = await fsp.readFile(getConfigPath(env), 'utf8');
     const parsed = JSON.parse(raw) as { editsFormat?: unknown };
     return parseEditsFormatMode(parsed?.editsFormat) ?? undefined;
   } catch {

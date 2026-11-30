@@ -1,10 +1,10 @@
-import crypto from "node:crypto";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { sliceUtf8Bytes } from "./output-filter.js";
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { sliceUtf8Bytes } from './output-filter.js';
 
-export type SpillToolName = "run_checks" | "apply_edits" | "batch_search";
+export type SpillToolName = 'run_checks' | 'apply_edits' | 'batch_search';
 
 export const SPILL_MAX_FILE_BYTES = 2 * 1024 * 1024;
 export const SPILL_MAX_FILES = 20;
@@ -17,16 +17,16 @@ export const SPILL_MAX_FOOTER_SHARE = 0.35;
 /** Strictly linear O(N) filename matcher for rotation (skips unrelated files). */
 export const SPILL_FILENAME_RE = /^spill-\d+-[a-z0-9_-]+-[0-9a-f]+\.txt$/;
 
-const DISABLED_VALUES = new Set(["0", "off", "false", "no"]);
+const DISABLED_VALUES = new Set(['0', 'off', 'false', 'no']);
 
 function getEnvValue(
   env: NodeJS.ProcessEnv,
   key: string,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = process.platform
 ): string | undefined {
   const direct = env[key];
   if (direct !== undefined) return direct;
-  if (platform === "win32") {
+  if (platform === 'win32') {
     const lower = key.toLowerCase();
     for (const [k, v] of Object.entries(env)) {
       if (k.toLowerCase() === lower) return v;
@@ -37,25 +37,27 @@ function getEnvValue(
 
 export function isSpillEnabled(
   env: NodeJS.ProcessEnv = process.env,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = process.platform
 ): boolean {
-  const raw = getEnvValue(env, "AGY_FAST_SPILL", platform)?.trim().toLowerCase();
+  const raw = getEnvValue(env, 'AGY_FAST_SPILL', platform)
+    ?.trim()
+    .toLowerCase();
   if (!raw) return true;
   return !DISABLED_VALUES.has(raw);
 }
 
 function getPrivateHomeDir(
   env: NodeJS.ProcessEnv = process.env,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = process.platform
 ): string | null {
-  if (platform === "win32") {
-    const userProfile = getEnvValue(env, "USERPROFILE", platform)?.trim();
+  if (platform === 'win32') {
+    const userProfile = getEnvValue(env, 'USERPROFILE', platform)?.trim();
     if (userProfile) return userProfile;
-    const drive = getEnvValue(env, "HOMEDRIVE", platform);
-    const homePath = getEnvValue(env, "HOMEPATH", platform);
-    const driveHome = drive && homePath ? `${drive}${homePath}`.trim() : "";
+    const drive = getEnvValue(env, 'HOMEDRIVE', platform);
+    const homePath = getEnvValue(env, 'HOMEPATH', platform);
+    const driveHome = drive && homePath ? `${drive}${homePath}`.trim() : '';
     if (driveHome) return driveHome;
-    const home = getEnvValue(env, "HOME", platform)?.trim();
+    const home = getEnvValue(env, 'HOME', platform)?.trim();
     if (home) return home;
   } else {
     const home = env.HOME?.trim() || env.USERPROFILE?.trim();
@@ -77,43 +79,47 @@ interface ResolvedSpillPaths {
 }
 
 function hasUnsafeControlChars(p: string): boolean {
-  return p.includes("\n") || p.includes("\r") || p.includes("\0");
+  return p.includes('\n') || p.includes('\r') || p.includes('\0');
 }
 
 function resolveSpillPaths(
   env: NodeJS.ProcessEnv = process.env,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = process.platform
 ): ResolvedSpillPaths | null {
-  const customCache = getEnvValue(env, "AGY_FAST_CACHE_DIR", platform)?.trim();
+  const customCache = getEnvValue(env, 'AGY_FAST_CACHE_DIR', platform)?.trim();
   if (customCache) {
     if (hasUnsafeControlChars(customCache)) return null;
     const cacheDir = path.resolve(customCache);
-    const spillDir = path.join(cacheDir, "spills");
+    const spillDir = path.join(cacheDir, 'spills');
     return { cacheDir, spillDir, strictDirs: [cacheDir, spillDir] };
   }
 
-  const geminiHome = getEnvValue(env, "GEMINI_HOME", platform)?.trim();
+  const geminiHome = getEnvValue(env, 'GEMINI_HOME', platform)?.trim();
   if (geminiHome) {
     if (hasUnsafeControlChars(geminiHome)) return null;
     const base = path.resolve(geminiHome);
-    const cacheParent = path.join(base, "cache");
-    const cacheDir = path.join(cacheParent, "agy-fast");
-    const spillDir = path.join(cacheDir, "spills");
-    return { cacheDir, spillDir, strictDirs: [base, cacheParent, cacheDir, spillDir] };
+    const cacheParent = path.join(base, 'cache');
+    const cacheDir = path.join(cacheParent, 'agy-fast');
+    const spillDir = path.join(cacheDir, 'spills');
+    return {
+      cacheDir,
+      spillDir,
+      strictDirs: [base, cacheParent, cacheDir, spillDir]
+    };
   }
 
   const home = getPrivateHomeDir(env, platform);
   if (!home || hasUnsafeControlChars(home)) return null;
-  const base = path.join(path.resolve(home), ".gemini");
-  const cacheParent = path.join(base, "cache");
-  const cacheDir = path.join(cacheParent, "agy-fast");
-  const spillDir = path.join(cacheDir, "spills");
+  const base = path.join(path.resolve(home), '.gemini');
+  const cacheParent = path.join(base, 'cache');
+  const cacheDir = path.join(cacheParent, 'agy-fast');
+  const spillDir = path.join(cacheDir, 'spills');
   return { cacheDir, spillDir, strictDirs: [cacheParent, cacheDir, spillDir] };
 }
 
 export function resolveSpillDir(
   env: NodeJS.ProcessEnv = process.env,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = process.platform
 ): string | null {
   return resolveSpillPaths(env, platform)?.spillDir ?? null;
 }
@@ -125,7 +131,10 @@ export function formatSpillByteSize(bytes: number): string {
   return `${(safe / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function formatSpillFooter(filePath: string, byteLength: number): string {
+export function formatSpillFooter(
+  filePath: string,
+  byteLength: number
+): string {
   return `\n... [Full output saved: ${filePath} (${formatSpillByteSize(byteLength)}); inspect with read_file(StartLine, EndLine) or batch_search]`;
 }
 
@@ -138,44 +147,55 @@ export interface CappedSpillPayload {
 
 export function capSpillContent(
   rawContent: string,
-  maxBytes = SPILL_MAX_FILE_BYTES,
+  maxBytes = SPILL_MAX_FILE_BYTES
 ): CappedSpillPayload {
-  const limit = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.trunc(maxBytes) : SPILL_MAX_FILE_BYTES;
-  const originalBytes = Buffer.byteLength(rawContent, "utf8");
+  const limit =
+    Number.isFinite(maxBytes) && maxBytes > 0
+      ? Math.trunc(maxBytes)
+      : SPILL_MAX_FILE_BYTES;
+  const originalBytes = Buffer.byteLength(rawContent, 'utf8');
   if (originalBytes <= limit) {
-    return { payload: rawContent, bytes: originalBytes, originalBytes, capped: false };
+    return {
+      bytes: originalBytes,
+      capped: false,
+      originalBytes,
+      payload: rawContent
+    };
   }
   const capNote = `\n... [spill capped at 2 MiB; original ${originalBytes} bytes]\n`;
-  const noteBytes = Buffer.byteLength(capNote, "utf8");
+  const noteBytes = Buffer.byteLength(capNote, 'utf8');
   if (limit <= noteBytes) {
     const sliced = sliceUtf8Bytes(rawContent, limit);
     return {
-      payload: sliced,
-      bytes: Buffer.byteLength(sliced, "utf8"),
-      originalBytes,
+      bytes: Buffer.byteLength(sliced, 'utf8'),
       capped: true,
+      originalBytes,
+      payload: sliced
     };
   }
   const sliced = sliceUtf8Bytes(rawContent, limit - noteBytes);
   const payload = `${sliced}${capNote}`;
   return {
-    payload,
-    bytes: Buffer.byteLength(payload, "utf8"),
-    originalBytes,
+    bytes: Buffer.byteLength(payload, 'utf8'),
     capped: true,
+    originalBytes,
+    payload
   };
 }
 
-function isOwnedByCurrentUser(st: fs.Stats, platform: NodeJS.Platform): boolean {
-  if (platform === "win32") return true;
-  if (typeof process.getuid !== "function") return true;
+function isOwnedByCurrentUser(
+  st: fs.Stats,
+  platform: NodeJS.Platform
+): boolean {
+  if (platform === 'win32') return true;
+  if (typeof process.getuid !== 'function') return true;
   return st.uid === process.getuid();
 }
 
 function verifyRealDir(
   dirPath: string,
   platform: NodeJS.Platform,
-  checkOwner: boolean,
+  checkOwner: boolean
 ): boolean {
   try {
     const st = fs.lstatSync(dirPath);
@@ -189,7 +209,7 @@ function verifyRealDir(
 
 function ensureSafeSpillDir(
   paths: ResolvedSpillPaths,
-  platform: NodeJS.Platform,
+  platform: NodeJS.Platform
 ): string | null {
   const { cacheDir, spillDir, strictDirs } = paths;
   const strictSet = new Set(strictDirs);
@@ -202,7 +222,7 @@ function ensureSafeSpillDir(
       if (!isOwnedByCurrentUser(st, platform)) return null;
     } catch (err) {
       const code = (err as NodeJS.ErrnoException)?.code;
-      if (code !== "ENOENT") return null;
+      if (code !== 'ENOENT') return null;
     }
   }
 
@@ -213,7 +233,11 @@ function ensureSafeSpillDir(
     try {
       const st = fs.lstatSync(cur);
       if (strictSet.has(cur)) {
-        if (st.isSymbolicLink() || !st.isDirectory() || !isOwnedByCurrentUser(st, platform)) {
+        if (
+          st.isSymbolicLink() ||
+          !st.isDirectory() ||
+          !isOwnedByCurrentUser(st, platform)
+        ) {
           return null;
         }
       } else {
@@ -224,7 +248,7 @@ function ensureSafeSpillDir(
       break;
     } catch (err) {
       const code = (err as NodeJS.ErrnoException)?.code;
-      if (code !== "ENOENT") return null;
+      if (code !== 'ENOENT') return null;
       missing.push(cur);
       const parent = path.dirname(cur);
       if (parent === cur) return null;
@@ -238,10 +262,10 @@ function ensureSafeSpillDir(
       fs.mkdirSync(dir, { mode: 0o700 });
     } catch (err) {
       const code = (err as NodeJS.ErrnoException)?.code;
-      if (code !== "EEXIST") return null;
+      if (code !== 'EEXIST') return null;
     }
     if (!verifyRealDir(dir, platform, true)) return null;
-    if (platform !== "win32") {
+    if (platform !== 'win32') {
       try {
         fs.chmodSync(dir, 0o700);
       } catch {
@@ -254,7 +278,7 @@ function ensureSafeSpillDir(
   for (const dir of strictDirs) {
     if (!verifyRealDir(dir, platform, true)) return null;
   }
-  if (platform !== "win32") {
+  if (platform !== 'win32') {
     try {
       fs.chmodSync(spillDir, 0o700);
     } catch {
@@ -266,7 +290,10 @@ function ensureSafeSpillDir(
   try {
     const realCache = fs.realpathSync(cacheDir);
     const realSpill = fs.realpathSync(spillDir);
-    if (path.dirname(realSpill) !== realCache || path.basename(realSpill) !== "spills") {
+    if (
+      path.dirname(realSpill) !== realCache ||
+      path.basename(realSpill) !== 'spills'
+    ) {
       return null;
     }
     if (!verifyRealDir(realSpill, platform, true)) return null;
@@ -281,12 +308,16 @@ export function rotateSpillFiles(
   keepFileName: string,
   nowMs: number = Date.now(),
   maxFiles: number = SPILL_MAX_FILES,
-  ttlMs: number = SPILL_TTL_MS,
+  ttlMs: number = SPILL_TTL_MS
 ): void {
   try {
     const names = fs.readdirSync(spillDir);
     const cutoffMs = nowMs - ttlMs;
-    const survivors: Array<{ name: string; fullPath: string; mtimeMs: number }> = [];
+    const survivors: Array<{
+      name: string;
+      fullPath: string;
+      mtimeMs: number;
+    }> = [];
 
     for (const name of names) {
       if (!SPILL_FILENAME_RE.test(name)) continue;
@@ -307,7 +338,7 @@ export function rotateSpillFiles(
         }
         continue;
       }
-      survivors.push({ name, fullPath, mtimeMs: st.mtimeMs });
+      survivors.push({ fullPath, mtimeMs: st.mtimeMs, name });
     }
 
     const limit = Math.max(1, Math.trunc(maxFiles));
@@ -338,7 +369,7 @@ export function rotateSpillFiles(
 function buildSpillFileName(
   tool: SpillToolName,
   timestampMs: number,
-  randomHex: string,
+  randomHex: string
 ): string {
   const safeTs = Math.max(0, Math.trunc(timestampMs));
   return `spill-${safeTs}-${tool}-${randomHex}.txt`;
@@ -350,18 +381,18 @@ function writeExclusiveSpillFile(
   timestampMs: number,
   initialRandomHex: string,
   payload: string,
-  platform: NodeJS.Platform,
+  platform: NodeJS.Platform
 ): string | null {
   for (let attempt = 0; attempt < 3; attempt++) {
     const randHex =
-      attempt === 0 ? initialRandomHex : crypto.randomBytes(6).toString("hex");
+      attempt === 0 ? initialRandomHex : crypto.randomBytes(6).toString('hex');
     const fileName = buildSpillFileName(tool, timestampMs, randHex);
     const realTarget = path.join(realSpillDir, fileName);
     let fd: number | undefined;
     try {
-      fd = fs.openSync(realTarget, "wx", 0o600);
-      fs.writeFileSync(fd, payload, "utf8");
-      if (platform !== "win32") {
+      fd = fs.openSync(realTarget, 'wx', 0o600);
+      fs.writeFileSync(fd, payload, 'utf8');
+      if (platform !== 'win32') {
         fs.fchmodSync(fd, 0o600);
       }
       fs.closeSync(fd);
@@ -382,7 +413,7 @@ function writeExclusiveSpillFile(
           // ignore partial file cleanup error
         }
       }
-      if (code === "EEXIST") continue;
+      if (code === 'EEXIST') continue;
       return null;
     } finally {
       if (fd !== undefined) {
@@ -424,7 +455,9 @@ export interface SpillReservation {
  * cache dir, caps payload <= 2 MiB, and enforces small-budget safety BEFORE
  * creating any directory or writing any file.
  */
-export function reserveSpill(options: ReserveSpillOptions): SpillReservation | null {
+export function reserveSpill(
+  options: ReserveSpillOptions
+): SpillReservation | null {
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
   if (!isSpillEnabled(env, platform)) return null;
@@ -437,20 +470,24 @@ export function reserveSpill(options: ReserveSpillOptions): SpillReservation | n
     options.nowMs !== undefined && Number.isFinite(options.nowMs)
       ? Math.max(0, Math.trunc(options.nowMs))
       : Date.now();
-  const initialRandomHex = crypto.randomBytes(6).toString("hex");
-  const candidateName = buildSpillFileName(options.tool, nowMs, initialRandomHex);
+  const initialRandomHex = crypto.randomBytes(6).toString('hex');
+  const candidateName = buildSpillFileName(
+    options.tool,
+    nowMs,
+    initialRandomHex
+  );
   const candidatePath = path.join(paths.spillDir, candidateName);
   const candidateFooter = formatSpillFooter(candidatePath, capped.bytes);
   const footerChars = candidateFooter.length;
-  const footerBytes = Buffer.byteLength(candidateFooter, "utf8");
+  const footerBytes = Buffer.byteLength(candidateFooter, 'utf8');
 
   const minBodyChars = Math.max(
     SPILL_HARD_MIN_CONTENT_BYTES,
-    options.minBodyChars ?? SPILL_DEFAULT_MIN_BODY_CHARS,
+    options.minBodyChars ?? SPILL_DEFAULT_MIN_BODY_CHARS
   );
   const minBodyBytes = Math.max(
     SPILL_HARD_MIN_CONTENT_BYTES,
-    options.minBodyBytes ?? SPILL_DEFAULT_MIN_BODY_BYTES,
+    options.minBodyBytes ?? SPILL_DEFAULT_MIN_BODY_BYTES
   );
   const maxFooterShare = options.maxFooterShare ?? SPILL_MAX_FOOTER_SHARE;
 
@@ -465,8 +502,6 @@ export function reserveSpill(options: ReserveSpillOptions): SpillReservation | n
 
   let committed = false;
   return {
-    footerChars,
-    footerBytes,
     commit(): string | null {
       if (committed) return null;
       committed = true;
@@ -480,16 +515,21 @@ export function reserveSpill(options: ReserveSpillOptions): SpillReservation | n
           nowMs,
           initialRandomHex,
           capped.payload,
-          platform,
+          platform
         );
         if (!writtenName) return null;
 
         rotateSpillFiles(realSpillDir, writtenName, nowMs);
-        return formatSpillFooter(path.join(paths.spillDir, writtenName), capped.bytes);
+        return formatSpillFooter(
+          path.join(paths.spillDir, writtenName),
+          capped.bytes
+        );
       } catch {
         return null;
       }
     },
+    footerBytes,
+    footerChars
   };
 }
 
@@ -514,7 +554,9 @@ export interface WriteSpillResult {
 }
 
 /** Direct spill helper (also convenient for unit tests); fail-open returns null. */
-export function writeSpillFile(options: WriteSpillOptions): WriteSpillResult | null {
+export function writeSpillFile(
+  options: WriteSpillOptions
+): WriteSpillResult | null {
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
   if (!isSpillEnabled(env, platform)) return null;
@@ -526,19 +568,22 @@ export function writeSpillFile(options: WriteSpillOptions): WriteSpillResult | n
     const realSpillDir = ensureSafeSpillDir(paths, platform);
     if (!realSpillDir) return null;
 
-    const capped = capSpillContent(options.rawContent, options.maxFileBytes ?? SPILL_MAX_FILE_BYTES);
+    const capped = capSpillContent(
+      options.rawContent,
+      options.maxFileBytes ?? SPILL_MAX_FILE_BYTES
+    );
     const nowMs =
       options.nowMs !== undefined && Number.isFinite(options.nowMs)
         ? Math.max(0, Math.trunc(options.nowMs))
         : Date.now();
-    const initialRandomHex = crypto.randomBytes(6).toString("hex");
+    const initialRandomHex = crypto.randomBytes(6).toString('hex');
     const writtenName = writeExclusiveSpillFile(
       realSpillDir,
       options.tool,
       nowMs,
       initialRandomHex,
       capped.payload,
-      platform,
+      platform
     );
     if (!writtenName) return null;
 
@@ -547,16 +592,16 @@ export function writeSpillFile(options: WriteSpillOptions): WriteSpillResult | n
       writtenName,
       nowMs,
       options.maxFiles ?? SPILL_MAX_FILES,
-      options.ttlMs ?? SPILL_TTL_MS,
+      options.ttlMs ?? SPILL_TTL_MS
     );
     const filePath = path.join(paths.spillDir, writtenName);
     return {
-      filePath,
-      fileName: writtenName,
       bytes: capped.bytes,
-      originalBytes: capped.originalBytes,
       capped: capped.capped,
+      fileName: writtenName,
+      filePath,
       footer: formatSpillFooter(filePath, capped.bytes),
+      originalBytes: capped.originalBytes
     };
   } catch {
     return null;

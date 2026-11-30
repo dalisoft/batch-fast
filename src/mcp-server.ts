@@ -1,11 +1,13 @@
-import { runAgyFastCli } from "./cli-runner.js";
+import { runAgyFastCli } from './cli-runner.js';
 import {
   createAgyFastServer,
   parseMcpServerCliArgs,
-  printMcpServerHelp,
-} from "./mcp-server-core.js";
+  printMcpServerHelp
+} from './mcp-server-core.js';
 
 export {
+  type AgyFastServerOptions,
+  type AgyFastToolName,
   ALL_MCP_TOOLS,
   createAgyFastServer,
   parseMcpServerCliArgs,
@@ -13,21 +15,19 @@ export {
   parseServerCliArgs,
   parseToolFilter,
   printMcpServerHelp,
-  sanitizeSchemaToMinimalSubset,
-  type AgyFastServerOptions,
-  type AgyFastToolName,
   type SchemaCompatMode,
-} from "./mcp-server-core.js";
+  sanitizeSchemaToMinimalSubset
+} from './mcp-server-core.js';
 
 function main(): void {
-  if (process.argv[2] === "--cli") {
+  if (process.argv[2] === '--cli') {
     void runAgyFastCli(process.argv.slice(3))
       .then((code) => {
         process.exitCode = code;
       })
       .catch((err) => {
         process.stderr.write(
-          `Error: ${err instanceof Error ? err.message : String(err)}\n`,
+          `Error: ${err instanceof Error ? err.message : String(err)}\n`
         );
         process.exitCode = 1;
       });
@@ -46,11 +46,11 @@ function main(): void {
   }
 
   const server = createAgyFastServer({
-    schemaCompat: cliParsed.schemaCompat,
-    tools: cliParsed.tools,
-    workspaceBoundary: cliParsed.workspaceBoundary,
     allowedRoots: cliParsed.allowedRoots,
     disableVerify: cliParsed.disableVerify,
+    schemaCompat: cliParsed.schemaCompat,
+    tools: cliParsed.tools,
+    workspaceBoundary: cliParsed.workspaceBoundary
   });
   let flushing = false;
   const exitImmediately = () => {
@@ -74,22 +74,22 @@ function main(): void {
       process.exit(0);
     }
   };
-  process.stdout.on("error", (err: NodeJS.ErrnoException) => {
+  process.stdout.on('error', (err: NodeJS.ErrnoException) => {
     if (
       flushing ||
-      err.code === "EPIPE" ||
-      err.code === "EOF" ||
-      err.code === "ECONNRESET" ||
-      err.code === "ERR_STREAM_DESTROYED" ||
-      err.code === "ERR_STREAM_WRITE_AFTER_END"
+      err.code === 'EPIPE' ||
+      err.code === 'EOF' ||
+      err.code === 'ECONNRESET' ||
+      err.code === 'ERR_STREAM_DESTROYED' ||
+      err.code === 'ERR_STREAM_WRITE_AFTER_END'
     ) {
       exitImmediately();
     }
   });
-  process.on("SIGINT", exitImmediately);
-  process.on("SIGTERM", exitImmediately);
-  if (process.platform === "win32") {
-    process.on("SIGBREAK", exitImmediately);
+  process.on('SIGINT', exitImmediately);
+  process.on('SIGTERM', exitImmediately);
+  if (process.platform === 'win32') {
+    process.on('SIGBREAK', exitImmediately);
   }
   server.listen(process.stdin, process.stdout, flushAndExit);
 }

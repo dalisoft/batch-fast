@@ -1,23 +1,26 @@
-import { isUtf8 } from "node:buffer";
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { isUtf8 } from 'node:buffer';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import {
+  type CorruptedItem,
   formatCorruptedArrayError,
   isPlainObject,
   parseMaybeJsonArray,
   TOOL_VALIDATION_EXAMPLES,
-  withValidationExample,
-  type CorruptedItem,
-} from "../utils/arg-validation.js";
-import { MCP_CALL_BUDGET_SEC, runShellCommandAsync } from "../utils/exec-utils.js";
+  withValidationExample
+} from '../utils/arg-validation.js';
+import {
+  MCP_CALL_BUDGET_SEC,
+  runShellCommandAsync
+} from '../utils/exec-utils.js';
 import {
   detectUtf16Bom,
   hasUtf8Bom,
   isLikelyBinary,
   readTextFile,
   resolvePath,
-  toPosixPath,
-} from "../utils/fs-utils.js";
+  toPosixPath
+} from '../utils/fs-utils.js';
 import {
   DEFAULT_INLINE_MAX_BYTES,
   fitSectionsToByteBudget,
@@ -27,9 +30,9 @@ import {
   renderPreparedCompactCommandOutput,
   sliceSafeChars,
   truncateHeadTailWithByteNotice,
-  truncateWithByteNotice,
-} from "../utils/output-filter.js";
-import { reserveSpill } from "../utils/spill.js";
+  truncateWithByteNotice
+} from '../utils/output-filter.js';
+import { reserveSpill } from '../utils/spill.js';
 
 export interface EditHunk {
   target?: string;
@@ -76,7 +79,7 @@ interface MatchSpan {
 }
 
 interface PlannedWrite {
-  kind?: "write" | "delete" | "move";
+  kind?: 'write' | 'delete' | 'move';
   absPath: string;
   writeTargetPath: string;
   relPath: string;
@@ -101,7 +104,7 @@ interface PlannedWrite {
 function computeLineStarts(text: string): number[] {
   const starts = [0];
   for (let i = 0; i < text.length; i++) {
-    if (text[i] === "\n") {
+    if (text[i] === '\n') {
       starts.push(i + 1);
     }
   }
@@ -126,7 +129,7 @@ function formatMatchLineRange(
   lineStarts: number[],
   offset: number,
   length: number,
-  prefix = "L",
+  prefix = 'L'
 ): string {
   const startLine = offsetToLine(lineStarts, offset);
   const endOffset = length > 0 ? offset + length - 1 : offset;
@@ -140,19 +143,25 @@ function getLineWindowOffsets(
   text: string,
   lineStarts: number[],
   startLine?: number,
-  endLine?: number,
+  endLine?: number
 ): { windowStart: number; windowEnd: number } {
   if (
     startLine !== undefined &&
-    (typeof startLine !== "number" || !Number.isFinite(startLine) || startLine < 1)
+    (typeof startLine !== 'number' ||
+      !Number.isFinite(startLine) ||
+      startLine < 1)
   ) {
-    throw new Error(`Invalid startLine: ${String(startLine)} (must be integer >= 1)`);
+    throw new Error(
+      `Invalid startLine: ${String(startLine)} (must be integer >= 1)`
+    );
   }
   if (
     endLine !== undefined &&
-    (typeof endLine !== "number" || !Number.isFinite(endLine) || endLine < 1)
+    (typeof endLine !== 'number' || !Number.isFinite(endLine) || endLine < 1)
   ) {
-    throw new Error(`Invalid endLine: ${String(endLine)} (must be integer >= 1)`);
+    throw new Error(
+      `Invalid endLine: ${String(endLine)} (must be integer >= 1)`
+    );
   }
 
   const totalLines = lineStarts.length;
@@ -160,19 +169,20 @@ function getLineWindowOffsets(
   const requestedEnd = endLine !== undefined ? Math.trunc(endLine) : undefined;
 
   if (requestedEnd !== undefined && requestedEnd < sLine) {
-    throw new Error(`Invalid line range: startLine (${sLine}) > endLine (${requestedEnd}). Correct the line bounds for this path.`);
+    throw new Error(
+      `Invalid line range: startLine (${sLine}) > endLine (${requestedEnd}). Correct the line bounds for this path.`
+    );
   }
   if (startLine !== undefined && sLine > totalLines) {
     // Return an empty window so planHunksForContent can still scan the whole
     // file for line-drifted exact matches before reporting the length error.
-    return { windowStart: text.length, windowEnd: text.length };
+    return { windowEnd: text.length, windowStart: text.length };
   }
 
   const eLine = Math.min(totalLines, requestedEnd ?? totalLines);
   const windowStart = lineStarts[sLine - 1] ?? text.length;
-  const windowEnd =
-    eLine < totalLines ? lineStarts[eLine]! : text.length;
-  return { windowStart, windowEnd };
+  const windowEnd = eLine < totalLines ? lineStarts[eLine]! : text.length;
+  return { windowEnd, windowStart };
 }
 
 const MAX_NEARBY_LINES = 26;
@@ -181,25 +191,27 @@ const MAX_DRIFT_RECOVERY_LINES = 50;
 function formatNearbyLines(
   text: string,
   startLine?: number,
-  endLine?: number,
+  endLine?: number
 ): string {
-  if (startLine === undefined && endLine === undefined) return "";
-  const lines = text.split("\n");
-  if (lines.at(-1) === "") lines.pop();
+  if (startLine === undefined && endLine === undefined) return '';
+  const lines = text.split('\n');
+  if (lines.at(-1) === '') lines.pop();
   const from = Math.max(1, (startLine ?? endLine ?? 1) - 2);
   const rawTo = Math.min(lines.length, (endLine ?? startLine ?? 1) + 2);
-  if (from > rawTo) return "";
+  if (from > rawTo) return '';
   const truncated = rawTo - from + 1 > MAX_NEARBY_LINES;
   const to = truncated ? from + MAX_NEARBY_LINES - 1 : rawTo;
   const snippet: string[] = [];
   for (let ln = from; ln <= to; ln++) {
-    const lineText = lines[ln - 1] ?? "";
+    const lineText = lines[ln - 1] ?? '';
     snippet.push(
-      `    ${ln}: ${lineText.length > 160 ? `${sliceSafeChars(lineText, 157)}...` : lineText}`,
+      `    ${ln}: ${lineText.length > 160 ? `${sliceSafeChars(lineText, 157)}...` : lineText}`
     );
   }
-  const extra = truncated ? `\n    ... (${rawTo - to} more lines in range omitted)` : "";
-  return `\n  Nearby lines (${from}-${to}):\n${snippet.join("\n")}${extra}`;
+  const extra = truncated
+    ? `\n    ... (${rawTo - to} more lines in range omitted)`
+    : '';
+  return `\n  Nearby lines (${from}-${to}):\n${snippet.join('\n')}${extra}`;
 }
 
 function extractLineTokens(trimmedLine: string): string[] {
@@ -220,16 +232,16 @@ function findClosestRegionSnippet(
   normalizedContent: string,
   normTarget: string,
   rangeStartLine?: number,
-  rangeEndLine?: number,
+  rangeEndLine?: number
 ): string {
-  const fileLines = normalizedContent.split("\n");
-  if (fileLines.length === 0) return "";
+  const fileLines = normalizedContent.split('\n');
+  if (fileLines.length === 0) return '';
 
   const targetLines = normTarget
-    .split("\n")
+    .split('\n')
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
-  if (targetLines.length === 0) return "";
+  if (targetLines.length === 0) return '';
 
   interface HunkAnchor {
     text: string;
@@ -257,20 +269,22 @@ function findClosestRegionSnippet(
     anchorIndices.add(lastAnchorIdx);
   }
   const anchors: HunkAnchor[] = [...anchorIndices].map((idx) => ({
-    text: targetLines[idx]!,
     idx,
-    tokens: new Set(extractLineTokens(targetLines[idx]!)),
+    text: targetLines[idx]!,
+    tokens: new Set(extractLineTokens(targetLines[idx]!))
   }));
-  const targetTokenSets = targetLines.map((tl) => new Set(extractLineTokens(tl)));
+  const targetTokenSets = targetLines.map(
+    (tl) => new Set(extractLineTokens(tl))
+  );
 
   const trimmedFileLines = fileLines.map((l) => l.trim());
 
   const scanStart = Math.max(0, (rangeStartLine ?? 1) - 1);
   const scanEnd = Math.min(
     trimmedFileLines.length - 1,
-    (rangeEndLine ?? trimmedFileLines.length) - 1,
+    (rangeEndLine ?? trimmedFileLines.length) - 1
   );
-  if (scanStart > scanEnd) return "";
+  if (scanStart > scanEnd) return '';
 
   const evaluatedStarts = new Set<number>();
   let bestStart = -1;
@@ -298,9 +312,7 @@ function findClosestRegionSnippet(
       const tTokens = targetTokenSets[k]!;
       const isHighEntropy = tLine.length >= 12 && tTokens.size >= 2;
       if (fLine === tLine) {
-        total += isHighEntropy
-          ? 8 + Math.min(6, tLine.length / 14)
-          : 4;
+        total += isHighEntropy ? 8 + Math.min(6, tLine.length / 14) : 4;
       } else if (
         tLine.length >= 8 &&
         (fLine.includes(tLine) || tLine.includes(fLine))
@@ -362,25 +374,28 @@ function findClosestRegionSnippet(
     }
   }
 
-  if (bestStart < 0 || bestScore < 2.5) return "";
+  if (bestStart < 0 || bestScore < 2.5) return '';
 
   const span = Math.min(Math.max(targetLines.length, 4), 8);
   const from = Math.max(1, bestStart + 1 - 2);
-  const to = Math.min(fileLines.length, Math.min(from + 13, bestStart + 1 + span + 2));
+  const to = Math.min(
+    fileLines.length,
+    Math.min(from + 13, bestStart + 1 + span + 2)
+  );
   const snippet: string[] = [];
   for (let ln = from; ln <= to; ln++) {
-    const lineText = fileLines[ln - 1] ?? "";
+    const lineText = fileLines[ln - 1] ?? '';
     snippet.push(
-      `    ${ln}: ${lineText.length > 160 ? `${sliceSafeChars(lineText, 157)}...` : lineText}`,
+      `    ${ln}: ${lineText.length > 160 ? `${sliceSafeChars(lineText, 157)}...` : lineText}`
     );
   }
-  return `\n  Closest match near line ${bestStart + 1} (lines ${from}-${to}):\n${snippet.join("\n")}`;
+  return `\n  Closest match near line ${bestStart + 1} (lines ${from}-${to}):\n${snippet.join('\n')}`;
 }
 
 function planHunksForContent(
   normalizedContent: string,
   hunks: EditHunk[],
-  displayPath: string,
+  displayPath: string
 ): {
   newNormalized: string;
   appliedMatches: number;
@@ -404,23 +419,34 @@ function planHunksForContent(
   for (let idx = 0; idx < hunks.length; idx++) {
     const hunk = hunks[idx];
     if (!isPlainObject(hunk)) {
-      errors.push(`${displayPath} hunk #${idx + 1}: must be an object with 'target' and 'replacement'`);
+      errors.push(
+        `${displayPath} hunk #${idx + 1}: must be an object with 'target' and 'replacement'`
+      );
       continue;
     }
-    const hasAnchorStart = typeof hunk.anchorStart === "string" && hunk.anchorStart.length > 0;
-    const hasAnchorEnd = typeof hunk.anchorEnd === "string" && hunk.anchorEnd.length > 0;
+    const hasAnchorStart =
+      typeof hunk.anchorStart === 'string' && hunk.anchorStart.length > 0;
+    const hasAnchorEnd =
+      typeof hunk.anchorEnd === 'string' && hunk.anchorEnd.length > 0;
     const isGuardedRange =
-      (typeof hunk.target !== "string" || hunk.target.length === 0) &&
-      typeof hunk.startLine === "number" &&
-      typeof hunk.endLine === "number" &&
+      (typeof hunk.target !== 'string' || hunk.target.length === 0) &&
+      typeof hunk.startLine === 'number' &&
+      typeof hunk.endLine === 'number' &&
       (hasAnchorStart || hasAnchorEnd);
 
-    if (!isGuardedRange && (typeof hunk.target !== "string" || hunk.target.length === 0)) {
-      errors.push(`${displayPath} hunk #${idx + 1}: 'target' must be a non-empty string`);
+    if (
+      !isGuardedRange &&
+      (typeof hunk.target !== 'string' || hunk.target.length === 0)
+    ) {
+      errors.push(
+        `${displayPath} hunk #${idx + 1}: 'target' must be a non-empty string`
+      );
       continue;
     }
-    if (typeof hunk.replacement !== "string") {
-      errors.push(`${displayPath} hunk #${idx + 1}: 'replacement' must be a string`);
+    if (typeof hunk.replacement !== 'string') {
+      errors.push(
+        `${displayPath} hunk #${idx + 1}: 'replacement' must be a string`
+      );
       continue;
     }
 
@@ -436,48 +462,52 @@ function planHunksForContent(
         eLine > totalLines
       ) {
         errors.push(
-          `${displayPath} hunk #${idx + 1}: guarded range [${hunk.startLine}, ${hunk.endLine}] out of bounds (file has ${totalLines} lines)`,
+          `${displayPath} hunk #${idx + 1}: guarded range [${hunk.startLine}, ${hunk.endLine}] out of bounds (file has ${totalLines} lines)`
         );
         continue;
       }
       const getLineText = (lineNum: number): string => {
         const start = lineStarts[lineNum - 1]!;
-        const nextStart = lineNum < totalLines ? lineStarts[lineNum]! : normalizedContent.length;
+        const nextStart =
+          lineNum < totalLines
+            ? lineStarts[lineNum]!
+            : normalizedContent.length;
         let end = nextStart;
-        if (end > start && normalizedContent[end - 1] === "\n") end--;
+        if (end > start && normalizedContent[end - 1] === '\n') end--;
         return normalizedContent.slice(start, end);
       };
       const firstLineText = getLineText(sLine);
       const lastLineText = getLineText(eLine);
       if (hasAnchorStart && !firstLineText.includes(hunk.anchorStart!)) {
         errors.push(
-          `${displayPath} hunk #${idx + 1}: anchorStart ${JSON.stringify(hunk.anchorStart)} did not match L${sLine} (${JSON.stringify(firstLineText)})`,
+          `${displayPath} hunk #${idx + 1}: anchorStart ${JSON.stringify(hunk.anchorStart)} did not match L${sLine} (${JSON.stringify(firstLineText)})`
         );
         continue;
       }
       if (hasAnchorEnd && !lastLineText.includes(hunk.anchorEnd!)) {
         errors.push(
-          `${displayPath} hunk #${idx + 1}: anchorEnd ${JSON.stringify(hunk.anchorEnd)} did not match L${eLine} (${JSON.stringify(lastLineText)})`,
+          `${displayPath} hunk #${idx + 1}: anchorEnd ${JSON.stringify(hunk.anchorEnd)} did not match L${eLine} (${JSON.stringify(lastLineText)})`
         );
         continue;
       }
       const spanStart = lineStarts[sLine - 1]!;
-      const nextAfterEnd = eLine < totalLines ? lineStarts[eLine]! : normalizedContent.length;
+      const nextAfterEnd =
+        eLine < totalLines ? lineStarts[eLine]! : normalizedContent.length;
       const spanEnd =
-        nextAfterEnd > spanStart && normalizedContent[nextAfterEnd - 1] === "\n"
+        nextAfterEnd > spanStart && normalizedContent[nextAfterEnd - 1] === '\n'
           ? nextAfterEnd - 1
           : nextAfterEnd;
       spans.push({
-        start: spanStart,
         end: spanEnd,
-        replacement: hunk.replacement.replace(/\r\n/g, "\n"),
         hunkIndex: idx,
+        replacement: hunk.replacement.replace(/\r\n/g, '\n'),
+        start: spanStart
       });
       continue;
     }
 
-    const normTarget = hunk.target!.replace(/\r\n/g, "\n");
-    const normReplacement = hunk.replacement.replace(/\r\n/g, "\n");
+    const normTarget = hunk.target!.replace(/\r\n/g, '\n');
+    const normReplacement = hunk.replacement.replace(/\r\n/g, '\n');
 
     let windowStart = 0;
     let windowEnd = normalizedContent.length;
@@ -486,13 +516,13 @@ function planHunksForContent(
         normalizedContent,
         lineStarts,
         hunk.startLine,
-        hunk.endLine,
+        hunk.endLine
       );
       windowStart = win.windowStart;
       windowEnd = win.windowEnd;
     } catch (err) {
       errors.push(
-        `${displayPath} hunk #${idx + 1}: ${err instanceof Error ? err.message : String(err)}`,
+        `${displayPath} hunk #${idx + 1}: ${err instanceof Error ? err.message : String(err)}`
       );
       continue;
     }
@@ -507,11 +537,13 @@ function planHunksForContent(
     }
 
     if (foundOffsets.length === 0) {
-      const hasRange = hunk.startLine !== undefined || hunk.endLine !== undefined;
+      const hasRange =
+        hunk.startLine !== undefined || hunk.endLine !== undefined;
       const rangeNote = hasRange
         ? ` within lines ${hunk.startLine ?? 1}-${hunk.endLine ?? lineStarts.length}`
-        : "";
-      let hint = " Re-read the file and copy the exact current target, including whitespace, or correct 'path'.";
+        : '';
+      let hint =
+        " Re-read the file and copy the exact current target, including whitespace, or correct 'path'.";
       if (hasRange) {
         // Check if exact target exists outside the provided line window (line drift)
         const globalOffsets: number[] = [];
@@ -533,7 +565,9 @@ function planHunksForContent(
             const uniqueOffset = globalOffsets[0]!;
             const matchStartLine = offsetToLine(lineStarts, uniqueOffset);
             const matchEndOffset =
-              normTarget.length > 0 ? uniqueOffset + normTarget.length - 1 : uniqueOffset;
+              normTarget.length > 0
+                ? uniqueOffset + normTarget.length - 1
+                : uniqueOffset;
             const matchEndLine = offsetToLine(lineStarts, matchEndOffset);
             const reqStart =
               hunk.startLine !== undefined ? Math.trunc(hunk.startLine) : 1;
@@ -557,29 +591,33 @@ function planHunksForContent(
               const toLabel = formatMatchLineRange(
                 lineStarts,
                 uniqueOffset,
-                normTarget.length,
+                normTarget.length
               );
               shiftedHunks.push(`L${fromLabel}->${toLabel}`);
               spans.push({
-                start: uniqueOffset,
                 end: uniqueOffset + normTarget.length,
-                replacement: normReplacement,
                 hunkIndex: idx,
+                replacement: normReplacement,
+                start: uniqueOffset
               });
               continue;
             }
           }
           const hitLines = globalOffsets
             .map((o) => formatMatchLineRange(lineStarts, o, normTarget.length))
-            .join(", ");
-          let action = "choose bounds covering the intended matches.";
+            .join(', ');
+          let action = 'choose bounds covering the intended matches.';
           if (globalOffsets.length === 1 && !hunk.replaceAll) {
             const start = globalOffsets[0]!;
             const firstLine = offsetToLine(lineStarts, start);
-            const lastLine = offsetToLine(lineStarts, start + normTarget.length - 1);
+            const lastLine = offsetToLine(
+              lineStarts,
+              start + normTarget.length - 1
+            );
             action = `use startLine: ${firstLine}, endLine: ${lastLine} or omit both bounds.`;
           } else if (!hunk.replaceAll) {
-            action = "narrow the bounds to one match or include more surrounding text.";
+            action =
+              'narrow the bounds to one match or include more surrounding text.';
           }
           hint = ` Exact match found outside range at ${hitLines} — check 'path', then ${action}`;
         } else {
@@ -590,9 +628,9 @@ function planHunksForContent(
             Math.trunc(hunk.startLine) > lineStarts.length;
           if (outOfBoundsStart) {
             const totalLines = lineStarts.length;
-            const unit = totalLines === 1 ? "line" : "lines";
+            const unit = totalLines === 1 ? 'line' : 'lines';
             errors.push(
-              `${displayPath} hunk #${idx + 1}: startLine ${Math.trunc(hunk.startLine!)} exceeds file length (${totalLines} ${unit}). Check 'path' and refresh the line bounds.`,
+              `${displayPath} hunk #${idx + 1}: startLine ${Math.trunc(hunk.startLine!)} exceeds file length (${totalLines} ${unit}). Check 'path' and refresh the line bounds.`
             );
             continue;
           }
@@ -600,18 +638,27 @@ function planHunksForContent(
           const effEnd = hunk.endLine ?? lineStarts.length;
           if (effEnd - effStart + 1 > MAX_NEARBY_LINES - 4) {
             hint +=
-              findClosestRegionSnippet(normalizedContent, normTarget, effStart, effEnd) ||
+              findClosestRegionSnippet(
+                normalizedContent,
+                normTarget,
+                effStart,
+                effEnd
+              ) ||
               findClosestRegionSnippet(normalizedContent, normTarget) ||
               formatNearbyLines(normalizedContent, effStart, effEnd);
           } else {
-            hint += formatNearbyLines(normalizedContent, hunk.startLine, hunk.endLine);
+            hint += formatNearbyLines(
+              normalizedContent,
+              hunk.startLine,
+              hunk.endLine
+            );
           }
         }
       } else {
         hint += findClosestRegionSnippet(normalizedContent, normTarget);
       }
       errors.push(
-        `${displayPath} hunk #${idx + 1}: target text not found${rangeNote}.${hint}`,
+        `${displayPath} hunk #${idx + 1}: target text not found${rangeNote}.${hint}`
       );
       continue;
     }
@@ -619,31 +666,31 @@ function planHunksForContent(
     if (foundOffsets.length > 1 && !hunk.replaceAll) {
       const lines = foundOffsets
         .slice(0, 10)
-        .map((o) => formatMatchLineRange(lineStarts, o, normTarget.length, ""))
-        .join(", ");
+        .map((o) => formatMatchLineRange(lineStarts, o, normTarget.length, ''))
+        .join(', ');
       errors.push(
-        `${displayPath} hunk #${idx + 1}: target matched ${foundOffsets.length} times (lines: ${lines}). Narrow the line bounds or include more surrounding text. Set replaceAll: true only if every match in scope should change.`,
+        `${displayPath} hunk #${idx + 1}: target matched ${foundOffsets.length} times (lines: ${lines}). Narrow the line bounds or include more surrounding text. Set replaceAll: true only if every match in scope should change.`
       );
       continue;
     }
 
     for (const start of foundOffsets) {
       spans.push({
-        start,
         end: start + normTarget.length,
-        replacement: normReplacement,
         hunkIndex: idx,
+        replacement: normReplacement,
+        start
       });
     }
   }
 
   if (errors.length > 0) {
     return {
-      newNormalized: normalizedContent,
       appliedMatches: 0,
-      spans: [],
-      shiftedHunks: [],
       errors,
+      newNormalized: normalizedContent,
+      shiftedHunks: [],
+      spans: []
     };
   }
 
@@ -654,18 +701,18 @@ function planHunksForContent(
     if (curr.start < prev.end) {
       const line = offsetToLine(lineStarts, curr.start);
       errors.push(
-        `${displayPath}: hunk #${prev.hunkIndex + 1} and hunk #${curr.hunkIndex + 1} overlap near line ${line}. Combine them into one hunk using the current file text as the target.`,
+        `${displayPath}: hunk #${prev.hunkIndex + 1} and hunk #${curr.hunkIndex + 1} overlap near line ${line}. Combine them into one hunk using the current file text as the target.`
       );
     }
   }
 
   if (errors.length > 0) {
     return {
-      newNormalized: normalizedContent,
       appliedMatches: 0,
-      spans: [],
-      shiftedHunks: [],
       errors,
+      newNormalized: normalizedContent,
+      shiftedHunks: [],
+      spans: []
     };
   }
 
@@ -679,19 +726,22 @@ function planHunksForContent(
   pieces.push(normalizedContent.slice(cursor));
 
   return {
-    newNormalized: pieces.join(""),
     appliedMatches: spans.length,
-    spans,
-    shiftedHunks,
     errors: [],
+    newNormalized: pieces.join(''),
+    shiftedHunks,
+    spans
   };
 }
 
-function buildNormToRawOffsetMap(rawContent: string, normLength: number): Int32Array {
+function buildNormToRawOffsetMap(
+  rawContent: string,
+  normLength: number
+): Int32Array {
   const map = new Int32Array(normLength + 1);
   let normIdx = 0;
   for (let rawIdx = 0; rawIdx < rawContent.length; rawIdx++) {
-    if (rawContent[rawIdx] === "\r" && rawContent[rawIdx + 1] === "\n") {
+    if (rawContent[rawIdx] === '\r' && rawContent[rawIdx + 1] === '\n') {
       map[normIdx++] = rawIdx;
       rawIdx++;
     } else {
@@ -706,30 +756,30 @@ function detectLocalSpanEol(
   rawContent: string,
   rawStart: number,
   rawEnd: number,
-  fallbackEol: "\r\n" | "\n",
-): "\r\n" | "\n" {
+  fallbackEol: '\r\n' | '\n'
+): '\r\n' | '\n' {
   let crlfCount = 0;
   let lfOnlyCount = 0;
   for (let i = rawStart; i < rawEnd; i++) {
-    if (rawContent[i] === "\n") {
-      if (i > rawStart && rawContent[i - 1] === "\r") crlfCount++;
+    if (rawContent[i] === '\n') {
+      if (i > rawStart && rawContent[i - 1] === '\r') crlfCount++;
       else lfOnlyCount++;
     }
   }
-  if (crlfCount > lfOnlyCount) return "\r\n";
-  if (lfOnlyCount > crlfCount) return "\n";
+  if (crlfCount > lfOnlyCount) return '\r\n';
+  if (lfOnlyCount > crlfCount) return '\n';
 
   // Span had no decisive newline; match the terminating EOL of the line being edited
   for (let i = rawEnd; i < rawContent.length; i++) {
-    if (rawContent[i] === "\n") {
-      return i > 0 && rawContent[i - 1] === "\r" ? "\r\n" : "\n";
+    if (rawContent[i] === '\n') {
+      return i > 0 && rawContent[i - 1] === '\r' ? '\r\n' : '\n';
     }
   }
 
   // Final line without trailing newline (or tie): fall back to preceding line's EOL
   for (let i = rawStart - 1; i >= 0; i--) {
-    if (rawContent[i] === "\n") {
-      return i > 0 && rawContent[i - 1] === "\r" ? "\r\n" : "\n";
+    if (rawContent[i] === '\n') {
+      return i > 0 && rawContent[i - 1] === '\r' ? '\r\n' : '\n';
     }
   }
 
@@ -740,7 +790,7 @@ function applySpansPreservingMixedEol(
   rawContent: string,
   normLength: number,
   spans: MatchSpan[],
-  fallbackEol: "\r\n" | "\n",
+  fallbackEol: '\r\n' | '\n'
 ): string {
   const normToRaw = buildNormToRawOffsetMap(rawContent, normLength);
   const pieces: string[] = [];
@@ -749,25 +799,30 @@ function applySpansPreservingMixedEol(
     const rawStart = normToRaw[span.start]!;
     const rawEnd = normToRaw[span.end]!;
     pieces.push(rawContent.slice(rawCursor, rawStart));
-    const localEol = detectLocalSpanEol(rawContent, rawStart, rawEnd, fallbackEol);
+    const localEol = detectLocalSpanEol(
+      rawContent,
+      rawStart,
+      rawEnd,
+      fallbackEol
+    );
     pieces.push(
-      localEol === "\r\n"
-        ? span.replacement.replace(/\n/g, "\r\n")
-        : span.replacement,
+      localEol === '\r\n'
+        ? span.replacement.replace(/\n/g, '\r\n')
+        : span.replacement
     );
     rawCursor = rawEnd;
   }
   pieces.push(rawContent.slice(rawCursor));
-  return pieces.join("");
+  return pieces.join('');
 }
 
 function countLines(text: string): number {
   if (!text) return 0;
-  const end = text.endsWith("\n") ? text.length - 1 : text.length;
+  const end = text.endsWith('\n') ? text.length - 1 : text.length;
   if (end === 0) return 1;
   let count = 1;
   for (let i = 0; i < end; i++) {
-    if (text[i] === "\n") count++;
+    if (text[i] === '\n') count++;
   }
   return count;
 }
@@ -776,9 +831,9 @@ const OVERWRITE_HEADER_PEEK_BYTES = 8192;
 
 async function readFileHeaderBytes(
   filePath: string,
-  maxBytes = OVERWRITE_HEADER_PEEK_BYTES,
+  maxBytes = OVERWRITE_HEADER_PEEK_BYTES
 ): Promise<Buffer> {
-  const fh = await fs.open(filePath, "r");
+  const fh = await fs.open(filePath, 'r');
   try {
     const buf = Buffer.allocUnsafe(maxBytes);
     const { bytesRead } = await fh.read(buf, 0, maxBytes, 0);
@@ -790,7 +845,7 @@ async function readFileHeaderBytes(
 
 function classifyNonTextOverwriteBuffer(
   buf: Buffer,
-  relPath: string,
+  relPath: string
 ): string | null {
   const utf16Bom = detectUtf16Bom(buf);
   if (utf16Bom) {
@@ -805,21 +860,24 @@ function classifyNonTextOverwriteBuffer(
 async function readOverwriteOriginal(
   writeTargetPath: string,
   size: number,
-  relPath: string,
+  relPath: string
 ): Promise<{ ok: true; buffer: Buffer } | { ok: false; error: string }> {
   if (size > OVERWRITE_HEADER_PEEK_BYTES) {
-    const header = await readFileHeaderBytes(writeTargetPath, OVERWRITE_HEADER_PEEK_BYTES);
+    const header = await readFileHeaderBytes(
+      writeTargetPath,
+      OVERWRITE_HEADER_PEEK_BYTES
+    );
     const nonTextErr = classifyNonTextOverwriteBuffer(header, relPath);
     if (nonTextErr) {
-      return { ok: false, error: nonTextErr };
+      return { error: nonTextErr, ok: false };
     }
   }
   const buffer = await fs.readFile(writeTargetPath);
   const nonTextErr = classifyNonTextOverwriteBuffer(buffer, relPath);
   if (nonTextErr) {
-    return { ok: false, error: nonTextErr };
+    return { error: nonTextErr, ok: false };
   }
-  return { ok: true, buffer };
+  return { buffer, ok: true };
 }
 
 /**
@@ -831,19 +889,19 @@ async function readOverwriteOriginal(
  */
 export function isGitInternalPath(
   filePath: string,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = process.platform
 ): boolean {
   const segments = filePath.split(/[\\/]+/);
   for (const rawSeg of segments) {
     if (!rawSeg) continue;
     let seg = rawSeg.toLowerCase();
-    if (platform === "win32") {
+    if (platform === 'win32') {
       seg = seg
-        .replace(/[. ]+$/, "")
-        .replace(/:.*$/, "")
-        .replace(/[. ]+$/, "");
+        .replace(/[. ]+$/, '')
+        .replace(/:.*$/, '')
+        .replace(/[. ]+$/, '');
     }
-    if (seg === ".git") {
+    if (seg === '.git') {
       return true;
     }
   }
@@ -884,7 +942,7 @@ async function findMissingAncestorDirs(dir: string): Promise<string[]> {
       await fs.lstat(current);
       break;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") {
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
         break;
       }
       missing.push(current);
@@ -905,12 +963,12 @@ async function commitPlannedWrites(plans: PlannedWrite[]): Promise<void> {
     for (const plan of plans) {
       if (plan.isNoOp) continue;
       const target = plan.writeTargetPath;
-      if (plan.kind === "delete") {
+      if (plan.kind === 'delete') {
         await fs.unlink(target);
         written.push(plan);
         continue;
       }
-      if (plan.kind === "move" && plan.destWriteTargetPath) {
+      if (plan.kind === 'move' && plan.destWriteTargetPath) {
         const destDir = path.dirname(plan.destWriteTargetPath);
         const missingDirs = await findMissingAncestorDirs(destDir);
         for (let i = missingDirs.length - 1; i >= 0; i--) {
@@ -926,8 +984,10 @@ async function commitPlannedWrites(plans: PlannedWrite[]): Promise<void> {
         } catch {
           if (plan.originalBuffer !== null) {
             await fs.writeFile(plan.destWriteTargetPath, plan.originalBuffer);
-            if (plan.originalMode !== null && process.platform !== "win32") {
-              await fs.chmod(plan.destWriteTargetPath, plan.originalMode).catch(() => {});
+            if (plan.originalMode !== null && process.platform !== 'win32') {
+              await fs
+                .chmod(plan.destWriteTargetPath, plan.originalMode)
+                .catch(() => {});
             }
           }
           await fs.unlink(target);
@@ -947,11 +1007,11 @@ async function commitPlannedWrites(plans: PlannedWrite[]): Promise<void> {
       await fs.mkdir(dir, { recursive: true });
       const tmpPath = path.join(
         dir,
-        `.agy-tmp-${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        `.agy-tmp-${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
       );
       try {
-        await fs.writeFile(tmpPath, plan.newContent, "utf8");
-        if (plan.originalMode !== null && process.platform !== "win32") {
+        await fs.writeFile(tmpPath, plan.newContent, 'utf8');
+        if (plan.originalMode !== null && process.platform !== 'win32') {
           await fs.chmod(tmpPath, plan.originalMode);
         }
       } catch (tmpErr) {
@@ -982,8 +1042,8 @@ async function commitPlannedWrites(plans: PlannedWrite[]): Promise<void> {
             // ignore unlink failure
           }
         }
-        await fs.writeFile(target, plan.newContent, "utf8");
-        if (plan.originalMode !== null && process.platform !== "win32") {
+        await fs.writeFile(target, plan.newContent, 'utf8');
+        if (plan.originalMode !== null && process.platform !== 'win32') {
           try {
             await fs.chmod(target, plan.originalMode);
           } catch {
@@ -999,18 +1059,31 @@ async function commitPlannedWrites(plans: PlannedWrite[]): Promise<void> {
       const item = written[i]!;
       const target = item.writeTargetPath;
       try {
-        if (item.kind === "move" && item.destWriteTargetPath) {
+        if (item.kind === 'move' && item.destWriteTargetPath) {
           if (item.originalBuffer !== null) {
             await fs.mkdir(path.dirname(target), { recursive: true });
             await fs.writeFile(target, item.originalBuffer);
-            if (item.originalMode !== null && process.platform !== "win32") {
+            if (item.originalMode !== null && process.platform !== 'win32') {
               await fs.chmod(target, item.originalMode).catch(() => {});
             }
           }
-          if (item.destExisted && item.destOriginalBuffer !== undefined && item.destOriginalBuffer !== null) {
-            await fs.writeFile(item.destWriteTargetPath, item.destOriginalBuffer);
-            if (item.destOriginalMode !== undefined && item.destOriginalMode !== null && process.platform !== "win32") {
-              await fs.chmod(item.destWriteTargetPath, item.destOriginalMode).catch(() => {});
+          if (
+            item.destExisted &&
+            item.destOriginalBuffer !== undefined &&
+            item.destOriginalBuffer !== null
+          ) {
+            await fs.writeFile(
+              item.destWriteTargetPath,
+              item.destOriginalBuffer
+            );
+            if (
+              item.destOriginalMode !== undefined &&
+              item.destOriginalMode !== null &&
+              process.platform !== 'win32'
+            ) {
+              await fs
+                .chmod(item.destWriteTargetPath, item.destOriginalMode)
+                .catch(() => {});
             }
           } else {
             await fs.unlink(item.destWriteTargetPath).catch(() => {});
@@ -1020,7 +1093,7 @@ async function commitPlannedWrites(plans: PlannedWrite[]): Promise<void> {
           await fs.symlink(item.originalSymlinkTarget, target);
         } else if (item.existed && item.originalBuffer !== null) {
           await fs.writeFile(target, item.originalBuffer);
-          if (item.originalMode !== null && process.platform !== "win32") {
+          if (item.originalMode !== null && process.platform !== 'win32') {
             await fs.chmod(target, item.originalMode);
           }
         } else if (!item.existed) {
@@ -1042,23 +1115,26 @@ async function commitPlannedWrites(plans: PlannedWrite[]): Promise<void> {
   }
 }
 
-function corruptedEditsError(items: CorruptedItem[]): { text: string; isError: boolean } {
+function corruptedEditsError(items: CorruptedItem[]): {
+  text: string;
+  isError: boolean;
+} {
   return {
-    text: formatCorruptedArrayError({
-      header: "Validation failed (0 files modified)",
-      toolName: "apply_edits",
-      items,
-      fallbackAdvice:
-        "fall back to built-in edit_file / write_file for this batch only. Use apply_edits again for the next batch.",
-    }),
     isError: true,
+    text: formatCorruptedArrayError({
+      fallbackAdvice:
+        'fall back to built-in edit_file / write_file for this batch only. Use apply_edits again for the next batch.',
+      header: 'Validation failed (0 files modified)',
+      items,
+      toolName: 'apply_edits'
+    })
   };
 }
 
 function resolveHunkFieldWithAliases(
   rawHunk: Record<string, unknown>,
-  canonicalKey: "target" | "replacement",
-  aliasKeys: readonly string[],
+  canonicalKey: 'target' | 'replacement',
+  aliasKeys: readonly string[]
 ): { ok: true; value: unknown } | { ok: false; error: string } {
   const hasCanonical = rawHunk[canonicalKey] !== undefined;
   const presentAliases = aliasKeys.filter((key) => rawHunk[key] !== undefined);
@@ -1068,8 +1144,8 @@ function resolveHunkFieldWithAliases(
     for (const aliasKey of presentAliases) {
       if (rawHunk[aliasKey] !== canonicalVal) {
         return {
-          ok: false,
           error: `conflicting '${canonicalKey}' and alias '${aliasKey}' (values differ; omit the alias or make them identical)`,
+          ok: false
         };
       }
     }
@@ -1086,8 +1162,8 @@ function resolveHunkFieldWithAliases(
     const otherKey = presentAliases[k]!;
     if (rawHunk[otherKey] !== firstVal) {
       return {
-        ok: false,
         error: `conflicting aliases '${firstKey}' and '${otherKey}' (values differ; use '${canonicalKey}')`,
+        ok: false
       };
     }
   }
@@ -1095,49 +1171,53 @@ function resolveHunkFieldWithAliases(
 }
 
 function normalizeEditHunk(
-  rawHunk: Record<string, unknown>,
+  rawHunk: Record<string, unknown>
 ): { ok: true; hunk: EditHunk } | { ok: false; errors: string[] } {
   const isGuarded =
     rawHunk.target === undefined &&
     rawHunk.oldText === undefined &&
     rawHunk.old_string === undefined &&
-    typeof rawHunk.startLine === "number" &&
-    typeof rawHunk.endLine === "number" &&
-    (typeof rawHunk.anchorStart === "string" || typeof rawHunk.anchorEnd === "string");
+    typeof rawHunk.startLine === 'number' &&
+    typeof rawHunk.endLine === 'number' &&
+    (typeof rawHunk.anchorStart === 'string' ||
+      typeof rawHunk.anchorEnd === 'string');
   const targetRes = isGuarded
     ? { ok: true as const, value: undefined }
-    : resolveHunkFieldWithAliases(rawHunk, "target", ["oldText", "old_string"]);
-  const replacementRes = resolveHunkFieldWithAliases(rawHunk, "replacement", [
-    "newText",
-    "new_string",
+    : resolveHunkFieldWithAliases(rawHunk, 'target', ['oldText', 'old_string']);
+  const replacementRes = resolveHunkFieldWithAliases(rawHunk, 'replacement', [
+    'newText',
+    'new_string'
   ]);
   const errors: string[] = [];
   if (!targetRes.ok) errors.push(targetRes.error);
   if (!replacementRes.ok) errors.push(replacementRes.error);
   if (errors.length > 0) {
-    return { ok: false, errors };
+    return { errors, ok: false };
   }
   return {
-    ok: true,
     hunk: {
       ...(rawHunk as unknown as EditHunk),
-      target: (targetRes as { ok: true; value: unknown }).value as string | undefined,
-      replacement: (replacementRes as { ok: true; value: unknown }).value as string,
+      replacement: (replacementRes as { ok: true; value: unknown })
+        .value as string,
+      target: (targetRes as { ok: true; value: unknown }).value as
+        | string
+        | undefined
     },
+    ok: true
   };
 }
 
 function formatErrorBulletsWithinBytes(
   heading: string,
   errors: string[],
-  maxBytes: number,
+  maxBytes: number
 ): string {
-  const full = `${heading}\n- ${errors.join("\n- ")}`;
-  if (Buffer.byteLength(full, "utf8") <= maxBytes) {
+  const full = `${heading}\n- ${errors.join('\n- ')}`;
+  if (Buffer.byteLength(full, 'utf8') <= maxBytes) {
     return full;
   }
   const headingPrefix = `${heading}\n`;
-  const availBytes = maxBytes - Buffer.byteLength(headingPrefix, "utf8");
+  const availBytes = maxBytes - Buffer.byteLength(headingPrefix, 'utf8');
   if (availBytes <= 64 || errors.length <= 1) {
     return truncateWithByteNotice(full, maxBytes);
   }
@@ -1145,10 +1225,10 @@ function formatErrorBulletsWithinBytes(
     errors.map((e) => `- ${e}`),
     availBytes,
     availBytes,
-    "\n",
+    '\n'
   );
   const assembled = `${headingPrefix}${fittedBullets}`;
-  return Buffer.byteLength(assembled, "utf8") <= maxBytes
+  return Buffer.byteLength(assembled, 'utf8') <= maxBytes
     ? assembled
     : truncateWithByteNotice(assembled, maxBytes);
 }
@@ -1156,19 +1236,23 @@ function formatErrorBulletsWithinBytes(
 function formatAppliedCountPhrase(
   totalCount: number,
   noOpCount: number,
-  dryRun: boolean,
+  dryRun: boolean
 ): string {
   if (dryRun) {
-    return noOpCount > 0 ? `${totalCount} valid (${noOpCount} unchanged)` : `${totalCount} valid`;
+    return noOpCount > 0
+      ? `${totalCount} valid (${noOpCount} unchanged)`
+      : `${totalCount} valid`;
   }
   const writtenCount = totalCount - noOpCount;
-  return noOpCount > 0 ? `${writtenCount} written, ${noOpCount} unchanged` : `${writtenCount} written`;
+  return noOpCount > 0
+    ? `${writtenCount} written, ${noOpCount} unchanged`
+    : `${writtenCount} written`;
 }
 
 function formatAppliedSummaryCompact(
   totalCount: number,
   noOpCount: number,
-  dryRun: boolean,
+  dryRun: boolean
 ): string {
   if (dryRun) {
     return noOpCount > 0
@@ -1185,18 +1269,26 @@ function compactSummaryLinesToBytes(
   header: string,
   summaryLines: string[],
   noOpCount: number,
-  maxBytes: number,
+  maxBytes: number
 ): string {
-  const full = `${header}\n${summaryLines.join("\n")}`;
-  if (Buffer.byteLength(full, "utf8") <= maxBytes) {
+  const full = `${header}\n${summaryLines.join('\n')}`;
+  if (Buffer.byteLength(full, 'utf8') <= maxBytes) {
     return full;
   }
-  const countSummary = formatAppliedSummaryCompact(summaryLines.length, noOpCount, false);
-  const totalPhrase = formatAppliedCountPhrase(summaryLines.length, noOpCount, false);
+  const countSummary = formatAppliedSummaryCompact(
+    summaryLines.length,
+    noOpCount,
+    false
+  );
+  const totalPhrase = formatAppliedCountPhrase(
+    summaryLines.length,
+    noOpCount,
+    false
+  );
   const minimal = `${header} (${countSummary}; list omitted to preserve verify diagnostics)`;
   const headerPrefix = `${header}\n`;
   const kept: string[] = [];
-  let usedBytes = Buffer.byteLength(headerPrefix, "utf8");
+  let usedBytes = Buffer.byteLength(headerPrefix, 'utf8');
 
   for (let i = 0; i < summaryLines.length; i++) {
     const line = summaryLines[i]!;
@@ -1204,9 +1296,13 @@ function compactSummaryLinesToBytes(
     const omitNotice =
       remaining > 0
         ? `\n... (+${remaining} more applied file(s) omitted; total ${totalPhrase})`
-        : "";
-    const lineBytes = (kept.length > 0 ? 1 : 0) + Buffer.byteLength(line, "utf8");
-    if (usedBytes + lineBytes + Buffer.byteLength(omitNotice, "utf8") > maxBytes) {
+        : '';
+    const lineBytes =
+      (kept.length > 0 ? 1 : 0) + Buffer.byteLength(line, 'utf8');
+    if (
+      usedBytes + lineBytes + Buffer.byteLength(omitNotice, 'utf8') >
+      maxBytes
+    ) {
       break;
     }
     kept.push(line);
@@ -1216,10 +1312,10 @@ function compactSummaryLinesToBytes(
   if (kept.length > 0) {
     const omitted = summaryLines.length - kept.length;
     return omitted > 0
-      ? `${headerPrefix}${kept.join("\n")}\n... (+${omitted} more applied file(s) omitted; total ${totalPhrase})`
-      : `${headerPrefix}${kept.join("\n")}`;
+      ? `${headerPrefix}${kept.join('\n')}\n... (+${omitted} more applied file(s) omitted; total ${totalPhrase})`
+      : `${headerPrefix}${kept.join('\n')}`;
   }
-  return Buffer.byteLength(minimal, "utf8") <= maxBytes
+  return Buffer.byteLength(minimal, 'utf8') <= maxBytes
     ? minimal
     : truncateWithByteNotice(minimal, maxBytes);
 }
@@ -1232,58 +1328,74 @@ function formatBestEffortPartialResult(params: {
   verifySkipped: boolean;
   maxBytes: number;
 }): string {
-  const { partialHeader, errors, summaryLines, noOpCount, dryRun, verifySkipped, maxBytes } = params;
+  const {
+    partialHeader,
+    errors,
+    summaryLines,
+    noOpCount,
+    dryRun,
+    verifySkipped,
+    maxBytes
+  } = params;
   const failedHeading = dryRun
-    ? "Failed (correct these files and retry the full dry run):"
-    : "Failed (retry all intended edits for these failed files; skip applied files):";
-  const failedFull = `${failedHeading}\n- ${errors.join("\n- ")}`;
-  const appliedFull = `Applied:\n${summaryLines.join("\n")}`;
+    ? 'Failed (correct these files and retry the full dry run):'
+    : 'Failed (retry all intended edits for these failed files; skip applied files):';
+  const failedFull = `${failedHeading}\n- ${errors.join('\n- ')}`;
+  const appliedFull = `Applied:\n${summaryLines.join('\n')}`;
   const verifyNote = verifySkipped
-    ? "Verify skipped because failed file(s) remain; fix only the failed file(s) and re-run verify."
-    : "";
+    ? 'Verify skipped because failed file(s) remain; fix only the failed file(s) and re-run verify.'
+    : '';
 
   const joinSections = (failedText: string, appliedText: string): string => {
     const parts = [partialHeader, failedText, appliedText];
     if (verifyNote) parts.push(verifyNote);
-    return parts.join("\n\n");
+    return parts.join('\n\n');
   };
 
   const fullText = joinSections(failedFull, appliedFull);
-  if (Buffer.byteLength(fullText, "utf8") <= maxBytes) {
+  if (Buffer.byteLength(fullText, 'utf8') <= maxBytes) {
     return fullText;
   }
 
-  const countSummary = formatAppliedSummaryCompact(summaryLines.length, noOpCount, dryRun);
-  const totalPhrase = formatAppliedCountPhrase(summaryLines.length, noOpCount, dryRun);
+  const countSummary = formatAppliedSummaryCompact(
+    summaryLines.length,
+    noOpCount,
+    dryRun
+  );
+  const totalPhrase = formatAppliedCountPhrase(
+    summaryLines.length,
+    noOpCount,
+    dryRun
+  );
   const minimalApplied = `Applied: ${countSummary} (list omitted to preserve failure diagnostics).`;
 
   const fixedBytes =
-    Buffer.byteLength(partialHeader, "utf8") +
+    Buffer.byteLength(partialHeader, 'utf8') +
     4 + // "\n\n" before failed + "\n\n" before applied
-    (verifyNote ? 2 + Buffer.byteLength(verifyNote, "utf8") : 0);
+    (verifyNote ? 2 + Buffer.byteLength(verifyNote, 'utf8') : 0);
 
   // Protect failure diagnostics first while reserving minimal space for the Applied summary
   const minAppliedBytes = Math.min(
-    Buffer.byteLength(appliedFull, "utf8"),
-    Buffer.byteLength(minimalApplied, "utf8"),
+    Buffer.byteLength(appliedFull, 'utf8'),
+    Buffer.byteLength(minimalApplied, 'utf8')
   );
   const maxFailedBytes = Math.max(256, maxBytes - fixedBytes - minAppliedBytes);
   const failedSection = formatErrorBulletsWithinBytes(
     failedHeading,
     errors,
-    maxFailedBytes,
+    maxFailedBytes
   );
 
   const remainingForApplied =
-    maxBytes - fixedBytes - Buffer.byteLength(failedSection, "utf8");
+    maxBytes - fixedBytes - Buffer.byteLength(failedSection, 'utf8');
 
   let appliedSection = minimalApplied;
-  if (remainingForApplied >= Buffer.byteLength(appliedFull, "utf8")) {
+  if (remainingForApplied >= Buffer.byteLength(appliedFull, 'utf8')) {
     appliedSection = appliedFull;
   } else {
-    const appliedPrefix = "Applied:\n";
+    const appliedPrefix = 'Applied:\n';
     const keptLines: string[] = [];
-    let usedBytes = Buffer.byteLength(appliedPrefix, "utf8");
+    let usedBytes = Buffer.byteLength(appliedPrefix, 'utf8');
 
     for (let i = 0; i < summaryLines.length; i++) {
       const line = summaryLines[i]!;
@@ -1291,9 +1403,13 @@ function formatBestEffortPartialResult(params: {
       const omitNotice =
         remainingCount > 0
           ? `\n... (+${remainingCount} more applied file(s) omitted; total ${totalPhrase})`
-          : "";
-      const lineBytes = (keptLines.length > 0 ? 1 : 0) + Buffer.byteLength(line, "utf8");
-      if (usedBytes + lineBytes + Buffer.byteLength(omitNotice, "utf8") > remainingForApplied) {
+          : '';
+      const lineBytes =
+        (keptLines.length > 0 ? 1 : 0) + Buffer.byteLength(line, 'utf8');
+      if (
+        usedBytes + lineBytes + Buffer.byteLength(omitNotice, 'utf8') >
+        remainingForApplied
+      ) {
         break;
       }
       keptLines.push(line);
@@ -1304,13 +1420,13 @@ function formatBestEffortPartialResult(params: {
       const omitted = summaryLines.length - keptLines.length;
       appliedSection =
         omitted > 0
-          ? `${appliedPrefix}${keptLines.join("\n")}\n... (+${omitted} more applied file(s) omitted; total ${totalPhrase})`
-          : `${appliedPrefix}${keptLines.join("\n")}`;
+          ? `${appliedPrefix}${keptLines.join('\n')}\n... (+${omitted} more applied file(s) omitted; total ${totalPhrase})`
+          : `${appliedPrefix}${keptLines.join('\n')}`;
     }
   }
 
   const assembled = joinSections(failedSection, appliedSection);
-  return Buffer.byteLength(assembled, "utf8") <= maxBytes
+  return Buffer.byteLength(assembled, 'utf8') <= maxBytes
     ? assembled
     : truncateWithByteNotice(assembled, maxBytes);
 }
@@ -1320,37 +1436,40 @@ const CREATED_DIFF_MAX_LINES = 40;
 const DIFF_LCS_CELL_LIMIT = 40_000;
 
 interface DiffOp {
-  kind: " " | "-" | "+";
+  kind: ' ' | '-' | '+';
   line: string;
   oldIdx: number;
   newIdx: number;
 }
 
-function splitDiffLines(text: string): { lines: string[]; hasTrailingNewline: boolean } {
+function splitDiffLines(text: string): {
+  lines: string[];
+  hasTrailingNewline: boolean;
+} {
   if (text.length === 0) {
-    return { lines: [], hasTrailingNewline: false };
+    return { hasTrailingNewline: false, lines: [] };
   }
-  if (text.endsWith("\n")) {
-    return { lines: text.slice(0, -1).split("\n"), hasTrailingNewline: true };
+  if (text.endsWith('\n')) {
+    return { hasTrailingNewline: true, lines: text.slice(0, -1).split('\n') };
   }
-  return { lines: text.split("\n"), hasTrailingNewline: false };
+  return { hasTrailingNewline: false, lines: text.split('\n') };
 }
 
 function computeLineDiffOps(
   oldLines: string[],
   newLines: string[],
   oldBase = 0,
-  newBase = 0,
+  newBase = 0
 ): DiffOp[] {
   const ops: DiffOp[] = [];
   let prefix = 0;
   const minLen = Math.min(oldLines.length, newLines.length);
   while (prefix < minLen && oldLines[prefix] === newLines[prefix]) {
     ops.push({
-      kind: " ",
+      kind: ' ',
       line: oldLines[prefix]!,
-      oldIdx: oldBase + prefix,
       newIdx: newBase + prefix,
+      oldIdx: oldBase + prefix
     });
     prefix++;
   }
@@ -1358,7 +1477,8 @@ function computeLineDiffOps(
   let suffix = 0;
   while (
     suffix < minLen - prefix &&
-    oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]
+    oldLines[oldLines.length - 1 - suffix] ===
+      newLines[newLines.length - 1 - suffix]
   ) {
     suffix++;
   }
@@ -1371,11 +1491,21 @@ function computeLineDiffOps(
   if (aLen > 0 || bLen > 0) {
     if (aLen === 0) {
       for (let j = prefix; j < bEnd; j++) {
-        ops.push({ kind: "+", line: newLines[j]!, oldIdx: oldBase + prefix, newIdx: newBase + j });
+        ops.push({
+          kind: '+',
+          line: newLines[j]!,
+          newIdx: newBase + j,
+          oldIdx: oldBase + prefix
+        });
       }
     } else if (bLen === 0) {
       for (let i = prefix; i < aEnd; i++) {
-        ops.push({ kind: "-", line: oldLines[i]!, oldIdx: oldBase + i, newIdx: newBase + prefix });
+        ops.push({
+          kind: '-',
+          line: oldLines[i]!,
+          newIdx: newBase + prefix,
+          oldIdx: oldBase + i
+        });
       }
     } else if (aLen * bLen <= DIFF_LCS_CELL_LIMIT) {
       const cols = bLen + 1;
@@ -1398,55 +1528,65 @@ function computeLineDiffOps(
       while (i < aLen && j < bLen) {
         if (oldLines[prefix + i] === newLines[prefix + j]) {
           ops.push({
-            kind: " ",
+            kind: ' ',
             line: oldLines[prefix + i]!,
-            oldIdx: oldBase + prefix + i,
             newIdx: newBase + prefix + j,
+            oldIdx: oldBase + prefix + i
           });
           i++;
           j++;
         } else if (dp[(i + 1) * cols + j]! >= dp[i * cols + j + 1]!) {
           ops.push({
-            kind: "-",
+            kind: '-',
             line: oldLines[prefix + i]!,
-            oldIdx: oldBase + prefix + i,
             newIdx: newBase + prefix + j,
+            oldIdx: oldBase + prefix + i
           });
           i++;
         } else {
           ops.push({
-            kind: "+",
+            kind: '+',
             line: newLines[prefix + j]!,
-            oldIdx: oldBase + prefix + i,
             newIdx: newBase + prefix + j,
+            oldIdx: oldBase + prefix + i
           });
           j++;
         }
       }
       while (i < aLen) {
         ops.push({
-          kind: "-",
+          kind: '-',
           line: oldLines[prefix + i]!,
-          oldIdx: oldBase + prefix + i,
           newIdx: newBase + prefix + j,
+          oldIdx: oldBase + prefix + i
         });
         i++;
       }
       while (j < bLen) {
         ops.push({
-          kind: "+",
+          kind: '+',
           line: newLines[prefix + j]!,
-          oldIdx: oldBase + prefix + i,
           newIdx: newBase + prefix + j,
+          oldIdx: oldBase + prefix + i
         });
         j++;
       }
     } else {
       for (let i = prefix; i < aEnd; i++) {
-        ops.push({ kind: "-", line: oldLines[i]!, oldIdx: oldBase + i, newIdx: newBase + prefix });
+        ops.push({
+          kind: '-',
+          line: oldLines[i]!,
+          newIdx: newBase + prefix,
+          oldIdx: oldBase + i
+        });
       }
       for (let j = prefix; j < bEnd; j++) {
-        ops.push({ kind: "+", line: newLines[j]!, oldIdx: oldBase + aEnd, newIdx: newBase + j });
+        ops.push({
+          kind: '+',
+          line: newLines[j]!,
+          newIdx: newBase + j,
+          oldIdx: oldBase + aEnd
+        });
       }
     }
   }
@@ -1455,10 +1595,10 @@ function computeLineDiffOps(
     const oldI = aEnd + s;
     const newI = bEnd + s;
     ops.push({
-      kind: " ",
+      kind: ' ',
       line: oldLines[oldI]!,
-      oldIdx: oldBase + oldI,
       newIdx: newBase + newI,
+      oldIdx: oldBase + oldI
     });
   }
   return ops;
@@ -1466,11 +1606,11 @@ function computeLineDiffOps(
 
 function formatUnifiedHunksFromOps(
   ops: DiffOp[],
-  contextLines = DIFF_CONTEXT_LINES,
+  contextLines = DIFF_CONTEXT_LINES
 ): string[] {
   const changeIndices: number[] = [];
   for (let i = 0; i < ops.length; i++) {
-    if (ops[i]!.kind !== " ") {
+    if (ops[i]!.kind !== ' ') {
       changeIndices.push(i);
     }
   }
@@ -1484,12 +1624,12 @@ function formatUnifiedHunksFromOps(
     if (idx - clusterEnd <= contextLines * 2 + 1) {
       clusterEnd = idx;
     } else {
-      clusters.push({ start: clusterStart, end: clusterEnd });
+      clusters.push({ end: clusterEnd, start: clusterStart });
       clusterStart = idx;
       clusterEnd = idx;
     }
   }
-  clusters.push({ start: clusterStart, end: clusterEnd });
+  clusters.push({ end: clusterEnd, start: clusterStart });
 
   return clusters.map(({ start, end }) => {
     const winStart = Math.max(0, start - contextLines);
@@ -1498,24 +1638,24 @@ function formatUnifiedHunksFromOps(
     let oldCount = 0;
     let newCount = 0;
     for (const op of hunkOps) {
-      if (op.kind !== "+") oldCount++;
-      if (op.kind !== "-") newCount++;
+      if (op.kind !== '+') oldCount++;
+      if (op.kind !== '-') newCount++;
     }
     const firstOp = hunkOps[0]!;
     const oldStart = oldCount === 0 ? firstOp.oldIdx : firstOp.oldIdx + 1;
     const newStart = newCount === 0 ? firstOp.newIdx : firstOp.newIdx + 1;
     const header = `@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`;
     const body = hunkOps.map((op) => `${op.kind}${op.line}`);
-    return `${header}\n${body.join("\n")}`;
+    return `${header}\n${body.join('\n')}`;
   });
 }
 
 function buildCompactDiffForHunkPlans(
   relPath: string,
   normalizedOriginal: string,
-  spans: MatchSpan[],
+  spans: MatchSpan[]
 ): string {
-  if (spans.length === 0) return "";
+  if (spans.length === 0) return '';
   const lineStarts = computeLineStarts(normalizedOriginal);
   const { lines: oldLines, hasTrailingNewline: oldTrailingNl } =
     splitDiffLines(normalizedOriginal);
@@ -1540,9 +1680,10 @@ function buildCompactDiffForHunkPlans(
     if (
       endLineIdx < oldLines.length - 1 &&
       span.end > span.start &&
-      normalizedOriginal[span.end - 1] === "\n" &&
-      (span.replacement.length > 0 || span.start > (lineStarts[startLineIdx] ?? 0)) &&
-      !span.replacement.endsWith("\n")
+      normalizedOriginal[span.end - 1] === '\n' &&
+      (span.replacement.length > 0 ||
+        span.start > (lineStarts[startLineIdx] ?? 0)) &&
+      !span.replacement.endsWith('\n')
     ) {
       endLineIdx++;
     }
@@ -1552,14 +1693,15 @@ function buildCompactDiffForHunkPlans(
       prev.endLineIdx = Math.max(prev.endLineIdx, endLineIdx);
       prev.spans.push(span);
     } else {
-      rawGroups.push({ startLineIdx, endLineIdx, spans: [span] });
+      rawGroups.push({ endLineIdx, spans: [span], startLineIdx });
     }
   }
 
   const computeRegionNewText = (group: SpanLineGroup): string => {
     const byteStart = lineStarts[group.startLineIdx] ?? 0;
     const byteEnd =
-      group.endLineIdx + 1 < lineStarts.length && group.endLineIdx + 1 < oldLines.length
+      group.endLineIdx + 1 < lineStarts.length &&
+      group.endLineIdx + 1 < oldLines.length
         ? lineStarts[group.endLineIdx + 1]!
         : normalizedOriginal.length;
     const pieces: string[] = [];
@@ -1570,7 +1712,7 @@ function buildCompactDiffForHunkPlans(
       cursor = sp.end;
     }
     pieces.push(normalizedOriginal.slice(cursor, byteEnd));
-    return pieces.join("");
+    return pieces.join('');
   };
 
   // Enforce region-boundary newline-drop closure for multi-span cascades:
@@ -1581,16 +1723,17 @@ function buildCompactDiffForHunkPlans(
   let gi = 0;
   while (gi < rawGroups.length) {
     const current: SpanLineGroup = {
-      startLineIdx: rawGroups[gi]!.startLineIdx,
       endLineIdx: rawGroups[gi]!.endLineIdx,
       spans: [...rawGroups[gi]!.spans],
+      startLineIdx: rawGroups[gi]!.startLineIdx
     };
     gi++;
 
     while (true) {
       while (
         gi < rawGroups.length &&
-        rawGroups[gi]!.startLineIdx <= current.endLineIdx + DIFF_CONTEXT_LINES * 2 + 1
+        rawGroups[gi]!.startLineIdx <=
+          current.endLineIdx + DIFF_CONTEXT_LINES * 2 + 1
       ) {
         const nxt = rawGroups[gi]!;
         current.endLineIdx = Math.max(current.endLineIdx, nxt.endLineIdx);
@@ -1602,7 +1745,7 @@ function buildCompactDiffForHunkPlans(
         break;
       }
       const regionNewText = computeRegionNewText(current);
-      if (regionNewText.length === 0 || regionNewText.endsWith("\n")) {
+      if (regionNewText.length === 0 || regionNewText.endsWith('\n')) {
         break;
       }
       current.endLineIdx++;
@@ -1622,28 +1765,37 @@ function buildCompactDiffForHunkPlans(
     const regionNewLines = splitDiffLines(regionNewText).lines;
 
     const ctxBeforeStart = Math.max(0, regionStart - DIFF_CONTEXT_LINES);
-    const ctxAfterEnd = Math.min(oldLines.length - 1, regionEnd + DIFF_CONTEXT_LINES);
+    const ctxAfterEnd = Math.min(
+      oldLines.length - 1,
+      regionEnd + DIFF_CONTEXT_LINES
+    );
     const newRegionStart = regionStart + cumulativeDelta;
 
     const ops: DiffOp[] = [];
     for (let i = ctxBeforeStart; i < regionStart; i++) {
       ops.push({
-        kind: " ",
+        kind: ' ',
         line: oldLines[i]!,
-        oldIdx: i,
         newIdx: i + cumulativeDelta,
+        oldIdx: i
       });
     }
     ops.push(
-      ...computeLineDiffOps(regionOldLines, regionNewLines, regionStart, newRegionStart),
+      ...computeLineDiffOps(
+        regionOldLines,
+        regionNewLines,
+        regionStart,
+        newRegionStart
+      )
     );
-    const afterNewDelta = cumulativeDelta + (regionNewLines.length - regionOldLines.length);
+    const afterNewDelta =
+      cumulativeDelta + (regionNewLines.length - regionOldLines.length);
     for (let i = regionEnd + 1; i <= ctxAfterEnd; i++) {
       ops.push({
-        kind: " ",
+        kind: ' ',
         line: oldLines[i]!,
-        oldIdx: i,
         newIdx: i + afterNewDelta,
+        oldIdx: i
       });
     }
 
@@ -1654,18 +1806,20 @@ function buildCompactDiffForHunkPlans(
   if (allHunks.length === 0) {
     const lastOld = oldLines.length;
     const lastNew = lastOld + cumulativeDelta;
-    const note = oldTrailingNl ? "trailing newline removed" : "trailing newline added";
+    const note = oldTrailingNl
+      ? 'trailing newline removed'
+      : 'trailing newline added';
     allHunks.push(`@@ -${lastOld},0 +${lastNew},0 @@\n\\ ${note}`);
   }
 
-  return `--- a/${relPath}\n+++ b/${relPath}\n${allHunks.join("\n")}`;
+  return `--- a/${relPath}\n+++ b/${relPath}\n${allHunks.join('\n')}`;
 }
 
 function buildCompactDiffForCreate(
   relPath: string,
   originalBuffer: Buffer | null,
   createBodyNormalized: string,
-  existed: boolean,
+  existed: boolean
 ): string {
   const { lines: newLines, hasTrailingNewline: newTrailingNl } =
     splitDiffLines(createBodyNormalized);
@@ -1675,38 +1829,44 @@ function buildCompactDiffForCreate(
     }
     const shown = newLines.slice(0, CREATED_DIFF_MAX_LINES);
     const omitted = newLines.length - shown.length;
-    const body = shown.map((l) => `+${l}`).join("\n");
-    const suffix = omitted > 0 ? `\n... (+${omitted} more created line(s))` : "";
+    const body = shown.map((l) => `+${l}`).join('\n');
+    const suffix =
+      omitted > 0 ? `\n... (+${omitted} more created line(s))` : '';
     return `--- /dev/null\n+++ b/${relPath}\n@@ -0,0 +1,${newLines.length} @@\n${body}${suffix}`;
   }
 
   const rawOld = (
     hasUtf8Bom(originalBuffer) ? originalBuffer.subarray(3) : originalBuffer
-  ).toString("utf8");
+  ).toString('utf8');
   const { lines: oldLines, hasTrailingNewline: oldTrailingNl } = splitDiffLines(
-    rawOld.replace(/\r\n/g, "\n"),
+    rawOld.replace(/\r\n/g, '\n')
   );
   const ops = computeLineDiffOps(oldLines, newLines, 0, 0);
   const hunks = formatUnifiedHunksFromOps(ops, DIFF_CONTEXT_LINES);
   if (hunks.length === 0) {
-    if (oldTrailingNl === newTrailingNl) return "";
-    const note = oldTrailingNl ? "trailing newline removed" : "trailing newline added";
+    if (oldTrailingNl === newTrailingNl) return '';
+    const note = oldTrailingNl
+      ? 'trailing newline removed'
+      : 'trailing newline added';
     hunks.push(`@@ -${oldLines.length},0 +${newLines.length},0 @@\n\\ ${note}`);
   }
-  return `--- a/${relPath}\n+++ b/${relPath}\n${hunks.join("\n")}`;
+  return `--- a/${relPath}\n+++ b/${relPath}\n${hunks.join('\n')}`;
 }
 
-function packCompactDiffsWithinBudget(diffBlocks: string[], maxBytes: number): string {
-  if (diffBlocks.length === 0 || maxBytes < 140) return "";
-  const joined = diffBlocks.join("\n");
-  if (Buffer.byteLength(joined, "utf8") <= maxBytes) {
+function packCompactDiffsWithinBudget(
+  diffBlocks: string[],
+  maxBytes: number
+): string {
+  if (diffBlocks.length === 0 || maxBytes < 140) return '';
+  const joined = diffBlocks.join('\n');
+  if (Buffer.byteLength(joined, 'utf8') <= maxBytes) {
     return joined;
   }
 
   const footer =
-    "\n... [diff truncated to fit 8800B budget; line stats above remain complete]";
-  const contentBudget = maxBytes - Buffer.byteLength(footer, "utf8");
-  if (contentBudget < 80) return "";
+    '\n... [diff truncated to fit 8800B budget; line stats above remain complete]';
+  const contentBudget = maxBytes - Buffer.byteLength(footer, 'utf8');
+  if (contentBudget < 80) return '';
 
   const kept: string[] = [];
   let usedBytes = 0;
@@ -1714,9 +1874,9 @@ function packCompactDiffsWithinBudget(diffBlocks: string[], maxBytes: number): s
 
   for (const block of diffBlocks) {
     const sepBeforeBlock = kept.length > 0 ? 1 : 0;
-    const blockBytes = sepBeforeBlock + Buffer.byteLength(block, "utf8");
+    const blockBytes = sepBeforeBlock + Buffer.byteLength(block, 'utf8');
     if (usedBytes + blockBytes <= contentBudget) {
-      kept.push(...block.split("\n"));
+      kept.push(...block.split('\n'));
       usedBytes += blockBytes;
       continue;
     }
@@ -1724,7 +1884,7 @@ function packCompactDiffsWithinBudget(diffBlocks: string[], maxBytes: number): s
     // Try partial prefix of this block only if at least one hunk body line fits.
     // Identify file headers positionally (indices 0..1) so deleted `--...` or added
     // `++...` source lines are never misclassified as `---`/`+++` file headers.
-    const blockLines = block.split("\n");
+    const blockLines = block.split('\n');
     const candidateLines: string[] = [];
     let candidateBytes = usedBytes;
     let lastBodyEnd = 0;
@@ -1732,13 +1892,13 @@ function packCompactDiffsWithinBudget(diffBlocks: string[], maxBytes: number): s
     for (let lineIdx = 0; lineIdx < blockLines.length; lineIdx++) {
       const line = blockLines[lineIdx]!;
       const sep = kept.length > 0 || candidateLines.length > 0 ? 1 : 0;
-      const lineBytes = sep + Buffer.byteLength(line, "utf8");
+      const lineBytes = sep + Buffer.byteLength(line, 'utf8');
       if (candidateBytes + lineBytes > contentBudget) {
         break;
       }
       candidateLines.push(line);
       candidateBytes += lineBytes;
-      if (lineIdx >= 2 && !line.startsWith("@@ ")) {
+      if (lineIdx >= 2 && !line.startsWith('@@ ')) {
         lastBodyEnd = candidateLines.length;
       }
     }
@@ -1746,8 +1906,9 @@ function packCompactDiffsWithinBudget(diffBlocks: string[], maxBytes: number): s
     truncated = true;
     if (lastBodyEnd > 0) {
       const validSlice = candidateLines.slice(0, lastBodyEnd);
-      const validText = validSlice.join("\n");
-      usedBytes += (kept.length > 0 ? 1 : 0) + Buffer.byteLength(validText, "utf8");
+      const validText = validSlice.join('\n');
+      usedBytes +=
+        (kept.length > 0 ? 1 : 0) + Buffer.byteLength(validText, 'utf8');
       kept.push(...validSlice);
       break;
     }
@@ -1755,45 +1916,48 @@ function packCompactDiffsWithinBudget(diffBlocks: string[], maxBytes: number): s
 
   if (kept.length === 0) {
     return truncated
-      ? "... [diff omitted to fit 8800B budget; line stats above remain complete]"
-      : "";
+      ? '... [diff omitted to fit 8800B budget; line stats above remain complete]'
+      : '';
   }
-  return truncated ? `${kept.join("\n")}${footer}` : kept.join("\n");
+  return truncated ? `${kept.join('\n')}${footer}` : kept.join('\n');
 }
 
 export async function runApplyEdits(
-  input: ApplyEditsInput,
+  input: ApplyEditsInput
 ): Promise<{ text: string; isError: boolean }> {
   const parsedEdits = parseMaybeJsonArray(input?.edits);
   if (!parsedEdits.ok) {
     if (
-      parsedEdits.kind === "corrupted_literal" ||
-      (parsedEdits.kind === "wrong_type" &&
-        (typeof input?.edits === "boolean" || input?.edits === null))
+      parsedEdits.kind === 'corrupted_literal' ||
+      (parsedEdits.kind === 'wrong_type' &&
+        (typeof input?.edits === 'boolean' || input?.edits === null))
     ) {
       return corruptedEditsError([
         {
-          label: "edits",
-          value: parsedEdits.kind === "corrupted_literal" ? parsedEdits.value : input.edits,
-          expected: "an array of edit objects",
-        },
+          expected: 'an array of edit objects',
+          label: 'edits',
+          value:
+            parsedEdits.kind === 'corrupted_literal'
+              ? parsedEdits.value
+              : input.edits
+        }
       ]);
     }
-    if (parsedEdits.kind === "invalid_json") {
+    if (parsedEdits.kind === 'invalid_json') {
       return {
+        isError: true,
         text: withValidationExample(
           `Error: 'edits' is not a valid JSON array (0 files modified): ${parsedEdits.detail}`,
-          TOOL_VALIDATION_EXAMPLES.apply_edits,
-        ),
-        isError: true,
+          TOOL_VALIDATION_EXAMPLES.apply_edits
+        )
       };
     }
     return {
+      isError: true,
       text: withValidationExample(
         "Error: 'edits' must be a non-empty JSON array string (or array) of file edit objects.",
-        TOOL_VALIDATION_EXAMPLES.apply_edits,
-      ),
-      isError: true,
+        TOOL_VALIDATION_EXAMPLES.apply_edits
+      )
     };
   }
   const rawEdits = parsedEdits.value;
@@ -1801,24 +1965,36 @@ export async function runApplyEdits(
   // array of edit objects can reach the server as [] with the payload lost.
   if (rawEdits.length === 0) {
     return corruptedEditsError([
-      { label: "edits", value: rawEdits, expected: "a non-empty array of edit objects" },
+      {
+        expected: 'a non-empty array of edit objects',
+        label: 'edits',
+        value: rawEdits
+      }
     ]);
   }
   if (rawEdits.length > 50) {
     return {
-      text: "Error: 'edits' supports at most 50 file entries per call.",
       isError: true,
+      text: "Error: 'edits' supports at most 50 file entries per call."
     };
   }
 
   // Detect nested-JSON serialization corruption (e.g. edits: [true], [false, true], [null], or hunks: [true])
   // before regular validation so the caller immediately falls back instead of retrying in a loop.
   const corruptedItems: CorruptedItem[] = [];
-  const normalizedEdits: Array<FileEdit & { hunkAliasErrors?: Array<{ hunkIndex: number; message: string }> }> = [];
+  const normalizedEdits: Array<
+    FileEdit & {
+      hunkAliasErrors?: Array<{ hunkIndex: number; message: string }>;
+    }
+  > = [];
   for (let i = 0; i < rawEdits.length; i++) {
     const rawEntry = rawEdits[i];
     if (!isPlainObject(rawEntry)) {
-      corruptedItems.push({ label: `edits[${i}]`, value: rawEntry, expected: "an edit object" });
+      corruptedItems.push({
+        expected: 'an edit object',
+        label: `edits[${i}]`,
+        value: rawEntry
+      });
       continue;
     }
     let normalizedHunks: EditHunk[] | undefined;
@@ -1827,9 +2003,12 @@ export async function runApplyEdits(
       const parsedHunks = parseMaybeJsonArray(rawEntry.hunks);
       if (!parsedHunks.ok) {
         corruptedItems.push({
+          expected: 'an array of hunk objects',
           label: `edits[${i}].hunks`,
-          value: parsedHunks.kind === "corrupted_literal" ? parsedHunks.value : rawEntry.hunks,
-          expected: "an array of hunk objects",
+          value:
+            parsedHunks.kind === 'corrupted_literal'
+              ? parsedHunks.value
+              : rawEntry.hunks
         });
         continue;
       }
@@ -1839,9 +2018,9 @@ export async function runApplyEdits(
         const rawHunk = parsedHunks.value[j];
         if (!isPlainObject(rawHunk)) {
           corruptedItems.push({
+            expected: 'a hunk object',
             label: `edits[${i}].hunks[${j}]`,
-            value: rawHunk,
-            expected: "a hunk object",
+            value: rawHunk
           });
           hunkCorrupted = true;
           continue;
@@ -1859,13 +2038,13 @@ export async function runApplyEdits(
       normalizedHunks = resolvedHunks;
     }
     normalizedEdits.push({
-      path: rawEntry.path as string,
-      hunks: normalizedHunks,
       create: rawEntry.create as string | undefined,
-      overwrite: rawEntry.overwrite as boolean | undefined,
       delete: rawEntry.delete as boolean | undefined,
+      hunks: normalizedHunks,
       moveTo: rawEntry.moveTo as string | undefined,
-      ...(hunkAliasErrors.length > 0 ? { hunkAliasErrors } : {}),
+      overwrite: rawEntry.overwrite as boolean | undefined,
+      path: rawEntry.path as string,
+      ...(hunkAliasErrors.length > 0 ? { hunkAliasErrors } : {})
     });
   }
   if (corruptedItems.length > 0) {
@@ -1875,34 +2054,37 @@ export async function runApplyEdits(
   // Validate optional verify spec up front before touching any files on disk
   let validatedVerify: VerifySpec | null = null;
   if (input.verify !== undefined) {
-    if (typeof input.verify === "string") {
+    if (typeof input.verify === 'string') {
       if (input.verify.trim()) {
         validatedVerify = { command: input.verify };
       }
     } else if (isPlainObject(input.verify)) {
       const cmd = input.verify.command;
-      if (typeof cmd !== "string" || !cmd.trim()) {
+      if (typeof cmd !== 'string' || !cmd.trim()) {
         return {
+          isError: true,
           text: withValidationExample(
             "Validation failed (0 files modified):\n- 'verify.command' must be a non-empty string.",
-            TOOL_VALIDATION_EXAMPLES.apply_edits,
-          ),
-          isError: true,
+            TOOL_VALIDATION_EXAMPLES.apply_edits
+          )
         };
       }
-      if (input.verify.cwd !== undefined && typeof input.verify.cwd !== "string") {
+      if (
+        input.verify.cwd !== undefined &&
+        typeof input.verify.cwd !== 'string'
+      ) {
         return {
+          isError: true,
           text: withValidationExample(
             "Validation failed (0 files modified):\n- 'verify.cwd' must be a string.",
-            TOOL_VALIDATION_EXAMPLES.apply_edits,
-          ),
-          isError: true,
+            TOOL_VALIDATION_EXAMPLES.apply_edits
+          )
         };
       }
       const rawSpecTimeout = input.verify.timeoutSec as unknown;
       const parsedSpecTimeout =
-        (typeof rawSpecTimeout === "number" ||
-          (typeof rawSpecTimeout === "string" && rawSpecTimeout.trim() !== ""))
+        typeof rawSpecTimeout === 'number' ||
+        (typeof rawSpecTimeout === 'string' && rawSpecTimeout.trim() !== '')
           ? Number(rawSpecTimeout)
           : undefined;
       validatedVerify = {
@@ -1911,26 +2093,26 @@ export async function runApplyEdits(
         timeoutSec:
           parsedSpecTimeout !== undefined && Number.isFinite(parsedSpecTimeout)
             ? parsedSpecTimeout
-            : undefined,
+            : undefined
       };
     } else {
       return {
+        isError: true,
         text: withValidationExample(
           "Validation failed (0 files modified):\n- 'verify' must be a command string or { command, cwd?, timeoutSec? } object.",
-          TOOL_VALIDATION_EXAMPLES.apply_edits,
-        ),
-        isError: true,
+          TOOL_VALIDATION_EXAMPLES.apply_edits
+        )
       };
     }
   }
 
-  if (input.diff !== undefined && typeof input.diff !== "boolean") {
+  if (input.diff !== undefined && typeof input.diff !== 'boolean') {
     return {
+      isError: true,
       text: withValidationExample(
         "Validation failed (0 files modified):\n- 'diff' must be a boolean.",
-        TOOL_VALIDATION_EXAMPLES.apply_edits,
-      ),
-      isError: true,
+        TOOL_VALIDATION_EXAMPLES.apply_edits
+      )
     };
   }
   const includeDiff = input.diff === true;
@@ -1943,14 +2125,14 @@ export async function runApplyEdits(
       const st = await fs.stat(resolvedVerifyCwd);
       if (!st.isDirectory()) {
         return {
-          text: `Validation failed (0 files modified):\n- 'verify.cwd' is not a directory: ${validatedVerify.cwd}`,
           isError: true,
+          text: `Validation failed (0 files modified):\n- 'verify.cwd' is not a directory: ${validatedVerify.cwd}`
         };
       }
     } catch {
       return {
-        text: `Validation failed (0 files modified):\n- 'verify.cwd' directory not found: ${validatedVerify.cwd}`,
         isError: true,
+        text: `Validation failed (0 files modified):\n- 'verify.cwd' directory not found: ${validatedVerify.cwd}`
       };
     }
   }
@@ -1973,7 +2155,7 @@ export async function runApplyEdits(
 
   for (let i = 0; i < normalizedEdits.length; i++) {
     const entry = normalizedEdits[i]!;
-    if (typeof entry.path !== "string" || !entry.path.trim()) {
+    if (typeof entry.path !== 'string' || !entry.path.trim()) {
       errors.push(`edits[${i}]: 'path' must be a non-empty string`);
       if (entry.hunkAliasErrors) {
         for (const err of entry.hunkAliasErrors) {
@@ -1985,7 +2167,8 @@ export async function runApplyEdits(
 
     const absPath = resolvePath(entry.path, baseCwd);
     const writeTargetPath = await canonicalizeTargetPath(absPath);
-    const relPath = toPosixPath(path.relative(baseCwd, absPath)) || path.basename(absPath);
+    const relPath =
+      toPosixPath(path.relative(baseCwd, absPath)) || path.basename(absPath);
     if (entry.hunkAliasErrors && entry.hunkAliasErrors.length > 0) {
       for (const err of entry.hunkAliasErrors) {
         errors.push(`${relPath} hunk #${err.hunkIndex + 1}: ${err.message}`);
@@ -1993,22 +2176,32 @@ export async function runApplyEdits(
       continue;
     }
     if (isGitInternalPath(absPath) || isGitInternalPath(writeTargetPath)) {
-      errors.push(`${relPath}: refusing to modify Git internal metadata path (.git)`);
+      errors.push(
+        `${relPath}: refusing to modify Git internal metadata path (.git)`
+      );
       continue;
     }
-    const hasCreate = typeof entry.create === "string";
+    const hasCreate = typeof entry.create === 'string';
     const hasHunks = Array.isArray(entry.hunks) && entry.hunks.length > 0;
     const hasDelete = entry.delete === true;
-    const hasMoveTo = typeof entry.moveTo === "string" && entry.moveTo.trim().length > 0;
+    const hasMoveTo =
+      typeof entry.moveTo === 'string' && entry.moveTo.trim().length > 0;
     const modeCount =
-      (hasCreate ? 1 : 0) + (hasHunks ? 1 : 0) + (hasDelete ? 1 : 0) + (hasMoveTo ? 1 : 0);
+      (hasCreate ? 1 : 0) +
+      (hasHunks ? 1 : 0) +
+      (hasDelete ? 1 : 0) +
+      (hasMoveTo ? 1 : 0);
 
     if (modeCount === 0) {
-      errors.push(`${relPath}: must specify either non-empty 'hunks', 'create', 'delete', or 'moveTo'`);
+      errors.push(
+        `${relPath}: must specify either non-empty 'hunks', 'create', 'delete', or 'moveTo'`
+      );
       continue;
     }
     if (modeCount > 1) {
-      errors.push(`${relPath}: 'create', 'hunks', 'delete', and 'moveTo' are mutually exclusive`);
+      errors.push(
+        `${relPath}: 'create', 'hunks', 'delete', and 'moveTo' are mutually exclusive`
+      );
       continue;
     }
 
@@ -2016,17 +2209,26 @@ export async function runApplyEdits(
     if (!existing) {
       mergedByPath.set(writeTargetPath, {
         absPath,
-        writeTargetPath,
-        relPath,
         create: hasCreate ? entry.create : undefined,
-        overwrite: entry.overwrite,
         delete: hasDelete ? true : undefined,
-        moveTo: hasMoveTo ? entry.moveTo!.trim() : undefined,
         hunks: hasHunks ? [...entry.hunks!] : [],
+        moveTo: hasMoveTo ? entry.moveTo!.trim() : undefined,
+        overwrite: entry.overwrite,
+        relPath,
+        writeTargetPath
       });
     } else {
-      if (hasCreate || existing.create !== undefined || hasDelete || existing.delete || hasMoveTo || existing.moveTo) {
-        errors.push(`${relPath}: duplicate entries cannot mix 'create', 'delete', or 'moveTo' with other edits`);
+      if (
+        hasCreate ||
+        existing.create !== undefined ||
+        hasDelete ||
+        existing.delete ||
+        hasMoveTo ||
+        existing.moveTo
+      ) {
+        errors.push(
+          `${relPath}: duplicate entries cannot mix 'create', 'delete', or 'moveTo' with other edits`
+        );
         continue;
       }
       existing.hunks.push(...entry.hunks!);
@@ -2035,15 +2237,18 @@ export async function runApplyEdits(
 
   if (errors.length > 0) {
     const exampleSuffix = `\nExample: ${TOOL_VALIDATION_EXAMPLES.apply_edits}`;
-    const exampleSuffixBytes = Buffer.byteLength(exampleSuffix, "utf8");
+    const exampleSuffixBytes = Buffer.byteLength(exampleSuffix, 'utf8');
     const formatted = formatErrorBulletsWithinBytes(
-      "Validation failed (0 files modified):",
+      'Validation failed (0 files modified):',
       errors,
-      DEFAULT_INLINE_MAX_BYTES - exampleSuffixBytes,
+      DEFAULT_INLINE_MAX_BYTES - exampleSuffixBytes
     );
     return {
-      text: withValidationExample(formatted, TOOL_VALIDATION_EXAMPLES.apply_edits),
       isError: true,
+      text: withValidationExample(
+        formatted,
+        TOOL_VALIDATION_EXAMPLES.apply_edits
+      )
     };
   }
 
@@ -2060,29 +2265,29 @@ export async function runApplyEdits(
         const origRes = await readOverwriteOriginal(
           item.writeTargetPath,
           st.size,
-          item.relPath,
+          item.relPath
         );
         if (!origRes.ok) {
           errors.push(origRes.error);
           continue;
         }
         plans.push({
-          kind: "delete",
           absPath: item.absPath,
-          writeTargetPath: item.writeTargetPath,
-          relPath: item.relPath,
+          created: false,
           existed: true,
+          hunkCount: 1,
+          isNoOp: false,
+          kind: 'delete',
+          lineDelta: -countLines(origRes.buffer.toString('utf8')),
+          newContent: '',
           originalBuffer: origRes.buffer,
           originalMode: st.mode & 0o7777,
-          newContent: "",
-          hunkCount: 1,
-          lineDelta: -countLines(origRes.buffer.toString("utf8")),
-          created: false,
-          isNoOp: false,
+          relPath: item.relPath,
+          writeTargetPath: item.writeTargetPath
         });
       } catch (err) {
         errors.push(
-          `${item.relPath}: ${err instanceof Error ? err.message : String(err)}`,
+          `${item.relPath}: ${err instanceof Error ? err.message : String(err)}`
         );
       }
       continue;
@@ -2093,26 +2298,31 @@ export async function runApplyEdits(
       const destWriteTargetPath = await canonicalizeTargetPath(destAbs);
       const destRelPath =
         toPosixPath(path.relative(baseCwd, destAbs)) || path.basename(destAbs);
-      if (isGitInternalPath(destAbs) || isGitInternalPath(destWriteTargetPath)) {
-        errors.push(`${destRelPath}: refusing to modify Git internal metadata path (.git)`);
+      if (
+        isGitInternalPath(destAbs) ||
+        isGitInternalPath(destWriteTargetPath)
+      ) {
+        errors.push(
+          `${destRelPath}: refusing to modify Git internal metadata path (.git)`
+        );
         continue;
       }
       if (destWriteTargetPath === item.writeTargetPath) {
         plans.push({
-          kind: "move",
           absPath: item.absPath,
-          writeTargetPath: item.writeTargetPath,
-          relPath: item.relPath,
+          created: false,
+          destRelPath,
+          destWriteTargetPath,
           existed: true,
+          hunkCount: 0,
+          isNoOp: true,
+          kind: 'move',
+          lineDelta: 0,
+          newContent: '',
           originalBuffer: null,
           originalMode: null,
-          newContent: "",
-          hunkCount: 0,
-          lineDelta: 0,
-          created: false,
-          isNoOp: true,
-          destWriteTargetPath,
-          destRelPath,
+          relPath: item.relPath,
+          writeTargetPath: item.writeTargetPath
         });
         continue;
       }
@@ -2128,7 +2338,7 @@ export async function runApplyEdits(
         const origRes = await readOverwriteOriginal(
           item.writeTargetPath,
           st.size,
-          item.relPath,
+          item.relPath
         );
         if (!origRes.ok) {
           errors.push(origRes.error);
@@ -2137,7 +2347,7 @@ export async function runApplyEdits(
         srcBuffer = origRes.buffer;
       } catch (err) {
         errors.push(
-          `${item.relPath}: ${err instanceof Error ? err.message : String(err)}`,
+          `${item.relPath}: ${err instanceof Error ? err.message : String(err)}`
         );
         continue;
       }
@@ -2154,7 +2364,7 @@ export async function runApplyEdits(
         destExisted = true;
         if (!item.overwrite) {
           errors.push(
-            `${destRelPath}: move destination already exists (set overwrite: true to replace it)`,
+            `${destRelPath}: move destination already exists (set overwrite: true to replace it)`
           );
           continue;
         }
@@ -2162,7 +2372,7 @@ export async function runApplyEdits(
         const destOrig = await readOverwriteOriginal(
           destWriteTargetPath,
           destSt.size,
-          destRelPath,
+          destRelPath
         );
         if (!destOrig.ok) {
           errors.push(destOrig.error);
@@ -2170,32 +2380,32 @@ export async function runApplyEdits(
         }
         destOriginalBuffer = destOrig.buffer;
       } catch (destErr) {
-        if ((destErr as NodeJS.ErrnoException)?.code !== "ENOENT") {
+        if ((destErr as NodeJS.ErrnoException)?.code !== 'ENOENT') {
           errors.push(
-            `${destRelPath}: ${destErr instanceof Error ? destErr.message : String(destErr)}`,
+            `${destRelPath}: ${destErr instanceof Error ? destErr.message : String(destErr)}`
           );
           continue;
         }
       }
 
       plans.push({
-        kind: "move",
         absPath: item.absPath,
-        writeTargetPath: item.writeTargetPath,
-        relPath: item.relPath,
-        existed: true,
-        originalBuffer: srcBuffer,
-        originalMode: srcMode,
-        newContent: "",
-        hunkCount: 1,
-        lineDelta: 0,
         created: false,
-        isNoOp: false,
-        destWriteTargetPath,
-        destRelPath,
         destExisted,
         destOriginalBuffer,
         destOriginalMode,
+        destRelPath,
+        destWriteTargetPath,
+        existed: true,
+        hunkCount: 1,
+        isNoOp: false,
+        kind: 'move',
+        lineDelta: 0,
+        newContent: '',
+        originalBuffer: srcBuffer,
+        originalMode: srcMode,
+        relPath: item.relPath,
+        writeTargetPath: item.writeTargetPath
       });
       continue;
     }
@@ -2217,7 +2427,7 @@ export async function runApplyEdits(
             exists = true;
             if (!item.overwrite) {
               errors.push(
-                `${item.relPath}: file already exists (set overwrite: true to replace it)`,
+                `${item.relPath}: file already exists (set overwrite: true to replace it)`
               );
               continue;
             }
@@ -2225,7 +2435,7 @@ export async function runApplyEdits(
             const origRes = await readOverwriteOriginal(
               item.writeTargetPath,
               st.size,
-              item.relPath,
+              item.relPath
             );
             if (!origRes.ok) {
               errors.push(origRes.error);
@@ -2233,19 +2443,19 @@ export async function runApplyEdits(
             }
             originalBuffer = origRes.buffer;
           } catch (statErr) {
-            if ((statErr as NodeJS.ErrnoException)?.code === "ENOENT") {
+            if ((statErr as NodeJS.ErrnoException)?.code === 'ENOENT') {
               // Dangling symlink: never clobber without overwrite: true, and preserve target for rollback
               exists = true;
               if (!item.overwrite) {
                 errors.push(
-                  `${item.relPath}: dangling symlink already exists (set overwrite: true to replace it)`,
+                  `${item.relPath}: dangling symlink already exists (set overwrite: true to replace it)`
                 );
                 continue;
               }
               originalSymlinkTarget = await fs.readlink(item.writeTargetPath);
             } else {
               errors.push(
-                `${item.relPath}: ${statErr instanceof Error ? statErr.message : String(statErr)}`,
+                `${item.relPath}: ${statErr instanceof Error ? statErr.message : String(statErr)}`
               );
               continue;
             }
@@ -2259,7 +2469,7 @@ export async function runApplyEdits(
           exists = true;
           if (!item.overwrite) {
             errors.push(
-              `${item.relPath}: file already exists (set overwrite: true to replace it)`,
+              `${item.relPath}: file already exists (set overwrite: true to replace it)`
             );
             continue;
           }
@@ -2267,7 +2477,7 @@ export async function runApplyEdits(
           const origRes = await readOverwriteOriginal(
             item.writeTargetPath,
             st.size,
-            item.relPath,
+            item.relPath
           );
           if (!origRes.ok) {
             errors.push(origRes.error);
@@ -2276,50 +2486,59 @@ export async function runApplyEdits(
           originalBuffer = origRes.buffer;
         }
       } catch (err) {
-        if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
+        if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
           exists = false;
           originalBuffer = null;
           originalMode = null;
         } else {
           errors.push(
-            `${item.relPath}: ${err instanceof Error ? err.message : String(err)}`,
+            `${item.relPath}: ${err instanceof Error ? err.message : String(err)}`
           );
           continue;
         }
       }
 
-      const originalHadBom = originalBuffer ? hasUtf8Bom(originalBuffer) : false;
+      const originalHadBom = originalBuffer
+        ? hasUtf8Bom(originalBuffer)
+        : false;
       const oldLines = originalBuffer
-        ? countLines((originalHadBom ? originalBuffer.subarray(3) : originalBuffer).toString("utf8"))
+        ? countLines(
+            (originalHadBom
+              ? originalBuffer.subarray(3)
+              : originalBuffer
+            ).toString('utf8')
+          )
         : 0;
       const newContent =
-        originalHadBom && !item.create.startsWith("\uFEFF")
+        originalHadBom && !item.create.startsWith('\uFEFF')
           ? `\uFEFF${item.create}`
           : item.create;
-      const createBody = item.create.startsWith("\uFEFF") ? item.create.slice(1) : item.create;
+      const createBody = item.create.startsWith('\uFEFF')
+        ? item.create.slice(1)
+        : item.create;
       const newLines = countLines(createBody);
       const diffText = includeDiff
         ? buildCompactDiffForCreate(
             item.relPath,
             originalBuffer,
-            createBody.replace(/\r\n/g, "\n"),
-            exists,
+            createBody.replace(/\r\n/g, '\n'),
+            exists
           )
         : undefined;
       plans.push({
         absPath: item.absPath,
-        writeTargetPath: item.writeTargetPath,
-        relPath: item.relPath,
+        created: !exists,
+        diffText,
         existed: exists,
+        hunkCount: 1,
+        isNoOp: false,
+        lineDelta: newLines - oldLines,
+        newContent,
         originalBuffer,
         originalMode,
         originalSymlinkTarget,
-        newContent,
-        hunkCount: 1,
-        lineDelta: newLines - oldLines,
-        created: !exists,
-        isNoOp: false,
-        diffText,
+        relPath: item.relPath,
+        writeTargetPath: item.writeTargetPath
       });
       continue;
     }
@@ -2330,26 +2549,30 @@ export async function runApplyEdits(
       fileData = await readTextFile(item.writeTargetPath);
     } catch (err) {
       errors.push(
-        `${item.relPath}: ${err instanceof Error ? err.message : String(err)}`,
+        `${item.relPath}: ${err instanceof Error ? err.message : String(err)}`
       );
       continue;
     }
     if (!isUtf8(fileData.rawBuffer)) {
       errors.push(
-        `${item.relPath}: file is not valid UTF-8 (hunk edits would corrupt non-UTF-8 bytes; convert to UTF-8 first or rewrite the whole file with create + overwrite: true)`,
+        `${item.relPath}: file is not valid UTF-8 (hunk edits would corrupt non-UTF-8 bytes; convert to UTF-8 first or rewrite the whole file with create + overwrite: true)`
       );
       continue;
     }
 
-    const normalizedOriginal = fileData.rawContent.replace(/\r\n/g, "\n");
-    const planned = planHunksForContent(normalizedOriginal, item.hunks, item.relPath);
+    const normalizedOriginal = fileData.rawContent.replace(/\r\n/g, '\n');
+    const planned = planHunksForContent(
+      normalizedOriginal,
+      item.hunks,
+      item.relPath
+    );
     if (planned.errors.length > 0) {
       errors.push(...planned.errors);
       continue;
     }
 
     const normalizedUnchanged = planned.newNormalized === normalizedOriginal;
-    let newContent = "";
+    let newContent = '';
     let isNoOp = normalizedUnchanged;
     if (!normalizedUnchanged) {
       const finalContent = fileData.mixedEol
@@ -2357,18 +2580,18 @@ export async function runApplyEdits(
             fileData.rawContent,
             normalizedOriginal.length,
             planned.spans,
-            fileData.eol,
+            fileData.eol
           )
-        : fileData.eol === "\r\n"
-          ? planned.newNormalized.replace(/\n/g, "\r\n")
+        : fileData.eol === '\r\n'
+          ? planned.newNormalized.replace(/\n/g, '\r\n')
           : planned.newNormalized;
       newContent =
-        fileData.hasBom && !finalContent.startsWith("\uFEFF")
+        fileData.hasBom && !finalContent.startsWith('\uFEFF')
           ? `\uFEFF${finalContent}`
           : finalContent;
       isNoOp =
-        Buffer.byteLength(newContent, "utf8") === fileData.rawBuffer.length &&
-        Buffer.from(newContent, "utf8").equals(fileData.rawBuffer);
+        Buffer.byteLength(newContent, 'utf8') === fileData.rawBuffer.length &&
+        Buffer.from(newContent, 'utf8').equals(fileData.rawBuffer);
     }
 
     const lineDelta = normalizedUnchanged
@@ -2379,24 +2602,26 @@ export async function runApplyEdits(
         ? buildCompactDiffForHunkPlans(
             item.relPath,
             normalizedOriginal,
-            planned.spans,
+            planned.spans
           )
         : undefined;
 
     plans.push({
       absPath: item.absPath,
-      writeTargetPath: item.writeTargetPath,
-      relPath: item.relPath,
+      created: false,
       existed: true,
+      hunkCount: planned.appliedMatches,
+      isNoOp,
+      lineDelta,
+      newContent,
       originalBuffer: fileData.rawBuffer,
       originalMode: fileData.mode,
-      newContent,
-      hunkCount: planned.appliedMatches,
-      lineDelta,
-      created: false,
-      isNoOp,
-      ...(planned.shiftedHunks.length > 0 ? { shiftedHunks: planned.shiftedHunks } : {}),
-      diffText,
+      relPath: item.relPath,
+      writeTargetPath: item.writeTargetPath,
+      ...(planned.shiftedHunks.length > 0
+        ? { shiftedHunks: planned.shiftedHunks }
+        : {}),
+      diffText
     });
   }
 
@@ -2404,31 +2629,38 @@ export async function runApplyEdits(
 
   if (errors.length > 0 && (!bestEffort || plans.length === 0)) {
     const heading = bestEffort
-      ? "Edit aborted (0 files modified):"
-      : "Atomic edit aborted (0 files modified):";
+      ? 'Edit aborted (0 files modified):'
+      : 'Atomic edit aborted (0 files modified):';
     const prefix = `${heading}\nRetry the full corrected batch.`;
     const hasSchemaTypeError = errors.some(
       (e) =>
         e.includes("'target' must be") ||
         e.includes("'replacement' must be") ||
-        e.includes("must be an object with 'target' and 'replacement'"),
+        e.includes("must be an object with 'target' and 'replacement'")
     );
     if (hasSchemaTypeError) {
       const exampleSuffix = `\nExample: ${TOOL_VALIDATION_EXAMPLES.apply_edits}`;
-      const exampleSuffixBytes = Buffer.byteLength(exampleSuffix, "utf8");
+      const exampleSuffixBytes = Buffer.byteLength(exampleSuffix, 'utf8');
       const formatted = formatErrorBulletsWithinBytes(
         prefix,
         errors,
-        DEFAULT_INLINE_MAX_BYTES - exampleSuffixBytes,
+        DEFAULT_INLINE_MAX_BYTES - exampleSuffixBytes
       );
       return {
-        text: withValidationExample(formatted, TOOL_VALIDATION_EXAMPLES.apply_edits),
         isError: true,
+        text: withValidationExample(
+          formatted,
+          TOOL_VALIDATION_EXAMPLES.apply_edits
+        )
       };
     }
     return {
-      text: formatErrorBulletsWithinBytes(prefix, errors, DEFAULT_INLINE_MAX_BYTES),
       isError: true,
+      text: formatErrorBulletsWithinBytes(
+        prefix,
+        errors,
+        DEFAULT_INLINE_MAX_BYTES
+      )
     };
   }
 
@@ -2438,8 +2670,8 @@ export async function runApplyEdits(
       await commitPlannedWrites(plans);
     } catch (err) {
       return {
-        text: `Write failed (changes rolled back): ${err instanceof Error ? err.message : String(err)}`,
         isError: true,
+        text: `Write failed (changes rolled back): ${err instanceof Error ? err.message : String(err)}`
       };
     }
   }
@@ -2451,16 +2683,16 @@ export async function runApplyEdits(
     const deltaStr = p.lineDelta >= 0 ? `+${p.lineDelta}` : `${p.lineDelta}`;
     const shiftedNote =
       p.shiftedHunks && p.shiftedHunks.length > 0
-        ? `; auto-shifted ${p.shiftedHunks.join(", ")}`
-        : "";
+        ? `; auto-shifted ${p.shiftedHunks.join(', ')}`
+        : '';
     const action =
-      p.kind === "delete"
-        ? "deleted"
-        : p.kind === "move"
+      p.kind === 'delete'
+        ? 'deleted'
+        : p.kind === 'move'
           ? `moved -> ${p.destRelPath}`
           : p.created
-            ? "created"
-            : `updated (${p.hunkCount} match${p.hunkCount === 1 ? "" : "es"}${shiftedNote})`;
+            ? 'created'
+            : `updated (${p.hunkCount} match${p.hunkCount === 1 ? '' : 'es'}${shiftedNote})`;
     return `- ${p.relPath}: ${action}, lines ${deltaStr}`;
   });
   const noOpCount = plans.filter((p) => p.isNoOp).length;
@@ -2469,21 +2701,21 @@ export async function runApplyEdits(
   if (bestEffort && errors.length > 0) {
     const totalFiles = mergedByPath.size;
     const failedFileCount = Math.max(1, totalFiles - plans.length);
-    const unchangedSuffix = noOpCount > 0 ? `, ${noOpCount} unchanged` : "";
+    const unchangedSuffix = noOpCount > 0 ? `, ${noOpCount} unchanged` : '';
     const partialHeader = input.dryRun
       ? `Partial dry-run (${plans.length}/${totalFiles} file(s) valid; ${failedFileCount} file(s) failed):`
       : `Partial edit applied (${writtenCount}/${totalFiles} file(s) written${unchangedSuffix}; ${failedFileCount} file(s) failed — do NOT re-send applied files):`;
     return {
-      text: formatBestEffortPartialResult({
-        partialHeader,
-        errors,
-        summaryLines,
-        noOpCount,
-        dryRun: Boolean(input.dryRun),
-        verifySkipped: Boolean(!input.dryRun && validatedVerify),
-        maxBytes: DEFAULT_INLINE_MAX_BYTES,
-      }),
       isError: true,
+      text: formatBestEffortPartialResult({
+        dryRun: Boolean(input.dryRun),
+        errors,
+        maxBytes: DEFAULT_INLINE_MAX_BYTES,
+        noOpCount,
+        partialHeader,
+        summaryLines,
+        verifySkipped: Boolean(!input.dryRun && validatedVerify)
+      })
     };
   }
 
@@ -2492,16 +2724,19 @@ export async function runApplyEdits(
     : noOpCount > 0
       ? `Applied edits to ${writtenCount} file(s) (${noOpCount} unchanged):`
       : `Applied edits to ${plans.length} file(s):`;
-  const appliedFull = `${header}\n${summaryLines.join("\n")}`;
+  const appliedFull = `${header}\n${summaryLines.join('\n')}`;
 
   // Phase 3: optional inline verify
   if (!input.dryRun && validatedVerify) {
     const verifySpec = validatedVerify;
-    const verifyCwd = verifySpec.cwd ? resolvePath(verifySpec.cwd, baseCwd) : baseCwd;
-    const timeoutCandidate: unknown = verifySpec.timeoutSec ?? input.verifyTimeoutSec;
+    const verifyCwd = verifySpec.cwd
+      ? resolvePath(verifySpec.cwd, baseCwd)
+      : baseCwd;
+    const timeoutCandidate: unknown =
+      verifySpec.timeoutSec ?? input.verifyTimeoutSec;
     const rawTimeoutSec =
-      (typeof timeoutCandidate === "number" ||
-        (typeof timeoutCandidate === "string" && timeoutCandidate.trim() !== ""))
+      typeof timeoutCandidate === 'number' ||
+      (typeof timeoutCandidate === 'string' && timeoutCandidate.trim() !== '')
         ? Number(timeoutCandidate)
         : 60;
     const timeoutMs =
@@ -2515,125 +2750,125 @@ export async function runApplyEdits(
 
     const res = await runShellCommandAsync(verifySpec.command, {
       cwd: verifyCwd,
-      timeoutMs,
+      timeoutMs
     });
 
     const status = res.timedOut
-      ? "TIMEOUT"
+      ? 'TIMEOUT'
       : res.error
-        ? "ERROR"
+        ? 'ERROR'
         : res.exitCode === 0
-          ? "PASS"
+          ? 'PASS'
           : `FAIL (${formatExitFailureLabel(res.exitCode, res.signal)})`;
     const verifyPrefix = `\n\nVerify [${status} in ${res.durationMs}ms] \`${verifySpec.command}\`:\n`;
     const preparedVerify = prepareCompactCommandOutput({
-      stdout: res.stdout,
-      stderr: res.stderr,
+      error: res.error,
       exitCode: res.exitCode,
       signal: res.signal,
-      timedOut: res.timedOut,
-      error: res.error,
+      stderr: res.stderr,
+      stdout: res.stdout,
+      timedOut: res.timedOut
     });
 
     const minApplied = `${header} (${formatAppliedSummaryCompact(summaryLines.length, noOpCount, false)}; list omitted to preserve verify diagnostics)`;
     const reservedForApplied =
-      status === "PASS"
+      status === 'PASS'
         ? Math.min(
-            Buffer.byteLength(appliedFull, "utf8"),
-            DEFAULT_INLINE_MAX_BYTES - 512,
+            Buffer.byteLength(appliedFull, 'utf8'),
+            DEFAULT_INLINE_MAX_BYTES - 512
           )
         : Math.min(
-            Buffer.byteLength(appliedFull, "utf8"),
-            Buffer.byteLength(minApplied, "utf8"),
+            Buffer.byteLength(appliedFull, 'utf8'),
+            Buffer.byteLength(minApplied, 'utf8')
           );
     const maxVerifyBodyBytes = Math.max(
       256,
       DEFAULT_INLINE_MAX_BYTES -
         reservedForApplied -
-        Buffer.byteLength(verifyPrefix, "utf8"),
+        Buffer.byteLength(verifyPrefix, 'utf8')
     );
 
     const renderVerifyResponse = (
       bodyCharLimit: number,
       bodyByteLimit: number,
-      totalByteLimit: number,
+      totalByteLimit: number
     ): { text: string; appliedSection: string; verifyTruncated: boolean } => {
       let targetChars = Math.min(bodyCharLimit, bodyByteLimit);
       let rendered = renderPreparedCompactCommandOutput(
         preparedVerify,
-        targetChars,
+        targetChars
       );
       let formatted = rendered.text;
       let verifyTruncated = rendered.truncated;
       for (let iter = 0; iter < 4; iter++) {
-        const actualBytes = Buffer.byteLength(formatted, "utf8");
+        const actualBytes = Buffer.byteLength(formatted, 'utf8');
         if (actualBytes <= bodyByteLimit || targetChars <= 64) break;
         targetChars = Math.max(
           64,
-          Math.floor(targetChars * (bodyByteLimit / actualBytes) * 0.94),
+          Math.floor(targetChars * (bodyByteLimit / actualBytes) * 0.94)
         );
         rendered = renderPreparedCompactCommandOutput(
           preparedVerify,
-          targetChars,
+          targetChars
         );
         formatted = rendered.text;
         if (rendered.truncated) verifyTruncated = true;
       }
-      if (Buffer.byteLength(formatted, "utf8") > bodyByteLimit) {
+      if (Buffer.byteLength(formatted, 'utf8') > bodyByteLimit) {
         formatted = truncateHeadTailWithByteNotice(formatted, bodyByteLimit);
         verifyTruncated = true;
       }
 
       const verifySection = `${verifyPrefix}${formatted}`;
       const remainingAppliedBytes =
-        totalByteLimit - Buffer.byteLength(verifySection, "utf8");
+        totalByteLimit - Buffer.byteLength(verifySection, 'utf8');
       const appliedSection = compactSummaryLinesToBytes(
         header,
         summaryLines,
         noOpCount,
-        Math.max(64, remainingAppliedBytes),
+        Math.max(64, remainingAppliedBytes)
       );
       const combined = `${appliedSection}${verifySection}`;
-      if (Buffer.byteLength(combined, "utf8") <= totalByteLimit) {
-        return { text: combined, appliedSection, verifyTruncated };
+      if (Buffer.byteLength(combined, 'utf8') <= totalByteLimit) {
+        return { appliedSection, text: combined, verifyTruncated };
       }
       return {
-        text: truncateWithByteNotice(combined, totalByteLimit),
         appliedSection,
-        verifyTruncated: true,
+        text: truncateWithByteNotice(combined, totalByteLimit),
+        verifyTruncated: true
       };
     };
 
     const initialVerify = renderVerifyResponse(
       maxVerifyChars,
       maxVerifyBodyBytes,
-      DEFAULT_INLINE_MAX_BYTES,
+      DEFAULT_INLINE_MAX_BYTES
     );
     let finalText = initialVerify.text;
     let appliedSection = initialVerify.appliedSection;
-    let spillFooter = "";
+    let spillFooter = '';
 
     if (initialVerify.verifyTruncated) {
       const rawOut = normalizeTerminalOutput(res.stdout);
       const rawErr = normalizeTerminalOutput(res.stderr);
-      const rawCombined = [rawOut, rawErr].filter(Boolean).join("\n");
+      const rawCombined = [rawOut, rawErr].filter(Boolean).join('\n');
       const rawVerifyBody = res.error
         ? `spawn error: ${res.error}`
         : res.timedOut
           ? rawCombined
             ? `TIMED OUT\n${rawCombined}`
-            : "TIMED OUT (no output)"
-          : rawCombined || "(no output)";
+            : 'TIMED OUT (no output)'
+          : rawCombined || '(no output)';
       const rawVerifySpill = `Verify [${status} in ${res.durationMs}ms] \`${verifySpec.command}\`:\n${rawVerifyBody}\n`;
       const reservation = reserveSpill({
-        tool: "apply_edits",
-        rawContent: rawVerifySpill,
-        totalMaxChars: Math.min(maxVerifyChars, DEFAULT_INLINE_MAX_BYTES),
-        totalMaxBytes: DEFAULT_INLINE_MAX_BYTES,
-        availableBodyChars: maxVerifyChars,
         availableBodyBytes: maxVerifyBodyBytes,
-        minBodyChars: 240,
+        availableBodyChars: maxVerifyChars,
         minBodyBytes: 240,
+        minBodyChars: 240,
+        rawContent: rawVerifySpill,
+        tool: 'apply_edits',
+        totalMaxBytes: DEFAULT_INLINE_MAX_BYTES,
+        totalMaxChars: Math.min(maxVerifyChars, DEFAULT_INLINE_MAX_BYTES)
       });
       if (reservation) {
         const footer = reservation.commit();
@@ -2641,10 +2876,12 @@ export async function runApplyEdits(
           const reduced = renderVerifyResponse(
             maxVerifyChars - reservation.footerChars,
             maxVerifyBodyBytes - reservation.footerBytes,
-            DEFAULT_INLINE_MAX_BYTES - reservation.footerBytes,
+            DEFAULT_INLINE_MAX_BYTES - reservation.footerBytes
           );
           const withFooter = `${reduced.text}${footer}`;
-          if (Buffer.byteLength(withFooter, "utf8") <= DEFAULT_INLINE_MAX_BYTES) {
+          if (
+            Buffer.byteLength(withFooter, 'utf8') <= DEFAULT_INLINE_MAX_BYTES
+          ) {
             finalText = reduced.text;
             spillFooter = footer;
             appliedSection = reduced.appliedSection;
@@ -2655,15 +2892,15 @@ export async function runApplyEdits(
 
     // Priority: preserve verify diagnostics & applied summary first; only emit compact diff
     // in leftover budget when verify passed and the full applied summary fit without omission.
-    if (includeDiff && status === "PASS" && appliedSection === appliedFull) {
+    if (includeDiff && status === 'PASS' && appliedSection === appliedFull) {
       const diffBlocks = plans
         .map((p) => p.diffText)
         .filter((d): d is string => Boolean(d));
       if (diffBlocks.length > 0) {
         const remaining =
           DEFAULT_INLINE_MAX_BYTES -
-          Buffer.byteLength(finalText, "utf8") -
-          Buffer.byteLength(spillFooter, "utf8") -
+          Buffer.byteLength(finalText, 'utf8') -
+          Buffer.byteLength(spillFooter, 'utf8') -
           2;
         const packedDiff = packCompactDiffsWithinBudget(diffBlocks, remaining);
         if (packedDiff) {
@@ -2673,8 +2910,8 @@ export async function runApplyEdits(
     }
 
     return {
-      text: spillFooter ? `${finalText}${spillFooter}` : finalText,
       isError: false,
+      text: spillFooter ? `${finalText}${spillFooter}` : finalText
     };
   }
 
@@ -2682,21 +2919,21 @@ export async function runApplyEdits(
     const diffBlocks = plans
       .map((p) => p.diffText)
       .filter((d): d is string => Boolean(d));
-    const appliedBytes = Buffer.byteLength(appliedFull, "utf8");
+    const appliedBytes = Buffer.byteLength(appliedFull, 'utf8');
     if (diffBlocks.length > 0 && appliedBytes <= DEFAULT_INLINE_MAX_BYTES) {
       const remaining = DEFAULT_INLINE_MAX_BYTES - appliedBytes - 2;
       const packedDiff = packCompactDiffsWithinBudget(diffBlocks, remaining);
       if (packedDiff) {
         return {
-          text: `${appliedFull}\n\n${packedDiff}`,
           isError: false,
+          text: `${appliedFull}\n\n${packedDiff}`
         };
       }
     }
   }
 
   return {
-    text: truncateWithByteNotice(appliedFull, DEFAULT_INLINE_MAX_BYTES),
     isError: false,
+    text: truncateWithByteNotice(appliedFull, DEFAULT_INLINE_MAX_BYTES)
   };
 }

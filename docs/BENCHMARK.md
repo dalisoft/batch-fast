@@ -1,14 +1,23 @@
 # Runtime & Single-Binary Benchmark (`agy-fast` vs. Bun Canary `--aot --trim`)
 
-This document compares the original **`agy-fast` / `agy-port`** Node.js runtime bundles (`dist/mcp-server.mjs`, `dist/session-start.mjs`) against **`batch-fast`** compiled as a standalone zero-dependency binary with **Bun `1.4.6` Canary** (`--compile --aot --minify --trim`).
+This document compares the original **`agy-fast` / `agy-port`** Node.js runtime
+bundles (`dist/mcp-server.mjs`, `dist/session-start.mjs`) against
+**`batch-fast`** compiled as a standalone zero-dependency binary with
+**Bun `1.4.6` Canary** (`--compile --aot --minify --trim`).
 
 ## Environment
 
 - **OS:** macOS (Apple Silicon)
-- **Baseline:** Node.js `v26.13.1` running `dist/mcp-server.mjs` and `dist/session-start.mjs`
-- **Optimized Binary:** Bun `1.4.6` Canary (`--compile --aot --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --trim`) -> `bin-dist/batch-fast-aot` (**41.32 MB**, **15.5 MB trimmed**, zero external runtime dependencies)
+- **Baseline:** Node.js `v26.13.1` running `dist/mcp-server.mjs` and
+  `dist/session-start.mjs`
+- **Optimized Binary:** Bun `1.4.6` Canary
+  (`--compile --aot --minify --no-compile-autoload-dotenv --no-compile-autoload-bunfig --trim`)
+  -> `bin-dist/batch-fast-aot` (**41.32 MB**, **15.5 MB trimmed**, zero external
+  runtime dependencies)
 - **Workspace:** `batch-fast` repository
-- **Sampling:** Cold startup & `session-start` = median of 7 runs (after 1 warmup); warm MCP `tools/call` = median of 9 calls (after 1 warmup); resource usage measured via `/usr/bin/time -l`.
+- **Sampling:** Cold startup & `session-start` = median of 7 runs (after 1
+  warmup); warm MCP `tools/call` = median of 9 calls (after 1 warmup); resource
+  usage measured via `/usr/bin/time -l`.
 
 ---
 
@@ -32,7 +41,9 @@ This document compares the original **`agy-fast` / `agy-port`** Node.js runtime 
 ## Memory & CPU Usage (`/usr/bin/time -l`)
 
 - **Idle** measured on `initialize` + `tools/list` + EOF.
-- **Load** measured across **20 consecutive `batch_search` `mixed 4-query` calls** (`text` + `regex` + `symbol` + `git`), including all spawned `rg` and `git` child processes.
+- **Load** measured across
+  **20 consecutive `batch_search` `mixed 4-query` calls** (`text` + `regex` +
+  `symbol` + `git`), including all spawned `rg` and `git` child processes.
 
 | Metric | Original `agy-fast` (Node `v26.13.1`) | Bun `1.4.6` AoT+trim (2-pass `rg`) | Bun `1.4.6` AoT+trim (1-pass `rg`) | Change vs. Original |
 | --- | ---: | ---: | ---: | ---: |
@@ -47,11 +58,18 @@ This document compares the original **`agy-fast` / `agy-port`** Node.js runtime 
 
 ## De-Identified Local Session Replay (11 Sessions / 1,262 Ops)
 
-Derived from `bun dist/benchmark.mjs analyze --local --json` across **11 baseline coding sessions** (**1,045** LLM turns, **1,262** tool calls, **0** identifiers/paths/repo names):
-- **59** read-only search commands -> **15** `batch_search` calls (4 queries each)
-- **183** file edits (**83** redundant same-turn edits) -> **100** batched `apply_edits` calls (`dryRun: true`)
-- **16** multi-command check bursts -> **16** `run_checks` calls (2 commands each)
-- **30** file inspections -> **10** `quick_outline` (3 files) + **10** `read_slices` (2 files x 120L)
+Derived from `bun dist/benchmark.mjs analyze --local --json` across
+**11 baseline coding sessions** (**1,045** LLM turns, **1,262** tool calls,
+**0** identifiers/paths/repo names):
+
+- **59** read-only search commands -> **15** `batch_search` calls (4 queries
+  each)
+- **183** file edits (**83** redundant same-turn edits) -> **100** batched
+  `apply_edits` calls (`dryRun: true`)
+- **16** multi-command check bursts -> **16** `run_checks` calls (2 commands
+  each)
+- **30** file inspections -> **10** `quick_outline` (3 files) + **10**
+  `read_slices` (2 files x 120L)
 
 Replaying all **151 batched MCP calls** end-to-end under `/usr/bin/time -l`:
 
@@ -66,7 +84,15 @@ Replaying all **151 batched MCP calls** end-to-end under `/usr/bin/time -l`:
 
 ## A/B/C Simulated MCP Workflow Benchmark by AI Agent (26 Ops)
 
-Reproducible via `bun run bench:abc` ([scripts/bench-abc.mjs](../scripts/bench-abc.mjs)): executes the same **26-operation coding workflow** (12 searches, 3 outlines, 3x120L slices, 6 hunks across 3 files in `dryRun`, 2 check commands) across **A (`Baseline` single-op)**, **B (`agy-fast` original Node `v26.13.1`)**, and **C (`batch-fast` Bun `1.4.6` `--aot --trim`)**, emits de-identified `transcript.jsonl` files, scores them with `bun dist/benchmark.mjs analyze`, and measures cold hook + MCP workflow wall time, CPU time, and Peak RSS via `/usr/bin/time -l`:
+Reproducible via `bun run bench:abc`
+([scripts/bench-abc.mjs](../scripts/bench-abc.mjs)): executes the same
+**26-operation coding workflow** (12 searches, 3 outlines, 3x120L slices, 6
+hunks across 3 files in `dryRun`, 2 check commands) across
+**A (`Baseline` single-op)**, **B (`agy-fast` original Node `v26.13.1`)**, and
+**C (`batch-fast` Bun `1.4.6` `--aot --trim`)**, emits de-identified
+`transcript.jsonl` files, scores them with `bun dist/benchmark.mjs analyze`, and
+measures cold hook + MCP workflow wall time, CPU time, and Peak RSS via
+`/usr/bin/time -l`:
 
 | AI Agent | Variant | Tool Calls (Turns/10 ops) | Tool-Return / op | Cold Hook + Workflow Wall | Total CPU (`user+sys`) | Peak RSS |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -78,17 +104,33 @@ Reproducible via `bun run bench:abc` ([scripts/bench-abc.mjs](../scripts/bench-a
 | **Pi (`pi.dev`)** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.3 MB** |
 | **OpenCode (V2)** | C: **`batch-fast` (Bun AoT+trim)** | **6 (`6.67`)** | **1.14 KB (-71.6%)** | **50 ms** | **150 ms** | **42.2 MB** |
 
-*(Original `agy-fast` targets Antigravity natively; `batch-fast` adds native `session-start` hook formats and MCP handshakes for Claude, Codex/ChatGPT, Pi, and OpenCode.)*
+*(Original `agy-fast` targets Antigravity natively; `batch-fast` adds native
+`session-start` hook formats and MCP handshakes for Claude, Codex/ChatGPT, Pi,
+and OpenCode.)*
 
 ---
 
 ## Key Optimizations
 
-1. **Static unified binary (`src/bin.ts`) + Bun AoT & `--trim`:** Zero `eval`, zero `new Function`, and zero dynamic `import()`, allowing Bun Canary's `--aot --trim` to compile hot paths ahead of time and strip **15.5 MB** of unused runtime APIs.
-2. **Bun-native runtime fast paths (`src/utils/bun-runtime.ts`, `src/utils/exec-utils.ts`, `src/utils/fs-utils.ts`):** Runtime-guarded `Bun.spawn`, `Bun.which`, and `Bun.file` bypass Node compatibility stream/fs wrappers while keeping full Node.js >= 20 compatibility.
-3. **Optimistic single-pass `rg --json` + `abortOnTruncate` 2-pass fallback (`src/tools/batch-search.ts`):** Directory `text`/`regex` queries run 1 `rg --json` pass instead of 2 (`--count` -> `--json`) and pre-filter NDJSON lines before `JSON.parse`. If stdout hits the 2 MiB cap, `abortOnTruncate: true` immediately terminates the `rg` process and falls back to deterministic 2-pass `--count` -> `--json`.
-4. **Single-pass `symbol`/`refs` + in-process single-file search:** Eliminates redundant `rg` spawns for `symbol`/`refs` and short-circuits small single-file `text`/`regex` queries in-process.
-5. **Cached binary paths (`getRipgrepBinary`, `getGitBinary`):** Avoids repeated `PATH` scans across `batch_search` calls.
+1. **Static unified binary (`src/bin.ts`) + Bun AoT & `--trim`:** Zero `eval`,
+   zero `new Function`, and zero dynamic `import()`, allowing Bun Canary's
+   `--aot --trim` to compile hot paths ahead of time and strip **15.5 MB** of
+   unused runtime APIs.
+2. **Bun-native runtime fast paths (`src/utils/bun-runtime.ts`,
+   `src/utils/exec-utils.ts`, `src/utils/fs-utils.ts`):** Runtime-guarded
+   `Bun.spawn`, `Bun.which`, and `Bun.file` bypass Node compatibility stream/fs
+   wrappers while keeping full Node.js >= 20 compatibility.
+3. **Optimistic single-pass `rg --json` + `abortOnTruncate` 2-pass fallback
+   (`src/tools/batch-search.ts`):** Directory `text`/`regex` queries run 1
+   `rg --json` pass instead of 2 (`--count` -> `--json`) and pre-filter NDJSON
+   lines before `JSON.parse`. If stdout hits the 2 MiB cap,
+   `abortOnTruncate: true` immediately terminates the `rg` process and falls
+   back to deterministic 2-pass `--count` -> `--json`.
+4. **Single-pass `symbol`/`refs` + in-process single-file search:** Eliminates
+   redundant `rg` spawns for `symbol`/`refs` and short-circuits small
+   single-file `text`/`regex` queries in-process.
+5. **Cached binary paths (`getRipgrepBinary`, `getGitBinary`):** Avoids repeated
+   `PATH` scans across `batch_search` calls.
 
 ---
 
