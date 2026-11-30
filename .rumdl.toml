@@ -26,6 +26,7 @@ code-block-line-length = 100
 [MD060]
 enabled = true
 style = "aligned-no-space"
+max-width = 0
 
 [MD096]
 enabled = true
