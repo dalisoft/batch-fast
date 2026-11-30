@@ -20,9 +20,9 @@
   "author": "inkwhite <714395048@qq.com>",
   "type": "module",
   "bin": {
-    "agy-fast": "./scripts/install.mjs",
+    "agy-fast": "./dist/install.mjs",
     "agy-fast-mcp": "./dist/mcp-server.mjs",
-    "batch-fast": "./scripts/install.mjs",
+    "batch-fast": "./dist/install.mjs",
     "batch-fast-mcp": "./dist/mcp-server.mjs"
   },
   "files": [
@@ -47,15 +47,15 @@
     "build": "bun scripts/build.ts",
     "build:bin": "bun scripts/build-bin.ts",
     "build:bin:agy": "bun scripts/build-agy-bin.ts",
-    "doctor": "bun scripts/install.mjs doctor",
-    "install:plugin": "bun scripts/install.mjs install",
+    "doctor": "bun scripts/install.ts doctor",
+    "install:plugin": "bun scripts/install.ts install",
     "lint": "biome check . && rumdl check . && ls-lint",
     "lint:fix": "biome check --write . && rumdl check . --fix && ls-lint",
     "prepare": "lefthook install",
     "test": "bun run build && bun scripts/test.ts",
     "typecheck": "tsc --noEmit",
-    "uninstall:plugin": "bun scripts/install.mjs uninstall",
-    "update:plugin": "bun scripts/install.mjs update",
+    "uninstall:plugin": "bun scripts/install.ts uninstall",
+    "update:plugin": "bun scripts/install.ts update",
     "validate": "agy plugin validate --strict ."
   },
   "devDependencies": {

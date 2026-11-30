@@ -21,6 +21,8 @@ export const UPDATER_RUNTIME_FILES = [
   'dist/session-start.mjs',
   'dist/benchmark.mjs',
   'dist/updater.mjs',
+  'dist/install.mjs',
+  // Compatibility shim for older updaters and docs that call scripts/install.mjs.
   'scripts/install.mjs',
   'LICENSE'
 ] as const;
@@ -175,7 +177,7 @@ function canonicalizePathForStateKey(
   while (true) {
     try {
       // Match fs.promises.realpath (libuv binding.realpath) so Windows 8.3 short paths
-      // expand identically across updater-core and scripts/install.mjs.
+      // expand identically across updater-core and scripts/install.ts.
       const real =
         typeof realpathSync.native === 'function'
           ? realpathSync.native(cur)
@@ -560,7 +562,7 @@ export async function consumeSnapshotUpdateNotice(
     return `[agy-fast] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
   }
 
-  const installerPath = path.join(pluginDir, 'scripts', 'install.mjs');
+  const installerPath = path.join(pluginDir, 'dist', 'install.mjs');
   const isManualInstall =
     state.availableInstallKind === 'symlink' ||
     state.availableInstallKind === 'dev-source' ||

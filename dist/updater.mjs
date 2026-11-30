@@ -696,6 +696,7 @@ var UPDATER_RUNTIME_FILES = [
   "dist/session-start.mjs",
   "dist/benchmark.mjs",
   "dist/updater.mjs",
+  "dist/install.mjs",
   "scripts/install.mjs",
   "LICENSE"
 ];

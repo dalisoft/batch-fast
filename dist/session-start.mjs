@@ -2354,7 +2354,7 @@ async function consumeSnapshotUpdateNotice(pluginDir, currentVersion, env = proc
     await writeUpdateState({ notifiedAppliedVersion: currentVersion }, env, pluginDir).catch(() => {});
     return `[agy-fast] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
   }
-  const installerPath = path5.join(pluginDir, "scripts", "install.mjs");
+  const installerPath = path5.join(pluginDir, "dist", "install.mjs");
   const isManualInstall = state.availableInstallKind === "symlink" || state.availableInstallKind === "dev-source" || state.availableInstallKind === "git-dirty";
   if (state.availableVersion && compareSemver(state.availableVersion, currentVersion) > 0) {
     if (state.skippedVersion === state.availableVersion || state.notifiedAvailableVersion === state.availableVersion) {

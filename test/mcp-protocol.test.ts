@@ -2069,7 +2069,8 @@ describe('MCP Stdio Server end-to-end', () => {
       0,
       'agy-fast must keep zero runtime dependencies'
     );
-    assert.equal(pkg.bin?.['agy-fast'], './scripts/install.mjs');
+    assert.equal(pkg.bin?.['agy-fast'], './dist/install.mjs');
+    assert.equal(pkg.bin?.['batch-fast'], './dist/install.mjs');
     assert.equal(pkg.bin?.['agy-fast-mcp'], './dist/mcp-server.mjs');
     assert.ok(Array.isArray(pkg.files) && pkg.files.includes('dist/*.mjs'));
     assert.ok(

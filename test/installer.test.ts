@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-const INSTALL_SCRIPT = path.resolve(process.cwd(), 'scripts', 'install.mjs');
+const INSTALL_SCRIPT = path.resolve(process.cwd(), 'dist', 'install.mjs');
 const INSTALL_SH = path.resolve(process.cwd(), 'install.sh');
 const INSTALL_PS1 = path.resolve(process.cwd(), 'install.ps1');
 
@@ -72,6 +72,7 @@ describe('installer', () => {
       'dist/session-start.mjs',
       'dist/benchmark.mjs',
       'dist/updater.mjs',
+      'dist/install.mjs',
       'scripts/install.mjs'
     ]) {
       const stat = await fs.stat(path.join(expectedDir, rel));
@@ -136,7 +137,7 @@ describe('installer', () => {
     );
     const installedDocOut = execFileSync(
       process.execPath,
-      [path.join(expectedDir, 'scripts', 'install.mjs'), 'doctor'],
+      [path.join(expectedDir, 'dist', 'install.mjs'), 'doctor'],
       { encoding: 'utf8', env }
     );
     assert.match(installedDocOut, /MCP server\s+: OK/);
@@ -403,7 +404,7 @@ describe('installer', () => {
         JSON.stringify({ name: 'agy-fast' }),
         'utf8'
       );
-      const nestedInstaller = path.join(nestedRepo, 'scripts', 'install.mjs');
+      const nestedInstaller = path.join(nestedRepo, 'dist', 'install.mjs');
       expectFail(
         [nestedInstaller, 'install', '--target', ancestorDir, '--no-enable'],
         /ancestor directory/
@@ -518,7 +519,7 @@ describe('installer', () => {
       ]);
       await assert.rejects(fs.stat(staleMarker));
       run([
-        path.join(emptyForInstall, 'scripts', 'install.mjs'),
+        path.join(emptyForInstall, 'dist', 'install.mjs'),
         'uninstall',
         '--target',
         emptyForInstall,
@@ -546,11 +547,7 @@ describe('installer', () => {
         '--link',
         '--no-enable'
       ]);
-      const symlinkInstaller = path.join(
-        repoLinkTarget,
-        'scripts',
-        'install.mjs'
-      );
+      const symlinkInstaller = path.join(repoLinkTarget, 'dist', 'install.mjs');
       run([
         '--preserve-symlinks-main',
         symlinkInstaller,

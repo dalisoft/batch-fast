@@ -29,13 +29,13 @@ routing rules + the `<=1.5 KB` workspace snapshot on `before_agent_start`.
 **Install globally (`~/.pi/agent/extensions/agy-fast.mjs`):**
 
 ```bash
-node scripts/install.mjs install --host pi
+node dist/install.mjs install --host pi
 ```
 
 **Install per-project (`<repo>/.pi/extensions/agy-fast.mjs`):**
 
 ```bash
-node scripts/install.mjs install --host pi --project /path/to/repo
+node dist/install.mjs install --host pi --project /path/to/repo
 ```
 
 **Or install as a Pi package from npm / git:** `package.json` includes
@@ -54,13 +54,13 @@ pi mcp add agy-fast -- npx -y batch-fast mcp
 Or generate a `mcp.json` snippet:
 
 ```bash
-node scripts/install.mjs mcp-config --host pi
+node dist/install.mjs mcp-config --host pi
 ```
 
 **Uninstall:**
 
 ```bash
-node scripts/install.mjs uninstall --host pi
+node dist/install.mjs uninstall --host pi
 ```
 
 ---
@@ -74,17 +74,17 @@ OpenCode V2 uses `opencode.json` (`~/.config/opencode/opencode.json` globally or
 
 ```bash
 # Global (~/.config/opencode/opencode.json)
-node scripts/install.mjs install --host opencode
+node dist/install.mjs install --host opencode
 
 # Project-local (./opencode.json)
-node scripts/install.mjs install --host opencode --project /path/to/repo
+node dist/install.mjs install --host opencode --project /path/to/repo
 ```
 
 **Print config snippet only:**
 
 ```bash
-node scripts/install.mjs mcp-config --host opencode
-node scripts/install.mjs mcp-config --rules --host opencode
+node dist/install.mjs mcp-config --host opencode
+node dist/install.mjs mcp-config --rules --host opencode
 ```
 
 This wires both:
@@ -98,7 +98,7 @@ This wires both:
 **Uninstall:**
 
 ```bash
-node scripts/install.mjs uninstall --host opencode
+node dist/install.mjs uninstall --host opencode
 ```
 
 ---
@@ -112,10 +112,10 @@ Configure Claude Code MCP + `SessionStart` (`--format claude`, emitting
 
 ```bash
 # Global (~/.claude.json + ~/.claude/settings.json)
-node scripts/install.mjs install --host claude-code
+node dist/install.mjs install --host claude-code
 
 # Project-local (.mcp.json + .claude/settings.json)
-node scripts/install.mjs install --host claude-code --project /path/to/repo
+node dist/install.mjs install --host claude-code --project /path/to/repo
 ```
 
 **Or add via Claude CLI:**
@@ -132,21 +132,21 @@ claude mcp add agy-fast -- node /path/to/agy-fast/dist/mcp-server.mjs
 `~/.config/Claude/claude_desktop_config.json`):
 
 ```bash
-node scripts/install.mjs install --host claude-desktop
+node dist/install.mjs install --host claude-desktop
 ```
 
 **Print snippet / rules:**
 
 ```bash
-node scripts/install.mjs mcp-config --host claude-code
-node scripts/install.mjs mcp-config --rules --host claude-code
+node dist/install.mjs mcp-config --host claude-code
+node dist/install.mjs mcp-config --rules --host claude-code
 ```
 
 **Uninstall:**
 
 ```bash
-node scripts/install.mjs uninstall --host claude-code
-node scripts/install.mjs uninstall --host claude-desktop
+node dist/install.mjs uninstall --host claude-code
+node dist/install.mjs uninstall --host claude-desktop
 ```
 
 ---
@@ -160,13 +160,13 @@ Codex CLI and ChatGPT Desktop share `~/.codex/config.toml` (or
 
 ```bash
 # Global (~/.codex/config.toml + ~/.codex/hooks.json)
-node scripts/install.mjs install --host codex
+node dist/install.mjs install --host codex
 
 # Project-local (.codex/config.toml + .codex/hooks.json)
-node scripts/install.mjs install --host codex --project /path/to/repo
+node dist/install.mjs install --host codex --project /path/to/repo
 
 # ChatGPT Desktop alias
-node scripts/install.mjs install --host chatgpt-desktop
+node dist/install.mjs install --host chatgpt-desktop
 ```
 
 **Or add via Codex CLI:**
@@ -178,14 +178,14 @@ codex mcp add agy-fast -- node /path/to/agy-fast/dist/mcp-server.mjs
 **Print TOML snippet / rules:**
 
 ```bash
-node scripts/install.mjs mcp-config --host codex
-node scripts/install.mjs mcp-config --rules --host codex
+node dist/install.mjs mcp-config --host codex
+node dist/install.mjs mcp-config --rules --host codex
 ```
 
 **Uninstall:**
 
 ```bash
-node scripts/install.mjs uninstall --host codex
+node dist/install.mjs uninstall --host codex
 ```
 
 ---

@@ -137,13 +137,13 @@ bunx batch-fast install
 ```bash
 git clone https://github.com/dalisoft/batch-fast.git
 cd batch-fast
-node scripts/install.mjs install --host pi              # Pi (pi.dev)
-node scripts/install.mjs install --host opencode        # OpenCode V2
-node scripts/install.mjs install --host claude-code     # Claude Code
-node scripts/install.mjs install --host claude-desktop  # Claude Desktop
+node dist/install.mjs install --host pi              # Pi (pi.dev)
+node dist/install.mjs install --host opencode        # OpenCode V2
+node dist/install.mjs install --host claude-code     # Claude Code
+node dist/install.mjs install --host claude-desktop  # Claude Desktop
 # Codex CLI / ChatGPT Desktop
-node scripts/install.mjs install --host codex
-node scripts/install.mjs install                        # Google Antigravity
+node dist/install.mjs install --host codex
+node dist/install.mjs install                        # Google Antigravity
 ```
 
 #### 直接克隆到 Antigravity 插件目录（无需脚本）
@@ -174,7 +174,7 @@ agy plugin enable agy-fast
 仅安装到指定代码仓库的 `.agents/plugins/agy-fast`：
 
 ```bash
-node scripts/install.mjs install --project /path/to/your-repo
+node dist/install.mjs install --project /path/to/your-repo
 ```
 
 #### 直接让 Antigravity 自动安装
@@ -184,7 +184,7 @@ node scripts/install.mjs install --project /path/to/your-repo
 ```text
 请将 https://github.com/dalisoft/batch-fast.git 克隆到
 ~/.gemini/config/plugins/agy-fast，运行
-`node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`
+`node ~/.gemini/config/plugins/agy-fast/dist/install.mjs doctor`
 验证可用性，并启用 agy-fast 插件。
 ```
 
@@ -376,7 +376,7 @@ bun dist/benchmark.mjs compare \
 > `missing property 'toolSummary'`。
 >
 > **标准 MCP 宿主（Codex、Claude Code 等）：** 通过 `npx -y batch-fast mcp`（或
-> `node <插件目录>/scripts/install.mjs mcp`）自助挂载同一服务，并通过
+> `node <插件目录>/dist/install.mjs mcp`）自助挂载同一服务，并通过
 > `npx -y batch-fast mcp-config --rules`
 > 输出宿主无关的路由规则（或参见「快速开始」中的独立 MCP 小节）——无需手动接线
 > `dist/mcp-server.mjs`——并可选传 `--tools`（工具子集）与/或
@@ -484,18 +484,18 @@ bun dist/benchmark.mjs compare \
 
 ### 常用维护命令
 
-| 操作                                                                                                                        | 命令                                                                                                                           |
-|:----------------------------------------------------------------------------------------------------------------------------|:-------------------------------------------------------------------------------------------------------------------------------|
-| **健康检查** *（Node 版本、`rg`、MCP 实时握手、`SessionStart` 延迟、严格清单校验、只读本地存储盘点）*                       | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`                                                            |
-| **仅检查更新** *（不修改文件）*                                                                                             | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs update --check`                                                    |
-| **立即更新并自检** *（先暂存冒烟校验再替换）*                                                                               | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs update`                                                            |
-| **交互式更新 / 跳过指定版本** *（`[y]es/[n]o/[s]kip`，传 `none` 清除）*                                                     | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs update --prompt` *（或 `update --skip-version <ver\|none>`）*      |
-| **配置自动更新策略** *（`auto` \| `notify` \| `off`）*                                                                      | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs config --auto-update notify --interval 24`                         |
-| **切换 MCP 加载模式 / 编辑参数格式** *（`--tool-loading eager\|lazy`、`--edits-format auto\|array\|string`，自动更新保留）* | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs config --tool-loading lazy` *（或 `config --edits-format array`）* |
-| **CLI 直调模式** *（供 Swarm Worker 及无 MCP 环境通过 `run_command` 调用）*                                                 | `node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>`                       |
-| **独立 MCP Stdio 服务** *（供标准 MCP 客户端挂载；透传 `--tools`、`--schema-compat=minimal`、`--cli`）*                     | `npx -y batch-fast mcp` *（或 `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs mcp`）*                              |
-| **生成 MCP 配置 / 通用规则** *（`--host mcp-only\|json\|generic\|antigravity`、`--tools`、`--rules`）*                      | `npx -y batch-fast mcp-config --rules` *（或 `node .../scripts/install.mjs mcp-config`）*                                      |
-| **一键干净卸载**                                                                                                            | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall`                                                         |
+| 操作                                                                                                                        | 命令                                                                                                                        |
+|:----------------------------------------------------------------------------------------------------------------------------|:----------------------------------------------------------------------------------------------------------------------------|
+| **健康检查** *（Node 版本、`rg`、MCP 实时握手、`SessionStart` 延迟、严格清单校验、只读本地存储盘点）*                       | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs doctor`                                                            |
+| **仅检查更新** *（不修改文件）*                                                                                             | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --check`                                                    |
+| **立即更新并自检** *（先暂存冒烟校验再替换）*                                                                               | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update`                                                            |
+| **交互式更新 / 跳过指定版本** *（`[y]es/[n]o/[s]kip`，传 `none` 清除）*                                                     | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --prompt` *（或 `update --skip-version <ver\|none>`）*      |
+| **配置自动更新策略** *（`auto` \| `notify` \| `off`）*                                                                      | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --auto-update notify --interval 24`                         |
+| **切换 MCP 加载模式 / 编辑参数格式** *（`--tool-loading eager\|lazy`、`--edits-format auto\|array\|string`，自动更新保留）* | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --tool-loading lazy` *（或 `config --edits-format array`）* |
+| **CLI 直调模式** *（供 Swarm Worker 及无 MCP 环境通过 `run_command` 调用）*                                                 | `node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>`                    |
+| **独立 MCP Stdio 服务** *（供标准 MCP 客户端挂载；透传 `--tools`、`--schema-compat=minimal`、`--cli`）*                     | `npx -y batch-fast mcp` *（或 `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs mcp`）*                              |
+| **生成 MCP 配置 / 通用规则** *（`--host mcp-only\|json\|generic\|antigravity`、`--tools`、`--rules`）*                      | `npx -y batch-fast mcp-config --rules` *（或 `node .../dist/install.mjs mcp-config`）*                                      |
+| **一键干净卸载**                                                                                                            | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs uninstall`                                                         |
 
 > 在本地克隆目录中，也可直接使用 `./install.sh <子命令>`（macOS/Linux）或
 > `.\install.ps1 <子命令>`（Windows）执行相同的插件管理子命令（`doctor`、`update`、`config`、`uninstall`）。
@@ -637,7 +637,7 @@ UI/design review.
 
 运行 `node dist/benchmark.mjs analyze --local --split-usage`
 即可纯离线统计本机日志的前后对比。随时可执行
-`node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall`
+`node ~/.gemini/config/plugins/agy-fast/dist/install.mjs uninstall`
 一键干净卸载。
 
 ### 为什么长思考或大代码轮次（`>60s–120s`）在代理环境下容易报 `unexpected EOF` / `broken pipe` / `stream interrupted`？

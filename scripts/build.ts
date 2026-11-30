@@ -42,6 +42,13 @@ const entrypoints = [
     banner: '// agy-fast OpenCode V2 Plugin (bundled zero-dependency ESM)\n',
     in: path.join(rootDir, 'src', 'adapters', 'opencode-plugin.ts'),
     out: path.join(distDir, 'opencode-plugin.mjs')
+  },
+  {
+    banner:
+      '#!/usr/bin/env node\n// agy-fast installer CLI (bundled zero-dependency ESM)\n',
+    executable: true,
+    in: path.join(rootDir, 'scripts', 'install.ts'),
+    out: path.join(distDir, 'install.mjs')
   }
 ];
 

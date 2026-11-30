@@ -2756,11 +2756,11 @@ describe('benchmark analyzer & CLI', () => {
               },
               name: 'run_command'
             },
-            // 7. --cli via node scripts/install.mjs mcp: --stdin (unknown cmd count -> not single-cmd)
+            // 7. --cli via node dist/install.mjs mcp: --stdin (unknown cmd count -> not single-cmd)
             {
               args: {
                 CommandLine:
-                  "node scripts/install.mjs mcp --cli check --stdin <<'EOF'\n{}\nEOF"
+                  "node dist/install.mjs mcp --cli check --stdin <<'EOF'\n{}\nEOF"
               },
               name: 'run_command'
             },

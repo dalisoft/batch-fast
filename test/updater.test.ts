@@ -29,7 +29,7 @@ import {
 } from '../src/utils/updater-core.js';
 
 const REPO_ROOT = process.cwd();
-const INSTALL_SCRIPT = path.join(REPO_ROOT, 'scripts', 'install.mjs');
+const INSTALL_SCRIPT = path.join(REPO_ROOT, 'dist', 'install.mjs');
 const UPDATER_DIST = path.join(REPO_ROOT, 'dist', 'updater.mjs');
 
 describe('updater optional files', () => {
@@ -406,7 +406,7 @@ describe('auto-updater', () => {
     git(workRepoDir, ['tag', '-d', 'v0.4.0']);
   });
 
-  it("supports 'scripts/install.mjs config' and 'scripts/install.mjs update --check / update'", async () => {
+  it("supports 'dist/install.mjs config' and 'dist/install.mjs update --check / update'", async () => {
     const cliHome = path.join(rootTmp, 'home-cli');
     const pluginDir = path.join(
       cliHome,
@@ -1120,11 +1120,7 @@ rl.on("line", (line) => {
     assert.match(copiedNotice, /Update available: v0\.2\.0 -> v0\.3\.0/);
     assert.match(copiedNotice, /update --prompt/);
     assert.match(copiedNotice, /--skip-version 0\.3\.0/);
-    const expectedInstallerPath = path.join(
-      pluginDir,
-      'scripts',
-      'install.mjs'
-    );
+    const expectedInstallerPath = path.join(pluginDir, 'dist', 'install.mjs');
     const fixedOverheadBytes =
       Buffer.byteLength(copiedNotice, 'utf8') -
       Buffer.byteLength(expectedInstallerPath, 'utf8');

@@ -160,13 +160,13 @@ routing rules.
 git clone https://github.com/dalisoft/batch-fast.git
 cd batch-fast
 # Install for your AI agent host:
-node scripts/install.mjs install --host pi              # Pi (pi.dev)
-node scripts/install.mjs install --host opencode        # OpenCode V2
-node scripts/install.mjs install --host claude-code     # Claude Code
-node scripts/install.mjs install --host claude-desktop  # Claude Desktop
+node dist/install.mjs install --host pi              # Pi (pi.dev)
+node dist/install.mjs install --host opencode        # OpenCode V2
+node dist/install.mjs install --host claude-code     # Claude Code
+node dist/install.mjs install --host claude-desktop  # Claude Desktop
 # Codex CLI / ChatGPT Desktop
-node scripts/install.mjs install --host codex
-node scripts/install.mjs install                        # Google Antigravity
+node dist/install.mjs install --host codex
+node dist/install.mjs install                        # Google Antigravity
 ```
 
 #### Direct Clone into Antigravity Plugins Directory (No Script Needed)
@@ -199,7 +199,7 @@ Install only for a single repository (writes to
 `<repo>/.agents/plugins/agy-fast`):
 
 ```bash
-node scripts/install.mjs install --project /path/to/your-repo
+node dist/install.mjs install --project /path/to/your-repo
 ```
 
 #### Ask Antigravity Directly
@@ -209,7 +209,7 @@ Paste this prompt into Antigravity:
 ```text
 Clone https://github.com/dalisoft/batch-fast.git to
 ~/.gemini/config/plugins/agy-fast, and run
-`node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`, and enable
+`node ~/.gemini/config/plugins/agy-fast/dist/install.mjs doctor`, and enable
 the agy-fast plugin.
 ```
 
@@ -422,13 +422,13 @@ bun dist/benchmark.mjs compare \
 > **Multi-host ports (Pi, OpenCode V2, Claude Code / Desktop, Codex CLI /
 > ChatGPT Desktop):** See [docs/PORTS.md](docs/PORTS.md) or run:
 >
-> | Host                            | Install Command                                          | Config / Rules Snippet                                      |
-> |:--------------------------------|:---------------------------------------------------------|:------------------------------------------------------------|
-> | **Pi (`pi.dev`)**               | `node scripts/install.mjs install --host pi`             | `node scripts/install.mjs mcp-config --host pi`             |
-> | **OpenCode (V2)**               | `node scripts/install.mjs install --host opencode`       | `node scripts/install.mjs mcp-config --host opencode`       |
-> | **Claude Code**                 | `node scripts/install.mjs install --host claude-code`    | `node scripts/install.mjs mcp-config --host claude-code`    |
-> | **Claude Desktop**              | `node scripts/install.mjs install --host claude-desktop` | `node scripts/install.mjs mcp-config --host claude-desktop` |
-> | **Codex CLI / ChatGPT Desktop** | `node scripts/install.mjs install --host codex`          | `node scripts/install.mjs mcp-config --host codex`          |
+> | Host                            | Install Command                                       | Config / Rules Snippet                                   |
+> |:--------------------------------|:------------------------------------------------------|:---------------------------------------------------------|
+> | **Pi (`pi.dev`)**               | `node dist/install.mjs install --host pi`             | `node dist/install.mjs mcp-config --host pi`             |
+> | **OpenCode (V2)**               | `node dist/install.mjs install --host opencode`       | `node dist/install.mjs mcp-config --host opencode`       |
+> | **Claude Code**                 | `node dist/install.mjs install --host claude-code`    | `node dist/install.mjs mcp-config --host claude-code`    |
+> | **Claude Desktop**              | `node dist/install.mjs install --host claude-desktop` | `node dist/install.mjs mcp-config --host claude-desktop` |
+> | **Codex CLI / ChatGPT Desktop** | `node dist/install.mjs install --host codex`          | `node dist/install.mjs mcp-config --host codex`          |
 >
 > Standard MCP hosts can also mount `npx -y batch-fast mcp` directly and print
 > host-agnostic routing rules with `npx -y batch-fast mcp-config --rules`,
@@ -551,18 +551,18 @@ bun dist/benchmark.mjs compare \
 
 ### Day-to-Day CLI Reference
 
-| Task                                                                                                                                        | Command                                                                                                                      |
-|:--------------------------------------------------------------------------------------------------------------------------------------------|:-----------------------------------------------------------------------------------------------------------------------------|
-| **Health check** *(Node, `rg`, live MCP handshake, `SessionStart` latency, manifest validation, read-only local storage health)*            | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs doctor`                                                          |
-| **Check for updates** *(read-only)*                                                                                                         | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs update --check`                                                  |
-| **Update now** *(stages & runs MCP smoke test before swapping)*                                                                             | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs update`                                                          |
-| **Interactive update / skip a version** *(`[y]es/[n]o/[s]kip`, or `none` to clear)*                                                         | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs update --prompt` *(or `update --skip-version <ver\|none>`)*      |
-| **Configure auto-update** *(`auto` \| `notify` \| `off`)*                                                                                   | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs config --auto-update notify --interval 24`                       |
-| **Switch MCP tool loading / edits format** *(`--tool-loading eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)* | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs config --tool-loading lazy` *(or `config --edits-format array`)* |
-| **Direct CLI mode** *(for Swarm workers & non-MCP scripts)*                                                                                 | `node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>`                     |
-| **Standalone MCP stdio server** *(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)*                              | `npx -y batch-fast mcp` *(or `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs mcp`)*                              |
-| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity`, `--tools`, `--rules`)*                             | `npx -y batch-fast mcp-config --rules` *(or `node .../scripts/install.mjs mcp-config`)*                                      |
-| **Uninstall cleanly**                                                                                                                       | `node ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall`                                                       |
+| Task                                                                                                                                        | Command                                                                                                                   |
+|:--------------------------------------------------------------------------------------------------------------------------------------------|:--------------------------------------------------------------------------------------------------------------------------|
+| **Health check** *(Node, `rg`, live MCP handshake, `SessionStart` latency, manifest validation, read-only local storage health)*            | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs doctor`                                                          |
+| **Check for updates** *(read-only)*                                                                                                         | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --check`                                                  |
+| **Update now** *(stages & runs MCP smoke test before swapping)*                                                                             | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update`                                                          |
+| **Interactive update / skip a version** *(`[y]es/[n]o/[s]kip`, or `none` to clear)*                                                         | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs update --prompt` *(or `update --skip-version <ver\|none>`)*      |
+| **Configure auto-update** *(`auto` \| `notify` \| `off`)*                                                                                   | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --auto-update notify --interval 24`                       |
+| **Switch MCP tool loading / edits format** *(`--tool-loading eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)* | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs config --tool-loading lazy` *(or `config --edits-format array`)* |
+| **Direct CLI mode** *(for Swarm workers & non-MCP scripts)*                                                                                 | `node ~/.gemini/config/plugins/agy-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>`                  |
+| **Standalone MCP stdio server** *(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)*                              | `npx -y batch-fast mcp` *(or `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs mcp`)*                              |
+| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity`, `--tools`, `--rules`)*                             | `npx -y batch-fast mcp-config --rules` *(or `node .../dist/install.mjs mcp-config`)*                                      |
+| **Uninstall cleanly**                                                                                                                       | `node ~/.gemini/config/plugins/agy-fast/dist/install.mjs uninstall`                                                       |
 
 > From a local repository clone, `./install.sh <command>` (macOS/Linux) and
 > `.\install.ps1 <command>` (Windows) accept the same subcommands (`doctor`,
@@ -723,8 +723,8 @@ is the background update checker checking public GitHub release tags once every
 
 Run `bun dist/benchmark.mjs analyze --local --split-usage` to benchmark your own
 local transcripts completely offline. To remove `batch-fast` at any time, run
-`bun scripts/install.mjs uninstall --host <host>` (or
-`bun ~/.gemini/config/plugins/agy-fast/scripts/install.mjs uninstall` for
+`bun dist/install.mjs uninstall --host <host>` (or
+`bun ~/.gemini/config/plugins/agy-fast/dist/install.mjs uninstall` for
 Antigravity).
 
 ### Why do long turns (`>60s–120s`) hit `unexpected EOF` / `broken pipe` / `stream interrupted` behind a proxy?
