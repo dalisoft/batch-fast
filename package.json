@@ -1,6 +1,6 @@
 {
   "name": "batch-fast",
-  "version": "0.1.0-agy",
+  "version": "0.1.1-agy",
   "description": "Multi-agent fork of agy-fast: zero-dependency batched local MCP tools and session snapshots for Pi, OpenCode, Claude, Codex, and Antigravity.",
   "keywords": [
     "antigravity",

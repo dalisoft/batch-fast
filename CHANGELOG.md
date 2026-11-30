@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [0.1.1-agy] - 2026-11-30
+
+### Fixed & Improved
+
+- fix(release): attach AoT binaries atomically at release creation for immutable releases (`b20be44`)
+
+---
+
 ## [0.1.0-agy] - 2026-11-30
 
 ### Added
