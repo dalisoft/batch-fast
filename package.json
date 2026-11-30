@@ -51,7 +51,7 @@
   "scripts": {
     "build": "bun scripts/build.mjs",
     "build:bin": "bun scripts/build-bin.mjs",
-    "typecheck": "bun run --bun tsc --noEmit",
+    "typecheck": "tsc --noEmit",
     "test": "bun run build && bun scripts/test.mjs",
     "validate": "agy plugin validate --strict .",
     "install:plugin": "bun scripts/install.mjs install",
@@ -77,8 +77,7 @@
     "pi-package"
   ],
   "devDependencies": {
-    "@types/node": "^22.15.0",
-    "esbuild": "^0.25.0",
-    "typescript": "^5.8.0"
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
   }
 }

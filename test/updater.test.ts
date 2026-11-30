@@ -800,7 +800,7 @@ rl.on("line", (line) => {
           fetchFn: (async (url: string | URL) => {
             netErrCalls.push(String(url));
             throw new Error("socket hang up");
-          }) as typeof fetch,
+          }) as unknown as typeof fetch,
         }),
       /socket hang up/,
     );
@@ -847,7 +847,7 @@ rl.on("line", (line) => {
       fetchFn: (async () => {
         fetchCount++;
         throw new Error("should not call fetch");
-      }) as typeof fetch,
+      }) as unknown as typeof fetch,
     });
     assert.equal(fetchCount, 0);
     assert.equal(gitUntaggedInfo.source, "git-main");
