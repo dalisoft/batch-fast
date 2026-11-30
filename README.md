@@ -170,18 +170,16 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
 
 Across **10 days of sanitized real coding transcripts** (**14 baseline main sessions / 5,771 turns** vs. **7 `agy-fast` main sessions / 901 turns**, plus **104 baseline vs. 4 `agy-fast` subagent sessions**; all repository names, paths, and identifiers stripped), each `agy-fast` call batched an average of **4.89 logical operations** (`5.95×` in subagents):
 
-| Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`agy-fast`, original) | Main Sessions (`batch-fast`)\* | Delta (`agy-fast`) | `≥150k` Long Context | Subagents |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **LLM turns / 10 actions** | 5.23 | **3.47** | **5.04** | **-33.7%** | **-38.2%** | **-58.8%** |
-| **Upstream requests / 10 actions** *(LLM + remote checks)* | 9.82 | **6.05** | **8.94** | **-38.4%** | **-42.6%** | **-62.0%** |
-| **Prompt Cache hit rate** *(miss spikes)* | 89.6% *(7.5%)* | **94.0%** *(4.8%)* | **93.1%** *(3.6%)* | **+4.4 pp** | **95.0%** *(3.3%)* | 92.4% *(2.8%)* |
-| **Uncached fresh input / action** | 10,413 tok | **4,822 tok** | **6,073 tok** | **-53.7%** | **-61.5%** | **-51.3%** |
-| **Est. billable quota / action** *(1 : 0.1 : 5)* | 22,458 eq | **15,387 eq** | **19,404 eq** | **-31.5%** | **-36.5%** | **-54.0%** |
-| **Tool-return upload / action** *(actual local bytes)* | 5.06 KB | **3.05 KB** | **1.15 KB** | **-39.7%** | **-42.6%** | **-13.3%** |
-| **Incremental text upload / action** *(fresh input est.)* | 35.6 KB | **16.5 KB** | **20.8 KB** | **-53.7%** | **-61.6%** | **-51.3%** |
-| **Full-context text upload / action** *(stateless resend est.)* | 342.2 KB | **276.2 KB** | **406.9 KB** | **-19.3%** | **-21.9%** | **-58.9%** |
-
-*\* `Main Sessions (batch-fast)` values are derived from a de-identified replay of 11 local baseline sessions (467 token-tracked turns / 774 ops; 1,291 total tool ops; 77 consecutive single-tool chain turns consolidated; local baseline: `6.03` turns/10 ops, `10.93` reqs/10 ops, `6,531` uncached tok/op, `21,351` eq/op, `1.37 KB` tool return/op, `22.3 KB` incr / `453.1 KB` full ctx; zero repo names, paths, or IDs). For live runtime latency, RSS memory, and CPU comparisons against `agy-fast`, see [Runtime & Single-Binary Benchmarks](#runtime--single-binary-benchmarks-bun-canary---aot---trim) and [docs/BENCHMARK.md](docs/BENCHMARK.md).*
+| Metric *(normalized per logical action)* | Main Sessions (Baseline) | Main Sessions (`agy-fast`) | Delta | `≥150k` Long Context | Subagents |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **LLM turns / 10 actions** | 5.23 | **3.47** | **-33.7%** | **-38.2%** | **-58.8%** |
+| **Upstream requests / 10 actions** *(LLM + remote checks)* | 9.82 | **6.05** | **-38.4%** | **-42.6%** | **-62.0%** |
+| **Prompt Cache hit rate** *(miss spikes)* | 89.6% *(7.5%)* | **94.0%** *(4.8%)* | **+4.4 pp** | **95.0%** *(3.3%)* | 92.4% *(2.8%)* |
+| **Uncached fresh input / action** | 10,413 tok | **4,822 tok** | **-53.7%** | **-61.5%** | **-51.3%** |
+| **Est. billable quota / action** *(1 : 0.1 : 5)* | 22,458 eq | **15,387 eq** | **-31.5%** | **-36.5%** | **-54.0%** |
+| **Tool-return upload / action** *(actual local bytes)* | 5.06 KB | **3.05 KB** | **-39.7%** | **-42.6%** | **-13.3%** |
+| **Incremental text upload / action** *(fresh input est.)* | 35.6 KB | **16.5 KB** | **-53.7%** | **-61.6%** | **-51.3%** |
+| **Full-context text upload / action** *(stateless resend est.)* | 342.2 KB | **276.2 KB** | **-19.3%** | **-21.9%** | **-58.9%** |
 
 **Production hardening highlights (`v0.2.x`):**
 - **0 disk spills** across 134 consecutive `v0.2.x` MCP calls — strict `≤8.8 KB` UTF-8 inline cap prevents Antigravity's `output.txt` spill-to-disk extra turns.
@@ -196,6 +194,21 @@ Across **10 days of sanitized real coding transcripts** (**14 baseline main sess
 - **Fixed prompt overhead:** `rules/AGENTS.md` + `SessionStart` snapshot add **~1.7k tokens** once per session (cached from turn 2 onward, `~170` eq tokens/turn). Avoiding a single redundant turn (`~44k` eq tokens) or blind full-file read pays back this overhead **>20×**.
 
 </details>
+
+### Local 11-Session Benchmark (`batch-fast` De-Identified Replay)
+
+Separate same-dataset comparison from **11 de-identified local baseline sessions** (`467` token-tracked turns / `774` ops; `1,291` total tool ops; `77` consecutive single-tool chain turns consolidated; zero repo names, paths, or IDs). Because `batch-fast` was not active during those baseline runs, this passive replay measures only chain-turn consolidation rather than full active LLM batching (`4.89×` packing); live `batch-fast` sessions will update this table via `bun dist/benchmark.mjs analyze --local --split-usage`:
+
+| Metric *(normalized per logical action)* | Local Baseline (11 sessions) | `batch-fast` *(passive replay)* | Delta |
+| :--- | ---: | ---: | ---: |
+| **LLM turns / 10 actions** | 6.03 | **5.04** | **-16.4%** |
+| **Upstream requests / 10 actions** *(LLM + remote checks)* | 10.93 | **8.94** | **-18.2%** |
+| **Prompt Cache hit rate** *(miss spikes)* | 93.1% *(3.6%)* | **93.1%** *(3.6%)* | 0.0 pp |
+| **Uncached fresh input / action** | 6,531 tok | **6,073 tok** | **-7.0%** |
+| **Est. billable quota / action** *(1 : 0.1 : 5)* | 21,351 eq | **19,404 eq** | **-9.1%** |
+| **Tool-return upload / action** *(actual local bytes)* | 1.37 KB | **1.15 KB** | **-16.1%** |
+| **Incremental text upload / action** *(fresh input est.)* | 22.3 KB | **20.8 KB** | **-6.7%** |
+| **Full-context text upload / action** *(stateless resend est.)* | 453.1 KB | **406.9 KB** | **-10.2%** |
 
 ### Runtime & Single-Binary Benchmarks (Bun Canary `--aot --trim`)
 
