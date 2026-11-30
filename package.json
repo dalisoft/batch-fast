@@ -60,7 +60,8 @@
     "doctor": "bun scripts/install.mjs doctor",
     "benchmark": "bun dist/benchmark.mjs",
     "bench:stress": "bun run build && bun scripts/stress-benchmark.mjs",
-    "bench:compare": "bun scripts/bench-compare.mjs"
+    "bench:compare": "bun scripts/bench-compare.mjs",
+    "bench:sessions": "bun scripts/bench-sessions.mjs"
   },
   "keywords": [
     "antigravity",
