@@ -6,6 +6,26 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.3.0-agy] - 2026-11-30
+
+### Added
+
+- feat(install): configure Pi and write OpenCode MCP under mcp.servers (`4ed9e93`)
+
+### Other
+
+- docs: wrap benchmark commands in analysis reports to 80 columns (`5df32b9`)
+- docs(readme): wrap code blocks in README.zh-TW.md to 80 columns (`6ea2781`)
+- docs(readme): wrap code blocks in README.zh-CN.md to 80 columns (`eab9245`)
+- docs(readme): wrap code blocks in README.md to 80 columns (`d8996c2`)
+- docs(readme): point clone prompt at dalisoft/batch-fast (`cf7f640`)
+- docs(readme): reflow README.md and fix MD013 overruns (`62edbcb`)
+- docs(changelog): reflow CHANGELOG.md to 80 columns (`5b73dd7`)
+- docs(readme): reflow zh-CN and zh-TW READMEs to 80 columns (`860f9da`)
+- docs(rules): reflow AGENTS.md to 80 columns (`72b2842`)
+
+---
+
 ## [0.2.1-agy] - 2026-11-30
 
 ### Fixed & Improved
